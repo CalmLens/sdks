@@ -6,8 +6,6 @@ import android.net.Uri
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.test.assertContentDescriptionEquals
-import androidx.compose.ui.test.assertIsOff
-import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -55,18 +53,13 @@ class AudioTest {
   }
 
   @Test
-  fun aWaveformThatFailsOrIsTurnedOffIsLeftOut() {
-    compose.setContent {
-      CompositionLocalProvider(LocalCalmLensImageLoader provides CalmLensImageLoader { null }) {
-        CalmLensAudio(src, captions = false, player = { _, _, _ -> })
-      }
-    }
-    compose.waitForIdle()
+  fun aWaveformThatIsTurnedOffIsLeftOut() {
+    compose.setContent { CalmLensAudio(src, captions = false, waveform = false, player = { _, _, _ -> }) }
     compose.onNodeWithTag("calmlens.audio.waveform").assertDoesNotExist()
   }
 
   @Test
-  fun playsTheFileWhenTheStreamFailsAndSeeksFromTheWaveform() {
+  fun playsTheFileWhenTheStreamFailsAndSeeksAlongTheWaveform() {
     var player: MediaPlayer? = null
     ShadowMediaPlayer.setCreateListener { created, _ -> player = created }
     ShadowMediaPlayer.setMediaInfoProvider { ShadowMediaPlayer.MediaInfo(60_000, 0) }
@@ -75,12 +68,13 @@ class AudioTest {
     compose.setContent {
       CompositionLocalProvider(LocalCalmLensImageLoader provides waveform) { CalmLensAudio(src, captions = false, alt = "Interview") }
     }
-    compose.onNodeWithTag("calmlens.audio.play").assertIsOff().performClick()
-    compose.onNodeWithTag("calmlens.audio.play").assertIsOn()
-    compose.onNodeWithTag("calmlens.audio.waveform").performTouchInput { click(center) }
+    compose.onNodeWithTag("calmlens.audio").assertContentDescriptionEquals("Interview")
+    compose.onNodeWithTag("calmlens.audio.play").assertContentDescriptionEquals("Play").performClick()
+    compose.onNodeWithTag("calmlens.audio.play").assertContentDescriptionEquals("Pause")
+    compose.onNodeWithTag("calmlens.audio.position").performTouchInput { click(center) }
     compose.waitForIdle()
     assertEquals(30f, (player?.currentPosition ?: 0) / 1000f, 1f)
     compose.onNodeWithTag("calmlens.audio.play").performClick()
-    compose.onNodeWithTag("calmlens.audio.play").assertIsOff()
+    compose.onNodeWithTag("calmlens.audio.play").assertContentDescriptionEquals("Play")
   }
 }

@@ -2,6 +2,7 @@ import {
   type DefineComponent,
   defineComponent,
   h,
+  markRaw,
   onBeforeUnmount,
   onMounted,
   ref,
@@ -25,20 +26,26 @@ export const createWidgetComponent = <
   displayName,
   optionNames,
   booleans = [],
+  raw = [],
   create,
   methods,
   preview,
   provide,
+  attributes,
 }: {
   name: string;
   displayName: string;
   optionNames: readonly (keyof O)[];
   /** Options that can be written as an attribute with no value. */
   booleans?: readonly (keyof O)[];
+  /** Options that aren't plain data, whose insides Vue shouldn't watch. */
+  raw?: readonly (keyof O)[];
   create: (root: HTMLElement, options: O) => W;
   methods: readonly M[];
   preview?: (options: O) => string;
   provide?: (context: CalmLensVueProvidedOptions<any>) => Partial<O>;
+  /** What the widget sets on its own element, for the first render to have. */
+  attributes?: (options: O) => Record<string, string | undefined>;
 }): DefineComponent<O, Pick<W, M>> =>
   defineComponent({
     name: displayName,
@@ -71,7 +78,12 @@ export const createWidgetComponent = <
         widget = create(root.value!, options());
       });
       watch(
-        () => [Object.values(props), provided?.value],
+        () => [
+          Object.entries(props).map(([name, value]) =>
+            value && raw.includes(name as keyof O) ? markRaw(value) : value,
+          ),
+          provided?.value,
+        ],
         () => widget?.update(options()),
         { deep: true },
       );
@@ -94,6 +106,13 @@ export const createWidgetComponent = <
       const first = options();
       const innerHTML = preview?.(first) ?? "";
       const theme = serverTheme(first);
-      return () => h("div", { ref: root, "data-cl-widget": name, ...theme, innerHTML });
+      return () =>
+        h("div", {
+          ref: root,
+          "data-cl-widget": name,
+          ...theme,
+          ...attributes?.(options()),
+          innerHTML,
+        });
     },
   }) as unknown as DefineComponent<O, Pick<W, M>>;

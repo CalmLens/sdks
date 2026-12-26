@@ -49,6 +49,30 @@ export const syncUploaderTheme = (
 export const uploaderThemeKey = ({ theme, font }: UploaderThemeOptions): string =>
   JSON.stringify([theme === undefined ? "own" : theme, font === undefined ? "own" : font]);
 
+/** Keeps an element in the theme its widget is given, which has none of its own to load. */
+export interface ThemeSync {
+  update(options: UploaderThemeOptions): void;
+  stop(): void;
+}
+
+export const themeSync = (element: HTMLElement): ThemeSync => {
+  let applied = "";
+  let stop: (() => void) | undefined;
+  return {
+    update({ theme, font }) {
+      const key = uploaderThemeKey({ theme, font });
+      if (key === applied) return;
+      applied = key;
+      stop?.();
+      stop =
+        theme === undefined
+          ? undefined
+          : syncUploaderTheme(element, { theme, font }, async () => undefined);
+    },
+    stop: () => stop?.(),
+  };
+};
+
 /**
  * The colour scheme an uploader's theme applied to `element`, for its human check: `undefined`
  * without a theme, which leaves the visitor's own.

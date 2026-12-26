@@ -8,11 +8,9 @@ import android.media.MediaPlayer
 import android.net.Uri
 import android.os.Handler
 import android.os.Looper
-import android.text.format.DateUtils
 import android.widget.MediaController
 import android.widget.VideoView
 import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -25,21 +23,17 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.IconToggleButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
@@ -48,32 +42,27 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.compose.LifecycleStartEffect
 import com.calmlens.app.AssetView
+import com.calmlens.exception.CalmLensException
 import com.calmlens.internal.CdnUrls
 import com.calmlens.internal.Json
 import com.calmlens.models.ImageTransformOptions
 import com.google.gson.JsonObject
 import java.io.IOException
 import java.util.concurrent.TimeUnit
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
@@ -344,12 +333,8 @@ private fun CaptionsToggle(media: StreamedMedia, label: String, modifier: Modifi
       .background(Color.Black.copy(alpha = 0.55f), CircleShape)
       .semantics { contentDescription = label },
   ) {
-    Text(
-      "CC",
-      color = if (media.showCaptions) Color.White else Color.White.copy(alpha = 0.55f),
-      style = MaterialTheme.typography.labelSmall,
-      fontWeight = FontWeight.Bold,
-    )
+    val icons = LocalCalmLensIcons.current
+    IconView(if (media.showCaptions) icons.captions else icons.captionsOff, Modifier.size(20.dp), tint = Color.White)
   }
 }
 
@@ -443,9 +428,10 @@ public fun CalmLensVideo(
 }
 
 /**
- * Plays a CalmLens audio asset (`stream` HLS playlist with `rendered` fallback) below its waveform,
- * which seeks when tapped, with WebVTT captions when available, or hands the active URL and fallback
- * trigger to a custom [player].
+ * Plays a CalmLens audio asset (`stream` HLS playlist with `rendered` fallback) through its
+ * waveform, which is its controls, with WebVTT captions when available, or hands the active URL and
+ * fallback trigger to a custom [player] below the waveform's picture. The waveform's shape comes from
+ * the asset's info.
  */
 @Composable
 public fun CalmLensAudio(
@@ -459,19 +445,69 @@ public fun CalmLensAudio(
   messages: CalmLensMessages = CalmLensMessages.viewer,
   player: (@Composable (url: String, streaming: Boolean, onError: () -> Unit) -> Unit)? = null,
 ): Unit {
+  val transport = LocalCalmLensTransport.current
+  val info by produceState<JsonObject?>(null, src, viewerClaims, transport, waveform) {
+    value = null
+    if (!waveform || src.isEmpty()) return@produceState
+    value = withContext(Dispatchers.IO) {
+      try {
+        AssetView.fetchInfo(src, viewerClaims, transport)
+      } catch (_: CalmLensException) {
+        // It still plays and seeks, along a plain line.
+        null
+      }
+    }
+  }
+  AudioContent(src, modifier, stream, captions, waveform, alt ?: messages["audioLabel"], viewerClaims, messages, info, player = player)
+}
+
+/** An audio asset's player, for the audio view and, with what it knows of the asset, the asset view. */
+@Composable
+internal fun AudioContent(
+  src: String,
+  modifier: Modifier,
+  stream: Boolean,
+  captions: Boolean,
+  waveform: Boolean,
+  label: String,
+  viewerClaims: AssetView.ViewerClaims?,
+  messages: CalmLensMessages,
+  info: JsonObject?,
+  onFailed: () -> Unit = {},
+  onLoaded: () -> Unit = {},
+  player: (@Composable (url: String, streaming: Boolean, onError: () -> Unit) -> Unit)? = null,
+) {
   val style = LocalCalmLensStyle.current
   val context = LocalContext.current.applicationContext
-  val media = rememberStreamedMedia(src, stream, captions, viewerClaims)
-  val audio = remember(media) { AudioPlayback(context) { media.failed() } }
-  val label = alt ?: messages["audioLabel"]
+  val media by rememberUpdatedState(rememberStreamedMedia(src, stream, captions, viewerClaims))
+  val currentOnFailed by rememberUpdatedState(onFailed)
+  val currentOnLoaded by rememberUpdatedState(onLoaded)
+  // The same player beneath a fresh URL, so it carries on from where it was.
+  val audio = remember(assetUrlOf(src)) {
+    AudioPlayback(context, onError = { media.failed() }, onFailed = { currentOnFailed() }, onLoaded = { currentOnLoaded() })
+  }
   val targetUrl = media.url
 
   if (player == null) {
     LaunchedEffect(audio, targetUrl) { targetUrl?.let(audio::load) }
-    LaunchedEffect(audio, media.cues) { media.followCaptions { audio.position.toDouble() } }
+    LaunchedEffect(audio, media, media.cues) { media.followCaptions { audio.position.toDouble() } }
     LifecycleStartEffect(audio) { onStopOrDispose { audio.pause() } }
   }
   DisposableEffect(audio) { onDispose { audio.release() } }
+
+  val content = info?.objectAt("content")
+  val peaks = remember(content) {
+    content?.objectAt("rendered")?.get("peaks")?.takeIf { it.isJsonArray }?.asJsonArray?.mapNotNull { runCatching { it.asDouble }.getOrNull() }.orEmpty()
+  }
+  // Its picture, for an asset processed before there were peaks.
+  val stillUrl = if (waveform && content != null && peaks.isEmpty()) media.resourceUrl("preview") else null
+  val shape = @Composable { played: Float, art: Modifier ->
+    when {
+      !waveform -> Line(played, art)
+      stillUrl != null -> RemoteImage(stillUrl, null, LocalCalmLensImageLoader.current, art, contentScale = ContentScale.FillBounds)
+      else -> WaveformArt(peaks, played, art)
+    }
+  }
 
   Column(
     modifier
@@ -483,27 +519,8 @@ public fun CalmLensAudio(
       .semantics { contentDescription = label },
     verticalArrangement = Arrangement.spacedBy(8.dp),
   ) {
-    val waveformUrl = remember(media, waveform) { if (waveform) media.resourceUrl("preview") else null }
-    var missing by remember(waveformUrl) { mutableStateOf(false) }
-    if (waveformUrl != null && !missing) {
-      Box(
-        Modifier
-          .fillMaxWidth()
-          .height(64.dp)
-          .pointerInput(audio) { detectTapGestures { audio.seekTo(audio.duration * it.x / size.width) } }
-          .testTag("calmlens.audio.waveform"),
-      ) {
-        RemoteImage(
-          waveformUrl,
-          null,
-          LocalCalmLensImageLoader.current,
-          Modifier.fillMaxSize(),
-          failed = { missing = true },
-          contentScale = ContentScale.FillBounds,
-        )
-      }
-    }
     if (player != null) {
+      if (waveform) shape(0f, Modifier.fillMaxWidth().height(64.dp).testTag("calmlens.audio.waveform"))
       if (targetUrl != null) player(targetUrl, media.streaming) { media.failed() }
       return@Column
     }
@@ -518,51 +535,43 @@ public fun CalmLensAudio(
         CaptionsToggle(media, messages["captions"], Modifier.testTag("calmlens.audio.captions-toggle"))
       }
     }
-    // Time runs left to right in every language.
-    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) { AudioControls(audio, label, messages["play"]) }
-  }
-}
-
-/** Play and pause, a position to drag and the time: a MediaController floats over a picture instead. */
-@Composable
-private fun AudioControls(audio: AudioPlayback, label: String, playLabel: String) {
-  val style = LocalCalmLensStyle.current
-  var dragged by remember(audio) { mutableStateOf<Float?>(null) }
-  val position = dragged ?: audio.position
-  val time = if (audio.duration > 0f) "${clock(position)} / ${clock(audio.duration)}" else clock(position)
-  Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-    IconToggleButton(
-      checked = audio.playing,
-      onCheckedChange = { if (it) audio.play() else audio.pause() },
-      modifier = Modifier.testTag("calmlens.audio.play").semantics { contentDescription = playLabel },
-      enabled = !audio.failed,
-    ) {
-      Icon(if (audio.playing) CalmLensVectors.Pause else CalmLensVectors.Play, null, tint = style.accentColor())
-    }
-    Slider(
-      value = position.coerceIn(0f, maxOf(audio.duration, 1f)),
-      onValueChange = { dragged = it },
-      modifier = Modifier.weight(1f).testTag("calmlens.audio.position").semantics {
-        contentDescription = label
-        stateDescription = time
-      },
-      enabled = audio.duration > 0f,
-      valueRange = 0f..maxOf(audio.duration, 1f),
-      onValueChangeFinished = {
-        dragged?.let(audio::seekTo)
-        dragged = null
-      },
-      colors = SliderDefaults.colors(thumbColor = style.accentColor(), activeTrackColor = style.accentColor()),
+    val known = content?.get("durationSeconds")?.takeIf { it.isJsonPrimitive }?.let { runCatching { it.asDouble }.getOrNull() } ?: 0.0
+    val options = TimelineOptions(
+      currentTime = audio.position.toDouble(),
+      duration = if (audio.duration > 0f) audio.duration.toDouble() else known,
+      playing = audio.playing,
+      disabled = targetUrl == null,
+      messages = messages,
+      onSeek = { audio.seekTo(it.toFloat()) },
+      onPlayingChange = { if (it) audio.play() else audio.pause() },
+      waiting = audio.waiting,
+      failed = audio.failed,
     )
-    Text(time, Modifier.clearAndSetSemantics {}, color = style.mutedColor(), style = MaterialTheme.typography.bodySmall)
+    TimelineControl(options, "calmlens.audio", height = if (waveform) 64.dp else 44.dp, root = "calmlens.audio.waveform", art = shape)
   }
 }
 
-private fun clock(seconds: Float): String = DateUtils.formatElapsedTime(seconds.toLong())
+private fun JsonObject.objectAt(key: String): JsonObject? = get(key)?.takeIf { it.isJsonObject }?.asJsonObject
+
+/** The track without a waveform. */
+@Composable
+private fun Line(played: Float, modifier: Modifier) {
+  val style = LocalCalmLensStyle.current
+  Box(modifier, contentAlignment = Alignment.CenterStart) {
+    Box(Modifier.fillMaxWidth().height(5.dp).background(style.textColor().copy(alpha = 0.5f), CircleShape))
+    Box(Modifier.fillMaxWidth(played).height(5.dp).background(style.accentColor(), CircleShape))
+  }
+}
 
 /** Plays one asset's audio with the platform's player; its times are in seconds. */
 @Stable
-private class AudioPlayback(private val context: Context, private val onError: () -> Boolean) {
+private class AudioPlayback(
+  private val context: Context,
+  /** Whether there's another file to load after a failure. */
+  private val onError: () -> Boolean,
+  private val onFailed: () -> Unit,
+  private val onLoaded: () -> Unit,
+) {
   private val audioManager = context.getSystemService(AudioManager::class.java)
   private val attributes = AudioAttributes.Builder()
     .setUsage(AudioAttributes.USAGE_MEDIA)
@@ -574,13 +583,19 @@ private class AudioPlayback(private val context: Context, private val onError: (
     .build()
   private val handler = Handler(Looper.getMainLooper())
   private var player: MediaPlayer? = null
-  private var prepared = false
+  private var prepared by mutableStateOf(false)
+  private var buffering by mutableStateOf(false)
+  private var url: String? = null
+
+  /** Whether it was playing when it failed. */
+  private var resumes = false
 
   /** Playing, or about to once the audio is ready. */
   var playing by mutableStateOf(false)
     private set
   var failed by mutableStateOf(false)
     private set
+  val waiting: Boolean get() = playing && (!prepared || buffering)
   var position by mutableFloatStateOf(0f)
     private set
   var duration by mutableFloatStateOf(0f)
@@ -590,14 +605,17 @@ private class AudioPlayback(private val context: Context, private val onError: (
     override fun run() {
       val current = player?.takeIf { prepared && playing } ?: return
       position = current.currentPosition / 1000f
-      handler.postDelayed(this, 200)
+      handler.postDelayed(this, 33)
     }
   }
 
   /** Loads a URL, carrying on from where the one before it failed. */
   fun load(url: String) {
     close()
+    this.url = url
     failed = false
+    playing = playing || resumes
+    resumes = false
     val next = MediaPlayer()
     player = next
     next.setAudioAttributes(attributes)
@@ -606,6 +624,12 @@ private class AudioPlayback(private val context: Context, private val onError: (
       duration = maxOf(next.duration, 0) / 1000f
       if (position > 0f) next.seekTo((position * 1000).toInt())
       if (playing) start()
+      onLoaded()
+    }
+    next.setOnInfoListener { _, what, _ ->
+      if (what == MediaPlayer.MEDIA_INFO_BUFFERING_START) buffering = true
+      if (what == MediaPlayer.MEDIA_INFO_BUFFERING_END) buffering = false
+      true
     }
     next.setOnCompletionListener {
       pause()
@@ -627,12 +651,16 @@ private class AudioPlayback(private val context: Context, private val onError: (
   private fun fail() {
     close()
     if (onError()) return
+    val was = playing
     pause()
+    resumes = was
     failed = true
+    onFailed()
   }
 
   fun play() {
     playing = true
+    if (failed) url?.let(::load)
     if (prepared) start()
   }
 
@@ -647,6 +675,7 @@ private class AudioPlayback(private val context: Context, private val onError: (
   }
 
   fun pause() {
+    resumes = false
     if (!playing) return
     playing = false
     handler.removeCallbacks(tick)
@@ -655,14 +684,15 @@ private class AudioPlayback(private val context: Context, private val onError: (
   }
 
   fun seekTo(seconds: Float) {
-    if (!prepared || duration <= 0f) return
-    position = seconds.coerceIn(0f, duration)
-    player?.seekTo((position * 1000).toInt())
+    position = if (duration > 0f) seconds.coerceIn(0f, duration) else maxOf(seconds, 0f)
+    // Until it's ready it only knows where to start.
+    if (prepared) player?.seekTo((position * 1000).toLong(), MediaPlayer.SEEK_CLOSEST)
   }
 
   private fun close() {
     handler.removeCallbacks(tick)
     prepared = false
+    buffering = false
     player?.release()
     player = null
   }

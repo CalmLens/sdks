@@ -11,21 +11,15 @@ import {
   ref,
   watch,
 } from "vue";
-import { getPeakHeights } from "../ui/Asset";
-import { type AudioView, seekToClick } from "../ui/Audio";
+import type { AudioView } from "../ui/Audio";
 import type { ImageView } from "../ui/Image";
 import { MediaStreamPlayer } from "../ui/MediaStream";
-import { adoptFailure, hasFailed, PendingImage } from "../ui/PendingImage";
+import { hasFailed, PendingImage } from "../ui/PendingImage";
 import type { VideoView } from "../ui/Video";
 
 /** What a `ref` to `ImageElement` or `PlayerElement` gives. */
 export interface Exposed<E extends HTMLElement> {
   element?: E;
-}
-
-/** What a `ref` to `Waveform` gives. */
-export interface ExposedWaveform {
-  setPlayed(percent: number): void;
 }
 
 /** The `<img>`. Its `load` and `error` are never those of what shows while it waits. */
@@ -135,72 +129,6 @@ export const PlayerElement = /* @__PURE__ */ defineComponent({
               label: captions.label ?? props.captionsLabel,
               default: true,
             }),
-        ],
-      );
-    };
-  },
-});
-
-/** Audio's waveform: the preview still, with the played part of its peaks drawn over it. */
-export const Waveform = /* @__PURE__ */ defineComponent({
-  name: "CalmLensWaveform",
-  props: {
-    view: { type: Object as PropType<AudioView>, required: true as const },
-    media: { type: Object as PropType<HTMLMediaElement>, default: undefined },
-  },
-  setup(props, { expose }) {
-    const image = ref<HTMLImageElement>();
-    const progress = ref<HTMLElement>();
-    const failedUrl = ref<string>();
-    onMounted(() => {
-      const url = props.view.waveformUrl;
-      adoptFailure(image.value, () => {
-        failedUrl.value = url;
-      });
-    });
-    expose({
-      setPlayed: (percent: number) =>
-        progress.value?.style.setProperty("--calmlens-played", `${percent}%`),
-    });
-    return () => {
-      const { peaks, waveformUrl } = props.view;
-      const url = waveformUrl === failedUrl.value ? undefined : waveformUrl;
-      if (!url && !peaks) return undefined;
-      const bars = () =>
-        getPeakHeights(peaks ?? []).map((height) => h("span", { style: { height: `${height}%` } }));
-      return h(
-        "div",
-        {
-          "data-cl-part": "asset-waveform",
-          onClick: (event: MouseEvent) => seekToClick(props.media, event),
-        },
-        [
-          url &&
-            h("img", {
-              ref: image,
-              "data-cl-part": "asset-wave",
-              src: url,
-              alt: "",
-              "aria-hidden": "true",
-              onError: () => {
-                failedUrl.value = url;
-              },
-            }),
-          // Decorative: the audio element's own controls report its progress.
-          peaks &&
-            h(
-              "div",
-              {
-                ref: progress,
-                "data-cl-part": "asset-progress",
-                "aria-hidden": "true",
-                style: { "--calmlens-played": "0%" },
-              },
-              [
-                h("div", { "data-cl-part": "asset-peaks" }, bars()),
-                h("div", { "data-cl-part": "asset-peaks", "data-cl-played": "" }, bars()),
-              ],
-            ),
         ],
       );
     };

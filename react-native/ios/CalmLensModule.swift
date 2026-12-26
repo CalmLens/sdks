@@ -45,6 +45,10 @@ public final class CalmLensModule: Module {
     View(CalmLensImageView.self)
     View(CalmLensVideoView.self)
     View(CalmLensAudioView.self)
+    View(CalmLensWaveformView.self)
+    View(CalmLensFilmstripView.self)
+    View(CalmLensCropperView.self)
+    View(CalmLensPageStripView.self)
     View(CalmLensComposerView.self)
     View(CalmLensChatView.self)
     View(CalmLensReportDialogView.self)
@@ -237,6 +241,26 @@ private func parseColor(_ value: String) -> Color? {
   return Color(.sRGB, red: parts[0] / 255, green: parts[1] / 255, blue: parts[2] / 255, opacity: parts.count > 3 ? parts[3] : 1)
 }
 
+/// The app's icons, by the names of SF Symbols or its own images.
+@MainActor func icons(_ json: String?) -> CalmLensIcons {
+  var icons = CalmLensIcons()
+  guard let json, let names = JSONValue.parse(Data(json.utf8))?.object else { return icons }
+  let entries: [(String, WritableKeyPath<CalmLensIcons, Image>)] = [
+    ("play", \.play), ("pause", \.pause), ("star", \.star), ("starFilled", \.starFilled), ("react", \.react), ("report", \.report),
+    ("more", \.more), ("attach", \.attach), ("send", \.send), ("add", \.add), ("remove", \.remove), ("check", \.check),
+    ("success", \.success), ("warning", \.warning), ("error", \.error), ("camera", \.camera), ("folder", \.folder), ("image", \.image),
+    ("video", \.video), ("audio", \.audio), ("document", \.document), ("file", \.file), ("previousPage", \.previousPage),
+    ("nextPage", \.nextPage), ("captions", \.captions), ("captionsOff", \.captionsOff), ("rotate", \.rotate),
+    ("mirror", \.mirror), ("zoomIn", \.zoomIn), ("zoomOut", \.zoomOut), ("grip", \.grip),
+  ]
+  for (key, entry) in entries {
+    guard let name = names[key]?.string else { continue }
+    if UIImage(systemName: name) != nil { icons[keyPath: entry] = Image(systemName: name) }
+    else if UIImage(named: name) != nil { icons[keyPath: entry] = Image(name) }
+  }
+  return icons
+}
+
 final class CalmLensCommentsProps: ExpoSwiftUI.ViewProps {
   @Field var projectId: String = ""
   @Field var thread: String = ""
@@ -251,6 +275,7 @@ final class CalmLensCommentsProps: ExpoSwiftUI.ViewProps {
   @Field var messages: [String: String] = [:]
   /// The theme, as JSON.
   @Field var theme: String?
+  @Field var icons: String?
   @Field var autoSize: Bool = true
   var onTokenRequest = EventDispatcher()
   var onCommentPosted = EventDispatcher()
@@ -389,7 +414,7 @@ struct CalmLensCommentsView: ExpoSwiftUI.View, ExpoSwiftUI.WithHostingView {
         onCommentPosted: { comment in props.onCommentPosted(["id": comment.id, "status": comment.status, "parentId": comment.parentId as Any]) }
       )
       .id([props.projectId, props.thread, props.namespace ?? "default", props.url ?? "", props.title ?? "", props.baseUrl ?? "", props.cdnBaseUrl ?? "", String(props.live), String(props.requestsTokens)])
-      .calmLensStyle(style(props.theme))
+      .calmLensStyle(style(props.theme)).calmLensIcons(icons(props.icons))
     }
   }
 }
@@ -411,6 +436,7 @@ final class CalmLensReviewsProps: ExpoSwiftUI.ViewProps {
   @Field var messages: [String: String] = [:]
   /// The theme, as JSON.
   @Field var theme: String?
+  @Field var icons: String?
   @Field var autoSize: Bool = true
   var onTokenRequest = EventDispatcher()
   var onReviewPosted = EventDispatcher()
@@ -451,7 +477,7 @@ struct CalmLensReviewsView: ExpoSwiftUI.View, ExpoSwiftUI.WithHostingView {
         }
       )
       .id([props.projectId, props.thread, props.namespace, props.url ?? "", props.title ?? "", props.sort ?? "", String(props.showTitle), String(props.allowReplies), props.baseUrl ?? "", props.cdnBaseUrl ?? "", String(props.live), String(props.requestsTokens)])
-      .calmLensStyle(style(props.theme))
+      .calmLensStyle(style(props.theme)).calmLensIcons(icons(props.icons))
     }
   }
 }
@@ -470,6 +496,7 @@ final class CalmLensUploaderProps: ExpoSwiftUI.ViewProps {
   @Field var cdnBaseUrl: String?
   @Field var messages: [String: String] = [:]
   @Field var theme: String?
+  @Field var icons: String?
   @Field var autoSize: Bool = true
   var onUploaded = EventDispatcher()
   var onRejected = EventDispatcher()
@@ -498,7 +525,7 @@ struct CalmLensUploaderView: ExpoSwiftUI.View, ExpoSwiftUI.WithHostingView {
         onFailed: { props.onFailed(["errorCode": $0.errorCode as Any, "assetId": $0.assetId as Any, "name": $0.file.name, "contentType": $0.file.contentType]) }
       )
       .id([props.projectId ?? "", props.uploaderId, String(props.requestsTokens), props.baseUrl ?? "", props.cdnBaseUrl ?? ""])
-      .calmLensStyle(style(props.theme))
+      .calmLensStyle(style(props.theme)).calmLensIcons(icons(props.icons))
     }
   }
 
@@ -515,6 +542,7 @@ final class CalmLensViewerProps: ExpoSwiftUI.ViewProps {
   @Field var initialPage: Int = 1
   @Field var src: String = ""
   @Field var theme: String?
+  @Field var icons: String?
   @Field var messages: [String: String] = [:]
   @Field var autoSize: Bool = true
   var onAutoSize = EventDispatcher()
@@ -540,7 +568,7 @@ struct CalmLensViewerView: ExpoSwiftUI.View, ExpoSwiftUI.WithHostingView {
         default:
           EmptyView()
         }
-      }.calmLensStyle(style(props.theme))
+      }.calmLensStyle(style(props.theme)).calmLensIcons(icons(props.icons))
     }
   }
 }
@@ -558,6 +586,7 @@ final class CalmLensAssetProps: ExpoSwiftUI.ViewProps {
   @Field var stream: Bool = true
   @Field var messages: [String: String] = [:]
   @Field var theme: String?
+  @Field var icons: String?
   /// Whether JavaScript opens media itself, through onOpen.
   @Field var handlesOpen: Bool = false
   /// Whether JavaScript fetches a fresh asset URL once a signed one expires, through onExpiredRequest.
@@ -575,7 +604,7 @@ struct CalmLensAssetView: ExpoSwiftUI.View, ExpoSwiftUI.WithHostingView {
   var body: some View {
     asset
       .id([props.src, props.display, props.region ?? "", String(props.ageConfirmed), props.lens ?? "", props.transform ?? "", props.playerId ?? ""])
-      .calmLensStyle(style(props.theme))
+      .calmLensStyle(style(props.theme)).calmLensIcons(icons(props.icons))
   }
 
   @ViewBuilder private var asset: some View {
@@ -657,6 +686,7 @@ final class CalmLensMediaPickerProps: ExpoSwiftUI.ViewProps {
   @Field var cdnBaseUrl: String?
   @Field var messages: [String: String] = [:]
   @Field var theme: String?
+  @Field var icons: String?
   var onChoose = EventDispatcher()
   var onCancel = EventDispatcher()
   var onSelectionChange = EventDispatcher()
@@ -672,7 +702,7 @@ struct CalmLensMediaPickerView: ExpoSwiftUI.View, ExpoSwiftUI.WithHostingView {
       .id([props.projectId, String(props.requestsTokens), String(props.multiple), String(props.maxSelected ?? 0),
         props.accept ?? "", props.folderId ?? "", props.uploaderId ?? "",
         props.sources.joined(separator: ","), String(props.picksFiles), props.baseUrl ?? "", props.cdnBaseUrl ?? ""])
-      .calmLensStyle(style(props.theme))
+      .calmLensStyle(style(props.theme)).calmLensIcons(icons(props.icons))
   }
 
   private var picker: some View {
@@ -710,6 +740,7 @@ final class CalmLensImageProps: ExpoSwiftUI.ViewProps {
   @Field var ageConfirmed: Bool = false
   @Field var contentMode: String = "fit"
   @Field var theme: String?
+  @Field var icons: String?
   var onLoad = EventDispatcher()
   var onError = EventDispatcher()
 }
@@ -732,7 +763,7 @@ struct CalmLensImageView: ExpoSwiftUI.View, ExpoSwiftUI.WithHostingView {
       onError: { props.onError() }
     )
     .id([props.src, props.lens ?? "", props.transform ?? "", props.region ?? "", String(props.ageConfirmed)])
-    .calmLensStyle(style(props.theme))
+    .calmLensStyle(style(props.theme)).calmLensIcons(icons(props.icons))
   }
 }
 
@@ -745,6 +776,7 @@ final class CalmLensVideoProps: ExpoSwiftUI.ViewProps {
   @Field var ageConfirmed: Bool = false
   @Field var messages: [String: String] = [:]
   @Field var theme: String?
+  @Field var icons: String?
 }
 
 struct CalmLensVideoView: ExpoSwiftUI.View, ExpoSwiftUI.WithHostingView {
@@ -761,7 +793,7 @@ struct CalmLensVideoView: ExpoSwiftUI.View, ExpoSwiftUI.WithHostingView {
       messages: CalmLensMessages.viewer.with(props.messages)
     )
     .id([props.src, String(props.stream), String(props.captions), props.region ?? "", String(props.ageConfirmed)])
-    .calmLensStyle(style(props.theme))
+    .calmLensStyle(style(props.theme)).calmLensIcons(icons(props.icons))
   }
 }
 
@@ -775,6 +807,7 @@ final class CalmLensAudioProps: ExpoSwiftUI.ViewProps {
   @Field var ageConfirmed: Bool = false
   @Field var messages: [String: String] = [:]
   @Field var theme: String?
+  @Field var icons: String?
 }
 
 struct CalmLensAudioView: ExpoSwiftUI.View, ExpoSwiftUI.WithHostingView {
@@ -792,7 +825,202 @@ struct CalmLensAudioView: ExpoSwiftUI.View, ExpoSwiftUI.WithHostingView {
       messages: CalmLensMessages.viewer.with(props.messages)
     )
     .id([props.src, String(props.stream), String(props.captions), props.region ?? "", String(props.ageConfirmed)])
-    .calmLensStyle(style(props.theme))
+    .calmLensStyle(style(props.theme)).calmLensIcons(icons(props.icons))
+  }
+}
+
+private func timelineRange(_ range: [String: Double]?) -> ClosedRange<TimeInterval>? {
+  guard let range, let start = range["start"], let end = range["end"], start <= end else { return nil }
+  return start...end
+}
+
+final class CalmLensWaveformProps: ExpoSwiftUI.ViewProps {
+  @Field var peaks: [Double] = []
+  @Field var currentTime: Double = 0
+  @Field var duration: Double = 0
+  @Field var playing: Bool = false
+  @Field var range: [String: Double]?
+  /// Whether the app takes `onRangeChange`.
+  @Field var trims: Bool = false
+  @Field var minRange: Double = 0.1
+  @Field var trackOnly: Bool = false
+  @Field var label: String?
+  @Field var disabled: Bool = false
+  @Field var messages: [String: String] = [:]
+  @Field var theme: String?
+  @Field var icons: String?
+  @Field var autoSize: Bool = true
+  var onSeek = EventDispatcher()
+  var onPlayingChange = EventDispatcher()
+  var onRangeChange = EventDispatcher()
+  var onAutoSize = EventDispatcher()
+}
+
+struct CalmLensWaveformView: ExpoSwiftUI.View, ExpoSwiftUI.WithHostingView {
+  @ObservedObject var props: CalmLensWaveformProps
+
+  var body: some View {
+    VerticalAutoSizing(shadowNodeProxy: props.shadowNodeProxy, onAutoSize: props.onAutoSize, autoSize: props.autoSize) {
+      CalmLensWaveform(
+        peaks: props.peaks,
+        currentTime: props.currentTime,
+        duration: props.duration,
+        playing: props.playing,
+        range: timelineRange(props.range),
+        minRange: props.minRange,
+        trackOnly: props.trackOnly,
+        label: props.label,
+        disabled: props.disabled,
+        messages: CalmLensMessages.viewer.with(props.messages),
+        onSeek: { props.onSeek(["seconds": $0]) },
+        onPlayingChange: { props.onPlayingChange(["playing": $0]) },
+        onRangeChange: props.trims
+          ? { props.onRangeChange(["start": $0.lowerBound, "end": $0.upperBound, "moved": $1.rawValue]) } : nil
+      )
+      .calmLensStyle(style(props.theme)).calmLensIcons(icons(props.icons))
+    }
+  }
+}
+
+final class CalmLensFilmstripProps: ExpoSwiftUI.ViewProps {
+  @Field var src: String = ""
+  @Field var currentTime: Double = 0
+  @Field var duration: Double = 0
+  @Field var playing: Bool = false
+  @Field var range: [String: Double]?
+  /// Whether the app takes `onRangeChange`.
+  @Field var trims: Bool = false
+  @Field var minRange: Double = 0.1
+  @Field var trackOnly: Bool = false
+  @Field var label: String?
+  @Field var disabled: Bool = false
+  @Field var messages: [String: String] = [:]
+  @Field var theme: String?
+  @Field var icons: String?
+  @Field var autoSize: Bool = true
+  var onSeek = EventDispatcher()
+  var onPlayingChange = EventDispatcher()
+  var onRangeChange = EventDispatcher()
+  var onAutoSize = EventDispatcher()
+}
+
+struct CalmLensFilmstripView: ExpoSwiftUI.View, ExpoSwiftUI.WithHostingView {
+  @ObservedObject var props: CalmLensFilmstripProps
+
+  var body: some View {
+    VerticalAutoSizing(shadowNodeProxy: props.shadowNodeProxy, onAutoSize: props.onAutoSize, autoSize: props.autoSize) {
+      CalmLensFilmstrip(
+        src: props.src,
+        currentTime: props.currentTime,
+        duration: props.duration,
+        playing: props.playing,
+        range: timelineRange(props.range),
+        minRange: props.minRange,
+        trackOnly: props.trackOnly,
+        label: props.label,
+        disabled: props.disabled,
+        messages: CalmLensMessages.viewer.with(props.messages),
+        onSeek: { props.onSeek(["seconds": $0]) },
+        onPlayingChange: { props.onPlayingChange(["playing": $0]) },
+        onRangeChange: props.trims
+          ? { props.onRangeChange(["start": $0.lowerBound, "end": $0.upperBound, "moved": $1.rawValue]) } : nil
+      )
+      .calmLensStyle(style(props.theme)).calmLensIcons(icons(props.icons))
+    }
+  }
+}
+
+final class CalmLensCropperProps: ExpoSwiftUI.ViewProps {
+  @Field var src: String = ""
+  @Field var imageSize: [String: Double]?
+  /// The crop, as JSON.
+  @Field var value: String?
+  @Field var aspectRatio: Double?
+  @Field var shapes: [String] = []
+  @Field var label: String?
+  @Field var disabled: Bool = false
+  @Field var messages: [String: String] = [:]
+  @Field var theme: String?
+  @Field var icons: String?
+  @Field var autoSize: Bool = true
+  var onChange = EventDispatcher()
+  var onAutoSize = EventDispatcher()
+}
+
+struct CalmLensCropperView: ExpoSwiftUI.View, ExpoSwiftUI.WithHostingView {
+  @ObservedObject var props: CalmLensCropperProps
+
+  var body: some View {
+    VerticalAutoSizing(shadowNodeProxy: props.shadowNodeProxy, onAutoSize: props.onAutoSize, autoSize: props.autoSize) {
+      CalmLensCropper(
+        src: props.src,
+        imageSize: props.imageSize.flatMap { size in
+          size["width"].flatMap { width in size["height"].map { CGSize(width: width, height: $0) } }
+        },
+        value: imageCrop(props.value),
+        aspectRatio: props.aspectRatio.map { CGFloat($0) },
+        shapes: props.shapes.compactMap(CalmLensImageCrop.Shape.init(rawValue:)),
+        label: props.label,
+        disabled: props.disabled,
+        messages: CalmLensMessages.uploader.with(props.messages),
+        onChange: { crop in
+          var event: [String: Any] = [
+            "x": crop.x, "y": crop.y, "width": crop.width, "height": crop.height, "rotate": crop.rotate, "shape": crop.shape.rawValue,
+          ]
+          if let flip = crop.flip { event["flip"] = flip.rawValue }
+          props.onChange(event)
+        }
+      )
+      .calmLensStyle(style(props.theme)).calmLensIcons(icons(props.icons))
+    }
+  }
+}
+
+private func imageCrop(_ json: String?) -> CalmLensImageCrop? {
+  guard let json, let crop = JSONValue.parse(Data(json.utf8)), let x = crop["x"]?.double, let y = crop["y"]?.double,
+    let width = crop["width"]?.double, let height = crop["height"]?.double
+  else { return nil }
+  return CalmLensImageCrop(x: x, y: y, width: width, height: height, rotate: crop["rotate"]?.int ?? 0,
+    flip: crop["flip"]?.string.flatMap(CalmLensImageCrop.Flip.init(rawValue:)),
+    shape: crop["shape"]?.string.flatMap(CalmLensImageCrop.Shape.init(rawValue:)) ?? .rectangle)
+}
+
+final class CalmLensPageStripProps: ExpoSwiftUI.ViewProps {
+  @Field var src: String = ""
+  @Field var pages: [Int]?
+  @Field var selected: Int?
+  @Field var rotate: Int = 0
+  @Field var label: String?
+  @Field var disabled: Bool = false
+  /// Whether the app takes `onPagesChange`.
+  @Field var changes: Bool = false
+  @Field var messages: [String: String] = [:]
+  @Field var theme: String?
+  @Field var icons: String?
+  @Field var autoSize: Bool = true
+  var onPagesChange = EventDispatcher()
+  var onSelect = EventDispatcher()
+  var onAutoSize = EventDispatcher()
+}
+
+struct CalmLensPageStripView: ExpoSwiftUI.View, ExpoSwiftUI.WithHostingView {
+  @ObservedObject var props: CalmLensPageStripProps
+
+  var body: some View {
+    VerticalAutoSizing(shadowNodeProxy: props.shadowNodeProxy, onAutoSize: props.onAutoSize, autoSize: props.autoSize) {
+      CalmLensPageStrip(
+        src: props.src,
+        pages: props.pages,
+        selected: props.selected,
+        rotate: props.rotate,
+        label: props.label,
+        disabled: props.disabled,
+        messages: CalmLensMessages.pages.with(props.messages),
+        onPagesChange: props.changes ? { props.onPagesChange(["pages": $0]) } : nil,
+        onSelect: { props.onSelect(["page": $0]) }
+      )
+      .calmLensStyle(style(props.theme)).calmLensIcons(icons(props.icons))
+    }
   }
 }
 
@@ -815,6 +1043,7 @@ final class CalmLensComposerProps: ExpoSwiftUI.ViewProps {
   @Field var cdnBaseUrl: String?
   @Field var messages: [String: String] = [:]
   @Field var theme: String?
+  @Field var icons: String?
   @Field var autoSize: Bool = true
   var onSubmit = EventDispatcher()
   var onCancel = EventDispatcher()
@@ -860,7 +1089,7 @@ struct CalmLensComposerView: ExpoSwiftUI.View, ExpoSwiftUI.WithHostingView {
         }
       )
       .id([props.projectId ?? "", props.uploaderId ?? "", String(props.requestsTokens), props.baseUrl ?? "", props.cdnBaseUrl ?? ""])
-      .calmLensStyle(style(props.theme))
+      .calmLensStyle(style(props.theme)).calmLensIcons(icons(props.icons))
     }
   }
 }
@@ -882,6 +1111,7 @@ final class CalmLensChatProps: ExpoSwiftUI.ViewProps {
   @Field var requestsTokens: Bool = false
   @Field var messages: [String: String] = [:]
   @Field var theme: String?
+  @Field var icons: String?
   var onCall = EventDispatcher()
   var onTokenRequest = EventDispatcher()
 }
@@ -910,7 +1140,7 @@ struct CalmLensChatView: ExpoSwiftUI.View, ExpoSwiftUI.WithHostingView {
         try await app.call("onReact", .object(["id": .string(item.id), "emoji": emoji.map(JSONValue.string) ?? .null]))
       } : nil
     )
-    .calmLensStyle(style(props.theme))
+    .calmLensStyle(style(props.theme)).calmLensIcons(icons(props.icons))
   }
 
   private var composer: ChatComposerOptions {
@@ -942,6 +1172,7 @@ final class CalmLensReportDialogProps: ExpoSwiftUI.ViewProps {
   @Field var noteMaxLength: Int = 1000
   @Field var messages: [String: String] = [:]
   @Field var theme: String?
+  @Field var icons: String?
   var onCall = EventDispatcher()
   var onClose = EventDispatcher()
 }
@@ -962,7 +1193,7 @@ struct CalmLensReportDialogView: ExpoSwiftUI.View, ExpoSwiftUI.WithHostingView {
         onReport: { try await app.call("onReport", .object(["reason": .string($0.reason), "note": .string($0.note)])) },
         onClose: { close() }
       )
-      .calmLensStyle(style(props.theme))
+      .calmLensStyle(style(props.theme)).calmLensIcons(icons(props.icons))
       .onAppear { presented = props.open }
       .onChange(of: props.open) { presented = $0 }
   }
@@ -988,6 +1219,7 @@ final class CalmLensPhotoEditorProps: ExpoSwiftUI.ViewProps {
   @Field var cdnBaseUrl: String?
   @Field var messages: [String: String] = [:]
   @Field var theme: String?
+  @Field var icons: String?
   @Field var autoSize: Bool = true
   var onCall = EventDispatcher()
   var onTokenRequest = EventDispatcher()
@@ -1033,7 +1265,7 @@ struct CalmLensPhotoEditorView: ExpoSwiftUI.View, ExpoSwiftUI.WithHostingView {
         onReorder: app.has("onReorder") ? { try await app.call("onReorder", .object(["ids": .array($0.map(JSONValue.string))])) } : nil
       )
       .id([props.uploaderId, props.projectId ?? "", String(props.requestsTokens), props.baseUrl ?? "", props.cdnBaseUrl ?? ""])
-      .calmLensStyle(style(props.theme))
+      .calmLensStyle(style(props.theme)).calmLensIcons(icons(props.icons))
     }
   }
 }
@@ -1044,6 +1276,7 @@ final class CalmLensReviewQueueProps: ExpoSwiftUI.ViewProps {
   @Field var noteMaxLength: Int = 1499
   @Field var messages: [String: String] = [:]
   @Field var theme: String?
+  @Field var icons: String?
   @Field var autoSize: Bool = true
   var onCall = EventDispatcher()
   var onAutoSize = EventDispatcher()
@@ -1067,7 +1300,7 @@ struct CalmLensReviewQueueView: ExpoSwiftUI.View, ExpoSwiftUI.WithHostingView {
           ]))
         }
       )
-      .calmLensStyle(style(props.theme))
+      .calmLensStyle(style(props.theme)).calmLensIcons(icons(props.icons))
     }
   }
 }

@@ -13,7 +13,14 @@ import ChangingWidget from "./ChangingWidget.svelte";
 import { mountSolid, solid } from "./solid-mount";
 
 export type WidgetName =
-  "CalmLensChat" | "CalmLensReportDialog" | "CalmLensPhotoEditor" | "CalmLensReviewQueue";
+  | "CalmLensChat"
+  | "CalmLensReportDialog"
+  | "CalmLensPhotoEditor"
+  | "CalmLensReviewQueue"
+  | "CalmLensWaveform"
+  | "CalmLensFilmstrip"
+  | "CalmLensCropper"
+  | "CalmLensPageStrip";
 
 export interface MountedBinding {
   container: HTMLElement;
@@ -29,6 +36,10 @@ const TAGS: Record<WidgetName, string> = {
   CalmLensReportDialog: "calmlens-report-dialog",
   CalmLensPhotoEditor: "calmlens-photo-editor",
   CalmLensReviewQueue: "calmlens-review-queue",
+  CalmLensWaveform: "calmlens-waveform",
+  CalmLensFilmstrip: "calmlens-filmstrip",
+  CalmLensCropper: "calmlens-cropper",
+  CalmLensPageStrip: "calmlens-page-strip",
 };
 
 const COMPONENTS = {
@@ -47,6 +58,26 @@ const COMPONENTS = {
     react: react.CalmLensReviewQueue,
     vue: vue.CalmLensReviewQueue,
     svelte: svelte.CalmLensReviewQueue,
+  },
+  CalmLensWaveform: {
+    react: react.CalmLensWaveform,
+    vue: vue.CalmLensWaveform,
+    svelte: svelte.CalmLensWaveform,
+  },
+  CalmLensFilmstrip: {
+    react: react.CalmLensFilmstrip,
+    vue: vue.CalmLensFilmstrip,
+    svelte: svelte.CalmLensFilmstrip,
+  },
+  CalmLensCropper: {
+    react: react.CalmLensCropper,
+    vue: vue.CalmLensCropper,
+    svelte: svelte.CalmLensCropper,
+  },
+  CalmLensPageStrip: {
+    react: react.CalmLensPageStrip,
+    vue: vue.CalmLensPageStrip,
+    svelte: svelte.CalmLensPageStrip,
   },
 };
 

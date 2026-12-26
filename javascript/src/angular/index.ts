@@ -11,15 +11,22 @@ import {
   type CommentsOptions,
   type ComposerHandle,
   type ComposerOptions,
+  type CropperHandle,
+  type CropperOptions,
   type DocumentViewerOptions,
+  type FilmstripHandle,
+  type FilmstripOptions,
   hostedAsset,
   hostedAudio,
   hostedChat,
   hostedComments,
   hostedComposer,
+  hostedCropper,
   hostedDocument,
+  hostedFilmstrip,
   hostedImage,
   hostedMediaPicker,
+  hostedPageStrip,
   hostedPhotoEditor,
   hostedReportDialog,
   hostedReviewQueue,
@@ -28,9 +35,11 @@ import {
   hostedText,
   hostedUploader,
   hostedVideo,
+  hostedWaveform,
   type ImageHostOptions,
   type MediaPickerHandle,
   type MediaPickerOptions,
+  type PageStripOptions,
   type PhotoEditorHandle,
   type PhotoEditorOptions,
   type PlayerHandle,
@@ -45,6 +54,8 @@ import {
   type UploaderHandle,
   type UploaderOptions,
   type VideoHostOptions,
+  type WaveformHandle,
+  type WaveformOptions,
 } from "../hosted.js";
 import { CalmLensWidget } from "./Widget.js";
 
@@ -57,6 +68,8 @@ export type {
   ChatHandle,
   CommentsHandle,
   ComposerHandle,
+  CropperHandle,
+  FilmstripHandle,
   MediaPickerHandle,
   PhotoEditorHandle,
   PlayerHandle,
@@ -64,6 +77,7 @@ export type {
   ReviewQueueHandle,
   ReviewsHandle,
   UploaderHandle,
+  WaveformHandle,
 };
 
 type EventOf<Option> = Parameters<Extract<Option, (...values: never[]) => unknown>>[0];
@@ -138,6 +152,7 @@ export class CalmLensAudio extends CalmLensWidget<AudioHostOptions, PlayerHandle
   readonly messages = input<AudioHostOptions["messages"]>();
   readonly waveform = input<AudioHostOptions["waveform"]>();
   readonly peaks = input<AudioHostOptions["peaks"]>();
+  readonly icons = input<AudioHostOptions["icons"]>();
   @Output() readonly onLoad = new EventEmitter<void>();
   @Output() readonly onError = new EventEmitter<void>();
   @Output() readonly onPlay = new EventEmitter<void>();
@@ -287,6 +302,35 @@ export class CalmLensComposer extends CalmLensWidget<ComposerOptions, ComposerHa
   }
 }
 
+/**
+ * Chooses what part of an image to keep: drag its corners, pick a shape, zoom, turn and mirror it.
+ * `onChange` has the crop, and `cropTransform` makes a CDN transform of it, so the image can be
+ * delivered cropped without uploading it again.
+ */
+@Directive({
+  selector: "cl-cropper",
+  exportAs: "clCropper",
+  host: { style: "display: block" },
+})
+export class CalmLensCropper extends CalmLensWidget<CropperOptions, CropperHandle> {
+  readonly src = input.required<CropperOptions["src"]>();
+  readonly imageSize = input<CropperOptions["imageSize"]>();
+  readonly value = input<CropperOptions["value"]>();
+  readonly aspectRatio = input<CropperOptions["aspectRatio"]>();
+  readonly shapes = input<CropperOptions["shapes"]>();
+  readonly label = input<CropperOptions["label"]>();
+  readonly disabled = input<CropperOptions["disabled"]>();
+  readonly messages = input<CropperOptions["messages"]>();
+  readonly theme = input<CropperOptions["theme"]>();
+  readonly font = input<CropperOptions["font"]>();
+  readonly icons = input<CropperOptions["icons"]>();
+  @Output() readonly onChange = new EventEmitter<EventOf<CropperOptions["onChange"]>>();
+
+  constructor() {
+    super(hostedCropper);
+  }
+}
+
 /** Shows a PDF, or a document rendered as one, a page at a time with pdf.js (preview). */
 @Directive({
   selector: "cl-document",
@@ -307,6 +351,43 @@ export class CalmLensDocument extends CalmLensWidget<DocumentViewerOptions, obje
 
   constructor() {
     super(hostedDocument);
+  }
+}
+
+/**
+ * A video's frames along its length, which are also its controls: press play, click or drag along
+ * them to seek, or use the arrow keys. It controls the `<video>` in `media`, or your own player
+ * through `currentTime`, `duration`, `playing`, `onSeek` and `onPlayingChange`. With `range` and
+ * `onRangeChange` it has handles to trim with.
+ */
+@Directive({
+  selector: "cl-filmstrip",
+  exportAs: "clFilmstrip",
+  host: { style: "display: block" },
+})
+export class CalmLensFilmstrip extends CalmLensWidget<FilmstripOptions, FilmstripHandle> {
+  readonly media = input<FilmstripOptions["media"]>();
+  readonly currentTime = input<FilmstripOptions["currentTime"]>();
+  readonly duration = input<FilmstripOptions["duration"]>();
+  readonly playing = input<FilmstripOptions["playing"]>();
+  readonly range = input<FilmstripOptions["range"]>();
+  readonly minRange = input<FilmstripOptions["minRange"]>();
+  readonly trackOnly = input<FilmstripOptions["trackOnly"]>();
+  readonly label = input<FilmstripOptions["label"]>();
+  readonly disabled = input<FilmstripOptions["disabled"]>();
+  readonly messages = input<FilmstripOptions["messages"]>();
+  readonly theme = input<FilmstripOptions["theme"]>();
+  readonly font = input<FilmstripOptions["font"]>();
+  readonly icons = input<FilmstripOptions["icons"]>();
+  @Output() readonly onSeek = new EventEmitter<EventOf<FilmstripOptions["onSeek"]>>();
+  @Output() readonly onPlayingChange = new EventEmitter<
+    EventOf<FilmstripOptions["onPlayingChange"]>
+  >();
+  readonly onRangeChange = input<FilmstripOptions["onRangeChange"]>();
+  readonly src = input<FilmstripOptions["src"]>();
+
+  constructor() {
+    super(hostedFilmstrip);
   }
 }
 
@@ -378,6 +459,36 @@ export class CalmLensMediaPicker extends CalmLensWidget<MediaPickerOptions, Medi
 
   constructor() {
     super(hostedMediaPicker);
+  }
+}
+
+/**
+ * A PDF's pages in a row. With `onPagesChange` they can be dragged into order, left out and added
+ * back, and `onSelect` says which one was picked. It draws them with pdf.js: see `enablePdf`.
+ */
+@Directive({
+  selector: "cl-page-strip",
+  exportAs: "clPageStrip",
+  host: { style: "display: block" },
+})
+export class CalmLensPageStrip extends CalmLensWidget<PageStripOptions, object> {
+  readonly src = input<PageStripOptions["src"]>();
+  readonly document = input<PageStripOptions["document"]>();
+  readonly pages = input<PageStripOptions["pages"]>();
+  readonly selected = input<PageStripOptions["selected"]>();
+  readonly rotate = input<PageStripOptions["rotate"]>();
+  readonly label = input<PageStripOptions["label"]>();
+  readonly disabled = input<PageStripOptions["disabled"]>();
+  readonly pdf = input<PageStripOptions["pdf"]>();
+  readonly messages = input<PageStripOptions["messages"]>();
+  readonly theme = input<PageStripOptions["theme"]>();
+  readonly font = input<PageStripOptions["font"]>();
+  readonly icons = input<PageStripOptions["icons"]>();
+  @Output() readonly onPagesChange = new EventEmitter<EventOf<PageStripOptions["onPagesChange"]>>();
+  @Output() readonly onSelect = new EventEmitter<EventOf<PageStripOptions["onSelect"]>>();
+
+  constructor() {
+    super(hostedPageStrip);
   }
 }
 
@@ -659,6 +770,45 @@ export class CalmLensVideo extends CalmLensWidget<VideoHostOptions, PlayerHandle
   }
 }
 
+/**
+ * Audio's waveform, which is also its controls: press play, click or drag along it to seek, or use
+ * the arrow keys. It controls the `<audio>` or `<video>` in `media`, or your own player through
+ * `currentTime`, `duration`, `playing`, `onSeek` and `onPlayingChange`. With `range` and
+ * `onRangeChange` it has handles to trim with. `CalmLensAudio` plays an asset with one.
+ */
+@Directive({
+  selector: "cl-waveform",
+  exportAs: "clWaveform",
+  host: { style: "display: block" },
+})
+export class CalmLensWaveform extends CalmLensWidget<WaveformOptions, WaveformHandle> {
+  readonly media = input<WaveformOptions["media"]>();
+  readonly currentTime = input<WaveformOptions["currentTime"]>();
+  readonly duration = input<WaveformOptions["duration"]>();
+  readonly playing = input<WaveformOptions["playing"]>();
+  readonly range = input<WaveformOptions["range"]>();
+  readonly minRange = input<WaveformOptions["minRange"]>();
+  readonly trackOnly = input<WaveformOptions["trackOnly"]>();
+  readonly label = input<WaveformOptions["label"]>();
+  readonly disabled = input<WaveformOptions["disabled"]>();
+  readonly messages = input<WaveformOptions["messages"]>();
+  readonly theme = input<WaveformOptions["theme"]>();
+  readonly font = input<WaveformOptions["font"]>();
+  readonly icons = input<WaveformOptions["icons"]>();
+  @Output() readonly onSeek = new EventEmitter<EventOf<WaveformOptions["onSeek"]>>();
+  @Output() readonly onPlayingChange = new EventEmitter<
+    EventOf<WaveformOptions["onPlayingChange"]>
+  >();
+  readonly onRangeChange = input<WaveformOptions["onRangeChange"]>();
+  readonly peaks = input<WaveformOptions["peaks"]>();
+  readonly src = input<WaveformOptions["src"]>();
+  readonly viewerClaims = input<WaveformOptions["viewerClaims"]>();
+
+  constructor() {
+    super(hostedWaveform);
+  }
+}
+
 /** Every widget, for a component's `imports`. */
 export const CALMLENS_WIDGETS = [
   CalmLensAsset,
@@ -666,9 +816,12 @@ export const CALMLENS_WIDGETS = [
   CalmLensChat,
   CalmLensComments,
   CalmLensComposer,
+  CalmLensCropper,
   CalmLensDocument,
+  CalmLensFilmstrip,
   CalmLensImage,
   CalmLensMediaPicker,
+  CalmLensPageStrip,
   CalmLensPhotoEditor,
   CalmLensReportDialog,
   CalmLensReviewQueue,
@@ -677,4 +830,5 @@ export const CALMLENS_WIDGETS = [
   CalmLensText,
   CalmLensUploader,
   CalmLensVideo,
+  CalmLensWaveform,
 ] as const;

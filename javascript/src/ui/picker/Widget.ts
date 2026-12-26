@@ -6,12 +6,13 @@ import { html, nothing, render, type TemplateResult } from "lit-html";
 import { live } from "lit-html/directives/live.js";
 import { repeat } from "lit-html/directives/repeat.js";
 import { createFileIconSvg, fileIconMarkup, getFileIcon } from "../FileIcons";
-import { iconPath, type WidgetIcons } from "../Icons";
+import type { WidgetIcons } from "../Icons";
 import { type CalmLensMessages, formatMessage, resolveMessages } from "../Messages";
 import { ServerRoot } from "../MountedWidget";
 import { isSafeMediaUrl } from "../SafeUrl";
 import { type Markup, templateHtml } from "../ServerHtml";
 import { applySiteTheme, type SiteTheme } from "../SiteTheme";
+import { iconTemplate } from "../WidgetTemplates";
 import {
   type PickedAsset,
   PickerApi,
@@ -113,22 +114,6 @@ let nextPickerId = 0;
 /** Placeholder tiles while the first page loads, and while a further page does. */
 const PLACEHOLDERS = 8;
 const PLACEHOLDERS_MORE = 4;
-
-const pickerIconTemplate = (name: "folder" | "check", icons?: WidgetIcons): TemplateResult => html`
-  <svg
-    width="18"
-    height="18"
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    stroke-width="2"
-    stroke-linecap="round"
-    stroke-linejoin="round"
-    aria-hidden="true"
-  >
-    <path d=${iconPath(name, icons)} />
-  </svg>
-`;
 
 class Picker implements MediaPicker {
   readonly #root: HTMLElement;
@@ -513,7 +498,7 @@ class Picker implements MediaPicker {
                 type="button"
                 data-cl-part="picker-folder"
                 @click=${() => this.#openTrail([...this.#trail, folder], "folder")}
-              >${pickerIconTemplate("folder", this.#options.icons)}<span>${folder.name}</span></button>
+              >${iconTemplate("folder", this.#options.icons)}<span>${folder.name}</span></button>
             </li>
           `,
         )}
@@ -566,7 +551,7 @@ class Picker implements MediaPicker {
               }<span
                   data-cl-part="picker-check"
                   aria-hidden="true"
-                >${pickerIconTemplate("check", this.#options.icons)}</span><span
+                >${iconTemplate("check", this.#options.icons)}</span><span
                   data-cl-part="picker-name"
                   title=${asset.name}
                   dir="auto"

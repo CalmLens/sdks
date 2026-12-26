@@ -4,7 +4,8 @@ import { widgetButtons } from "./Button";
 import type { Child, Draw } from "./Dom";
 import type { WidgetIcons } from "./Icons";
 import { type CalmLensMessages, formatMessage } from "./Messages";
-import { drawPlayer, drawWaveform } from "./Player";
+import { drawPlayer } from "./Player";
+import { drawWaveformWidget } from "./waveform/Widget";
 
 export interface AssetContentOptions {
   alt: string;
@@ -19,6 +20,8 @@ export interface AssetContentOptions {
   autoPlay?: boolean;
   muted?: boolean;
   loop?: boolean;
+  /** Audio's length in seconds, from the asset's info. */
+  duration?: number;
 }
 
 /** The blurred image shown behind another, or behind a notice. */
@@ -125,11 +128,26 @@ export const drawAssetContent = (
     case "video":
     case "audio":
       return [
-        view.kind === "audio" && drawWaveform(draw, view),
+        view.kind === "audio" &&
+          drawWaveformWidget(draw, {
+            // Its info is known, so with no peaks there it shows the still
+            src: view.waveformUrl,
+            peaks: view.peaks ?? [],
+            duration: options.duration,
+            label: alt,
+            trackOnly: options.controls === false,
+            messages,
+            icons,
+          }),
         drawPlayer(
           draw,
           view,
-          { ...options, label: alt, captionsLabel: messages.captions },
+          {
+            ...options,
+            controls: view.kind === "video" && options.controls,
+            label: alt,
+            captionsLabel: messages.captions,
+          },
           { "data-cl-part": "asset-content" },
         ),
       ];

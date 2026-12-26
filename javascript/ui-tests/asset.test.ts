@@ -359,29 +359,31 @@ for (const binding of BINDINGS) {
 
     it("plays audio from the rendered file", async () => {
       mounted = binding.mountAsset({ src: SRC, info: AUDIO, alt: ALT, messages });
-      const audio = await view().findByLabelText(ALT);
+      const controls = await view().findByRole("group", { name: ALT });
 
-      expect(audio.tagName).toBe("AUDIO");
-      expect(audio.getAttribute("src")).toBe(`${SRC}/rendered`);
+      expect(controls.querySelector('[data-cl-part="timeline-play"]')).not.toBeNull();
+      expect(mounted.container.querySelector("audio")!.getAttribute("src")).toBe(`${SRC}/rendered`);
     });
 
-    it("updates audio waveform progress in place across timeupdate events without recreating peak bars", async () => {
+    it("moves along the waveform as audio plays without drawing it again", async () => {
       mounted = binding.mountAsset({ src: SRC, info: AUDIO, alt: ALT, messages });
-      const audio = (await view().findByLabelText(ALT)) as HTMLMediaElement;
-      const progress = mounted.container.querySelector<HTMLElement>(
-        '[data-cl-part="asset-progress"]',
-      )!;
-      const firstBar = progress.querySelector('[data-cl-part="asset-peaks"] span')!;
+      await waitFor(() => expect(mounted!.container.querySelector("audio")).not.toBeNull());
+      const audio = mounted.container.querySelector("audio")!;
+      const track = await waitFor(
+        () => mounted!.container.querySelector<HTMLElement>('[data-cl-part="timeline-track"]')!,
+      );
+      const blob = track.querySelector("span")!;
       Object.defineProperty(audio, "duration", { configurable: true, get: () => 100 });
+      audio.dispatchEvent(new Event("durationchange"));
 
-      audio.currentTime = 25;
-      audio.dispatchEvent(new Event("timeupdate"));
-      await waitFor(() => expect(progress.style.getPropertyValue("--calmlens-played")).toBe("25%"));
-
-      audio.currentTime = 60;
-      audio.dispatchEvent(new Event("timeupdate"));
-      await waitFor(() => expect(progress.style.getPropertyValue("--calmlens-played")).toBe("60%"));
-      expect(progress.querySelector('[data-cl-part="asset-peaks"] span')).toBe(firstBar);
+      for (const seconds of [25, 60]) {
+        audio.currentTime = seconds;
+        audio.dispatchEvent(new Event("timeupdate"));
+        await waitFor(() =>
+          expect(track.style.getPropertyValue("--calmlens-played")).toBe(`${seconds}%`),
+        );
+      }
+      expect(track.querySelector("span")).toBe(blob);
     });
 
     it("resumes a video beneath a fresh asset URL at its place after its URL expires", async () => {

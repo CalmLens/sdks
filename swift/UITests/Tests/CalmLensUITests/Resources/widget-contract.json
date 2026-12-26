@@ -392,6 +392,225 @@
       "callbacks": {}
     },
     {
+      "name": "CalmLensWaveform",
+      "messageDomain": "viewer",
+      "props": {
+        "peaks": {
+          "type": "number[]"
+        },
+        "currentTime": {
+          "type": "number",
+          "default": 0
+        },
+        "duration": {
+          "type": "number",
+          "default": 0
+        },
+        "playing": {
+          "type": "boolean",
+          "default": false
+        },
+        "range": {
+          "type": "TimelineRange"
+        },
+        "minRange": {
+          "type": "number",
+          "default": 0.1
+        },
+        "trackOnly": {
+          "type": "boolean",
+          "default": false
+        },
+        "label": {
+          "type": "string"
+        },
+        "disabled": {
+          "type": "boolean",
+          "default": false
+        },
+        "messages": {
+          "type": "ViewerMessages"
+        },
+        "media": {
+          "type": "HTMLMediaElement",
+          "notApplicable": {
+            "swift": "The app moves its own player in onSeek and onPlayingChange.",
+            "android": "The app moves its own player in onSeek and onPlayingChange.",
+            "react-native": "The app moves its own player in onSeek and onPlayingChange."
+          }
+        }
+      },
+      "callbacks": {
+        "onSeek": {
+          "type": "(seconds: number) => void"
+        },
+        "onPlayingChange": {
+          "type": "(playing: boolean) => void"
+        },
+        "onRangeChange": {
+          "type": "(range: TimelineRange, moved: 'start' | 'end') => void"
+        }
+      }
+    },
+    {
+      "name": "CalmLensFilmstrip",
+      "messageDomain": "viewer",
+      "props": {
+        "src": {
+          "type": "string"
+        },
+        "currentTime": {
+          "type": "number",
+          "default": 0
+        },
+        "duration": {
+          "type": "number",
+          "default": 0
+        },
+        "playing": {
+          "type": "boolean",
+          "default": false
+        },
+        "range": {
+          "type": "TimelineRange"
+        },
+        "minRange": {
+          "type": "number",
+          "default": 0.1
+        },
+        "trackOnly": {
+          "type": "boolean",
+          "default": false
+        },
+        "label": {
+          "type": "string"
+        },
+        "disabled": {
+          "type": "boolean",
+          "default": false
+        },
+        "messages": {
+          "type": "ViewerMessages"
+        },
+        "media": {
+          "type": "HTMLMediaElement",
+          "notApplicable": {
+            "swift": "The app moves its own player in onSeek and onPlayingChange.",
+            "android": "The app moves its own player in onSeek and onPlayingChange.",
+            "react-native": "The app moves its own player in onSeek and onPlayingChange."
+          }
+        }
+      },
+      "callbacks": {
+        "onSeek": {
+          "type": "(seconds: number) => void"
+        },
+        "onPlayingChange": {
+          "type": "(playing: boolean) => void"
+        },
+        "onRangeChange": {
+          "type": "(range: TimelineRange, moved: 'start' | 'end') => void"
+        }
+      }
+    },
+    {
+      "name": "CalmLensCropper",
+      "messageDomain": "uploader",
+      "props": {
+        "src": {
+          "type": "string",
+          "required": true
+        },
+        "imageSize": {
+          "type": "{ width: number; height: number }"
+        },
+        "value": {
+          "type": "ImageCrop | null"
+        },
+        "aspectRatio": {
+          "type": "number"
+        },
+        "shapes": {
+          "type": "('rectangle' | 'circle')[]",
+          "default": [
+            "rectangle"
+          ]
+        },
+        "label": {
+          "type": "string"
+        },
+        "disabled": {
+          "type": "boolean",
+          "default": false
+        },
+        "messages": {
+          "type": "CalmLensMessages"
+        },
+        "icons": {
+          "type": "WidgetIcons"
+        }
+      },
+      "callbacks": {
+        "onChange": {
+          "type": "(crop: ImageCrop) => void"
+        }
+      }
+    },
+    {
+      "name": "CalmLensPageStrip",
+      "messageDomain": "pages",
+      "props": {
+        "src": {
+          "type": "string"
+        },
+        "document": {
+          "type": "PageStripDocument",
+          "notApplicable": {
+            "react-native": "JavaScript has no open PDF to pass to a native view."
+          }
+        },
+        "pages": {
+          "type": "number[]"
+        },
+        "selected": {
+          "type": "number"
+        },
+        "rotate": {
+          "type": "0 | 90 | 180 | 270",
+          "default": 0
+        },
+        "label": {
+          "type": "string"
+        },
+        "disabled": {
+          "type": "boolean",
+          "default": false
+        },
+        "pdf": {
+          "type": "PdfAssetOptions",
+          "notApplicable": {
+            "swift": "It loads pdf.js. PDFKit opens PDFs here.",
+            "android": "It loads pdf.js. PdfRenderer opens PDFs here.",
+            "react-native": "It loads pdf.js. The system opens PDFs here."
+          }
+        },
+        "messages": {
+          "type": "PageStripMessages"
+        },
+        "icons": {
+          "type": "WidgetIcons"
+        }
+      },
+      "callbacks": {
+        "onPagesChange": {
+          "type": "(pages: number[]) => void"
+        },
+        "onSelect": {
+          "type": "(page: number) => void"
+        }
+      }
+    },
+    {
       "name": "CalmLensMediaPicker",
       "messageDomain": "uploader",
       "autoSizeVertical": true,

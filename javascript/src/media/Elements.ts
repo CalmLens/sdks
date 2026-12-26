@@ -6,7 +6,6 @@ import type { CdnTransform, ViewerClaims } from "../client/CalmLensTypes";
 import { renderAudioPreview, renderVideoPreview } from "../ElementPreviews";
 import { type AttachableWidget, createElementWidget, type ElementOptions } from "../ui/Attach";
 import { type AudioView, getAudioView } from "../ui/Audio";
-import { pageDraw } from "../ui/Dom";
 import {
   BaseElement,
   claimsAttribute,
@@ -17,12 +16,14 @@ import {
   setStringAttr,
   upgradeProperties,
 } from "../ui/ElementUtils";
+import type { WidgetIcons } from "../ui/Icons";
 import type { ImageOptions } from "../ui/Image";
 import { type MountedImage, type MountImageOptions, mountImage } from "../ui/ImageWidget";
 import { MediaStreamPlayer } from "../ui/MediaStream";
 import type { CalmLensMessages } from "../ui/Messages";
-import { connectWaveform, drawWaveform, listenToPlayer } from "../ui/Player";
+import { listenToPlayer } from "../ui/Player";
 import { getVideoView, type VideoView } from "../ui/Video";
+import { createWaveform, type WaveformWidget } from "../ui/waveform/Widget";
 
 const IMAGE_PROPERTIES = [
   "src",
@@ -71,6 +72,7 @@ const AUDIO_PROPERTIES = [
   "label",
   "viewerClaims",
   "messages",
+  "icons",
 ] as const;
 
 /**
@@ -283,6 +285,10 @@ abstract class PlayerElement<E extends HTMLMediaElement> extends BaseElement {
   #messages?: Partial<CalmLensMessages>;
   #streams = new MediaStreamPlayer(() => false);
 
+  /** @internal Whether it has controls of its own, in place of the browser's. */
+  protected get hasOwnControls(): boolean {
+    return false;
+  }
   /** @internal */
   protected abstract readonly properties: readonly string[];
   /** @internal */
@@ -430,7 +436,7 @@ abstract class PlayerElement<E extends HTMLMediaElement> extends BaseElement {
       this.#media = created;
       this.place(created);
     }
-    media.controls = this.controls;
+    media.controls = this.controls && !this.hasOwnControls;
     media.autoplay = this.autoPlay;
     // `muted` is a property; the attribute only sets its default.
     media.muted = this.muted;
@@ -545,10 +551,11 @@ export class CalmLensVideoElement extends PlayerElement<HTMLVideoElement> {
 
 /**
  * `<calmlens-audio src="…">` plays an audio asset: its adaptive (HLS) stream where there is one,
- * otherwise its rendered file, below its waveform. Attributes: `src`, `no-waveform`, `no-stream`,
+ * otherwise its rendered file. Its waveform is its controls; `no-waveform` shows the browser's own,
+ * and `no-controls` the waveform without the play button and times. Attributes: `src`, `no-waveform`, `no-stream`,
  * `no-captions`, `captions-language`, `no-controls`, `autoplay`, `muted`, `loop`, `label` and
- * `viewer-claims` (JSON). Properties: `messages` and `peaks` (from the asset's info, to colour the
- * part of the waveform that has played). The inner `<audio>` is `element.audio`. Dispatches
+ * `viewer-claims` (JSON). Properties: `messages`, `icons` and `peaks` (from the asset's info, which it
+ * reads itself without them). The inner `<audio>` is `element.audio`. Dispatches
  * `calmlens-load`, `calmlens-error`, `calmlens-play`, `calmlens-ended`, and
  * `calmlens-timeupdate`.
  */
@@ -556,9 +563,9 @@ export class CalmLensAudioElement extends PlayerElement<HTMLAudioElement> {
   static observedAttributes = [...PLAYER_ATTRIBUTES, "no-waveform"];
 
   #peaks?: readonly number[];
+  #icons?: WidgetIcons;
   #box?: HTMLElement;
-  #waveform?: HTMLElement;
-  #waveformKey?: string;
+  #waveform?: { root: HTMLElement; widget: WaveformWidget };
 
   /** @internal */
   protected readonly properties = AUDIO_PROPERTIES;
@@ -576,6 +583,15 @@ export class CalmLensAudioElement extends PlayerElement<HTMLAudioElement> {
   }
   set peaks(value: readonly number[] | undefined) {
     this.#peaks = value;
+    this.render();
+  }
+
+  /** Your own icons for the waveform's button. */
+  get icons(): WidgetIcons | undefined {
+    return this.#icons;
+  }
+  set icons(value: WidgetIcons | undefined) {
+    this.#icons = value;
     this.render();
   }
 
@@ -608,20 +624,41 @@ export class CalmLensAudioElement extends PlayerElement<HTMLAudioElement> {
     this.#box = document.createElement("div");
     this.#box.setAttribute("data-cl-widget", "audio");
     this.#box.append(audio);
-    this.#waveformKey = undefined;
+    this.#waveform?.widget.destroy();
+    this.#waveform = undefined;
     this.replaceChildren(this.#box);
   }
 
   /** @internal */
-  protected sync(audio: HTMLAudioElement, view: AudioView) {
-    const key = JSON.stringify([view.waveformUrl, view.peaks]);
-    if (key === this.#waveformKey) return;
-    this.#waveformKey = key;
-    this.#waveform?.remove();
-    this.#waveform = drawWaveform(pageDraw, view) as HTMLElement | undefined;
-    if (!this.#waveform) return;
-    connectWaveform(this.#waveform, audio);
-    this.#box?.prepend(this.#waveform);
+  protected get hasOwnControls() {
+    return this.waveform;
+  }
+
+  /** @internal */
+  protected sync(audio: HTMLAudioElement) {
+    if (!this.waveform) {
+      this.#waveform?.widget.destroy();
+      this.#waveform?.root.remove();
+      this.#waveform = undefined;
+      return;
+    }
+    const options = {
+      media: audio,
+      src: this.src,
+      peaks: this.#peaks,
+      viewerClaims: this.viewerClaims,
+      messages: this.messages,
+      icons: this.#icons,
+      label: this.label,
+      trackOnly: !this.controls,
+    };
+    if (this.#waveform) {
+      this.#waveform.widget.update(options);
+      return;
+    }
+    const root = document.createElement("div");
+    this.#box?.prepend(root);
+    this.#waveform = { root, widget: createWaveform(root, options) };
   }
 }
 

@@ -250,6 +250,13 @@
     "openDocument": "Open document",
     "openWebsite": "Open {host}",
     "play": "Play",
+    "pause": "Pause",
+    "audioPosition": "Position",
+    "audioTime": "{time} of {duration}",
+    "unmute": "Turn sound on",
+    "audioFailed": "This can't be played.",
+    "clipStart": "Clip start",
+    "clipEnd": "Clip end",
     "captions": "Captions",
     "open": "Open",
     "unavailable": "Unavailable",
@@ -274,7 +281,7 @@
     "pickerBrowseFiles": "Browse files",
     "pickerUploadNotListed": "Uploaded, but it can't be chosen here.",
     "cropTitle": "Crop image",
-    "cropArea": "Selected area. Move it with the arrow keys, or hold Shift to resize it.",
+    "cropArea": "Selected area",
     "cropShape": "Shape",
     "cropRectangle": "Rectangle",
     "cropFree": "Free",
@@ -286,7 +293,19 @@
     "cropReset": "Reset",
     "cropConfirm": "Done",
     "cropCancel": "Cancel",
-    "picker/rate-limited": "Too many requests. Please wait a minute and try again."
+    "cropFailed": "This image can't be shown.",
+    "picker/rate-limited": "Too many requests. Please wait a minute and try again.",
+    "cropPosition": "{width} by {height}, {x} from the left, {y} from the top",
+    "cropMoveLeft": "Move left",
+    "cropMoveRight": "Move right",
+    "cropMoveUp": "Move up",
+    "cropMoveDown": "Move down",
+    "cropWider": "Make wider",
+    "cropNarrower": "Make narrower",
+    "cropTaller": "Make taller",
+    "cropShorter": "Make shorter",
+    "cropLarger": "Make larger",
+    "cropSmaller": "Make smaller"
   },
   "composer": {
     "label": "Write a post",
@@ -337,7 +356,13 @@
     "videoLabel": "Video",
     "audioLabel": "Audio",
     "captions": "Captions",
-    "play": "Play"
+    "play": "Play",
+    "pause": "Pause",
+    "audioPosition": "Position",
+    "audioTime": "{time} of {duration}",
+    "audioFailed": "This can't be played.",
+    "clipStart": "Clip start",
+    "clipEnd": "Clip end"
   },
   "chat": {
     "label": "Messages",
@@ -453,5 +478,20 @@
     "skip": "Skip for now",
     "decided": "Decision saved.",
     "decideFailed": "We couldn't save that decision. Try again."
+  },
+  "pages": {
+    "label": "Pages",
+    "leftOut": "Left out",
+    "show": "Show page {page}",
+    "move": "Drag page {page}",
+    "earlier": "Move page {page} earlier",
+    "later": "Move page {page} later",
+    "remove": "Leave out page {page}",
+    "add": "Add page {page}",
+    "moved": "Page {page} is now {number} of {total}",
+    "removed": "Page {page} left out",
+    "added": "Page {page} added",
+    "loading": "Loading…",
+    "failed": "These pages can't be shown."
   }
 }

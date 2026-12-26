@@ -21,11 +21,11 @@ class WidgetContractTest {
   @Test fun shipsAllMessageDomainsWithoutWebOnlyCopy() {
     val contract = read("widget-contract.json")
     val messages = read("ui-messages.json")
-    assertEquals(16, contract.getAsJsonArray("widgets").size())
+    assertEquals(20, contract.getAsJsonArray("widgets").size())
     assertEquals(3, contract.getAsJsonArray("appClients").size())
 
     val forbidden = Regex("""\b(this site|on this site|from this page|click to|drag and drop)\b""", RegexOption.IGNORE_CASE)
-    for (domain in listOf("comments", "reviews", "uploader", "composer", "viewer", "chat", "report", "photos", "queue")) {
+    for (domain in listOf("comments", "reviews", "uploader", "composer", "viewer", "chat", "report", "photos", "queue", "pages")) {
       val map = messages.getAsJsonObject(domain)
       assertNotNull(map)
       assertTrue(map.size() > 0)
@@ -64,6 +64,9 @@ class WidgetContractTest {
       "com.calmlens.android.CalmLensUploaderKt",
       "com.calmlens.android.CalmLensAssetKt",
       "com.calmlens.android.CalmLensMediaKt",
+      "com.calmlens.android.CalmLensTimelineKt",
+      "com.calmlens.android.CalmLensCropperKt",
+      "com.calmlens.android.CalmLensPageStripKt",
       "com.calmlens.android.CalmLensMediaPickerKt",
       "com.calmlens.android.CalmLensComposerKt",
       "com.calmlens.android.CalmLensViewersKt",

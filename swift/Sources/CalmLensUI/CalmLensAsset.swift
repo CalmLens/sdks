@@ -48,9 +48,10 @@ public struct CalmLensMediaSource: Identifiable {
 }
 
 /// Shows an asset from its asset URL (public, or signed by your server): images at the width that
-/// covers the view, over a blurred placeholder; video and audio in the app's `player`, or as their
-/// preview still with a button that opens them; documents, text and spreadsheets as their preview
-/// still with a button that opens them (with `openURL`, or through `onOpen`). A signed URL that
+/// covers the view, over a blurred placeholder; video and audio in the app's `player`; without one,
+/// audio through its waveform, and video as its preview still with a button that opens it; documents,
+/// text and spreadsheets in their viewers. With `onOpen`, files that don't show here are their preview
+/// still with a button that opens them. A signed URL that
 /// expires is replaced by a fresh one from `onExpired`. Age-restricted content stays behind its
 /// notice until the viewer reveals it; content the CDN refuses shows the unavailable notice.
 /// Accessibility identifiers: `asset.image`, `asset.unavailable`, `asset.age-gate`, `asset.reveal`
@@ -208,6 +209,10 @@ struct AssetContent: View {
         }
       case "spreadsheet" where extracted != nil:
         CalmLensSpreadsheet(text: extracted ?? "").id(model.src)
+      case "audio" where playsAudio(view):
+        CalmLensAudio(src: model.src, stream: view.stream != nil, alt: description.isEmpty ? CalmLensMessages.viewer["audioLabel"] : description,
+          viewerClaims: model.claims, messages: messages, info: model.shownInfo, onFailed: { Task { await model.resourceFailed() } },
+          onLoaded: { model.loaded() })
       case "video" where player != nil, "audio" where player != nil:
         if let source = mediaSource(view, description), let player { player(source).id(source.id) }
       default:
@@ -220,11 +225,14 @@ struct AssetContent: View {
         .accessibilityIdentifier("asset.open")
       }
     }
-    .frame(maxWidth: .infinity, minHeight: view.width == nil ? 160 : nil)
-    .aspectRatio(view.width.flatMap { width in view.height.map { CGFloat(width) / CGFloat(max($0, 1)) } }, contentMode: .fit)
+    .frame(maxWidth: .infinity, minHeight: view.width == nil && !playsAudio(view) ? 160 : nil)
+    .aspectRatio(playsAudio(view) ? nil : view.width.flatMap { width in view.height.map { CGFloat(width) / CGFloat(max($0, 1)) } }, contentMode: .fit)
     .background(style.surface)
     .clipShape(RoundedRectangle(cornerRadius: style.radius))
   }
+
+  /// Whether audio plays here, rather than in the app's player or through `onOpen`.
+  private func playsAudio(_ view: AssetView) -> Bool { view.kind == "audio" && player == nil && onOpen == nil && (view.stream ?? view.src) != nil }
 
   /// What the app's player plays: the stream until it fails, then the file.
   private func mediaSource(_ view: AssetView, _ description: String) -> CalmLensMediaSource? {

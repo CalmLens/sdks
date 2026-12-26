@@ -336,6 +336,7 @@ struct PhotoEditorContent: View {
   let choose: () -> Void
 
   @Environment(\.calmLensStyle) private var style
+  @Environment(\.calmLensIcons) private var icons
   @Environment(\.dynamicTypeSize) private var textSize
 
   private var messages: CalmLensMessages { configuration.messages }
@@ -379,7 +380,7 @@ struct PhotoEditorContent: View {
     let tile = slot(refused: photo.status == .refused) {
       ZStack {
         if safeMediaURL(photo.url) == nil {
-          Image(systemName: "photo").font(.title2).foregroundStyle(style.muted).accessibilityHidden(true)
+          IconView(icons.image, size: 24).foregroundStyle(style.muted)
         }
         // As an overlay the picture takes the tile's size. A wide one would stretch the tile instead,
         // and push the buttons out of view.
@@ -396,7 +397,7 @@ struct PhotoEditorContent: View {
           HStack(alignment: .top) {
             Spacer(minLength: 0)
             if configuration.onRemove != nil {
-              action("xmark", messages.format("remove", number), disabled: model.removing.contains(photo.id)) {
+              action(icons.remove, messages.format("remove", number), disabled: model.removing.contains(photo.id)) {
                 Task { await model.remove(photo, configuration) }
               }
               .accessibilityIdentifier("\(tag).remove")
@@ -405,10 +406,10 @@ struct PhotoEditorContent: View {
           Spacer(minLength: 0)
           if canMove {
             HStack {
-              action("chevron.backward", messages.format("earlier", number), disabled: index == 0) { move(photo.id, index - 1) }
+              action(icons.previousPage, messages.format("earlier", number), disabled: index == 0) { move(photo.id, index - 1) }
                 .accessibilityIdentifier("\(tag).earlier")
               Spacer(minLength: 0)
-              action("chevron.forward", messages.format("later", number), disabled: index == total - 1) { move(photo.id, index + 1) }
+              action(icons.nextPage, messages.format("later", number), disabled: index == total - 1) { move(photo.id, index + 1) }
                 .accessibilityIdentifier("\(tag).later")
             }
           }
@@ -444,7 +445,7 @@ struct PhotoEditorContent: View {
           HStack {
             if busy { ProgressView().controlSize(.small).padding(6).background(.regularMaterial, in: Circle()).padding(6) }
             Spacer(minLength: 0)
-            action("xmark", configuration.uploaderMessages.format(busy ? "cancel" : "remove", ["name": item.file.name])) { uploads.remove(item.id) }
+            action(icons.remove, configuration.uploaderMessages.format(busy ? "cancel" : "remove", ["name": item.file.name])) { uploads.remove(item.id) }
               .accessibilityIdentifier("\(tag).remove")
           }
           Spacer(minLength: 0)
@@ -470,7 +471,7 @@ struct PhotoEditorContent: View {
   private func addSlot(first: Bool) -> some View {
     Button(action: choose) {
       VStack(spacing: 6) {
-        Image(systemName: "plus").font(.title2).accessibilityHidden(true)
+        IconView(icons.add, size: 22)
         Text(messages[first ? "addMain" : "add"]).font(.footnote).multilineTextAlignment(.center)
       }
       .foregroundStyle(configuration.disabled ? style.muted : style.accent)
@@ -498,10 +499,10 @@ struct PhotoEditorContent: View {
     content().font(.caption).foregroundStyle(.primary).multilineTextAlignment(.center).padding(6).frame(maxWidth: .infinity).background(.regularMaterial)
   }
 
-  private func action(_ symbol: String, _ label: String, disabled: Bool = false, _ run: @escaping () -> Void) -> some View {
+  private func action(_ icon: Image, _ label: String, disabled: Bool = false, _ run: @escaping () -> Void) -> some View {
     Button(action: run) {
-      Image(systemName: symbol)
-        .font(.caption.weight(.semibold))
+      IconView(icon, size: 11)
+        .fontWeight(.semibold)
         .foregroundStyle(disabled || configuration.disabled ? .secondary : .primary)
         .frame(width: 28, height: 28)
         .background(.regularMaterial, in: Circle())

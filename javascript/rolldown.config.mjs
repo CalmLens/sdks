@@ -47,6 +47,11 @@ const input = {
   "ui/composer/index": "src/ui/composer/index.ts",
   "ui/picker/index": "src/ui/picker/index.ts",
   "ui/viewers/index": "src/ui/viewers/index.ts",
+  "ui/timeline/index": "src/ui/timeline/index.ts",
+  "ui/waveform/index": "src/ui/waveform/index.ts",
+  "ui/filmstrip/index": "src/ui/filmstrip/index.ts",
+  "ui/cropper/index": "src/ui/cropper/index.ts",
+  "ui/pages/index": "src/ui/pages/index.ts",
   "file-icons": "src/file-icons.ts",
   theme: "src/theme.ts",
   react: "src/react.tsx",
@@ -143,7 +148,7 @@ const output = (dir, format) => ({
       {
         name: "styles",
         test: codeChunk(
-          /\/src\/ui\/(?:Styles|(?:chat|comments|composer|photos|queue|report|reviews)\/Styles|viewers\/ViewerStyles)\.ts$/,
+          /\/src\/ui\/(?:Styles|(?:chat|comments|composer|photos|queue|report|reviews|waveform|filmstrip|timeline|cropper|pages)\/Styles|viewers\/ViewerStyles)\.ts$/,
         ),
         priority: 15,
       },
@@ -161,7 +166,16 @@ const output = (dir, format) => ({
       },
       // Each widget's custom element, so `attach` with one widget doesn't bundle the others.
       ...["asset", "chat", "comments", "composer", "media", "photos", "picker", "queue"]
-        .concat("report", "reviews", "uploader", "viewers")
+        .concat(
+          "report",
+          "reviews",
+          "uploader",
+          "viewers",
+          "waveform",
+          "filmstrip",
+          "cropper",
+          "pages",
+        )
         .map((family) => ({
           name: `${family}-element`,
           test: codeChunk(new RegExp(`/src/${family}/Elements?\\.ts$`)),
@@ -186,6 +200,11 @@ const output = (dir, format) => ({
       { name: "reviews", test: codeChunk(/\/src\/ui\/reviews\//), priority: 10 },
       { name: "composer", test: codeChunk(/\/src\/ui\/composer\//), priority: 10 },
       { name: "picker", test: codeChunk(/\/src\/ui\/picker\//), priority: 10 },
+      { name: "timeline", test: codeChunk(/\/src\/ui\/timeline\//), priority: 10 },
+      { name: "waveform", test: codeChunk(/\/src\/ui\/waveform\//), priority: 10 },
+      { name: "filmstrip", test: codeChunk(/\/src\/ui\/filmstrip\//), priority: 10 },
+      { name: "cropper", test: codeChunk(/\/src\/ui\/cropper\//), priority: 10 },
+      { name: "pages", test: codeChunk(/\/src\/ui\/pages\//), priority: 10 },
       {
         name: "viewers",
         test: codeChunk(/\/src\/ui\/viewers\/(?!ViewerAsset\.ts$)/),

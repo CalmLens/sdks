@@ -17,6 +17,12 @@ function lightDom(name: Widget, props: Record<string, unknown>) {
       return elements.renderVideoPreview(props as never);
     case "CalmLensAudio":
       return elements.renderAudioPreview(props as never);
+    case "CalmLensWaveform":
+      return elements.renderWaveformPreview(props as never);
+    case "CalmLensFilmstrip":
+      return elements.renderFilmstripPreview(props as never);
+    case "CalmLensPageStrip":
+      return elements.renderPageStripPreview(props as never);
     case "CalmLensUploader":
       return elements.renderUploaderPreview(props);
     case "CalmLensComments":

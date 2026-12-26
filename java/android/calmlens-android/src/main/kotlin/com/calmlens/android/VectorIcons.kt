@@ -5,19 +5,21 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.vector.PathBuilder
 import androidx.compose.ui.graphics.vector.path
 import androidx.compose.ui.unit.dp
 
 internal object CalmLensVectors {
   private val black = SolidColor(Color.Black)
 
-  private fun strokeIcon(name: String, block: androidx.compose.ui.graphics.vector.PathBuilder.() -> Unit): ImageVector =
+  private fun strokeIcon(name: String, mirrors: Boolean = false, block: PathBuilder.() -> Unit): ImageVector =
     ImageVector.Builder(
       name = name,
       defaultWidth = 24.dp,
       defaultHeight = 24.dp,
       viewportWidth = 24f,
       viewportHeight = 24f,
+      autoMirror = mirrors,
     ).apply {
       path(
         stroke = black,
@@ -28,7 +30,7 @@ internal object CalmLensVectors {
       )
     }.build()
 
-  private fun fillIcon(name: String, block: androidx.compose.ui.graphics.vector.PathBuilder.() -> Unit): ImageVector =
+  private fun fillIcon(name: String, block: PathBuilder.() -> Unit): ImageVector =
     ImageVector.Builder(
       name = name,
       defaultWidth = 24.dp,
@@ -286,11 +288,59 @@ internal object CalmLensVectors {
   }
 
   val Pause: ImageVector by lazy {
-    strokeIcon("CalmLensPause") {
-      moveTo(9f, 5f)
-      lineTo(9f, 19f)
-      moveTo(15f, 5f)
-      lineTo(15f, 19f)
+    fillIcon("CalmLensPause") {
+      for (left in listOf(6.5f, 13.5f)) {
+        moveTo(left, 5f)
+        lineTo(left + 4f, 5f)
+        lineTo(left + 4f, 19f)
+        lineTo(left, 19f)
+        close()
+      }
+    }
+  }
+
+  val File: ImageVector by lazy {
+    strokeIcon("CalmLensFile") {
+      moveTo(14f, 2f)
+      lineTo(6f, 2f)
+      curveTo(4.9f, 2f, 4f, 2.9f, 4f, 4f)
+      lineTo(4f, 20f)
+      curveTo(4f, 21.1f, 4.9f, 22f, 6f, 22f)
+      lineTo(18f, 22f)
+      curveTo(19.1f, 22f, 20f, 21.1f, 20f, 20f)
+      lineTo(20f, 8f)
+      close()
+      moveTo(14f, 2f)
+      lineTo(14f, 8f)
+      lineTo(20f, 8f)
+    }
+  }
+
+  private fun PathBuilder.captions() {
+    moveTo(5f, 4f)
+    lineTo(19f, 4f)
+    curveTo(20.1f, 4f, 21f, 4.9f, 21f, 6f)
+    lineTo(21f, 18f)
+    curveTo(21f, 19.1f, 20.1f, 20f, 19f, 20f)
+    lineTo(5f, 20f)
+    curveTo(3.9f, 20f, 3f, 19.1f, 3f, 18f)
+    lineTo(3f, 6f)
+    curveTo(3f, 4.9f, 3.9f, 4f, 5f, 4f)
+    close()
+    for (left in listOf(7f, 13.5f)) {
+      moveTo(left + 3f, 10.2f)
+      curveTo(left + 1.5f, 9.3f, left, 10.3f, left, 12f)
+      curveTo(left, 13.7f, left + 1.5f, 14.7f, left + 3f, 13.8f)
+    }
+  }
+
+  val Captions: ImageVector by lazy { strokeIcon("CalmLensCaptions") { captions() } }
+
+  val CaptionsOff: ImageVector by lazy {
+    strokeIcon("CalmLensCaptionsOff") {
+      captions()
+      moveTo(2f, 2f)
+      lineTo(22f, 22f)
     }
   }
 
@@ -331,8 +381,52 @@ internal object CalmLensVectors {
     }
   }
 
+  val Rotate: ImageVector by lazy {
+    strokeIcon("CalmLensRotate") {
+      moveTo(20f, 11f)
+      arcToRelative(8f, 8f, 0f, true, false, -2.3f, 5.7f)
+      moveTo(20f, 4f)
+      lineTo(20f, 11f)
+      lineTo(13f, 11f)
+    }
+  }
+
+  val Mirror: ImageVector by lazy {
+    strokeIcon("CalmLensMirror") {
+      moveTo(12f, 3f)
+      lineTo(12f, 21f)
+      moveTo(8f, 7f)
+      lineTo(8f, 17f)
+      lineTo(2.5f, 17f)
+      close()
+      moveTo(16f, 7f)
+      lineTo(16f, 17f)
+      lineTo(21.5f, 17f)
+      close()
+    }
+  }
+
+  val Minus: ImageVector by lazy {
+    strokeIcon("CalmLensMinus") {
+      moveTo(5f, 12f)
+      lineTo(19f, 12f)
+    }
+  }
+
+  val Grip: ImageVector by lazy {
+    fillIcon("CalmLensGrip") {
+      for (x in listOf(7f, 13f)) {
+        for (y in listOf(5f, 12f, 19f)) {
+          moveTo(x, y)
+          arcToRelative(2f, 2f, 0f, true, false, 4f, 0f)
+          arcToRelative(2f, 2f, 0f, true, false, -4f, 0f)
+        }
+      }
+    }
+  }
+
   val Earlier: ImageVector by lazy {
-    strokeIcon("CalmLensEarlier") {
+    strokeIcon("CalmLensEarlier", mirrors = true) {
       moveTo(15f, 6f)
       lineTo(9f, 12f)
       lineTo(15f, 18f)
@@ -340,7 +434,7 @@ internal object CalmLensVectors {
   }
 
   val Later: ImageVector by lazy {
-    strokeIcon("CalmLensLater") {
+    strokeIcon("CalmLensLater", mirrors = true) {
       moveTo(9f, 6f)
       lineTo(15f, 12f)
       lineTo(9f, 18f)

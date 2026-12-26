@@ -35,7 +35,7 @@ const capture = async (page: Page) => {
       [...document.querySelectorAll("video, audio")].some((node) => {
         const media = node as HTMLMediaElement;
         // Not a stream, which is left loading
-        const file = /^https:.*\/rendered/.test(media.src);
+        const file = /^https:.*(?<!_waiting)\/rendered/.test(media.src);
         return file && !media.error && media.readyState < 2;
       });
     while (loading()) await new Promise((resolve) => setTimeout(resolve, 20));

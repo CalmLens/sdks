@@ -59,6 +59,14 @@ for (const [key, props] of Object.entries(
         return elements.renderVideoPreview(props as never);
       case "CalmLensAudio":
         return elements.renderAudioPreview(props as never);
+      case "CalmLensWaveform":
+        return elements.renderWaveformPreview(props as never);
+      case "CalmLensFilmstrip":
+        return elements.renderFilmstripPreview(props as never);
+      case "CalmLensCropper":
+        return elements.renderCropperPreview(props as never);
+      case "CalmLensPageStrip":
+        return elements.renderPageStripPreview(props as never);
       case "CalmLensAsset":
         return elements.renderAssetPreview(props as never);
       case "CalmLensUploader":

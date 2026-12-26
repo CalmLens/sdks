@@ -18,7 +18,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -46,7 +45,6 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.boundsInRoot
@@ -420,6 +418,7 @@ private fun SavedPhoto(
   imageLoader: CalmLensImageLoader,
 ) {
   val style = LocalCalmLensStyle.current
+  val icons = LocalCalmLensIcons.current
   val messages = editor.messages
   val tag = "photos.photo.${photo.id}"
   val number = "number" to index + 1
@@ -465,14 +464,14 @@ private fun SavedPhoto(
       contentAlignment = Alignment.Center,
     ) {
       if (url == null) {
-        Icon(CalmLensVectors.Photos, contentDescription = null, modifier = Modifier.size(28.dp), tint = style.mutedColor())
+        IconView(icons.image, Modifier.size(28.dp), tint = style.mutedColor())
       } else {
         RemoteImage(url, null, imageLoader, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
       }
     }
     if (editor.onRemove != null) {
       TileButton(
-        CalmLensVectors.Close,
+        icons.remove,
         messages.format("remove", number),
         "$tag.remove",
         enabled = !editor.disabled && photo.id !in state.removing,
@@ -482,10 +481,10 @@ private fun SavedPhoto(
     Column(Modifier.align(Alignment.BottomCenter)) {
       if (canMove) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-          TileButton(CalmLensVectors.Earlier, messages.format("earlier", number), "$tag.earlier", !editor.disabled && index > 0) {
+          TileButton(icons.previousPage, messages.format("earlier", number), "$tag.earlier", !editor.disabled && index > 0) {
             state.move(photo.id, index - 1)
           }
-          TileButton(CalmLensVectors.Later, messages.format("later", number), "$tag.later", !editor.disabled && index < total - 1) {
+          TileButton(icons.nextPage, messages.format("later", number), "$tag.later", !editor.disabled && index < total - 1) {
             state.move(photo.id, index + 1)
           }
         }
@@ -498,6 +497,7 @@ private fun SavedPhoto(
 
 @Composable
 private fun UploadingPhoto(item: UploadItem, state: PhotoEditorState, editor: PhotoEditorOptions) {
+  val icons = LocalCalmLensIcons.current
   val tag = "photos.upload.${item.key}"
   val busy = item.stage == Stage.UPLOADING || item.stage == Stage.CHECKING
   val refused = item.stage == Stage.FAILED || (item.stage == Stage.COMPLETE && (item.isBlocked || item.unmetFaceRequirement != null))
@@ -510,7 +510,7 @@ private fun UploadingPhoto(item: UploadItem, state: PhotoEditorState, editor: Ph
       }
     }
     TileButton(
-      CalmLensVectors.Close,
+      icons.remove,
       editor.uploaderMessages.format(if (busy) "cancel" else "remove", "name" to item.file.name),
       "$tag.remove",
       enabled = true,
@@ -540,6 +540,7 @@ private fun AddPhoto(
   onPicked: (List<PickedFile>) -> Unit,
 ) {
   val style = LocalCalmLensStyle.current
+  val icons = LocalCalmLensIcons.current
   SourceMenu(
     accept,
     multiple = true,
@@ -556,7 +557,7 @@ private fun AddPhoto(
       horizontalAlignment = Alignment.CenterHorizontally,
       verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterVertically),
     ) {
-      Icon(CalmLensVectors.Plus, contentDescription = null, modifier = Modifier.size(24.dp), tint = color)
+      IconView(icons.add, Modifier.size(24.dp), tint = color)
       Text(
         editor.messages[if (first) "addMain" else "add"],
         color = color,
@@ -569,7 +570,7 @@ private fun AddPhoto(
 
 @Composable
 private fun TileButton(
-  icon: ImageVector,
+  icon: CalmLensIcon,
   label: String,
   tag: String,
   enabled: Boolean,
@@ -578,9 +579,8 @@ private fun TileButton(
 ) {
   IconButton(onClick, modifier.size(40.dp).testTag(tag).semantics { contentDescription = label }, enabled) {
     Box(Modifier.size(28.dp).background(MaterialTheme.colorScheme.surface, CircleShape), contentAlignment = Alignment.Center) {
-      Icon(
+      IconView(
         icon,
-        contentDescription = null,
         modifier = Modifier.size(16.dp),
         tint = if (enabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.outlineVariant,
       )

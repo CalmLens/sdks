@@ -42,6 +42,7 @@ export const createWidgetComponent = <
   sheets,
   preview,
   provide,
+  attributes: ownAttributes,
 }: {
   /** The widget's `data-cl-widget`. */
   name: string;
@@ -54,6 +55,8 @@ export const createWidgetComponent = <
   preview?: (options: O) => string;
   /** Options the nearest provider gives, beyond how the widget looks. */
   provide?: (context: CalmLensContextValue<File>) => Partial<O>;
+  /** What the widget sets on its own element, for the first render to have. */
+  attributes?: (options: O) => Record<string, string | undefined>;
 }): ForwardRefExoticComponent<WidgetProps<O> & RefAttributes<Pick<W, M>>> => {
   const names: ReadonlySet<PropertyKey> = new Set<PropertyKey>(optionNames);
   const Component = forwardRef<Pick<W, M>, WidgetProps<O>>(function Widget(props, ref) {
@@ -122,6 +125,7 @@ export const createWidgetComponent = <
         <WidgetStyles sheets={sheets} unstyled={unstyled} nonce={styleNonce} />
         <div
           {...scheme}
+          {...ownAttributes?.(options)}
           {...attributes}
           ref={root}
           style={themeStyle ? { ...themeStyle, ...style } : style}

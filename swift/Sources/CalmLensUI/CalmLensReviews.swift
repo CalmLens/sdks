@@ -364,15 +364,14 @@ private struct StarRow: View {
   let label: String
   let color: Color
   var size: CGFloat = 16
+  @Environment(\.calmLensIcons) private var icons
 
   var body: some View {
     let filled = Int(rating.rounded())
     HStack(spacing: 2) {
       ForEach(1...5, id: \.self) { star in
-        Image(systemName: star <= filled ? "star.fill" : "star")
-          .font(.system(size: size))
+        IconView(star <= filled ? icons.starFilled : icons.star, size: size)
           .foregroundStyle(star <= filled ? color : color.opacity(0.35))
-          .accessibilityHidden(true)
       }
     }
     .accessibilityElement(children: .ignore)
@@ -385,6 +384,7 @@ private struct StarPicker: View {
   let messages: CalmLensMessages
   let color: Color
   let idPrefix: String
+  @Environment(\.calmLensIcons) private var icons
 
   var body: some View {
     HStack(spacing: 6) {
@@ -395,8 +395,7 @@ private struct StarPicker: View {
         Button {
           rating = star
         } label: {
-          Image(systemName: star <= rating ? "star.fill" : "star")
-            .font(.title3)
+          IconView(star <= rating ? icons.starFilled : icons.star, size: 22)
             .foregroundStyle(star <= rating ? color : color.opacity(0.35))
         }
         .buttonStyle(.plain)

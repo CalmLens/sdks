@@ -223,6 +223,7 @@ struct CommentRow: View {
   var imageLoader: any CalmLensImageLoader = URLSessionImageLoader()
   var onCommentPosted: (Comment) -> Void = { _ in }
   @Environment(\.calmLensStyle) private var style
+  @Environment(\.calmLensIcons) private var icons
   @Environment(\.openURL) private var openURL
   @FocusState private var replyFocused: Bool
   @FocusState private var editFocused: Bool
@@ -351,11 +352,10 @@ struct CommentRow: View {
             Rectangle().fill(style.surface)
               .overlay { RemoteImage(url: attachment.previewURL, loader: imageLoader, fills: true).allowsHitTesting(false) }
             if attachment.type == "video" {
-              Image(systemName: "play.circle.fill")
-                .font(.title)
+              IconView(icons.play, size: 14)
                 .foregroundStyle(.white)
-                .shadow(radius: 2)
-                .accessibilityHidden(true)
+                .padding(9)
+                .background(Color.black.opacity(0.55), in: Circle())
             }
           }
           .frame(maxWidth: .infinity)
@@ -404,7 +404,7 @@ struct CommentRow: View {
           Button(messages["report"], role: .destructive) { Task { await model.report(id) } }
             .accessibilityIdentifier("comment.\(id).report")
         } label: {
-          Image(systemName: "ellipsis")
+          IconView(icons.more)
             .padding(.vertical, 6)
             .padding(.horizontal, 4)
             .contentShape(Rectangle())
@@ -452,6 +452,7 @@ private struct CommentBox<Content: View>: View {
   let parent: String?
   @ViewBuilder let content: () -> Content
   @Environment(\.calmLensStyle) private var style
+  @Environment(\.calmLensIcons) private var icons
   @State private var pickingSource: CalmLensFileSource?
 
   private var availableSources: [CalmLensFileSource] {
@@ -469,7 +470,7 @@ private struct CommentBox<Content: View>: View {
             files.wrappedValue.remove(at: index)
             cleanupTemporaryUploadURL(url)
           } label: {
-            Label(name, systemImage: "xmark.circle").lineLimit(1)
+            Label { Text(name) } icon: { IconView(icons.remove, size: 12) }.lineLimit(1)
           }.accessibilityLabel(messages.format("attachmentRemove", ["name": name]))
         }
         Menu {
@@ -477,11 +478,11 @@ private struct CommentBox<Content: View>: View {
             Button {
               pickingSource = source
             } label: {
-              Label(CalmLensMessages.uploader[PickerContent.label(source)], systemImage: PickerContent.symbol(source))
+              Label { Text(CalmLensMessages.uploader[PickerContent.label(source)]) } icon: { icons.source(source) }
             }
           }
         } label: {
-          Label(messages["attach"], systemImage: "paperclip")
+          Label { Text(messages["attach"]) } icon: { IconView(icons.attach) }
         }
         .tint(style.accent)
         .disabled(files.wrappedValue.count >= 4)

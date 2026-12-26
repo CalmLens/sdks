@@ -1,19 +1,23 @@
 import { html, nothing, type TemplateResult } from "lit-html";
-import { type IconName, iconPath, type WidgetIcons } from "./Icons";
+import { type IconName, iconAttributes, iconPath, type WidgetIcons } from "./Icons";
 
 export const iconTemplate = (
   name: IconName,
   icons?: WidgetIcons,
   part?: string,
   size = 18,
-): TemplateResult => html`
+  filled = false,
+): TemplateResult => {
+  const { viewBox, fill, stroke } = iconAttributes(name, icons);
+  return html`
   <svg
     data-cl-part=${part ?? nothing}
+    data-cl-filled=${filled ? "" : nothing}
     width=${size}
     height=${size}
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
+    viewBox=${viewBox}
+    fill=${fill}
+    stroke=${stroke}
     stroke-width="2"
     stroke-linecap="round"
     stroke-linejoin="round"
@@ -22,6 +26,7 @@ export const iconTemplate = (
     <path d=${iconPath(name, icons)} />
   </svg>
 `;
+};
 
 export const spinnerTemplate = (icons?: WidgetIcons): TemplateResult =>
   iconTemplate("spinner", icons, "spinner");

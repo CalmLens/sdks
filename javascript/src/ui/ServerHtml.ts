@@ -4,7 +4,7 @@
 import type { TemplateResult } from "lit-html";
 import type { Draw } from "./Dom";
 import { escapeHtml } from "./EscapeHtml";
-import { ICON_ATTRIBUTES, type IconName, iconPath, type WidgetIcons } from "./Icons";
+import { type IconName, iconAttributes, iconPath, type WidgetIcons } from "./Icons";
 
 const VOID_TAGS = new Set(["br", "hr", "img", "input", "source", "track"]);
 
@@ -33,6 +33,10 @@ export class Markup {
     for (const child of children) if (child) this.#children.push(child);
   }
 
+  setAttribute(name: string, value: string): void {
+    this.attributes[name] = value;
+  }
+
   append(...children: (Markup | string)[]): void {
     this.#children.push(...children);
   }
@@ -54,7 +58,11 @@ export class Markup {
 export const serverDraw = {
   el: (...given: ConstructorParameters<typeof Markup>) => new Markup(...given),
   icon: (name: IconName, icons?: WidgetIcons) =>
-    new Markup("svg", ICON_ATTRIBUTES, [new Markup("path", { d: iconPath(name, icons) })]),
+    new Markup("svg", iconAttributes(name, icons), [
+      new Markup("path", { d: iconPath(name, icons) }),
+    ]),
+  svg: (attributes: Attributes, path: string) =>
+    new Markup("svg", attributes, [new Markup("path", { d: path })]),
 } as unknown as Draw;
 
 const NOTHING = Symbol.for("lit-nothing");

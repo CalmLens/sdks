@@ -2,7 +2,7 @@ import { nothing, render, type TemplateResult } from "lit-html";
 import type { WidgetIcons } from "./Icons";
 import { templateHtml } from "./ServerHtml";
 import type { SiteTheme, SiteThemeFont } from "./SiteTheme";
-import { syncUploaderTheme, uploaderThemeKey } from "./UploaderTheme";
+import { type ThemeSync, themeSync } from "./UploaderTheme";
 
 /** How a widget looks. Every widget takes these options. */
 export interface WidgetLook {
@@ -53,8 +53,7 @@ export abstract class MountedWidget<O extends WidgetLook> implements WidgetHandl
   /** Whether this only makes HTML: it has no element, and nothing it does may reach outside. */
   protected readonly server: boolean;
   readonly #before!: Comment;
-  #themeKey = "";
-  #stopTheme: (() => void) | undefined;
+  readonly #theme!: ThemeSync;
 
   constructor(
     protected readonly root: HTMLElement,
@@ -64,6 +63,7 @@ export abstract class MountedWidget<O extends WidgetLook> implements WidgetHandl
     this.options = options;
     this.server = ServerRoot.is(root);
     if (this.server) return;
+    this.#theme = themeSync(root);
     root.setAttribute("data-cl-widget", name);
     // A marker of this widget's own, so mounting again on the same element starts afresh.
     this.#before = root.ownerDocument.createComment("");
@@ -71,7 +71,7 @@ export abstract class MountedWidget<O extends WidgetLook> implements WidgetHandl
   }
 
   mount(): this {
-    this.#syncTheme();
+    this.#theme.update(this.options);
     this.render();
     return this;
   }
@@ -80,7 +80,7 @@ export abstract class MountedWidget<O extends WidgetLook> implements WidgetHandl
     if (this.destroyed) return;
     const previous = this.options;
     this.options = options;
-    this.#syncTheme();
+    this.#theme.update(this.options);
     this.optionsChanged(previous);
     this.render();
   }
@@ -88,7 +88,7 @@ export abstract class MountedWidget<O extends WidgetLook> implements WidgetHandl
   destroy(): void {
     if (this.destroyed) return;
     this.destroyed = true;
-    this.#stopTheme?.();
+    this.#theme.stop();
     render(nothing, this.root, { renderBefore: this.#before });
     this.root.replaceChildren();
   }
@@ -124,17 +124,5 @@ export abstract class MountedWidget<O extends WidgetLook> implements WidgetHandl
   /** The visitor's time zone, unless this is the server. */
   protected get timeZone(): string | undefined {
     return this.server ? SERVER_TIME_ZONE : undefined;
-  }
-
-  #syncTheme(): void {
-    const { theme, font } = this.options;
-    const key = uploaderThemeKey(this.options);
-    if (key === this.#themeKey) return;
-    this.#themeKey = key;
-    this.#stopTheme?.();
-    this.#stopTheme =
-      theme === undefined
-        ? undefined
-        : syncUploaderTheme(this.root, { theme, font }, async () => undefined);
   }
 }

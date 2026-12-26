@@ -25,6 +25,7 @@ import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -100,12 +101,57 @@ public fun CalmLensSpreadsheet(
   }
 }
 
-private class OpenPdfHolder(val fd: ParcelFileDescriptor, val renderer: PdfRenderer) {
+internal class OpenPdfHolder(val fd: ParcelFileDescriptor, val renderer: PdfRenderer) {
   val mutex = Mutex()
 
   fun close() {
     runCatching { renderer.close() }
     runCatching { fd.close() }
+  }
+
+  /** A page, from 1, drawn on white at the scale its size asks for. */
+  suspend fun draw(page: Int, scale: (width: Int, height: Int) -> Float): Bitmap = mutex.withLock {
+    withContext(Dispatchers.IO) {
+      renderer.openPage(page - 1).use { current ->
+        val size = scale(current.width, current.height)
+        val bitmap = Bitmap.createBitmap(
+          (current.width * size).toInt().coerceAtLeast(1),
+          (current.height * size).toInt().coerceAtLeast(1),
+          Bitmap.Config.ARGB_8888,
+        )
+        bitmap.eraseColor(android.graphics.Color.WHITE)
+        current.render(bitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+        bitmap
+      }
+    }
+  }
+}
+
+/** Opens a PDF, and closes [fd] with it. */
+internal suspend fun openPdf(fd: ParcelFileDescriptor): OpenPdfHolder = withContext(Dispatchers.IO) {
+  try {
+    OpenPdfHolder(fd, PdfRenderer(fd))
+  } catch (e: Exception) {
+    runCatching { fd.close() }
+    throw e
+  }
+}
+
+/** Downloads a PDF to a temporary file, as only a file can be opened. */
+internal suspend fun downloadPdf(url: String, cache: File): File = withContext(Dispatchers.IO) {
+  val target = File.createTempFile("calmlens", ".pdf", cache)
+  try {
+    val request = URL(url).openConnection() as HttpURLConnection
+    try {
+      request.connectTimeout = 15000
+      request.readTimeout = 30000
+      request.inputStream.use { input -> target.outputStream().use { input.copyTo(it) } }
+    } finally { request.disconnect() }
+    ensureActive()
+    target
+  } catch (e: Exception) {
+    target.delete()
+    throw e
   }
 }
 
@@ -136,21 +182,9 @@ public fun CalmLensDocument(
   }
 
   LaunchedEffect(url) {
-    var temporary: File? = null
     try {
-      file = withContext(Dispatchers.IO) {
-        val target = File.createTempFile("calmlens", ".pdf", cache)
-        temporary = target
-        val request = URL(url).openConnection() as HttpURLConnection
-        try {
-          request.connectTimeout = 15000
-          request.readTimeout = 30000
-          request.inputStream.use { input -> target.outputStream().use { input.copyTo(it) } }
-        } finally { request.disconnect() }
-        target
-      }
+      file = downloadPdf(url, cache)
     } catch (e: Exception) {
-      temporary?.delete()
       if (e is kotlinx.coroutines.CancellationException) throw e
       failed = true
     }
@@ -159,15 +193,7 @@ public fun CalmLensDocument(
   LaunchedEffect(file) {
     val source = file ?: return@LaunchedEffect
     try {
-      val opened = withContext(Dispatchers.IO) {
-        val fd = ParcelFileDescriptor.open(source, ParcelFileDescriptor.MODE_READ_ONLY)
-        try {
-          OpenPdfHolder(fd, PdfRenderer(fd))
-        } catch (e: Exception) {
-          runCatching { fd.close() }
-          throw e
-        }
-      }
+      val opened = openPdf(withContext(Dispatchers.IO) { ParcelFileDescriptor.open(source, ParcelFileDescriptor.MODE_READ_ONLY) })
       holder?.close()
       holder = opened
       count = opened.renderer.pageCount
@@ -181,22 +207,7 @@ public fun CalmLensDocument(
   LaunchedEffect(holder, page) {
     val opened = holder ?: return@LaunchedEffect
     try {
-      val bitmap = opened.mutex.withLock {
-        withContext(Dispatchers.IO) {
-          opened.renderer.openPage(page.coerceIn(1, opened.renderer.pageCount) - 1).use { current ->
-            val renderScale = 1800f / maxOf(current.width, current.height)
-            val bitmap = Bitmap.createBitmap(
-              (current.width * renderScale).toInt().coerceAtLeast(1),
-              (current.height * renderScale).toInt().coerceAtLeast(1),
-              Bitmap.Config.ARGB_8888,
-            )
-            bitmap.eraseColor(android.graphics.Color.WHITE)
-            current.render(bitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
-            bitmap
-          }
-        }
-      }
-      image = bitmap
+      image = opened.draw(page.coerceIn(1, opened.renderer.pageCount)) { width, height -> 1800f / maxOf(width, height) }
     } catch (e: Exception) {
       if (e is kotlinx.coroutines.CancellationException) throw e
       failed = true

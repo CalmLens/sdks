@@ -1,33 +1,32 @@
 <script lang="ts">
   // Plays an audio asset: its adaptive (HLS) stream where there is one, otherwise its rendered
-  // file, below its waveform. `class` and `style` go to the element around both, and other
+  // file, with its waveform as its controls. `class` and `style` go to the element around both, and other
   // attributes to the `<audio>`.
   import type { Snippet } from "svelte";
-  import { getPlayedPercent } from "../ui/Asset.js";
   import { type AudioOptions, getAudioView } from "../ui/Audio.js";
+  import { mergeIcons } from "../ui/Icons.js";
+  import CalmLensWaveform from "./CalmLensWaveform.svelte";
   import { getCalmLensContext } from "./context.js";
   import PlayerElement from "./PlayerElement.svelte";
-  import Waveform from "./Waveform.svelte";
 
   let {
     src,
-    waveform,
+    waveform = true,
     peaks,
     stream,
     captions,
     captionsLanguage,
     messages,
+    icons,
     viewerClaims,
     controls = true,
     class: className,
     style: styleAttr,
-    ontimeupdate,
     ...attributes
   }: AudioOptions & {
     controls?: boolean;
     class?: string;
     style?: string;
-    ontimeupdate?: (event: Event) => void;
     children?: Snippet;
     [attribute: string]: unknown;
   } = $props();
@@ -54,12 +53,6 @@
     }),
   );
   let audio: HTMLMediaElement | undefined = $state();
-  let played = $state(0);
-  const playedSrc = $derived(view.src);
-  $effect.pre(() => {
-    void playedSrc;
-    played = 0;
-  });
 
   export function play() {
     return audio?.play();
@@ -71,15 +64,23 @@
 </script>
 
 <div class={className} style={styleAttr} data-cl-widget="audio">
-  <Waveform {view} media={audio} {played} />
+  {#if waveform}
+    <CalmLensWaveform
+      media={audio}
+      {src}
+      {peaks}
+      viewerClaims={effectiveClaims}
+      messages={effectiveMessages}
+      icons={mergeIcons(provided?.icons, icons)}
+      label={attributes["aria-label"] as string | undefined}
+      trackOnly={!controls}
+      theme={null}
+    />
+  {/if}
   <PlayerElement
     {...attributes}
     {view}
-    {controls}
+    controls={controls && !waveform}
     bind:media={audio}
-    ontimeupdate={(event: Event) => {
-      played = getPlayedPercent(event.currentTarget as HTMLMediaElement);
-      ontimeupdate?.(event);
-    }}
   />
 </div>

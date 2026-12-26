@@ -79,6 +79,28 @@ export const FIXTURES: Record<string, Fixture> = {
     { src: `${ASSET}2` },
     `${ASSET}2/rendered`,
   ),
+  waveformWidget: fixture(
+    ui.waveformWidget,
+    { peaks: [0.2, 0.8], duration: 64 },
+    "1:04",
+    { duration: 90 },
+    "1:30",
+  ),
+  filmstripWidget: fixture(ui.filmstripWidget, { duration: 64 }, "1:04", { duration: 90 }, "1:30"),
+  cropperWidget: fixture(
+    ui.cropperWidget,
+    { src: "javascript:alert(1)", messages: { cropFailed: "Not shown" } },
+    "Not shown",
+    { messages: { cropFailed: "Broken" } },
+    "Broken",
+  ),
+  pageStripWidget: fixture(
+    ui.pageStripWidget,
+    { document: { numPages: 9, getPage: () => new Promise(() => {}) }, pages: [7, 2] },
+    "Show page 7",
+    { pages: [8] },
+    "Show page 8",
+  ),
   assetWidget: fixture(
     ui.assetWidget,
     { src: ASSET, info: text },

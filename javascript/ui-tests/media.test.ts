@@ -621,12 +621,13 @@ describe.each(MEDIA_BINDINGS)("CalmLensAudio ($name)", (binding) => {
   const part = (name: string) =>
     mounted!.container.querySelector<HTMLElement>(`[data-cl-part="${name}"]`);
 
-  it("plays the rendered file below its waveform where HLS can't play", async () => {
+  it("plays the rendered file with its waveform as the controls where HLS can't play", async () => {
     mounted = binding.mount("audio", { src: ASSET });
     const audio = mounted.container.querySelector("audio")!;
     await waitFor(() => expect(audio.getAttribute("src")).toBe(`${ASSET}/rendered`));
-    expect(audio.controls).toBe(true);
-    expect(part("asset-wave")!.getAttribute("src")).toBe(`${ASSET}/preview`);
+    expect(audio.controls).toBe(false);
+    expect(part("timeline-play")).not.toBeNull();
+    expect(part("timeline-track")).not.toBeNull();
     expect(audio.querySelector("track")!.getAttribute("src")).toBe(`${ASSET}/captions.vtt`);
   });
 
@@ -640,31 +641,40 @@ describe.each(MEDIA_BINDINGS)("CalmLensAudio ($name)", (binding) => {
     await waitFor(() => expect(audio.src).toBe(`${ASSET}/rendered`));
   });
 
-  it("colours the peaks that have played, and seeks where the waveform is clicked", async () => {
+  it("colours what has played, and seeks where the waveform is pressed", async () => {
     mounted = binding.mount("audio", { src: ASSET, stream: false, peaks: [0.2, 0.8] });
     const audio = mounted.container.querySelector("audio")!;
     Object.defineProperty(audio, "duration", { configurable: true, get: () => 100 });
-    const waveform = await waitFor(() => part("asset-waveform")!);
-    waveform.getBoundingClientRect = () => ({ left: 10, width: 200 }) as DOMRect;
-    await waitFor(() => {
-      fireEvent.click(waveform, { clientX: 60 });
-      expect(audio.currentTime).toBe(25);
-    });
-    audio.dispatchEvent(new Event("timeupdate"));
-    await waitFor(() =>
-      expect(part("asset-progress")!.style.getPropertyValue("--calmlens-played")).toBe("25%"),
-    );
+    Object.defineProperty(audio, "readyState", { configurable: true, get: () => 4 });
+    const track = await waitFor(() => part("timeline-track")!);
+    audio.dispatchEvent(new Event("durationchange"));
+    track.getBoundingClientRect = () => ({ left: 10, width: 200 }) as DOMRect;
+    fireEvent.pointerDown(track, { button: 0, pointerId: 1, clientX: 60 });
+    fireEvent.pointerUp(track, { button: 0, pointerId: 1, clientX: 60 });
+
+    expect(audio.currentTime).toBe(25);
+    expect(track.style.getPropertyValue("--calmlens-played")).toBe("25%");
   });
 
-  it("shows no waveform when asked not to, or when the asset has none", async () => {
+  it("keeps the browser's own controls without a waveform", async () => {
     mounted = binding.mount("audio", { src: ASSET, waveform: false, captions: false });
-    expect(part("asset-waveform")).toBeNull();
-    expect(mounted.container.querySelector("track")).toBeNull();
-    mounted.unmount();
+    const audio = mounted.container.querySelector("audio")!;
+    await waitFor(() => expect(audio.controls).toBe(true));
+    expect(part("timeline-track")).toBeNull();
+    expect(audio.querySelector("track")).toBeNull();
+  });
 
-    mounted = binding.mount("audio", { src: ASSET });
-    fireEvent.error(part("asset-wave")!);
-    await waitFor(() => expect(part("asset-waveform")?.hidden ?? true).toBe(true));
+  it("shows only the waveform with controls false", async () => {
+    mounted = binding.mount("audio", {
+      src: ASSET,
+      stream: false,
+      controls: false,
+      peaks: [0.2, 0.8],
+    });
+    await waitFor(() => expect(part("timeline-track")).not.toBeNull());
+    expect(part("timeline-play")).toBeNull();
+    expect(part("timeline-times")).toBeNull();
+    expect(mounted.container.querySelector("audio")!.controls).toBe(false);
   });
 });
 

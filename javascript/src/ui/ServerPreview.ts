@@ -8,6 +8,9 @@ export {
   renderCommentsPreview,
 } from "./comments/Preview";
 export { renderComposerPreview } from "./composer/Preview";
+export { renderCropperPreview } from "./cropper/Widget";
+export { renderFilmstripPreview } from "./filmstrip/Widget";
+export { renderPageStripPreview } from "./pages/Widget";
 export { renderPhotoEditorPreview } from "./photos/Widget";
 export { renderPickerPreview } from "./picker/Preview";
 export { renderReviewQueuePreview } from "./queue/Widget";
@@ -18,3 +21,4 @@ export {
   renderReviewsPreview,
 } from "./reviews/Preview";
 export { renderViewerPreview } from "./viewers/Preview";
+export { renderWaveformPreview } from "./waveform/Widget";

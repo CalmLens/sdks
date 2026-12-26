@@ -59,6 +59,7 @@ const browserCropStep = <F extends UploadFile>(
     typeof options.crop === "object" ? options.crop : {},
     resolveMessages(options.messages),
     signal,
+    options.icons,
   ) as Promise<File & F>;
 };
 

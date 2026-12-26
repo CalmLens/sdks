@@ -326,6 +326,7 @@ struct PickerContent: View {
   let add: (CalmLensFileSource) -> Void
 
   @Environment(\.calmLensStyle) private var style
+  @Environment(\.calmLensIcons) private var icons
 
   private var status: String? {
     if model.loading { return messages["pickerLoading"] }
@@ -380,7 +381,7 @@ struct PickerContent: View {
     HStack(spacing: 4) {
       ForEach(model.sources, id: \.self) { source in
         Button { add(source) } label: {
-          Image(systemName: Self.symbol(source)).frame(width: 32, height: 32)
+          IconView(icons.source(source), size: 20).frame(width: 32, height: 32)
         }
         .buttonStyle(.borderless)
         .tint(style.accent)
@@ -390,14 +391,6 @@ struct PickerContent: View {
     }
     .accessibilityElement(children: .contain)
     .accessibilityLabel(messages["pickerAdd"])
-  }
-
-  static func symbol(_ source: CalmLensFileSource) -> String {
-    switch source {
-    case .camera: "camera"
-    case .photos: "photo.on.rectangle"
-    case .files: "folder"
-    }
   }
 
   static func label(_ source: CalmLensFileSource) -> String {
@@ -413,7 +406,7 @@ struct PickerContent: View {
     return ScrollView(.horizontal, showsIndicators: false) {
       HStack(spacing: 4) {
         ForEach(Array(all.enumerated()), id: \.offset) { index, crumb in
-          if index > 0 { Image(systemName: "chevron.right").font(.caption).foregroundStyle(style.muted).accessibilityHidden(true) }
+          if index > 0 { IconView(icons.nextPage, size: 10).foregroundStyle(style.muted) }
           let current = index == all.count - 1 && model.search.isEmpty
           Button(crumb.name) { model.openCrumb(crumb.trailIndex) }
             .buttonStyle(.plain)
@@ -434,7 +427,7 @@ struct PickerContent: View {
           Button {
             model.open(folder)
           } label: {
-            Label(folder.name, systemImage: "folder")
+            Label { Text(folder.name) } icon: { IconView(icons.folder) }
               .padding(.horizontal, 12)
               .padding(.vertical, 8)
               .background(style.surface, in: RoundedRectangle(cornerRadius: style.radius))
@@ -463,17 +456,18 @@ struct PickerContent: View {
               if let preview = asset.previewURL {
                 RemoteImage(url: preview, loader: imageLoader, fills: true).allowsHitTesting(false)
               } else {
-                Image(systemName: Self.symbol(asset.kind)).font(.title).foregroundStyle(style.muted)
+                IconView(icons.kind(asset.kind), size: 28).foregroundStyle(style.muted)
               }
             }
             .clipShape(RoundedRectangle(cornerRadius: style.radius))
           .overlay(RoundedRectangle(cornerRadius: style.radius).strokeBorder(selected ? style.accent : style.border, lineWidth: selected ? 3 : 1))
           if selected {
-            Image(systemName: "checkmark.circle.fill")
-              .foregroundStyle(style.accentText, style.accent)
-              .font(.title3)
+            IconView(icons.check, size: 11)
+              .fontWeight(.semibold)
+              .foregroundStyle(style.accentText)
+              .padding(5)
+              .background(style.accent, in: Circle())
               .padding(6)
-              .accessibilityHidden(true)
           }
         }
         Text(asset.name)
@@ -512,16 +506,6 @@ struct PickerContent: View {
         .foregroundStyle(model.selected.isEmpty ? style.muted : style.accentText)
         .disabled(model.selected.isEmpty)
         .accessibilityIdentifier("picker.select")
-    }
-  }
-
-  static func symbol(_ kind: String) -> String {
-    switch kind {
-    case "image": "photo"
-    case "video": "film"
-    case "audio": "waveform"
-    case "document": "doc.text"
-    default: "doc"
     }
   }
 }

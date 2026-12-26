@@ -217,9 +217,7 @@ struct ReportContent: View {
         let chosen = reason.id == model.reason
         Button { model.choose(reason.id) } label: {
           HStack(spacing: 10) {
-            Image(systemName: chosen ? "largecircle.fill.circle" : "circle")
-              .foregroundStyle(chosen ? style.accent : style.muted)
-              .accessibilityHidden(true)
+            RadioMark(chosen: chosen)
             Text(reason.label).foregroundStyle(style.text).multilineTextAlignment(.leading)
             Spacer(minLength: 0)
           }
@@ -263,6 +261,21 @@ struct ReportContent: View {
       .accessibilityIdentifier("report.submit")
     }
     .controlSize(.large)
+  }
+}
+
+/// A reason's radio button.
+private struct RadioMark: View {
+  let chosen: Bool
+  @Environment(\.calmLensStyle) private var style
+  @ScaledMetric private var size: CGFloat = 20
+
+  var body: some View {
+    Circle()
+      .strokeBorder(chosen ? style.accent : style.muted, lineWidth: 2)
+      .overlay { if chosen { Circle().fill(style.accent).padding(5) } }
+      .frame(width: size, height: size)
+      .accessibilityHidden(true)
   }
 }
 

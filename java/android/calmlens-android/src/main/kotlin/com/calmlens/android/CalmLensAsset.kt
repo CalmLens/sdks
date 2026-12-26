@@ -49,6 +49,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import com.calmlens.ErrorCodes
 import com.calmlens.Transport
@@ -108,9 +109,10 @@ public class CalmLensMediaSource internal constructor(
 
 /**
  * Shows an asset from its asset URL (public, or signed by your server): images at the width that
- * covers the view, over a blurred placeholder; video and audio in the app's [player], or as their
- * preview still with a button that opens them; documents, text and spreadsheets as their preview
- * still with a button that opens them (in the device's viewer, or through [onOpen]). A signed URL
+ * covers the view, over a blurred placeholder; video and audio in the app's [player]; without one,
+ * audio through its waveform, and video as its preview still with a button that opens it; documents,
+ * text and spreadsheets in their viewers. With [onOpen], files that don't show here are their preview
+ * still with a button that opens them. A signed URL
  * that expires is replaced by a fresh one from [onExpired]. Age-restricted content stays behind its
  * notice until the viewer reveals it; content the CDN refuses shows the unavailable notice. Test
  * tags: `asset.image`, `asset.unavailable`, `asset.age-gate`, `asset.reveal` and `asset.open`.
@@ -187,6 +189,12 @@ internal fun AssetContent(
     view.kind() == "spreadsheet" && extracted != null -> return CalmLensSpreadsheet(extracted, modifier, messages = messages)
     view.kind() == "document" && onOpen == null && view.src() != null ->
       return CalmLensDocument(view.src(), modifier, messages = messages)
+    view.kind() == "audio" && player == null && onOpen == null && (view.stream() ?: view.src()) != null ->
+      return AudioContent(
+        state.src, modifier, stream = view.stream() != null, captions = true, waveform = true,
+        label = description.ifEmpty { CalmLensMessages.viewer["audioLabel"] }, viewerClaims = state.claims, messages = messages,
+        info = state.shownInfo, onFailed = state::resourceFailed, onLoaded = state::loaded,
+      )
   }
   val ratio = view.width()?.let { width -> view.height()?.takeIf { it > 0 }?.let { width.toFloat() / it } }
   val shape = RoundedCornerShape(style.cornerRadius())
@@ -476,20 +484,35 @@ public object HttpImageLoader : CalmLensImageLoader {
     cache.get(url)?.let { return it.asImageBitmap() }
     return withContext(Dispatchers.IO) {
       cache.get(url)?.let { return@withContext it.asImageBitmap() }
-      try {
-        val request = Request.Builder().url(url).build()
-        client.newCall(request).execute().use { response ->
-          if (!response.isSuccessful) return@withContext null
-          val bytes = response.body?.bytes() ?: return@withContext null
-          val decoded = decodeSampledOriented(bytes, MAX_DIMENSION) ?: return@withContext null
-          cache.put(url, decoded)
-          decoded.asImageBitmap()
-        }
-      } catch (_: IOException) {
-        null
-      }
+      val bytes = read(url) ?: return@withContext null
+      val decoded = decodeSampledOriented(bytes, MAX_DIMENSION) ?: return@withContext null
+      cache.put(url, decoded)
+      decoded.asImageBitmap()
     }
   }
+
+  /** The file at a web address, or null when it couldn't be read. It blocks. */
+  internal fun read(url: String): ByteArray? = try {
+    client.newCall(Request.Builder().url(url).build()).execute().use { if (it.isSuccessful) it.body?.bytes() else null }
+  } catch (_: IOException) {
+    null
+  }
+
+  /** The image's size as it's seen, which a camera's photo is turned to, or null when it isn't one. */
+  internal fun sizeOf(bytes: ByteArray): IntSize? {
+    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+    BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+    if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
+    return if (orientationOf(bytes) >= ExifInterface.ORIENTATION_TRANSPOSE) {
+      IntSize(bounds.outHeight, bounds.outWidth)
+    } else {
+      IntSize(bounds.outWidth, bounds.outHeight)
+    }
+  }
+
+  private fun orientationOf(bytes: ByteArray): Int = runCatching {
+    ExifInterface(ByteArrayInputStream(bytes)).getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL)
+  }.getOrDefault(ExifInterface.ORIENTATION_NORMAL)
 
   internal fun decodeSampledOriented(bytes: ByteArray, maxDimension: Int): Bitmap? {
     val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
@@ -504,19 +527,15 @@ public object HttpImageLoader : CalmLensImageLoader {
       bytes.size,
       BitmapFactory.Options().apply { inSampleSize = sampleSize },
     ) ?: return null
-    val orientation = runCatching {
-      ExifInterface(ByteArrayInputStream(bytes)).getAttributeInt(
-        ExifInterface.TAG_ORIENTATION,
-        ExifInterface.ORIENTATION_NORMAL,
-      )
-    }.getOrDefault(ExifInterface.ORIENTATION_NORMAL)
     val matrix = Matrix()
-    when (orientation) {
+    when (orientationOf(bytes)) {
       ExifInterface.ORIENTATION_ROTATE_90 -> matrix.postRotate(90f)
       ExifInterface.ORIENTATION_ROTATE_180 -> matrix.postRotate(180f)
       ExifInterface.ORIENTATION_ROTATE_270 -> matrix.postRotate(270f)
       ExifInterface.ORIENTATION_FLIP_HORIZONTAL -> matrix.preScale(-1f, 1f)
       ExifInterface.ORIENTATION_FLIP_VERTICAL -> matrix.preScale(1f, -1f)
+      ExifInterface.ORIENTATION_TRANSPOSE -> matrix.apply { postRotate(90f) }.postScale(-1f, 1f)
+      ExifInterface.ORIENTATION_TRANSVERSE -> matrix.apply { postRotate(270f) }.postScale(-1f, 1f)
       else -> return bitmap
     }
     val rotated = Bitmap.createBitmap(bitmap, 0, 0, bitmap.width, bitmap.height, matrix, true)

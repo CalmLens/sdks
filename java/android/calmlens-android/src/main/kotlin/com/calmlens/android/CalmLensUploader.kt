@@ -21,7 +21,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
-import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -40,7 +39,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
@@ -210,6 +208,7 @@ public fun CalmLensUploader(
   }
   ProjectStyle(theme) {
     val style = LocalCalmLensStyle.current
+    val icons = LocalCalmLensIcons.current
     val radius = style.cornerRadius()
     Column(modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
       if (humanCheck == null) HumanCheckHost(webCheck)
@@ -236,7 +235,7 @@ public fun CalmLensUploader(
                 onClick = { pickFrom(source) },
                 modifier = Modifier.testTag("uploader.choose.${source.id}"),
               ) {
-                Icon(sourceVector(source), contentDescription = null, modifier = Modifier.size(18.dp), tint = style.accentColor())
+                IconView(icons.source(source), Modifier.size(18.dp), tint = style.accentColor())
                 Spacer(Modifier.size(6.dp))
                 Text(messages[sourceLabel(source)], color = style.textColor())
               }
@@ -271,14 +270,15 @@ internal fun UploadRow(
 ) {
   val tag = "uploader.file.${item.key}"
   val style = LocalCalmLensStyle.current
+  val icons = LocalCalmLensIcons.current
   val radius = style.cornerRadius()
-  val statusIndicator: Pair<ImageVector, Color>? = when {
-    item.stage == Stage.FAILED -> CalmLensVectors.AlertCircle to style.dangerColor()
-    item.stage == Stage.COMPLETE && item.unmetFaceRequirement != null -> CalmLensVectors.AlertCircle to style.dangerColor()
+  val statusIndicator: Pair<CalmLensIcon, Color>? = when {
+    item.stage == Stage.FAILED -> icons.error to style.dangerColor()
+    item.stage == Stage.COMPLETE && item.unmetFaceRequirement != null -> icons.error to style.dangerColor()
     item.stage != Stage.COMPLETE || !item.revealed || item.decision == null -> null
-    item.decision == "blocked" || item.decision == "purged" -> CalmLensVectors.AlertCircle to style.dangerColor()
-    item.decision == "age-restricted" || item.decision == "limited" -> CalmLensVectors.AlertTriangle to style.warningColor()
-    else -> CalmLensVectors.CheckCircle to style.successColor()
+    item.decision == "blocked" || item.decision == "purged" -> icons.error to style.dangerColor()
+    item.decision == "age-restricted" || item.decision == "limited" -> icons.warning to style.warningColor()
+    else -> icons.success to style.successColor()
   }
   val isRejected = item.stage == Stage.FAILED || (item.stage == Stage.COMPLETE && (item.unmetFaceRequirement != null || (item.revealed && item.isBlocked)))
   Column(
@@ -293,7 +293,7 @@ internal fun UploadRow(
         Text(item.file.name, Modifier.testTag("$tag.name"), color = style.textColor(), style = MaterialTheme.typography.bodyMedium)
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
           if (statusIndicator != null) {
-            Icon(statusIndicator.first, contentDescription = null, modifier = Modifier.size(14.dp), tint = statusIndicator.second)
+            IconView(statusIndicator.first, Modifier.size(14.dp), tint = statusIndicator.second)
           }
           Text(
             item.message(messages),
@@ -313,7 +313,7 @@ internal fun UploadRow(
       TextButton(
         onClick = { state.remove(item) },
         modifier = Modifier.testTag(if (busy) "$tag.cancel" else "$tag.remove").semantics { contentDescription = label },
-      ) { Icon(CalmLensVectors.Close, contentDescription = null, modifier = Modifier.size(18.dp), tint = style.textColor()) }
+      ) { IconView(icons.remove, Modifier.size(18.dp), tint = style.textColor()) }
     }
     if (item.stage == Stage.UPLOADING) {
       val progress = item.progress

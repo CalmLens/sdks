@@ -3,24 +3,20 @@
 
 import {
   type AudioHTMLAttributes,
-  type CSSProperties,
   forwardRef,
   type ImgHTMLAttributes,
-  type RefObject,
   type SyntheticEvent,
   useEffect,
   useImperativeHandle,
   useLayoutEffect,
-  useMemo,
   useRef,
   useState,
   type VideoHTMLAttributes,
 } from "react";
-import { getPeakHeights } from "../ui/Asset";
-import { type AudioView, seekToClick } from "../ui/Audio";
+import type { AudioView } from "../ui/Audio";
 import type { ImageView } from "../ui/Image";
 import { MediaStreamPlayer } from "../ui/MediaStream";
-import { adoptFailure, hasFailed, PendingImage } from "../ui/PendingImage";
+import { hasFailed, PendingImage } from "../ui/PendingImage";
 import type { VideoView } from "../ui/Video";
 
 export const useIsomorphicLayoutEffect =
@@ -159,60 +155,3 @@ export const PlayerElement = /* @__PURE__ */ forwardRef<HTMLMediaElement, Player
     );
   },
 );
-
-/** Audio's waveform: the preview still, with the played part of its peaks drawn over it. */
-export const Waveform = ({
-  view: { waveformUrl, peaks },
-  media,
-  progressRef,
-}: {
-  view: AudioView;
-  media: RefObject<HTMLMediaElement | null>;
-  progressRef: RefObject<HTMLDivElement | null>;
-}) => {
-  const image = useRef<HTMLImageElement>(null);
-  const [failedUrl, setFailedUrl] = useState<string>();
-  useEffect(() => {
-    adoptFailure(image.current, () => setFailedUrl(waveformUrl));
-  }, [waveformUrl]);
-  const bars = useMemo(
-    () =>
-      peaks
-        ? getPeakHeights(peaks).map((height, index) => (
-            <span key={index} style={{ height: `${height}%` }} />
-          ))
-        : null,
-    [peaks],
-  );
-  const url = waveformUrl === failedUrl ? undefined : waveformUrl;
-  if (!url && !peaks) return null;
-  return (
-    // biome-ignore lint/a11y/noStaticElementInteractions: pointer seek convenience on decorative waveform; native audio controls provide keyboard seek
-    <div data-cl-part="asset-waveform" onClick={(event) => seekToClick(media.current, event)}>
-      {url && (
-        <img
-          ref={image}
-          data-cl-part="asset-wave"
-          src={url}
-          alt=""
-          aria-hidden="true"
-          onError={() => setFailedUrl(url)}
-        />
-      )}
-      {peaks && (
-        // Decorative: the audio element's own controls report its progress.
-        <div
-          ref={progressRef}
-          data-cl-part="asset-progress"
-          aria-hidden="true"
-          style={{ "--calmlens-played": "0%" } as CSSProperties}
-        >
-          <div data-cl-part="asset-peaks">{bars}</div>
-          <div data-cl-part="asset-peaks" data-cl-played="">
-            {bars}
-          </div>
-        </div>
-      )}
-    </div>
-  );
-};

@@ -10,7 +10,7 @@ interface WidgetContract {
     name: string;
     messageDomain: string | null;
     autoSizeVertical?: boolean;
-    props: Record<string, { default?: unknown }>;
+    props: Record<string, { default?: unknown; notApplicable?: Record<string, string> }>;
     callbacks: Record<string, unknown>;
   }>;
   appClients: Array<{ name: string }>;
@@ -74,6 +74,40 @@ describe("React Native widget contract", () => {
     }
   });
 
+  it("passes every contracted timeline, cropper and page strip prop and event on to both native views", () => {
+    for (const name of ["CalmLensWaveform", "CalmLensFilmstrip", "CalmLensCropper", "CalmLensPageStrip"]) {
+      const widget = contract.widgets.find((w) => w.name === name);
+      const props = Object.entries(widget?.props ?? {})
+        .filter(([prop, { notApplicable }]) => prop !== "media" && !notApplicable?.["react-native"])
+        .map(([prop]) => prop);
+      expect(props).not.toBeEmpty();
+      const swiftProps = swiftModule.split(`final class ${name}Props`)[1]?.split("\n}\n")[0] ?? "";
+      const kotlinProps = kotlinModule.split(`data class ${name}Props(`)[1]?.split("\n)")[0] ?? "";
+      const kotlinView = kotlinModule.split(`View<${name}Props>("${name}View")`)[1]?.split("\n    }\n")[0] ?? "";
+      for (const prop of props) {
+        expect(swiftProps).toMatch(new RegExp(`@Field var ${prop}:`));
+        expect(kotlinProps).toMatch(new RegExp(`val ${prop}:`));
+      }
+      for (const event of Object.keys(widget?.callbacks ?? {})) {
+        expect(swiftProps).toContain(`var ${event} = EventDispatcher()`);
+        expect(kotlinView).toContain(`val ${event} by Event`);
+      }
+      expect(nativeEntry).toContain(`nativeView("${name}View")`);
+      expect(swiftModule).toContain(`View(${name}View.self)`);
+    }
+  });
+
+  it("gives every themed native view the app's icons, each of them by name", () => {
+    const names = [...(nativeEntry.split("type CalmLensIconName =")[1]?.split(";")[0] ?? "").matchAll(/"(\w+)"/g)].map((match) => match[1]);
+    expect(names).toHaveLength(31);
+    for (const name of names) {
+      expect(swiftModule).toContain(`("${name}", \\.${name})`);
+      expect(kotlinModule).toContain(`${name} = own["${name}"] ?: base.${name},`);
+    }
+    expect(swiftModule).not.toMatch(/calmLensStyle\(style\(props\.theme\)\)(?!\.calmLensIcons)/);
+    expect(kotlinModule).not.toContain("Styled(props.theme) {");
+  });
+
   it("uses auto-sizing without clipping and canonical native message domains", () => {
     expect(swiftModule).toContain("VerticalAutoSizing");
     expect(swiftModule).not.toContain(".clipped()");
@@ -89,9 +123,9 @@ describe("React Native widget contract", () => {
       expect(swiftModule).toMatch(new RegExp(`${view}View[\\s\\S]*?autoSize: props\\.autoSize`));
     }
     expect(nativeEntry).toContain("useAutoSizeStyle");
-    expect(kotlinModule.match(/AutoHeight\(view\.shadowNodeProxy\)/g)).toHaveLength(7);
+    expect(kotlinModule.match(/AutoHeight\(view\.shadowNodeProxy\)/g)).toHaveLength(11);
 
-    for (const domain of ["reviews", "viewer", "composer", "chat", "report", "photos", "queue"]) {
+    for (const domain of ["reviews", "viewer", "composer", "chat", "report", "photos", "queue", "pages"]) {
       expect(swiftModule).toContain(`CalmLensMessages.${domain}.with(props.messages)`);
       expect(kotlinModule).toContain(`CalmLensMessages.${domain}.with(props.messages)`);
     }

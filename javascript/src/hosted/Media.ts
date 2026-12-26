@@ -110,6 +110,7 @@ const AUDIO_PROPERTIES = [
   ...PLAYER_PROPERTIES,
   "waveform",
   "peaks",
+  "icons",
 ] as const satisfies readonly (keyof AudioHostOptions)[];
 
 const EVENTS = {

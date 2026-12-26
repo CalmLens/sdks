@@ -153,6 +153,10 @@ private struct StreamedPlayback {
   /// The caption to show now, unless captions are switched off.
   let caption: String?
   let showCaptions: Binding<Bool>
+  /// Neither the stream nor the file could be played.
+  let failed: Bool
+  /// Loads it again after a failure.
+  let reload: () -> Void
 }
 
 /// Plays an asset's HLS stream, then its rendered file when the stream fails, and follows its
@@ -162,14 +166,21 @@ private struct StreamedMedia<Content: View>: View {
   let stream: Bool
   let captions: Bool
   let viewerClaims: ViewerClaims?
+  /// Called when there is nothing left to play, and once something can be.
+  var onFailed: () -> Void = {}
+  var onLoaded: () -> Void = {}
   @ViewBuilder let content: (StreamedPlayback) -> Content
   @State private var failedStream: URL?
+  @State private var failed = false
   @State private var cues: [WebVTTCue] = []
   @State private var activeCue: String?
   @State private var showCaptions = true
   #if canImport(AVKit)
     @State private var player = AVPlayer()
     @State private var currentItemURL: URL?
+    /// Where to carry on from once the next file loads, after a failure.
+    @State private var resume: MediaPlayback?
+    @State private var loaded = false
   #endif
 
   private var streamURL: URL? {
@@ -183,6 +194,7 @@ private struct StreamedMedia<Content: View>: View {
     let targetURL = streamURL ?? assetResourceURL(src, "rendered", viewerClaims)
     content(playback(of: targetURL))
     #if canImport(AVKit)
+      .onChange(of: assetBaseURL(of: src)) { _ in resume = nil }
       .onAppear { syncPlayer(url: targetURL) }
       .onChange(of: targetURL) { next in syncPlayer(url: next) }
       .onDisappear { player.pause() }
@@ -201,9 +213,7 @@ private struct StreamedMedia<Content: View>: View {
       .task(id: "\(targetURL?.absoluteString ?? "")|\(cues.count)") {
         guard targetURL != nil else { return }
         while !Task.isCancelled {
-          if let item = player.currentItem, item.status == .failed, let streamURL, currentItemURL == streamURL {
-            failedStream = streamURL
-          }
+          if let item = player.currentItem { follow(item) }
           let time = player.currentTime().seconds
           if time.isFinite, !cues.isEmpty {
             activeCue = cues.first(where: { time >= $0.start && time <= $0.end })?.text
@@ -219,17 +229,48 @@ private struct StreamedMedia<Content: View>: View {
   private func playback(of url: URL?) -> StreamedPlayback {
     let caption = showCaptions ? activeCue : nil
     #if canImport(AVKit)
-      return StreamedPlayback(url: url, player: player, hasCaptions: !cues.isEmpty, caption: caption, showCaptions: $showCaptions)
+      return StreamedPlayback(url: url, player: player, hasCaptions: !cues.isEmpty, caption: caption, showCaptions: $showCaptions,
+        failed: failed, reload: { load(url) })
     #else
-      return StreamedPlayback(url: url, hasCaptions: !cues.isEmpty, caption: caption, showCaptions: $showCaptions)
+      return StreamedPlayback(url: url, hasCaptions: !cues.isEmpty, caption: caption, showCaptions: $showCaptions, failed: false, reload: {})
     #endif
   }
 
   #if canImport(AVKit)
     private func syncPlayer(url: URL?) {
-      guard let url, currentItemURL != url else { return }
+      guard currentItemURL != url else { return }
+      load(url)
+    }
+
+    private func load(_ url: URL?) {
+      guard let url else { return }
       currentItemURL = url
+      failed = false
+      loaded = false
       player.replaceCurrentItem(with: AVPlayerItem(url: url))
+    }
+
+    /// Notices an item that failed or loaded.
+    private func follow(_ item: AVPlayerItem) {
+      if item.status == .failed, !failed {
+        let position = player.currentTime().seconds
+        resume = resume ?? MediaPlayback(position: position.isFinite ? position : 0, playing: player.timeControlStatus != .paused)
+        if let streamURL, currentItemURL == streamURL {
+          failedStream = streamURL
+        } else {
+          failed = true
+          player.pause()
+          onFailed()
+        }
+      } else if item.status == .readyToPlay, !loaded {
+        loaded = true
+        if let resume {
+          if resume.position > 0 { Task { await player.seek(toSeconds: resume.position) } }
+          if resume.playing { player.play() }
+        }
+        resume = nil
+        onLoaded()
+      }
     }
   #endif
 }
@@ -238,12 +279,13 @@ private struct CaptionsToggle: View {
   @Binding var isOn: Bool
   let label: String
   let identifier: String
+  @Environment(\.calmLensIcons) private var icons
 
   var body: some View {
     Button {
       isOn.toggle()
     } label: {
-      Image(systemName: isOn ? "captions.bubble.fill" : "captions.bubble")
+      IconView(isOn ? icons.captions : icons.captionsOff, size: 18)
         .padding(8)
         .background(.ultraThinMaterial, in: Circle())
     }
@@ -311,8 +353,9 @@ public struct CalmLensVideo: View {
   }
 }
 
-/// Plays a CalmLens audio asset (`stream` HLS playlist with rendered fallback) below its waveform,
-/// which seeks when tapped, with WebVTT captions when available.
+/// Plays a CalmLens audio asset (`stream` HLS playlist with rendered fallback) through its
+/// waveform, which is its controls, with WebVTT captions when available. The waveform's shape comes
+/// from the asset's info.
 public struct CalmLensAudio: View {
   private let src: String
   private let stream: Bool
@@ -321,12 +364,14 @@ public struct CalmLensAudio: View {
   private let viewerClaims: ViewerClaims?
   private let messages: CalmLensMessages
   private let alt: String?
-  @Environment(\.calmLensImageLoader) private var imageLoader
+  /// The info an asset view has read already.
+  private var info: JSONValue?
+  private var onFailed: () -> Void = {}
+  private var onLoaded: () -> Void = {}
   @Environment(\.calmLensViewerClaims) private var envClaims
+  @Environment(\.calmLensTransport) private var transport
   @Environment(\.calmLensStyle) private var style
-  @State private var still: Image?
-  /// The waveform that couldn't be loaded, whose space is given up.
-  @State private var missingWaveform: URL?
+  @State private var ownInfo: JSONValue?
 
   public init(src: String, stream: Bool = true, captions: Bool = true, waveform: Bool = true, alt: String? = nil,
     viewerClaims: ViewerClaims? = nil, messages: CalmLensMessages = .viewer)
@@ -340,13 +385,21 @@ public struct CalmLensAudio: View {
     self.messages = messages
   }
 
+  /// An asset view's audio, whose failures the asset view answers.
+  init(src: String, stream: Bool, alt: String, viewerClaims: ViewerClaims?, messages: CalmLensMessages, info: JSONValue?,
+    onFailed: @escaping () -> Void, onLoaded: @escaping () -> Void)
+  {
+    self.init(src: src, stream: stream, alt: alt, viewerClaims: viewerClaims, messages: messages)
+    self.info = info
+    self.onFailed = onFailed
+    self.onLoaded = onLoaded
+  }
+
   public var body: some View {
     let claims = viewerClaims ?? envClaims
     let label = alt ?? messages["audioLabel"]
-    let waveformURL = waveform ? assetResourceURL(src, "preview", claims) : nil
-    StreamedMedia(src: src, stream: stream, captions: captions, viewerClaims: claims) { media in
+    StreamedMedia(src: src, stream: stream, captions: captions, viewerClaims: claims, onFailed: onFailed, onLoaded: onLoaded) { media in
       VStack(spacing: 8) {
-        if let waveformURL, waveformURL != missingWaveform { waveformImage(media) }
         if media.hasCaptions {
           HStack(spacing: 8) {
             Text(media.caption ?? "")
@@ -358,7 +411,10 @@ public struct CalmLensAudio: View {
           }
         }
         #if canImport(AVKit)
-          AudioControls(player: media.player, label: label, playLabel: messages["play"])
+          let content = (info ?? ownInfo)?["content"]
+          let peaks = content?["rendered"]?["peaks"]?.array?.compactMap(\.double)
+          AudioControls(media: media, peaks: peaks, still: content != nil && peaks?.isEmpty != false ? assetResourceURL(src, "preview", claims) : nil,
+            waveform: waveform, knownDuration: content?["durationSeconds"]?.double ?? 0, messages: messages)
         #else
           if let url = media.url { Link(messages["play"], destination: url) }
         #endif
@@ -371,32 +427,20 @@ public struct CalmLensAudio: View {
       .accessibilityLabel(label)
       .accessibilityIdentifier("calmlens.audio")
     }
-    .task(id: waveformURL) {
-      still = nil
-      missingWaveform = nil
-      guard let waveformURL else { return }
-      let image = await imageLoader.load(waveformURL)
-      if Task.isCancelled { return }
-      still = image
-      if image == nil { missingWaveform = waveformURL }
+    .task(id: InfoRequest(src: src, region: claims?.region, ageConfirmed: claims?.ageConfirmed ?? false, wanted: waveform && info == nil)) {
+      ownInfo = nil
+      guard waveform, info == nil, !src.isEmpty else { return }
+      // Without it, it still plays and seeks along a plain line.
+      let read = try? await AssetView.fetchInfo(src: src, viewerClaims: claims, transport: transport)
+      if !Task.isCancelled { ownInfo = read }
     }
   }
 
-  private func waveformImage(_ media: StreamedPlayback) -> some View {
-    GeometryReader { proxy in
-      ZStack {
-        if let still { still.resizable() }
-      }
-      .frame(width: proxy.size.width, height: proxy.size.height)
-      .contentShape(Rectangle())
-      #if canImport(AVKit)
-        .onTapGesture { point in media.player.seek(toFraction: point.x / max(proxy.size.width, 1)) }
-      #endif
-    }
-    .frame(height: 64)
-    // Time runs left to right in every language.
-    .environment(\.layoutDirection, .leftToRight)
-    .accessibilityHidden(true)
+  private struct InfoRequest: Hashable {
+    let src: String
+    let region: String?
+    let ageConfirmed: Bool
+    let wanted: Bool
   }
 }
 
@@ -408,86 +452,107 @@ public struct CalmLensAudio: View {
       return seconds
     }
 
-    fileprivate func seek(toSeconds seconds: TimeInterval) { seek(to: CMTime(seconds: seconds, preferredTimescale: 600)) }
-
-    fileprivate func seek(toFraction fraction: Double) {
-      guard let knownDuration else { return }
-      seek(toSeconds: knownDuration * min(1, max(0, fraction)))
+    @discardableResult fileprivate func seek(toSeconds seconds: TimeInterval) async -> Bool {
+      await seek(to: CMTime(seconds: seconds, preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: .zero)
     }
   }
 
-  /// Play and pause, a position to drag and the time: AVKit's own player leaves room for a picture.
+  /// The waveform as the player's controls.
   private struct AudioControls: View {
-    let player: AVPlayer
-    let label: String
-    let playLabel: String
+    let media: StreamedPlayback
+    let peaks: [Double]?
+    /// The waveform's picture, for an asset processed before there were peaks.
+    let still: URL?
+    let waveform: Bool
+    let knownDuration: TimeInterval
+    let messages: CalmLensMessages
     @Environment(\.calmLensStyle) private var style
+    @Environment(\.calmLensImageLoader) private var imageLoader
     @State private var playing = false
+    @State private var waiting = false
     @State private var position: TimeInterval = 0
-    @State private var duration: TimeInterval?
-    @State private var dragging = false
+    @State private var duration: TimeInterval = 0
+    /// Where it's to start, once it has loaded enough to seek.
+    @State private var pending: TimeInterval?
+    @State private var seeks = 0
+    @State private var picture: Image?
 
     var body: some View {
-      HStack(spacing: 12) {
-        Button(action: toggle) {
-          Image(systemName: playing ? "pause.fill" : "play.fill")
-            .font(.title2)
-            .frame(width: 44, height: 44)
-            .contentShape(Rectangle())
+      TimelineControl(options: options, id: "calmlens.audio", root: "calmlens.audio.waveform", height: waveform ? 64 : 44) { played in
+        if !waveform {
+          GeometryReader { proxy in
+            ZStack(alignment: .leading) {
+              Capsule().fill(style.text.opacity(0.5))
+              Capsule().fill(style.accent).frame(width: proxy.size.width * played)
+            }
+          }
+          .frame(height: 5)
+          .frame(maxHeight: .infinity)
+        } else if let picture {
+          picture.resizable()
+        } else {
+          WaveformArt(peaks: peaks ?? [], played: played)
         }
-        .buttonStyle(.plain)
-        .foregroundStyle(style.accent)
-        .accessibilityLabel(playLabel)
-        .accessibilityAddTraits(playing ? [.startsMediaSession, .isSelected] : .startsMediaSession)
-        .accessibilityIdentifier("calmlens.audio.play")
-        Slider(
-          value: Binding(
-            get: { min(position, duration ?? 1) },
-            set: { next in
-              position = next
-              player.seek(toSeconds: next)
-            }),
-          in: 0...(duration ?? 1)
-        ) { dragging = $0 }
-          .tint(style.accent)
-          .disabled(duration == nil)
-          .accessibilityLabel(label)
-          .accessibilityValue(time)
-          .accessibilityIdentifier("calmlens.audio.position")
-        Text(time)
-          .font(.footnote.monospacedDigit())
-          .foregroundStyle(style.muted)
-          .fixedSize()
-          .accessibilityHidden(true)
       }
-      .environment(\.layoutDirection, .leftToRight)
+      .task(id: still) {
+        picture = nil
+        guard waveform, let still else { return }
+        let image = await imageLoader.load(still)
+        if !Task.isCancelled { picture = image }
+      }
       .task {
         while !Task.isCancelled {
-          playing = player.timeControlStatus != .paused
-          duration = player.knownDuration
-          let seconds = player.currentTime().seconds
-          if !dragging, seconds.isFinite { position = seconds }
-          try? await Task.sleep(for: .milliseconds(200))
+          follow()
+          try? await Task.sleep(for: .milliseconds(playing ? 33 : 200))
         }
       }
     }
 
-    private var time: String {
-      func clock(_ seconds: TimeInterval) -> String {
-        Duration.seconds(seconds.rounded(.down)).formatted(.time(pattern: seconds >= 3600 ? .hourMinuteSecond : .minuteSecond))
-      }
-      return duration.map { "\(clock(position)) / \(clock($0))" } ?? clock(position)
+    private var options: TimelineOptions {
+      TimelineOptions(currentTime: position, duration: duration > 0 ? duration : knownDuration, playing: playing, disabled: media.url == nil, messages: messages, onSeek: seek, onPlayingChange: { $0 ? play() : pause() }, waiting: waiting,
+        failed: media.failed)
     }
 
-    private func toggle() {
-      if player.timeControlStatus != .paused {
-        player.pause()
-        playing = false
+    private func follow() {
+      let player = media.player
+      playing = player.timeControlStatus != .paused
+      waiting = player.timeControlStatus == .waitingToPlayAtSpecifiedRate
+      duration = player.knownDuration ?? duration
+      if let pending {
+        guard player.currentItem?.status == .readyToPlay else { return }
+        self.pending = nil
+        seek(pending)
         return
       }
-      if let duration, player.currentTime().seconds >= duration - 0.1 { player.seek(toSeconds: 0) }
-      player.play()
+      let seconds = player.currentTime().seconds
+      // Until a seek is done the player still says where it was.
+      if player.currentItem?.status == .readyToPlay, seeks == 0, seconds.isFinite { position = seconds }
+    }
+
+    private func seek(_ seconds: TimeInterval) {
+      position = seconds
+      guard media.player.currentItem?.status == .readyToPlay else {
+        pending = seconds
+        return
+      }
+      seeks += 1
+      Task {
+        await media.player.seek(toSeconds: seconds)
+        seeks -= 1
+      }
+    }
+
+    private func play() {
+      if media.failed { media.reload() }
+      let end = duration > 0 ? duration : knownDuration
+      if end > 0, position >= end - 0.1 { seek(0) }
+      media.player.play()
       playing = true
+    }
+
+    private func pause() {
+      media.player.pause()
+      playing = false
     }
   }
 #endif

@@ -9,33 +9,38 @@ import { toInputAccept } from "./ui/FileAccept";
 import { fileIconMarkup } from "./ui/FileIcons";
 import { getImageView, type ImageOptions } from "./ui/Image";
 import { describeUploader, resolveMessages } from "./ui/Messages";
-import { drawPlayer, drawWaveform } from "./ui/Player";
+import { drawPlayer } from "./ui/Player";
 import { ASSET_FILE_ICON_SIZE, type AssetProps, type UploaderProps } from "./ui/Props";
 import { attributesHtml, type Markup, serverDraw } from "./ui/ServerHtml";
 import {
   renderCommentsPreview,
   renderComposerPreview,
+  renderFilmstripPreview,
   renderPhotoEditorPreview,
   renderPickerPreview,
   renderReportDialogPreview,
   renderReviewQueuePreview,
   renderReviewsPreview,
   renderViewerPreview,
+  renderWaveformPreview,
 } from "./ui/ServerPreview";
 import { styleText } from "./ui/ServerTheme";
 import { drawUploader } from "./ui/UploaderContent";
 import { getVideoView, type VideoOptions, type VideoView } from "./ui/Video";
 import { viewerServerRoot } from "./ui/viewers/Preview";
+import { drawWaveformWidget } from "./ui/waveform/Widget";
 
 export {
   renderCommentsPreview,
   renderComposerPreview,
+  renderFilmstripPreview,
   renderPhotoEditorPreview,
   renderPickerPreview,
   renderReportDialogPreview,
   renderReviewQueuePreview,
   renderReviewsPreview,
   renderViewerPreview,
+  renderWaveformPreview,
 };
 
 const safeUrl = (src: string) => (/^(?:https?:\/\/|\/)/i.test(src) ? src : "");
@@ -93,10 +98,18 @@ const video = (options: VideoOptions & VideoPreviewOptions) =>
 
 const audio = (options: AudioOptions & AudioPreviewOptions) => {
   const view = safeView(getAudioView(options));
+  const waveform = options.waveform !== false;
   return String(
     serverDraw.el("div", { "data-cl-widget": "audio" }, [
-      drawWaveform(serverDraw, view),
-      player(view, options),
+      waveform &&
+        drawWaveformWidget(serverDraw, {
+          peaks: options.peaks,
+          label: options.label,
+          trackOnly: options.controls === false,
+          messages: options.messages,
+          icons: options.icons,
+        }),
+      player(view, { ...options, controls: !waveform && options.controls !== false }),
     ]),
   );
 };
@@ -152,6 +165,7 @@ export function renderAssetPreview(options: AssetProps): string {
     sizes: images?.sizes,
     lazy,
     fetchPriority: options.fetchPriority,
+    duration: info?.content?.durationSeconds ?? undefined,
     controls: media?.controls ?? true,
     autoPlay: media?.autoPlay,
     muted: media?.muted,

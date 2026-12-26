@@ -2,5 +2,11 @@
   "root": false,
   "$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
   "extends": "//",
-  "files": { "includes": ["**", "!dist"] }
+  "files": { "includes": ["**", "!dist"] },
+  "overrides": [
+    {
+      "includes": ["src/react/ClipTrimmer.tsx", "src/svelte/ClipTrimmer.svelte"],
+      "linter": { "rules": { "a11y": { "useMediaCaption": "off" } } }
+    }
+  ]
 }

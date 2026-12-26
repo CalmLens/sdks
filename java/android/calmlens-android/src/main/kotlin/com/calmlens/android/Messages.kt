@@ -66,6 +66,9 @@ public class CalmLensMessages private constructor(private val values: Map<String
     /** The review queue's defaults. */
     public val queue: CalmLensMessages by lazy { load("queue") }
 
+    /** The page strip's defaults. */
+    public val pages: CalmLensMessages by lazy { load("pages") }
+
     internal fun fill(message: String, values: Map<String, Any>): String =
       Regex("\\{(\\w+)\\}").replace(message) { match -> values[match.groupValues[1]]?.toString() ?: match.value }
   }

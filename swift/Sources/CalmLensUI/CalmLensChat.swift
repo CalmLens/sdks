@@ -526,6 +526,7 @@ private struct ChatRow: View {
   let resized: () -> Void
 
   @Environment(\.calmLensStyle) private var style
+  @Environment(\.calmLensIcons) private var icons
 
   private var messages: CalmLensMessages { configuration.messages }
   private var tag: String { "chat.message.\(item.id)" }
@@ -647,7 +648,7 @@ private struct ChatRow: View {
 
   private var reportButton: some View {
     Button { configuration.onReport?(item) } label: {
-      Image(systemName: "flag").font(.footnote).frame(width: 44, height: 44).contentShape(Rectangle())
+      IconView(icons.report, size: 14).frame(width: 44, height: 44).contentShape(Rectangle())
     }
     .buttonStyle(.plain)
     .foregroundStyle(style.muted)
@@ -657,7 +658,7 @@ private struct ChatRow: View {
 
   private var reactButton: some View {
     Button { model.toggleReactions(item) } label: {
-      Image(systemName: "face.smiling").font(.footnote).frame(width: 44, height: 44).contentShape(Rectangle())
+      IconView(icons.react, size: 14).frame(width: 44, height: 44).contentShape(Rectangle())
     }
     .buttonStyle(.plain)
     .foregroundStyle(style.muted)
@@ -739,7 +740,7 @@ private struct ChatRow: View {
 }
 
 /// Lays views out in lines, as text does, starting another when one is full.
-private struct FlowLayout: Layout {
+struct FlowLayout: Layout {
   private static let spacing: CGFloat = 4
 
   func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {

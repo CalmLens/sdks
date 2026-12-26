@@ -18,12 +18,7 @@ import {
   useState,
 } from "react";
 import type { AssetAvailability } from "./client/CalmLensTypes";
-import {
-  ImageElement,
-  PlayerElement,
-  useIsomorphicLayoutEffect,
-  Waveform,
-} from "./media/ReactParts";
+import { ImageElement, PlayerElement, useIsomorphicLayoutEffect } from "./media/ReactParts";
 import {
   AssetSession,
   assetAlt,
@@ -31,7 +26,6 @@ import {
   getAssetImageView,
   getAssetView,
   getAssetViewKey,
-  getPlayedPercent,
   getShownAvailability,
   INSTANT_LOAD_MS,
   isImageReady,
@@ -50,8 +44,8 @@ import { widgetButtons } from "./ui/Button";
 import { toInputAccept } from "./ui/FileAccept";
 import { renderFileIconSvg } from "./ui/FileIcons";
 import {
-  ICON_ATTRIBUTES,
   type IconName,
+  iconAttributes,
   iconPath,
   mergeIcons,
   OUTCOME_ICONS,
@@ -76,6 +70,7 @@ import {
 import { renderViewerPreview } from "./ui/ServerPreview";
 import type { UploadController, UploadFile } from "./ui/UploadController";
 import { syncUploaderTheme, uploaderThemeKey } from "./ui/UploaderTheme";
+import { CalmLensWaveform } from "./waveform/React";
 
 function reactButton(action: keyof typeof widgetButtons) {
   return widgetButtons[action];
@@ -84,7 +79,10 @@ function reactButton(action: keyof typeof widgetButtons) {
 export * from "./chat/React";
 export * from "./comments/React";
 export * from "./composer/React";
+export * from "./cropper/React";
+export * from "./filmstrip/React";
 export * from "./media/React";
+export * from "./pages/React";
 export * from "./photos/React";
 export * from "./queue/React";
 export * from "./report/React";
@@ -109,9 +107,12 @@ export * from "./ui/Core";
 export * from "./ui/chat";
 export * from "./ui/comments";
 export * from "./ui/composer";
+export * from "./ui/cropper";
+export * from "./ui/filmstrip";
 export type { HlsLoader, PdfLoaders } from "./ui/MediaLibraries";
 export { enableHls, enablePdf } from "./ui/MediaLibraries";
 export { MediaStreamPlayer } from "./ui/MediaStream";
+export * from "./ui/pages";
 export * from "./ui/photos";
 export * from "./ui/picker";
 export * from "./ui/queue";
@@ -126,8 +127,11 @@ export * from "./ui/reviews";
 export * from "./ui/ServerPreview";
 export * from "./ui/SiteTheme";
 export * from "./ui/ThemeColors";
+export type { TimelineOptions, TimelineRange } from "./ui/timeline";
 export * from "./ui/viewers";
+export * from "./ui/waveform";
 export * from "./viewers/React";
+export * from "./waveform/React";
 
 /**
  * Uploads files through an uploader and re-renders as each one uploads and is checked. Use
@@ -155,7 +159,7 @@ const Icon = ({
     "stroke-linejoin": strokeLinejoin,
     "aria-hidden": ariaHidden,
     ...rest
-  } = ICON_ATTRIBUTES;
+  } = iconAttributes(name, icons);
   return (
     <svg
       {...rest}
@@ -266,7 +270,7 @@ export const CalmLensUploader = /* @__PURE__ */ forwardRef<
   const root = useRef<HTMLDivElement>(null);
   const own = useOwnController<File>(
     // The site's human check shows below the uploader, in the colour scheme the theme applied.
-    { element: () => root.current, messages: mergedOverrides, ...options },
+    { element: () => root.current, messages: mergedOverrides, icons, ...options },
     !external,
   );
   const upload = useUploadSnapshot(external ?? own);
@@ -529,6 +533,9 @@ export type CalmLensAssetProps = AssetProps &
     renderAgeGate?: (props: { placeholderUrl?: string; confirm?: () => void }) => ReactNode;
   };
 
+/** Says there are none to read, rather than none yet. */
+const NO_PEAKS: readonly number[] = [];
+
 type LoadState = "loading" | "loaded" | "error";
 
 /**
@@ -621,7 +628,6 @@ export const CalmLensAsset = /* @__PURE__ */ forwardRef<CalmLensAssetHandle, Cal
     });
     const current =
       load.key === loadKey ? load : { key: loadKey, state: "loading" as const, instant: false };
-    const waveformProgressRef = useRef<HTMLDivElement>(null);
     const imageRef = useRef<HTMLImageElement>(null);
     const loadStartedAt = useRef(0);
     const media = useRef<HTMLMediaElement>(null);
@@ -661,9 +667,6 @@ export const CalmLensAsset = /* @__PURE__ */ forwardRef<CalmLensAssetHandle, Cal
     // before first paint, without fading in.
     useIsomorphicLayoutEffect(() => {
       loadStartedAt.current = performance.now();
-      if (waveformProgressRef.current) {
-        waveformProgressRef.current.style.setProperty("--calmlens-played", "0%");
-      }
       if (!state.waiting && isImageReady(imageRef.current)) {
         setLoad({ key: loadKey, state: "loaded", instant: true });
       }
@@ -739,10 +742,6 @@ export const CalmLensAsset = /* @__PURE__ */ forwardRef<CalmLensAssetHandle, Cal
       onPlay,
       onEnded,
       onTimeUpdate: (event: SyntheticEvent<HTMLMediaElement>) => {
-        if (view.kind === "audio" && waveformProgressRef.current) {
-          const percent = getPlayedPercent(event.currentTarget);
-          waveformProgressRef.current.style.setProperty("--calmlens-played", `${percent}%`);
-        }
         onTimeUpdate?.(event.currentTarget.currentTime);
       },
     };
@@ -834,7 +833,19 @@ export const CalmLensAsset = /* @__PURE__ */ forwardRef<CalmLensAssetHandle, Cal
           </>
         )}
         {view.kind === "audio" && (
-          <Waveform view={view} media={media} progressRef={waveformProgressRef} />
+          <CalmLensWaveform
+            media={media}
+            src={src}
+            peaks={view.peaks ?? NO_PEAKS}
+            duration={state.info?.content?.durationSeconds ?? undefined}
+            viewerClaims={viewerClaims}
+            messages={overrides}
+            icons={icons}
+            label={alt || undefined}
+            trackOnly={video?.controls === false}
+            theme={null}
+            unstyled
+          />
         )}
         {(view.kind === "video" || view.kind === "audio") && (
           <PlayerElement
@@ -843,7 +854,7 @@ export const CalmLensAsset = /* @__PURE__ */ forwardRef<CalmLensAssetHandle, Cal
             data-cl-part="asset-content"
             view={view}
             captionsLabel={messages.captions}
-            controls={video?.controls ?? true}
+            controls={view.kind === "video" && (video?.controls ?? true)}
             autoPlay={video?.autoPlay}
             muted={video?.muted}
             loop={video?.loop}

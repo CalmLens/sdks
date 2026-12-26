@@ -243,6 +243,10 @@ describe("public widget content", () => {
     CalmLensImage: { src: SRC, alt: "cat" },
     CalmLensVideo: { src: SRC, stream: false },
     CalmLensAudio: { src: SRC, stream: false },
+    CalmLensWaveform: { peaks: [0.2, 0.8], currentTime: 16, duration: 64, label: "A talk" },
+    CalmLensFilmstrip: { currentTime: 16, duration: 64, label: "A film" },
+    CalmLensCropper: { src: SRC, label: "Your photo" },
+    CalmLensPageStrip: { pages: [7, 2], label: "Report" },
     CalmLensAsset: { src: SRC, info: asset },
     CalmLensUploader: { uploaderId: "upload", token, messages: { chooseFile: "Browse" } },
     CalmLensComments: {
@@ -311,7 +315,25 @@ describe("public widget content", () => {
         break;
       case "CalmLensAudio":
         expect(root.querySelector("audio")?.src).toBe(`${SRC}/rendered`);
-        expect(root.querySelector("img")?.src).toBe(`${SRC}/preview`);
+        expect(root.querySelector('[data-cl-part="timeline-play"]')).not.toBeNull();
+        break;
+      case "CalmLensWaveform":
+      case "CalmLensFilmstrip":
+        expect(root.querySelector('[data-cl-part="timeline-times"]')?.textContent).toContain(
+          "1:04",
+        );
+        expect(root.querySelector<HTMLInputElement>("input")?.value).toBe("16");
+        break;
+      case "CalmLensCropper":
+        // No image loads here, so once it runs it says so.
+        expect(
+          root.querySelector("img")?.src ?? root.querySelector('[data-cl-part="crop-failed"]'),
+        ).toBeTruthy();
+        break;
+      case "CalmLensPageStrip":
+        expect(
+          screen.getAllByRole("button").map((button) => button.getAttribute("aria-label")),
+        ).toEqual(["Show page 7", "Show page 2"]);
         break;
       case "CalmLensUploader":
         expect(screen.getByRole("button", { name: "Browse" }).textContent).toContain("Browse");

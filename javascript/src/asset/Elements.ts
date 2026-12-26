@@ -39,9 +39,10 @@ import type { ImageView } from "../ui/Image";
 import { MediaStreamPlayer } from "../ui/MediaStream";
 import { type CalmLensMessages, resolveMessages } from "../ui/Messages";
 import { hasFailed, PendingImage } from "../ui/PendingImage";
-import { connectWaveform, listenToPlayer } from "../ui/Player";
+import { listenToPlayer } from "../ui/Player";
 import { ASSET_FILE_ICON_SIZE } from "../ui/Props";
 import type { PdfAssetOptions, ViewerAsset } from "../ui/viewers";
+import { createWaveform, type WaveformOptions, type WaveformWidget } from "../ui/waveform/Widget";
 
 export const ASSET_PROPERTIES = [
   "src",
@@ -121,6 +122,7 @@ export class CalmLensAssetElement extends BaseElement {
   #loadKey?: string;
   #availability?: string;
   #session = new AssetSession(() => this.#render());
+  #waveform?: WaveformWidget;
   #streams = new MediaStreamPlayer((media) => {
     if (!this.#onExpired) return false;
     this.#session.mediaFailed(
@@ -380,6 +382,8 @@ export class CalmLensAssetElement extends BaseElement {
   disconnectedCallback() {
     this.#streams.stop();
     this.#viewers.destroy();
+    this.#waveform?.destroy();
+    this.#waveform = undefined;
     this.#pending.stop();
     this.#session.stop();
     this.#image = undefined;
@@ -475,6 +479,18 @@ export class CalmLensAssetElement extends BaseElement {
       if (view.kind !== "image" && view.kind !== "website") return;
       this.#syncImage(image, getAssetImageView(view, { ...options, lazy }, state), state.waiting);
     };
+    const waveformOptions = (media: HTMLMediaElement): WaveformOptions => ({
+      media,
+      src: options.src,
+      // None in its info: there are none to read.
+      peaks: (view.kind === "audio" && view.peaks) || [],
+      duration: state.info?.content?.durationSeconds ?? undefined,
+      viewerClaims: options.viewerClaims,
+      messages,
+      icons: this.#icons,
+      label: alt,
+      trackOnly: !options.video.controls,
+    });
     if (loadKey === this.#loadKey) {
       const setAttr = (node: Element, name: string, value: string | undefined) => {
         if (value === undefined) node.removeAttribute(name);
@@ -496,11 +512,12 @@ export class CalmLensAssetElement extends BaseElement {
         'video[data-cl-part="asset-content"], audio[data-cl-part="asset-content"]',
       );
       if (media && (view.kind === "video" || view.kind === "audio")) {
-        media.controls = options.video.controls ?? true;
+        media.controls = view.kind === "video" && (options.video.controls ?? true);
         media.autoplay = Boolean(options.video.autoPlay);
         media.muted = Boolean(options.video.muted);
         media.loop = Boolean(options.video.loop);
         setAttr(media, "aria-label", alt || undefined);
+        if (view.kind === "audio") this.#waveform?.update(waveformOptions(media));
       }
       if (view.kind === "website") {
         const scroll = this.querySelector<HTMLElement>('[data-cl-part="asset-scroll"]');
@@ -531,6 +548,8 @@ export class CalmLensAssetElement extends BaseElement {
     this.dataset.clState = "loading";
     delete this.dataset.clInstant;
     this.#viewers.destroy();
+    this.#waveform?.destroy();
+    this.#waveform = undefined;
     this.#pending.stop();
     const loaded = (instant = false) => {
       this.#session.loaded();
@@ -553,6 +572,7 @@ export class CalmLensAssetElement extends BaseElement {
         sizes: options.image.sizes,
         lazy,
         fetchPriority: this.getAttribute("fetch-priority") ?? undefined,
+        duration: state.info?.content?.durationSeconds ?? undefined,
         ...options.video,
       });
     const present = (...nodes: Child[]) =>
@@ -607,8 +627,8 @@ export class CalmLensAssetElement extends BaseElement {
         onTimeUpdate: () => this.#emit("calmlens-timeupdate", media.currentTime),
       });
       present(...content);
-      const waveform = part("asset-waveform");
-      if (waveform) connectWaveform(waveform, media);
+      const waveform = this.querySelector<HTMLElement>('[data-cl-widget="waveform"]');
+      if (waveform) this.#waveform = createWaveform(waveform, waveformOptions(media));
     } else if (isMountedViewerKind(view.kind)) {
       present(...draw());
       this.#viewers.update(part("asset-viewer"), view.kind, viewerOptions, (viewerState, error) => {

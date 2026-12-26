@@ -502,6 +502,7 @@ export class CalmLensUploaderElement extends BaseElement {
       // The site's human check shows below the uploader, in the colour scheme the theme applied.
       element: () => this,
       messages: this.#messages,
+      icons: this.#icons,
       onUploaded: (upload) => emit("calmlens-uploaded", upload),
       onRejected: (item) => emit("calmlens-rejected", item),
       onFailed: (item) => emit("calmlens-failed", item),

@@ -86,6 +86,7 @@
     const controllerOptions = withProvidedOptions(provided, {
       element,
       messages: mergedMessages,
+      icons: mergeIcons(provided?.icons, icons),
       ...options,
     });
     return { controllerOptions, mergedMessages, dom };

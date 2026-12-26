@@ -231,20 +231,21 @@ struct UploadRow: View {
   let messages: CalmLensMessages
 
   @Environment(\.calmLensStyle) private var style
+  @Environment(\.calmLensIcons) private var icons
 
   var body: some View { row(item) }
 
   /// The status icon and colour for a finished, refused or failed file.
-  private func statusIndicator(_ item: UploadItem) -> (symbol: String, color: Color, rejected: Bool)? {
+  private func statusIndicator(_ item: UploadItem) -> (icon: Image, color: Color, rejected: Bool)? {
     switch item.stage {
-    case .failed: ("exclamationmark.circle", style.danger, true)
-    case .complete where item.unmetFaceRequirement != nil: ("exclamationmark.circle", style.danger, true)
+    case .failed: (icons.error, style.danger, true)
+    case .complete where item.unmetFaceRequirement != nil: (icons.error, style.danger, true)
     case .complete where item.revealed:
       switch item.decision {
-      case "blocked", "purged": ("exclamationmark.circle", style.danger, true)
-      case "age-restricted", "limited": ("exclamationmark.triangle", style.warning, false)
+      case "blocked", "purged": (icons.error, style.danger, true)
+      case "age-restricted", "limited": (icons.warning, style.warning, false)
       case nil: nil
-      default: ("checkmark.circle", style.success, false)
+      default: (icons.success, style.success, false)
       }
     default: nil
     }
@@ -259,13 +260,8 @@ struct UploadRow: View {
       HStack(spacing: 8) {
         VStack(alignment: .leading, spacing: 2) {
           Text(item.file.name).fontWeight(.medium).foregroundStyle(style.text).accessibilityIdentifier("\(tag).name")
-          HStack(alignment: .firstTextBaseline, spacing: 6) {
-            if let status {
-              Image(systemName: status.symbol)
-                .font(.footnote)
-                .foregroundStyle(status.color)
-                .accessibilityHidden(true)
-            }
+          HStack(spacing: 6) {
+            if let status { IconView(status.icon, size: 14).foregroundStyle(status.color) }
             Text(item.message(messages))
               .font(.footnote)
               .foregroundStyle(isRejected ? style.danger : style.muted)
@@ -276,7 +272,7 @@ struct UploadRow: View {
         if item.stage == .failed {
           Button(messages["retry"]) { model.retry(item.id) }.tint(style.accent).accessibilityIdentifier("\(tag).retry")
         }
-        Button { model.remove(item.id) } label: { Image(systemName: "xmark") }
+        Button { model.remove(item.id) } label: { IconView(icons.remove, size: 14) }
           .buttonStyle(.borderless)
           .tint(style.text)
           .accessibilityLabel(messages.format(busy ? "cancel" : "remove", ["name": item.file.name]))

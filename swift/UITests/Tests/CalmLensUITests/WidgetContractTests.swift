@@ -19,12 +19,12 @@ import ViewInspector
     let messages = try Self.load("ui-messages.json")
 
     let widgets = try #require(contract["widgets"]?.array)
-    #expect(widgets.count == 16)
+    #expect(widgets.count == 20)
     let appClients = try #require(contract["appClients"]?.array)
     #expect(appClients.count == 3)
 
     let forbidden = try Regex(#"\b(this site|on this site|from this page|click to|drag and drop)\b"#).ignoresCase()
-    for domain in ["comments", "reviews", "uploader", "composer", "viewer", "chat", "report", "photos", "queue"] {
+    for domain in ["comments", "reviews", "uploader", "composer", "viewer", "chat", "report", "photos", "queue", "pages"] {
       let map = try #require(messages[domain]?.object)
       #expect(!map.isEmpty)
       for (key, value) in map {
@@ -60,6 +60,8 @@ import ViewInspector
     _ = CalmLensText(text: "Hello")
     _ = CalmLensVideo(src: "https://cdn.calmlens.test/v1/assets/proj_1/asset_1")
     _ = CalmLensAudio(src: "https://cdn.calmlens.test/v1/assets/proj_1/asset_1")
+    _ = CalmLensWaveform(peaks: [0.2, 0.8])
+    _ = CalmLensFilmstrip(src: "https://cdn.calmlens.test/v1/assets/proj_1/asset_1")
     _ = CalmLensImage(src: "https://cdn.calmlens.test/v1/assets/proj_1/asset_1")
     _ = CalmLensComposer { _ in }
     _ = CalmLensReviews(projectId: "proj_1", thread: "sku-1")
@@ -71,7 +73,8 @@ import ViewInspector
     #expect(try audio.find(viewWithAccessibilityIdentifier: "calmlens.audio").accessibilityLabel().string() == "Audio")
     #expect(try audio.find(viewWithAccessibilityIdentifier: "calmlens.audio.play").accessibilityLabel().string() == "Play")
     let named = try CalmLensAudio(src: src, alt: "Interview").inspect()
-    #expect(try named.find(viewWithAccessibilityIdentifier: "calmlens.audio.position").accessibilityLabel().string() == "Interview")
+    #expect(try named.find(viewWithAccessibilityIdentifier: "calmlens.audio").accessibilityLabel().string() == "Interview")
+    #expect(try named.find(viewWithAccessibilityIdentifier: "calmlens.audio.position").accessibilityLabel().string() == "Position")
   }
 
   @available(*, deprecated)

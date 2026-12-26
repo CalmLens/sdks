@@ -250,6 +250,13 @@
     "openDocument": "Open document",
     "openWebsite": "Open {host}",
     "play": "Play",
+    "pause": "Pause",
+    "audioPosition": "Position",
+    "audioTime": "{time} of {duration}",
+    "unmute": "Turn sound on",
+    "audioFailed": "This can't be played.",
+    "clipStart": "Clip start",
+    "clipEnd": "Clip end",
     "captions": "Captions",
     "open": "Open",
     "unavailable": "Unavailable",
@@ -286,6 +293,7 @@
     "cropReset": "Reset",
     "cropConfirm": "Done",
     "cropCancel": "Cancel",
+    "cropFailed": "This image can't be shown.",
     "picker/rate-limited": "Too many requests. Please wait a minute and try again."
   },
   "composer": {
@@ -453,5 +461,20 @@
     "skip": "Skip for now",
     "decided": "Decision saved.",
     "decideFailed": "We couldn't save that decision. Try again."
+  },
+  "pages": {
+    "label": "Pages",
+    "leftOut": "Left out",
+    "show": "Show page {page}",
+    "move": "Drag page {page}",
+    "earlier": "Move page {page} earlier",
+    "later": "Move page {page} later",
+    "remove": "Leave out page {page}",
+    "add": "Add page {page}",
+    "moved": "Page {page} is now {number} of {total}",
+    "removed": "Page {page} left out",
+    "added": "Page {page} added",
+    "loading": "Loading…",
+    "failed": "These pages can't be shown."
   }
 }

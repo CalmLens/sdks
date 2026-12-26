@@ -21,7 +21,6 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -197,6 +196,7 @@ internal fun CalmLensMediaPickerContent(
   LaunchedEffect(state) { state.load() }
   LaunchedEffect(state, currentOnSelectionChange) { state.onSelectionChange = { currentOnSelectionChange?.invoke(it) } }
   val style = LocalCalmLensStyle.current
+  val icons = LocalCalmLensIcons.current
 
   Column(modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
     if (uploads != null && humanCheck == null) HumanCheckHost(webCheck)
@@ -221,9 +221,8 @@ internal fun CalmLensMediaPickerContent(
               },
               modifier = Modifier.testTag("picker.add.${source.id}").semantics { contentDescription = label },
             ) {
-              Icon(
-                sourceVector(source),
-                contentDescription = null,
+              IconView(
+                icons.source(source),
                 modifier = Modifier.size(20.dp).clearAndSetSemantics {},
                 tint = style.accentColor(),
               )
@@ -240,9 +239,8 @@ internal fun CalmLensMediaPickerContent(
       ) {
         state.folders.forEachIndexed { index, folderItem ->
           OutlinedButton(onClick = { state.open(folderItem) }, Modifier.testTag("picker.folder.$index")) {
-            Icon(
-              CalmLensVectors.Folder,
-              contentDescription = null,
+            IconView(
+              icons.folder,
               modifier = Modifier.size(16.dp).padding(end = 4.dp).clearAndSetSemantics {},
             )
             Text(folderItem.name())
@@ -313,13 +311,14 @@ internal fun CalmLensMediaPickerContent(
 @Composable
 private fun Crumbs(state: PickerState, messages: CalmLensMessages) {
   val style = LocalCalmLensStyle.current
+  val icons = LocalCalmLensIcons.current
   val crumbs = listOf(PickerFolder(state.rootFolderId ?: "", messages["pickerAllFiles"])) + state.path
   Row(
     Modifier.horizontalScroll(rememberScrollState()).semantics { contentDescription = messages["pickerPath"] },
     verticalAlignment = Alignment.CenterVertically,
   ) {
     crumbs.forEachIndexed { index, crumb ->
-      if (index > 0) Text("›", color = style.mutedColor(), modifier = Modifier.padding(horizontal = 4.dp))
+      if (index > 0) IconView(icons.nextPage, Modifier.padding(horizontal = 4.dp).size(14.dp), tint = style.mutedColor())
       val current = index == crumbs.lastIndex && state.search.isBlank()
       Text(
         crumb.name(),
@@ -337,6 +336,7 @@ private fun Crumbs(state: PickerState, messages: CalmLensMessages) {
 @Composable
 private fun Tile(asset: PickedAsset, state: PickerState, imageLoader: CalmLensImageLoader) {
   val style = LocalCalmLensStyle.current
+  val icons = LocalCalmLensIcons.current
   val chosen = state.isSelected(asset)
   val shape = RoundedCornerShape(style.cornerRadius())
   Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -357,13 +357,13 @@ private fun Tile(asset: PickedAsset, state: PickerState, imageLoader: CalmLensIm
       if (preview != null) {
         RemoteImage(preview, null, imageLoader, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
       } else {
-        Icon(kindVector(asset.kind()), contentDescription = null, modifier = Modifier.size(28.dp), tint = style.mutedColor())
+        IconView(icons.kind(asset.kind()), Modifier.size(28.dp), tint = style.mutedColor())
       }
       if (chosen) {
         Box(
           Modifier.align(Alignment.TopEnd).padding(6.dp).background(style.accentColor(), RoundedCornerShape(50)).padding(4.dp),
         ) {
-          Icon(CalmLensVectors.Check, contentDescription = null, modifier = Modifier.size(14.dp), tint = style.accentTextColor())
+          IconView(icons.check, Modifier.size(14.dp), tint = style.accentTextColor())
         }
       }
     }
@@ -378,24 +378,10 @@ private fun Tile(asset: PickedAsset, state: PickerState, imageLoader: CalmLensIm
   }
 }
 
-internal fun sourceVector(source: CalmLensFileSource) = when (source) {
-  CalmLensFileSource.CAMERA -> CalmLensVectors.Camera
-  CalmLensFileSource.PHOTOS -> CalmLensVectors.Photos
-  CalmLensFileSource.FILES -> CalmLensVectors.Folder
-}
-
 internal fun sourceLabel(source: CalmLensFileSource) = when (source) {
   CalmLensFileSource.CAMERA -> "useCamera"
   CalmLensFileSource.PHOTOS -> "pickerPhotoLibrary"
   CalmLensFileSource.FILES -> "pickerBrowseFiles"
-}
-
-private fun kindVector(kind: String) = when (kind) {
-  "image" -> CalmLensVectors.Photos
-  "video" -> CalmLensVectors.Video
-  "audio" -> CalmLensVectors.Audio
-  "document" -> CalmLensVectors.Document
-  else -> CalmLensVectors.Attach
 }
 
 /** The picker's state: the folder or search shown, its assets and folders, and the choice. */

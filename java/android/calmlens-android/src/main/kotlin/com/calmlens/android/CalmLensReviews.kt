@@ -18,7 +18,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -478,6 +477,7 @@ private fun StarRow(
   style: CalmLensStyle,
   size: androidx.compose.ui.unit.Dp = 16.dp,
 ) {
+  val icons = LocalCalmLensIcons.current
   val filled = Math.round(rating).toInt()
   Row(
     horizontalArrangement = Arrangement.spacedBy(2.dp),
@@ -485,9 +485,8 @@ private fun StarRow(
   ) {
     for (star in 1..5) {
       val isFilled = star <= filled
-      Icon(
-        imageVector = if (isFilled) CalmLensVectors.StarFilled else CalmLensVectors.Star,
-        contentDescription = null,
+      IconView(
+        if (isFilled) icons.starFilled else icons.star,
         tint = if (isFilled) style.accentColor() else style.accentColor().copy(alpha = 0.35f),
         modifier = Modifier.size(size),
       )
@@ -503,18 +502,21 @@ private fun StarPicker(
   style: CalmLensStyle,
   tagPrefix: String,
 ) {
+  val icons = LocalCalmLensIcons.current
   Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
     for (star in 1..5) {
       val label = if (star == 1) messages.format("starLabelOne", "count" to star) else messages.format("starLabelMany", "count" to star)
       val isFilled = star <= rating
-      Icon(
-        imageVector = if (isFilled) CalmLensVectors.StarFilled else CalmLensVectors.Star,
-        contentDescription = label,
+      IconView(
+        if (isFilled) icons.starFilled else icons.star,
         tint = if (isFilled) style.accentColor() else style.accentColor().copy(alpha = 0.35f),
         modifier = Modifier
           .size(28.dp)
           .clickable(role = Role.RadioButton) { onSelect(star) }
-          .semantics { selected = rating == star }
+          .semantics {
+            contentDescription = label
+            selected = rating == star
+          }
           .testTag("$tagPrefix.$star"),
       )
     }

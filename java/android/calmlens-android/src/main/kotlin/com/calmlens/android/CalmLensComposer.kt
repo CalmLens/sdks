@@ -17,7 +17,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
@@ -182,6 +181,7 @@ internal fun ComposerContent(
   onError: ((Exception) -> Unit)? = null,
 ) {
   val style = LocalCalmLensStyle.current
+  val icons = LocalCalmLensIcons.current
   val focus = LocalFocusManager.current
   val scope = rememberCoroutineScope()
   val messages = options.messages
@@ -282,7 +282,7 @@ internal fun ComposerContent(
           if (busy) {
             CircularProgressIndicator(Modifier.size(18.dp), color = style.mutedColor(), strokeWidth = 2.dp)
           } else {
-            Icon(CalmLensVectors.Send, contentDescription = null, modifier = Modifier.size(20.dp))
+            IconView(icons.send, Modifier.size(20.dp))
           }
         }
       }
@@ -331,6 +331,7 @@ internal fun ComposerContent(
 @Composable
 private fun ChosenFiles(files: MutableList<PickedFile>, busy: Boolean, messages: CalmLensMessages) {
   val style = LocalCalmLensStyle.current
+  val icons = LocalCalmLensIcons.current
   Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
     for (file in files.toList()) {
       Row(
@@ -347,7 +348,7 @@ private fun ChosenFiles(files: MutableList<PickedFile>, busy: Boolean, messages:
           onClick = { files.remove(file) },
           modifier = Modifier.size(24.dp).semantics { contentDescription = messages.format("attachmentRemove", "name" to file.name) },
         ) {
-          Icon(CalmLensVectors.Close, contentDescription = null, modifier = Modifier.size(14.dp), tint = style.textColor())
+          IconView(icons.remove, Modifier.size(14.dp), tint = style.textColor())
         }
       }
     }
@@ -362,13 +363,14 @@ private fun AttachButton(
   onPicked: (List<PickedFile>) -> Unit,
   onFailed: () -> Unit,
 ) {
+  val icons = LocalCalmLensIcons.current
   SourceMenu(options.accept, options.multiple, filePicker, onPicked, onFailed) { open ->
     IconButton(
       enabled = enabled,
       onClick = open,
       modifier = Modifier.size(48.dp).testTag("composer.attach").semantics { contentDescription = options.messages["attach"] },
     ) {
-      Icon(CalmLensVectors.Attach, contentDescription = null, modifier = Modifier.size(20.dp))
+      IconView(icons.attach, Modifier.size(20.dp))
     }
   }
 }
@@ -386,6 +388,7 @@ internal fun SourceMenu(
   labels: CalmLensMessages = CalmLensMessages.uploader,
   button: @Composable (open: () -> Unit) -> Unit,
 ) {
+  val icons = LocalCalmLensIcons.current
   val context = LocalContext.current
   val scope = rememberCoroutineScope()
   val picker = filePicker ?: rememberSystemFilePicker()
@@ -415,7 +418,7 @@ internal fun SourceMenu(
       for (source in offered) {
         DropdownMenuItem(
           text = { Text(labels[sourceLabel(source)]) },
-          leadingIcon = { Icon(sourceVector(source), contentDescription = null, modifier = Modifier.size(18.dp)) },
+          leadingIcon = { IconView(icons.source(source), Modifier.size(18.dp)) },
           onClick = {
             expanded = false
             pick(source)

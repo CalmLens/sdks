@@ -1,7 +1,6 @@
 // The video and audio players of the web components, and their HTML on a server: `<calmlens-video>`,
 // `<calmlens-audio>` and `<calmlens-asset>` all show these.
-import { getPeakHeights, getPlayedPercent } from "./Asset";
-import { type AudioView, seekToClick } from "./Audio";
+import type { AudioView } from "./Audio";
 import type { Draw } from "./Dom";
 import type { MediaStreamPlayer } from "./MediaStream";
 import type { VideoView } from "./Video";
@@ -16,40 +15,6 @@ export interface PlayerContentOptions {
   muted?: boolean;
   loop?: boolean;
 }
-
-/** Audio's progress drawn over its waveform; decorative, as the audio's own controls report it. */
-const drawProgress = ({ el }: Draw, peaks: readonly number[]) => {
-  const bars = (played: boolean) =>
-    el(
-      "div",
-      { "data-cl-part": "asset-peaks", "data-cl-played": played },
-      getPeakHeights(peaks).map((height) => el("span", { style: `height: ${height}%` })),
-    );
-  return el(
-    "div",
-    {
-      "data-cl-part": "asset-progress",
-      "aria-hidden": "true",
-      style: "--calmlens-played: 0%",
-    },
-    [bars(false), bars(true)],
-  );
-};
-
-/** Audio's waveform: the preview still, with the played part of its peaks drawn over it. */
-export const drawWaveform = (draw: Draw, { waveformUrl, peaks }: AudioView) =>
-  waveformUrl || peaks
-    ? draw.el("div", { "data-cl-part": "asset-waveform" }, [
-        waveformUrl &&
-          draw.el("img", {
-            "data-cl-part": "asset-wave",
-            src: waveformUrl,
-            alt: "",
-            "aria-hidden": "true",
-          }),
-        peaks && drawProgress(draw, peaks),
-      ])
-    : undefined;
 
 /** The `<video>` or `<audio>`, with any attributes of its own. */
 export const drawPlayer = (
@@ -109,18 +74,4 @@ export const listenToPlayer = (
   media.addEventListener("play", onPlay);
   media.addEventListener("ended", onEnded);
   media.addEventListener("timeupdate", onTimeUpdate);
-};
-
-/** Makes a waveform on the page follow its audio, and seek it when clicked. */
-export const connectWaveform = (waveform: HTMLElement, media: HTMLMediaElement): void => {
-  const progress = waveform.querySelector<HTMLElement>('[data-cl-part="asset-progress"]');
-  const image = waveform.querySelector<HTMLImageElement>('[data-cl-part="asset-wave"]');
-  media.addEventListener("timeupdate", () =>
-    progress?.style.setProperty("--calmlens-played", `${getPlayedPercent(media)}%`),
-  );
-  waveform.addEventListener("click", (event) => seekToClick(media, event));
-  image?.addEventListener("error", () => {
-    if (progress) image.remove();
-    else waveform.hidden = true;
-  });
 };

@@ -8,7 +8,10 @@ import { CalmLensChatElement } from "./chat/Elements";
 import type { CdnTransform, ViewerClaims } from "./client/CalmLensTypes";
 import { type CalmLensCommentsElement, defineCalmLensCommentsElement } from "./comments/Element";
 import { type CalmLensComposerElement, defineCalmLensComposerElement } from "./composer/Elements";
+import { CalmLensCropperElement } from "./cropper/Elements";
+import { CalmLensFilmstripElement } from "./filmstrip/Elements";
 import { CalmLensAudioElement, CalmLensImageElement, CalmLensVideoElement } from "./media/Elements";
+import { CalmLensPageStripElement } from "./pages/Elements";
 import { CalmLensPhotoEditorElement } from "./photos/Elements";
 import { CalmLensMediaPickerElement } from "./picker/Elements";
 import { CalmLensReviewQueueElement } from "./queue/Elements";
@@ -18,11 +21,15 @@ import type { AssetDisplay } from "./ui/Asset";
 import type { UploadControllerOptions } from "./ui/BrowserUpload";
 import type { ChatOptions } from "./ui/chat/Widget";
 import type { DiscussionSort, DiscussionThreadSort } from "./ui/comments/Api";
+import type { CropperOptions } from "./ui/cropper/Widget";
 import type { CustomElementAttributes } from "./ui/ElementUtils";
+import type { FilmstripOptions } from "./ui/filmstrip/Widget";
 import type { ImageOptions } from "./ui/Image";
+import type { PageStripOptions } from "./ui/pages/Widget";
 import type { PhotoEditorOptions } from "./ui/photos/Widget";
 import type { ReviewQueueOptions } from "./ui/queue/Widget";
 import type { ReportDialogOptions } from "./ui/report/Widget";
+import type { WaveformOptions } from "./ui/waveform/Widget";
 import { CalmLensUploaderElement } from "./uploader/Elements";
 import {
   type CalmLensDocumentElement,
@@ -33,12 +40,16 @@ import {
   type CalmLensTextViewerElement,
   defineCalmLensViewerElements,
 } from "./viewers/Elements";
+import { CalmLensWaveformElement } from "./waveform/Elements";
 
 export { CalmLensAssetElement } from "./asset/Elements";
 export * from "./chat/Elements";
 export * from "./comments/Element";
 export * from "./composer/Elements";
+export * from "./cropper/Elements";
+export * from "./filmstrip/Elements";
 export * from "./media/Elements";
+export * from "./pages/Elements";
 export * from "./photos/Elements";
 export * from "./picker/Elements";
 export * from "./queue/Elements";
@@ -56,6 +67,7 @@ export { createUploadController } from "./ui/BrowserUpload";
 export type { CalmLensElementEvents } from "./ui/ElementEvents";
 export { CalmLensUploaderElement } from "./uploader/Elements";
 export * from "./viewers/Elements";
+export * from "./waveform/Elements";
 
 /** Defines `<calmlens-uploader>` and `<calmlens-asset>`, if they aren't defined yet. */
 export const defineCalmLensElements = (): void => {
@@ -77,6 +89,10 @@ export const defineCalmLensMediaElements = (): void => {
     "calmlens-image": CalmLensImageElement,
     "calmlens-video": CalmLensVideoElement,
     "calmlens-audio": CalmLensAudioElement,
+    "calmlens-waveform": CalmLensWaveformElement,
+    "calmlens-filmstrip": CalmLensFilmstripElement,
+    "calmlens-cropper": CalmLensCropperElement,
+    "calmlens-page-strip": CalmLensPageStripElement,
     "calmlens-media-picker": CalmLensMediaPickerElement,
   };
   for (const [name, element] of Object.entries(elements)) {
@@ -468,6 +484,23 @@ declare global {
   namespace JSX {
     interface IntrinsicElements {
       "calmlens-review-queue": CustomElementAttributes<Partial<ReviewQueueOptions>>;
+    }
+  }
+}
+
+declare global {
+  interface HTMLElementTagNameMap {
+    "calmlens-waveform": CalmLensWaveformElement;
+    "calmlens-filmstrip": CalmLensFilmstripElement;
+    "calmlens-cropper": CalmLensCropperElement;
+    "calmlens-page-strip": CalmLensPageStripElement;
+  }
+  namespace JSX {
+    interface IntrinsicElements {
+      "calmlens-waveform": CustomElementAttributes<Partial<WaveformOptions>>;
+      "calmlens-filmstrip": CustomElementAttributes<Partial<FilmstripOptions>>;
+      "calmlens-cropper": CustomElementAttributes<Partial<CropperOptions>>;
+      "calmlens-page-strip": CustomElementAttributes<Partial<PageStripOptions>>;
     }
   }
 }

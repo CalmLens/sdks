@@ -259,6 +259,7 @@ struct ComposerContent: View {
 
   @State private var pickingSource: CalmLensFileSource?
   @Environment(\.calmLensStyle) private var style
+  @Environment(\.calmLensIcons) private var icons
 
   private var accepted: AcceptedTypes { AcceptedTypes(configuration.accept) }
 
@@ -326,7 +327,7 @@ struct ComposerContent: View {
   private var sendButton: some View {
     Button(action: submit) {
       ZStack {
-        if model.busy { ProgressView().controlSize(.small) } else { Image(systemName: "arrow.up").fontWeight(.semibold) }
+        if model.busy { ProgressView().controlSize(.small) } else { IconView(icons.send).fontWeight(.semibold) }
       }
       .frame(width: 38, height: 38)
       .foregroundStyle(style.accentText)
@@ -344,11 +345,11 @@ struct ComposerContent: View {
         Button {
           pickingSource = source
         } label: {
-          Label(CalmLensMessages.uploader[PickerContent.label(source)], systemImage: PickerContent.symbol(source))
+          Label { Text(CalmLensMessages.uploader[PickerContent.label(source)]) } icon: { icons.source(source) }
         }
       }
     } label: {
-      Label(configuration.messages["attach"], systemImage: "paperclip")
+      Label { Text(configuration.messages["attach"]) } icon: { IconView(icons.attach) }
     }
     .disabled(!configuration.enabled || model.busy || model.files.count >= (configuration.multiple ? configuration.maxFiles : 1))
     .accessibilityIdentifier("composer.attach")
@@ -361,7 +362,7 @@ struct ComposerContent: View {
           let file = model.files[index]
           HStack(spacing: 4) {
             Text(file.name).font(.caption).lineLimit(1)
-            Button { model.remove(at: index) } label: { Image(systemName: "xmark.circle.fill") }
+            Button { model.remove(at: index) } label: { IconView(icons.remove, size: 10).padding(4).contentShape(Rectangle()) }
               .disabled(model.busy)
               .accessibilityLabel(configuration.messages.format("attachmentRemove", ["name": file.name]))
           }

@@ -20,7 +20,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
@@ -261,6 +260,7 @@ private fun Composer(state: CommentsState, messages: CalmLensMessages, scope: Co
   val focus = LocalFocusManager.current
   val context = LocalContext.current
   val style = LocalCalmLensStyle.current
+  val icons = LocalCalmLensIcons.current
   val files = state.files[parent].orEmpty()
   val picker = rememberSystemFilePicker()
   val attachmentAccept = remember { listOf("image/*", "video/*") }
@@ -322,7 +322,7 @@ private fun Composer(state: CommentsState, messages: CalmLensMessages, scope: Co
               for (source in availableSources) {
                 DropdownMenuItem(
                   text = { Text(CalmLensMessages.uploader[sourceLabel(source)]) },
-                  leadingIcon = { Icon(sourceVector(source), contentDescription = null, modifier = Modifier.size(18.dp)) },
+                  leadingIcon = { IconView(icons.source(source), Modifier.size(18.dp)) },
                   onClick = {
                     attachMenuExpanded = false
                     scope.launch {
@@ -369,6 +369,7 @@ private fun CommentItem(
   val id = comment.id()
   val removed = comment.status() == "removed" || comment.status() == "deleted"
   val style = LocalCalmLensStyle.current
+  val icons = LocalCalmLensIcons.current
   Column(Modifier.fillMaxWidth().padding(start = (comment.depth() * 16).dp).testTag("comment.$id")) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
       val avatarUrl = comment.authorAvatarUrl()?.takeIf { it.isNotBlank() }
@@ -452,7 +453,7 @@ private fun CommentItem(
                 contentDescription = messages["moreActions"]
               },
             ) {
-              Icon(CalmLensVectors.More, contentDescription = null, modifier = Modifier.size(18.dp))
+              IconView(icons.more, Modifier.size(18.dp))
             }
             DropdownMenu(expanded = moreMenuExpanded, onDismissRequest = { moreMenuExpanded = false }) {
               DropdownMenuItem(
@@ -503,6 +504,7 @@ private fun CommentAttachments(
 ) {
   val uriHandler = LocalUriHandler.current
   val style = LocalCalmLensStyle.current
+  val icons = LocalCalmLensIcons.current
   val shape = RoundedCornerShape(style.cornerRadius())
   Row(
     Modifier.fillMaxWidth().padding(top = 6.dp).horizontalScroll(rememberScrollState()),
@@ -536,7 +538,7 @@ private fun CommentAttachments(
           Box(
             Modifier.background(Color.Black.copy(alpha = 0.55f), RoundedCornerShape(50)).padding(horizontal = 10.dp, vertical = 4.dp),
           ) {
-            Icon(CalmLensVectors.Play, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
+            IconView(icons.play, Modifier.size(16.dp), tint = Color.White)
           }
         }
       }

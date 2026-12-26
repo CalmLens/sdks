@@ -3,7 +3,8 @@
 export const NOW = Date.UTC(2026, 11, 3, 15, 30);
 
 /** Paths a browser is given nothing for, so what loads later stays loading. */
-export const HANGS = /\/(?:hls|index\.m3u8)$|document_\w+\/rendered/;
+export const HANGS =
+  /\/(?:hls|index\.m3u8)$|document_\w+\/rendered|sound_waiting\/(?:rendered|info)$/;
 
 /** Each state is drawn in all of these. */
 export const ENVIRONMENTS = {

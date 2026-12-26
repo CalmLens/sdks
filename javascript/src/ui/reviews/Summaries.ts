@@ -4,7 +4,7 @@ import {
   type RatingSummary,
   type WidgetPostPage,
 } from "../comments/Api";
-import { iconPath, type WidgetIcons } from "../Icons";
+import { createIcon, type WidgetIcons } from "../Icons";
 import { formatReviewsMessage, type ReviewsMessages, resolveReviewsMessages } from "./Messages";
 
 /** The attribute naming each element's review thread key for `fillReviewSummaries`. */
@@ -40,8 +40,6 @@ export const fillReviewSummaries = async (
     threads,
   });
   const m = resolveReviewsMessages(options.messages);
-  const starD = iconPath("star", options.icons);
-  const starFilledD = iconPath("starFilled", options.icons);
 
   for (const element of elements) {
     const key = element.getAttribute(REVIEW_SUMMARY_ATTRIBUTE) ?? "";
@@ -59,21 +57,11 @@ export const fillReviewSummaries = async (
     );
     const filledCount = Math.round(summary.average);
     for (let i = 1; i <= 5; i++) {
-      const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+      const svg = createIcon(i <= filledCount ? "starFilled" : "star", options.icons);
       svg.setAttribute("data-cl-part", "reviews-star");
       if (i <= filledCount) svg.setAttribute("data-cl-filled", "");
       svg.setAttribute("width", "14");
       svg.setAttribute("height", "14");
-      svg.setAttribute("viewBox", "0 0 24 24");
-      svg.setAttribute("fill", "none");
-      svg.setAttribute("stroke", "currentColor");
-      svg.setAttribute("stroke-width", "2");
-      svg.setAttribute("stroke-linecap", "round");
-      svg.setAttribute("stroke-linejoin", "round");
-      svg.setAttribute("aria-hidden", "true");
-      const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
-      path.setAttribute("d", i <= filledCount ? starFilledD : starD);
-      svg.append(path);
       stars.append(svg);
     }
     element.append(stars);

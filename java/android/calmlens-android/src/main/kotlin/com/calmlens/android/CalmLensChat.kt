@@ -26,7 +26,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.Button
-import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -502,6 +501,7 @@ private fun ChatRow(
   imageLoader: CalmLensImageLoader,
 ) {
   val style = LocalCalmLensStyle.current
+  val icons = LocalCalmLensIcons.current
   val messages = callbacks().messages
   val scope = rememberCoroutineScope()
   val tag = "chat.message.${item.id}"
@@ -557,13 +557,13 @@ private fun ChatRow(
               }
               if (reacting) collapse(action = toggle) else expand(action = toggle)
             },
-          ) { Icon(CalmLensVectors.React, contentDescription = null, modifier = Modifier.size(16.dp), tint = style.mutedColor()) }
+          ) { IconView(icons.react, Modifier.size(16.dp), tint = style.mutedColor()) }
         }
         if (!item.mine && onReport != null) {
           IconButton(
             onClick = { onReport(item) },
             modifier = Modifier.testTag("$tag.report").semantics { contentDescription = messages.format("report", "name" to name) },
-          ) { Icon(CalmLensVectors.Flag, contentDescription = null, modifier = Modifier.size(16.dp), tint = style.mutedColor()) }
+          ) { IconView(icons.report, Modifier.size(16.dp), tint = style.mutedColor()) }
         }
       }
     }

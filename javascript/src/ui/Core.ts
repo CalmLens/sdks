@@ -30,7 +30,14 @@ export { createUploadController } from "./BrowserUpload";
 export type { FileType, UploadOptionsByType, UploadTypeOptions } from "./FileAccept";
 export { isFileAccepted, toInputAccept } from "./FileAccept";
 export type { IconName, WidgetIcons } from "./Icons";
-export { ICON_ATTRIBUTES, ICONS, iconPath, mergeIcons, OUTCOME_ICONS } from "./Icons";
+export {
+  ICON_ATTRIBUTES,
+  ICONS,
+  iconAttributes,
+  iconPath,
+  mergeIcons,
+  OUTCOME_ICONS,
+} from "./Icons";
 export type { ImageOptions, ImageView } from "./Image";
 export { getImageView, IMAGE_PLACEHOLDER_PROPERTY, placeholderCssValue } from "./Image";
 export type { CalmLensMessages, UploaderView, UploadItemView } from "./Messages";

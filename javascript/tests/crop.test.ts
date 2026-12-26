@@ -1,14 +1,14 @@
 import { expect, test } from "bun:test";
+import { canCrop } from "../src/ui/BrowserCrop";
 import {
   type CropArea,
-  canCrop,
   largestCropArea,
   mirrorCropArea,
   moveCropArea,
   resizeCropArea,
   turnClockwise,
   turnCropArea,
-} from "../src/ui/BrowserCrop";
+} from "../src/ui/cropper/CropArea";
 
 const image = { width: 400, height: 200 };
 

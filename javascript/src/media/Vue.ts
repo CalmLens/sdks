@@ -13,7 +13,6 @@ import {
   watch,
 } from "vue";
 import type { CdnTransform, ViewerClaims } from "../client/CalmLensTypes";
-import { getPlayedPercent } from "../ui/Asset";
 import { getAudioView } from "../ui/Audio";
 import { mergeIcons, type WidgetIcons } from "../ui/Icons";
 import {
@@ -30,13 +29,8 @@ import { serverTheme } from "../ui/ServerTheme";
 import type { SiteTheme } from "../ui/SiteTheme";
 import { getVideoView } from "../ui/Video";
 import { hasVueListener, useCalmLensProvided } from "../ui/VueContext";
-import {
-  type Exposed,
-  type ExposedWaveform,
-  ImageElement,
-  PlayerElement,
-  Waveform,
-} from "./VueParts";
+import { CalmLensWaveform } from "../waveform/Vue";
+import { type Exposed, ImageElement, PlayerElement } from "./VueParts";
 
 const optional = <T>(type: PropType<T>) => ({ type, default: undefined });
 
@@ -148,7 +142,8 @@ export const CalmLensVideo = /* @__PURE__ */ defineComponent({
 
 /**
  * Plays an audio asset: its adaptive (HLS) stream where there is one, otherwise its rendered file,
- * below its waveform. `class` and `style` go to the element around both, and other attributes to
+ * with its waveform as its controls. `:controls="false"` shows the waveform without the play button
+ * and times, and `:waveform="false"` the browser's own controls. `class` and `style` go to the element around both, and other attributes to
  * the `<audio>`.
  */
 export const CalmLensAudio = /* @__PURE__ */ defineComponent({
@@ -162,6 +157,7 @@ export const CalmLensAudio = /* @__PURE__ */ defineComponent({
     captions: { type: Boolean, default: true },
     captionsLanguage: /* @__PURE__ */ optional(String),
     messages: /* @__PURE__ */ optional(Object as PropType<Partial<CalmLensMessages>>),
+    icons: /* @__PURE__ */ optional(Object as PropType<WidgetIcons>),
     viewerClaims: /* @__PURE__ */ optional(Object as PropType<ViewerClaims>),
     controls: { type: Boolean, default: true },
   },
@@ -169,12 +165,10 @@ export const CalmLensAudio = /* @__PURE__ */ defineComponent({
   setup(props, { attrs, emit, slots, expose }) {
     const provided = useCalmLensProvided();
     const player = ref<Exposed<HTMLMediaElement>>();
-    const waveform = ref<ExposedWaveform>();
     const audio = computed(() => player.value?.element as HTMLAudioElement | undefined);
-    const view = computed(() => {
+    const shared = computed(() => {
       const defaults = provided?.value;
-      return getAudioView({
-        ...props,
+      return {
         viewerClaims:
           defaults?.viewerClaims || props.viewerClaims
             ? { ...defaults?.viewerClaims, ...props.viewerClaims }
@@ -183,17 +177,9 @@ export const CalmLensAudio = /* @__PURE__ */ defineComponent({
           defaults?.messages || props.messages
             ? { ...defaults?.messages, ...props.messages }
             : undefined,
-      });
+      };
     });
-    const setPlayed = (percent: number) => waveform.value?.setPlayed(percent);
-    watch(
-      () => view.value.src,
-      () => setPlayed(0),
-      { flush: "post" },
-    );
-    onMounted(() =>
-      audio.value?.addEventListener("timeupdate", () => setPlayed(getPlayedPercent(audio.value!))),
-    );
+    const view = computed(() => getAudioView({ ...props, ...shared.value }));
     expose({
       element: audio,
       play: () => audio.value?.play(),
@@ -202,14 +188,24 @@ export const CalmLensAudio = /* @__PURE__ */ defineComponent({
     return () => {
       const { class: className, style, ...rest } = attrs;
       return h("div", { "data-cl-widget": "audio", class: className, style } as never, [
-        h(Waveform, { ref: waveform, view: view.value, media: audio.value }),
+        props.waveform &&
+          h(CalmLensWaveform, {
+            media: audio.value,
+            src: props.src,
+            peaks: props.peaks,
+            ...shared.value,
+            icons: mergeIcons(provided?.value?.icons, props.icons),
+            label: rest["aria-label"] as string | undefined,
+            trackOnly: !props.controls,
+            theme: null,
+          }),
         h(
           PlayerElement,
           {
             ...rest,
             ref: player,
             view: view.value,
-            controls: props.controls,
+            controls: props.controls && !props.waveform,
             onError: (event: Event) => emit("error", event),
           },
           slots.default && { default: slots.default },

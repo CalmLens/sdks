@@ -21,13 +21,14 @@ import { composerTemplate } from "../composer/View";
 import { formatDateTime } from "../DateTime";
 import { el } from "../Dom";
 import { isUploadItemBusy } from "../FileAccept";
-import { createIcon, type IconName, iconPath, type WidgetIcons } from "../Icons";
+import { createIcon, type WidgetIcons } from "../Icons";
 import { SERVER_LOCALE, SERVER_TIME_ZONE, ServerRoot } from "../MountedWidget";
 import { isSafeHttpUrl, isSafeMediaUrl } from "../SafeUrl";
 import { type Markup, templateHtml } from "../ServerHtml";
 import { applySiteTheme } from "../SiteTheme";
 import { tokenRequestHeaders } from "../TokenRequest";
 import type { UploadController, UploadControllerOptions, UploadItem } from "../UploadController";
+import { iconTemplate, spinnerTemplate } from "../WidgetTemplates";
 import {
   COMMENTS_BRANDING_URL,
   CommentsApi,
@@ -143,26 +144,6 @@ export interface CommentsWidget {
   /** Closes the live connection and empties the element. */
   destroy(): void;
 }
-
-const iconTemplate = (name: IconName, icons?: WidgetIcons, part?: string): TemplateResult => html`
-  <svg
-    data-cl-part=${part ?? nothing}
-    width="18"
-    height="18"
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    stroke-width="2"
-    stroke-linecap="round"
-    stroke-linejoin="round"
-    aria-hidden="true"
-  >
-    <path d=${iconPath(name, icons)} />
-  </svg>
-`;
-
-const spinnerTemplate = (icons?: WidgetIcons): TemplateResult =>
-  iconTemplate("spinner", icons, "spinner");
 
 const skeletonCommentTemplate = (lines: number): TemplateResult => html`
   <div data-cl-part="comment" data-cl-skeleton="" aria-hidden="true">

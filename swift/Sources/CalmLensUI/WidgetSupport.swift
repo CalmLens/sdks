@@ -45,6 +45,7 @@ struct ProblemText: View {
   let id: String
 
   @Environment(\.calmLensStyle) private var style
+  @Environment(\.calmLensIcons) private var icons
 
   init(_ text: String, id: String) {
     self.text = text
@@ -52,8 +53,8 @@ struct ProblemText: View {
   }
 
   var body: some View {
-    HStack(alignment: .firstTextBaseline, spacing: 6) {
-      Image(systemName: "exclamationmark.circle").accessibilityHidden(true)
+    HStack(spacing: 6) {
+      IconView(icons.error, size: 14)
       Text(text).accessibilityIdentifier(id)
     }
     .font(.footnote)
@@ -130,13 +131,14 @@ private struct AudioClip: View {
   #if canImport(AVKit)
     @State private var player = AVPlayer()
     @State private var playing = false
+    @Environment(\.calmLensIcons) private var icons
 
     var body: some View {
       Button {
         playing.toggle()
         if playing { player.play() } else { player.pause() }
       } label: {
-        Label(label, systemImage: playing ? "pause.circle.fill" : "play.circle.fill")
+        Label { Text(label) } icon: { IconView(playing ? icons.pause : icons.play) }
       }
       .buttonStyle(.borderless)
       .accessibilityAddTraits(.startsMediaSession)

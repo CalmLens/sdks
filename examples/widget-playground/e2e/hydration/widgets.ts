@@ -49,10 +49,15 @@ const thread = page([
 ]);
 const comments = { projectId: PROJECT, thread: "studio", live: false, initialPage: thread };
 const buttons = { retry: "Retry upload", chooseFile: "Choose file" };
+/** A PDF whose pages never finish drawing, as in the server's HTML. */
+const report = { numPages: 2, getPage: () => new Promise<never>(() => {}) };
 export const widgets = {
   CalmLensImage: { src, alt: "Cat", width: 280, eager: true },
   CalmLensVideo: { src: `${src}_video`, width: 280, stream: false, controls: false },
   CalmLensAudio: { src: `${src}_audio`, peaks: [0.2, 0.7, 0.4, 0.8], stream: false },
+  CalmLensWaveform: { peaks: [0.2, 0.7, 0.4, 0.8], currentTime: 16, duration: 64 },
+  CalmLensFilmstrip: { currentTime: 16, duration: 64 },
+  CalmLensPageStrip: { document: report, pages: [2, 1], onPagesChange: () => {} },
   CalmLensUploader: { theme: null, messages: buttons },
   CalmLensComments: comments,
   CalmLensText: { src, asset, text },

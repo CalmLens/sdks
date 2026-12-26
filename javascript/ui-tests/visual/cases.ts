@@ -77,6 +77,17 @@ const sheets = [
   "Row 1: A=None",
 ].join("\n");
 
+/** A PDF whose pages never finish drawing, as on the server. */
+const pdf = { numPages: 3, getPage: never };
+
+/** The cropper's selection is drawn to the image's size. `cropper.test.ts` compares its buttons. */
+const SIZED_BY_IMAGE = Object.fromEntries(
+  ["default", "one-shape", "disabled", ...Object.keys(looks({}))].map((name) => [
+    name,
+    everywhere("The selection needs the image's size, which only a browser that loaded it has"),
+  ]),
+);
+
 /* Comments and reviews */
 
 /** Answers with the page the server was given, as the thread hasn't changed since. */
@@ -265,12 +276,57 @@ export const CASES: Record<string, Record<string, VisualCase>> = {
       ),
     },
   ),
+  // Its length is in the file, so the file never arrives
   audioWidget: states(ui.audioWidget, {
-    default: { src: asset("audio_1"), stream: false },
-    "no-waveform": { src: asset("audio_1"), stream: false, waveform: false, label: "A talk" },
-    peaks: { src: asset("audio_1"), stream: false, peaks: [0.1, 0.8, 0.4, 1, 0.2, 0.6] },
-    "no-controls": { src: asset("audio_1"), stream: false, controls: false },
-    captions: { src: asset("audio_1"), stream: false, captionsLanguage: "en" },
+    default: { src: asset("sound_waiting"), stream: false },
+    "no-waveform": { src: asset("sound_waiting"), stream: false, waveform: false, label: "A talk" },
+    peaks: { src: asset("sound_waiting"), stream: false, peaks: [0.1, 0.8, 0.4, 1, 0.2, 0.6] },
+    "no-controls": { src: asset("sound_waiting"), stream: false, controls: false },
+    captions: { src: asset("sound_waiting"), stream: false, captionsLanguage: "en" },
+  }),
+  waveformWidget: states(ui.waveformWidget, {
+    default: { peaks: [0.1, 0.8, 0.4, 1, 0.2, 0.6], duration: 64 },
+    playing: { peaks: [0.1, 0.8, 0.4, 1], currentTime: 16, duration: 64, playing: true },
+    trim: {
+      peaks: [0.1, 0.8, 0.4],
+      duration: 64,
+      range: { start: 8, end: 40 },
+      onRangeChange: nothing,
+    },
+    "marked-range": { peaks: [0.1, 0.8, 0.4], duration: 64, range: { start: 8, end: 40 } },
+    "track-only": { peaks: [0.1, 0.8, 0.4], duration: 64, trackOnly: true },
+    disabled: { peaks: [0.1, 0.8, 0.4], duration: 64, disabled: true },
+    "no-peaks": { duration: 3700 },
+    "own-icons": {
+      duration: 64,
+      icons: { play: { path: "M0 0h9v9H0z", viewBox: "0 0 9 9", filled: true } },
+    },
+    ...looks({ peaks: [0.1, 0.8, 0.4], currentTime: 16, duration: 64 }),
+  }),
+  filmstripWidget: states(ui.filmstripWidget, {
+    default: { duration: 64 },
+    playing: { currentTime: 16, duration: 64, playing: true },
+    trim: { duration: 64, range: { start: 8, end: 40 }, onRangeChange: nothing },
+    "track-only": { duration: 64, trackOnly: true },
+    ...looks({ currentTime: 16, duration: 64 }),
+  }),
+  cropperWidget: states(
+    ui.cropperWidget,
+    {
+      default: { src: picture("crop"), label: "Your photo" },
+      "one-shape": { src: picture("crop"), shapes: ["circle"], aspectRatio: 1 },
+      disabled: { src: picture("crop"), disabled: true },
+      ...looks({ src: picture("crop") }),
+      failed: { src: "javascript:alert(1)" },
+    },
+    SIZED_BY_IMAGE,
+  ),
+  pageStripWidget: states(ui.pageStripWidget, {
+    default: { document: pdf, pages: [2, 1, 3], selected: 1 },
+    unknown: { document: { ...pdf, getPage: never } },
+    editable: { document: pdf, pages: [2, 1, 3], onPagesChange: nothing },
+    disabled: { document: pdf, pages: [2, 1, 3], onPagesChange: nothing, disabled: true },
+    ...looks({ document: pdf, pages: [2, 1, 3], onPagesChange: nothing }),
   }),
   assetWidget: states(ui.assetWidget, {
     "no-info": { src: asset("info_1"), aspectRatio: 2 },
@@ -311,14 +367,14 @@ export const CASES: Record<string, Record<string, VisualCase>> = {
       info: info("video", { preview, rendered: { kind: "video", width: 640, height: 360 } }),
     },
     audio: {
-      src: asset("audio_1"),
+      src: asset("sound_waiting"),
       stream: false,
       info: info("audio", {
         rendered: { kind: "audio", peaks: [0.1, 0.8, 0.4, 1, 0.2, 0.6] },
       }),
     },
     "audio-waveform": {
-      src: asset("audio_1"),
+      src: asset("sound_waiting"),
       stream: false,
       info: info("audio", { preview, rendered: { kind: "audio" } }),
     },

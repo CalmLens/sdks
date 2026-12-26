@@ -165,16 +165,19 @@ public struct CalmLensDocument: View {
       document = nil
       failed = false
       do {
-        let (data, response) = try await URLSession.shared.data(from: url)
-        try Task.checkCancellation()
-        guard (response as? HTTPURLResponse)?.statusCode == 200, let pdf = PDFDocument(data: data) else {
-          failed = true
-          return
-        }
-        document = pdf
+        document = try await openPDF(url)
+        failed = document == nil
       } catch { if !Task.isCancelled { failed = true } }
     }
   }
+}
+
+/// The PDF at `url`, or nil when it isn't one.
+@MainActor func openPDF(_ url: URL) async throws -> PDFDocument? {
+  let (data, response) = try await URLSession.shared.data(from: url)
+  try Task.checkCancellation()
+  guard url.isFileURL || (response as? HTTPURLResponse)?.statusCode == 200 else { return nil }
+  return PDFDocument(data: data)
 }
 
 /// The earlier name of `CalmLensText`.

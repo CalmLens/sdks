@@ -57,6 +57,8 @@ public struct CalmLensMessages: Sendable, Equatable {
   public static let photos = load("photos")
   /// The review queue's defaults.
   public static let queue = load("queue")
+  /// The page strip's defaults.
+  public static let pages = load("pages")
 
   private static func load(_ view: String) -> CalmLensMessages {
     guard let url = resources.url(forResource: "ui-messages", withExtension: "json"), let data = try? Data(contentsOf: url),

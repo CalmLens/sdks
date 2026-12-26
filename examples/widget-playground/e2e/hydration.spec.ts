@@ -16,6 +16,9 @@ const enhanced = new Set<Scenario>([
   "AssetSpreadsheet",
   "AssetImage",
   "AssetWebsite",
+  // Its length shows once the file has loaded
+  "CalmLensAudio",
+  "AssetAudio",
 ]);
 
 async function screenshots(page: Page, scenarios: Scenario[]) {

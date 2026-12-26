@@ -8,6 +8,7 @@ import type {
 import { decodeClientToken } from "../contract/ClientToken.js";
 import { HUMAN_CHECK_REQUIRED_ERROR_CODE } from "../contract/HumanCheck";
 import { getMaxFileSize, isFileAccepted, type UploadOptionsByType } from "./FileAccept";
+import type { WidgetIcons } from "./Icons";
 import type { CalmLensMessages } from "./Messages";
 import { createProgressFetch } from "./ProgressFetch";
 import { isSafePreviewUri } from "./SafeUrl";
@@ -228,6 +229,8 @@ export interface UploadControllerOptions<F extends UploadFile = UploadFile> {
   element?: () => HTMLElement | null | undefined;
   /** Replaces some or all of the text the uploader shows (such as `humanCheckPrompt`). */
   messages?: Partial<CalmLensMessages>;
+  /** Your own icons, for the crop step the uploader shows. */
+  icons?: WidgetIcons;
   /**
    * Creates the client for each upload. Defaults to `CalmLensAppClient`; tests can return a
    * `MockCalmLensAppClient` from `calmlens/testing` instead.

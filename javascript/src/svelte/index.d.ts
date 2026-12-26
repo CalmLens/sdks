@@ -16,9 +16,13 @@ import type {
   UploaderProps as CoreUploaderProps,
   UploadItem as CoreUploadItem,
   UploadSnapshot as CoreUploadSnapshot,
+  CropperOptions,
   DocumentViewerOptions,
+  FilmstripOptions,
+  ImageCrop,
   ImageOptions,
   MediaPickerOptions,
+  PageStripOptions,
   PhotoEditorOptions,
   PickedAsset,
   ReportDialogOptions,
@@ -33,6 +37,7 @@ import type {
   UploadController,
   UploadFile,
   VideoOptions,
+  WaveformOptions,
   WidgetIcons,
 } from "../ui.js";
 
@@ -282,6 +287,44 @@ export declare const CalmLensPhotoEditor: Component<
 export declare const CalmLensReviewQueue: Component<
   ReviewQueueOptions & CalmLensHtmlProps,
   { reload(): Promise<void> }
+>;
+
+/**
+ * Audio's waveform, which is also its controls: press play, click or drag along it to seek, or use
+ * the arrow keys. It controls the `<audio>` or `<video>` in `media`, or your own player through
+ * `currentTime`, `duration`, `playing`, `onSeek` and `onPlayingChange`. With `range` and
+ * `onRangeChange` it has handles to trim with. `CalmLensAudio` plays an asset with one.
+ */
+export declare const CalmLensWaveform: Component<
+  WaveformOptions & CalmLensHtmlProps,
+  { play(): void; pause(): void }
+>;
+
+/**
+ * Chooses what part of an image to keep: drag its corners, pick a shape, zoom, turn and mirror it.
+ * `onChange` has the crop, and `cropTransform` makes a CDN transform of it, so the image can be
+ * delivered cropped without uploading it again.
+ */
+export declare const CalmLensCropper: Component<
+  CropperOptions & CalmLensHtmlProps,
+  { getCrop(): ImageCrop | undefined }
+>;
+
+/**
+ * A PDF's pages in a row. With `onPagesChange` they can be dragged into order, left out and added
+ * back, and `onSelect` says which one was picked. It draws them with pdf.js: see `enablePdf`.
+ */
+export declare const CalmLensPageStrip: Component<PageStripOptions & CalmLensHtmlProps>;
+
+/**
+ * A video's frames along its length, which are also its controls: press play, click or drag along
+ * them to seek, or use the arrow keys. It controls the `<video>` in `media`, or your own player
+ * through `currentTime`, `duration`, `playing`, `onSeek` and `onPlayingChange`. With `range` and
+ * `onRangeChange` it has handles to trim with.
+ */
+export declare const CalmLensFilmstrip: Component<
+  FilmstripOptions & CalmLensHtmlProps,
+  { play(): void; pause(): void }
 >;
 
 /** Shows a text asset's text, escaped, in a scrolling region (preview). */

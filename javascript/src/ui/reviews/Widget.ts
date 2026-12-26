@@ -41,13 +41,14 @@ import {
   writeAuthorSession,
   writeSignedOut,
 } from "../comments/Session";
-import { type IconName, iconPath, type WidgetIcons } from "../Icons";
+import type { WidgetIcons } from "../Icons";
 import { SERVER_LOCALE, SERVER_TIME_ZONE } from "../MountedWidget";
 import { isSafeHttpUrl, isSafeMediaUrl } from "../SafeUrl";
 import { templateHtml } from "../ServerHtml";
 import { applySiteTheme } from "../SiteTheme";
 import { tokenRequestHeaders } from "../TokenRequest";
 import type { UploadControllerOptions } from "../UploadController";
+import { iconTemplate } from "../WidgetTemplates";
 import {
   formatReviewsMessage,
   type ReviewsMessages,
@@ -144,30 +145,6 @@ const initials = (name: string): string => {
   return `${parts[0]![0] ?? ""}${parts[parts.length - 1]![0] ?? ""}`.toUpperCase();
 };
 
-const iconTemplate = (
-  name: IconName,
-  icons?: WidgetIcons,
-  size = 16,
-  part?: string,
-  extraClass?: boolean,
-): TemplateResult => html`
-  <svg
-    data-cl-part=${part ?? nothing}
-    data-cl-filled=${extraClass ? "" : nothing}
-    width=${String(size)}
-    height=${String(size)}
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    stroke-width="2"
-    stroke-linecap="round"
-    stroke-linejoin="round"
-    aria-hidden="true"
-  >
-    <path d=${iconPath(name, icons)} />
-  </svg>
-`;
-
 const starsTemplate = (
   rating: number,
   label: string,
@@ -181,8 +158,8 @@ const starsTemplate = (
         iconTemplate(
           value <= filled ? "starFilled" : "star",
           icons,
-          size,
           "reviews-star",
+          size,
           value <= filled,
         ),
       )}
@@ -904,7 +881,7 @@ function makeReviews(
                 }
               }}
             >
-              ${iconTemplate(star <= active ? "starFilled" : "star", options.icons, 22)}
+              ${iconTemplate(star <= active ? "starFilled" : "star", options.icons, undefined, 22)}
             </button>
           `;
         })}
@@ -1367,7 +1344,7 @@ function makeReviews(
             ${
               visible && post.verified
                 ? html`<span data-cl-part="review-verified">
-                    ${iconTemplate("verified", options.icons, 13)}
+                    ${iconTemplate("verified", options.icons, undefined, 13)}
                     ${messages.verified}
                   </span>`
                 : nothing
@@ -1427,7 +1404,7 @@ function makeReviews(
                             aria-pressed=${post.liked ? "true" : "false"}
                             @click=${() => void handleToggleLike(post)}
                           >
-                            ${iconTemplate("like", options.icons, 14)}
+                            ${iconTemplate("like", options.icons, undefined, 14)}
                             ${
                               post.likes > 0
                                 ? formatReviewsMessage(messages.helpfulCount, { count: post.likes })
@@ -1571,7 +1548,7 @@ function makeReviews(
                             ${
                               reply.verified
                                 ? html`<span data-cl-part="review-verified">
-                                    ${iconTemplate("verified", options.icons, 13)}
+                                    ${iconTemplate("verified", options.icons, undefined, 13)}
                                     ${messages.verified}
                                   </span>`
                                 : nothing

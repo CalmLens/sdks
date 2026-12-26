@@ -12,7 +12,10 @@ export { assetWidget } from "./asset/Elements";
 export { chatWidget } from "./chat/Elements";
 export { commentsWidget } from "./comments/Element";
 export { composerWidget } from "./composer/Elements";
+export { cropperWidget } from "./cropper/Elements";
+export { filmstripWidget } from "./filmstrip/Elements";
 export { audioWidget, videoWidget } from "./media/Elements";
+export { pageStripWidget } from "./pages/Elements";
 export { photoEditorWidget } from "./photos/Elements";
 export { mediaPickerWidget } from "./picker/Elements";
 export { reviewQueueWidget } from "./queue/Elements";
@@ -36,10 +39,13 @@ export * from "./ui/Core";
 export * from "./ui/chat";
 export * from "./ui/comments";
 export * from "./ui/composer";
+export * from "./ui/cropper";
+export * from "./ui/filmstrip";
 export { imageWidget } from "./ui/ImageWidget";
 export type { HlsLoader, PdfLoaders } from "./ui/MediaLibraries";
 export { enableHls, enablePdf } from "./ui/MediaLibraries";
 export { MediaStreamPlayer } from "./ui/MediaStream";
+export * from "./ui/pages";
 export * from "./ui/photos";
 export * from "./ui/picker";
 export * from "./ui/queue";
@@ -48,7 +54,9 @@ export * from "./ui/reviews";
 export * from "./ui/ServerPreview";
 export * from "./ui/SiteTheme";
 export * from "./ui/ThemeColors";
+export type { TimelineOptions, TimelineRange } from "./ui/timeline";
 export * from "./ui/viewers";
+export * from "./ui/waveform";
 export { uploaderWidget } from "./uploader/Elements";
 export {
   documentViewerWidget,
@@ -58,6 +66,7 @@ export {
   textViewerWidget,
   textWidget,
 } from "./viewers/Elements";
+export { waveformWidget } from "./waveform/Elements";
 
 // The events of every widget, so a listener on an attached widget's element knows its `detail`
 declare global {

@@ -14,7 +14,6 @@
     getAssetView,
     getAssetViewKey,
     getMountedViewerOptions,
-    getPlayedPercent,
     getShownAvailability,
     INSTANT_LOAD_MS,
     isImageReady,
@@ -24,11 +23,11 @@
     widgetButtons,
   } from "../ui/media.js";
   import { renderViewerPreview } from "../ui/viewers/index.js";
+  import CalmLensWaveform from "./CalmLensWaveform.svelte";
   import { getCalmLensContext } from "./context.js";
   import Icon from "./Icon.svelte";
   import ImageElement from "./ImageElement.svelte";
   import PlayerElement from "./PlayerElement.svelte";
-  import Waveform from "./Waveform.svelte";
 
   let {
     src,
@@ -119,7 +118,6 @@
   let loadError: Error | undefined = $state();
   let instant = $state(false);
   let loadStartedAt = 0;
-  let played = $state(0);
   let mounted = $state(false);
   let image: HTMLImageElement | undefined = $state();
   let media: HTMLMediaElement | undefined = $state();
@@ -171,7 +169,6 @@
     load = "loading";
     loadError = undefined;
     instant = false;
-    played = 0;
   });
   $effect(() => {
     void loadKey;
@@ -228,7 +225,6 @@
   };
   const onMediaTime = (event: Event) => {
     const element = event.currentTarget as HTMLMediaElement;
-    played = getPlayedPercent(element);
     onTimeUpdate?.(element.currentTime);
   };
   const onImageLoad = () => {
@@ -300,7 +296,18 @@
     <section data-cl-part="asset-scroll" aria-label={websiteLabel} tabindex="0">{@render still(view)}</section>
   {:else if view.kind === "video" || view.kind === "audio"}
     {#if view.kind === "audio"}
-      <Waveform {view} {media} {played} />
+      <CalmLensWaveform
+        {media}
+        {src}
+        peaks={view.peaks ?? []}
+        duration={sessionState.info?.content?.durationSeconds ?? undefined}
+        viewerClaims={options.viewerClaims}
+        {messages}
+        icons={options.icons}
+        label={alt || undefined}
+        trackOnly={!controls}
+        theme={null}
+      />
     {/if}
     <PlayerElement
       bind:media
@@ -308,7 +315,7 @@
       {view}
       captionsLabel={messages.captions}
       onRefused={recoverStream}
-      {controls}
+      controls={controls && view.kind === "video"}
       autoplay={videoOptions?.autoPlay}
       muted={videoOptions?.muted}
       loop={videoOptions?.loop}

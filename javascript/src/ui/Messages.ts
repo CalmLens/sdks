@@ -60,8 +60,20 @@ export interface CalmLensMessages {
   openDocument: string;
   /** The link to a website asset's page; `{host}` is replaced with its host. */
   openWebsite: string;
-  /** React Native: opens a video or audio without `renderPlayer` in the device's player. */
+  /** Plays audio, on its waveform's button. */
   play: string;
+  pause: string;
+  /** The slider that moves through audio, for screen readers. */
+  audioPosition: string;
+  /** Where audio is, for screen readers: `{time}` of `{duration}`, such as `0:32 of 3:24`. */
+  audioTime: string;
+  /** Turns the sound on, for audio that starts muted. */
+  unmute: string;
+  audioFailed: string;
+  /** The handle at the start of the part that plays, for screen readers. */
+  clipStart: string;
+  /** The handle at the end of the part that plays, for screen readers. */
+  clipEnd: string;
   /** The label of a video's captions track, in the player's captions menu. */
   captions: string;
   /** React Native: opens a document, text, spreadsheet or website the component doesn't show. */
@@ -124,6 +136,8 @@ export interface CalmLensMessages {
   /** Finishes cropping, which uploads the image unless `autoUpload` is off. */
   cropConfirm: string;
   cropCancel: string;
+  /** In a cropper on its own, for an image the browser can't show. */
+  cropFailed: string;
   /** The title of the uploader's human check frame, announced by screen readers. */
   humanCheck: string;
   /** Shown above the uploader's human check when a visitor must answer it before uploading. */
@@ -204,6 +218,13 @@ export const DEFAULT_MESSAGES: CalmLensMessages = {
   openDocument: "Open document",
   openWebsite: "Open {host}",
   play: "Play",
+  pause: "Pause",
+  audioPosition: "Position",
+  audioTime: "{time} of {duration}",
+  unmute: "Turn sound on",
+  audioFailed: "This can't be played.",
+  clipStart: "Clip start",
+  clipEnd: "Clip end",
   captions: "Captions",
   open: "Open",
   unavailable: "Unavailable",
@@ -240,6 +261,7 @@ export const DEFAULT_MESSAGES: CalmLensMessages = {
   cropReset: "Reset",
   cropConfirm: "Done",
   cropCancel: "Cancel",
+  cropFailed: "This image can't be shown.",
   "picker/rate-limited": "Too many requests. Please wait a minute and try again.",
 };
 

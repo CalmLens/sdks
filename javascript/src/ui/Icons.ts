@@ -21,6 +21,11 @@ export const ICONS = {
   fitWidth: "M3 5v14M21 5v14M6 12h12M9 9l-3 3 3 3M15 9l3 3-3 3",
   upload: "M12 16V4m0 0L7 9m5-5 5 5M4 16v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2",
   remove: "M18 6 6 18M6 6l12 12",
+  /** Turns an image. */
+  rotate: "M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7",
+  add: "M5 12h14M12 5v14",
+  /** Marks what something is dragged by. */
+  grip: "M8 5a1 1 0 1 0 2 0 1 1 0 1 0-2 0M8 12a1 1 0 1 0 2 0 1 1 0 1 0-2 0M8 19a1 1 0 1 0 2 0 1 1 0 1 0-2 0M14 5a1 1 0 1 0 2 0 1 1 0 1 0-2 0M14 12a1 1 0 1 0 2 0 1 1 0 1 0-2 0M14 19a1 1 0 1 0 2 0 1 1 0 1 0-2 0",
   mirror: "M12 3v18M8 7v10H2.5zM16 7v10h5.5z",
   retry: "M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7",
   unavailable:
@@ -31,6 +36,9 @@ export const ICONS = {
   report: "M5 21V4M5 4h13l-3 4.5 3 4.5H5",
   react:
     "M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0ZM8.5 14.5c.9 1.2 2.1 1.8 3.5 1.8s2.6-.6 3.5-1.8M9 9.5h.01M15 9.5h.01",
+  play: "M7 4.5v15l12-7.5z",
+  pause: "M8 5v14M16 5v14",
+  muted: "M11 5 6 9H3v6h3l5 4zM21 9.5l-5 5M16 9.5l5 5",
   check: "M5 12.5l4.5 4.5L19 7.5",
   more: "M4 12a1 1 0 1 0 2 0 1 1 0 1 0-2 0M11 12a1 1 0 1 0 2 0 1 1 0 1 0-2 0M18 12a1 1 0 1 0 2 0 1 1 0 1 0-2 0",
   success: "M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0ZM9 12l2 2 4-4",
@@ -60,14 +68,53 @@ export const ICON_ATTRIBUTES = {
   "aria-hidden": "true",
 } as const;
 
-/** Override any built-in 24×24 stroke path. Values are SVG path data, never HTML. */
+/** An icon of your own. It takes the text colour around it. */
+export interface WidgetIcon {
+  /** SVG path data, never HTML. */
+  path: string;
+  /** The canvas the path is drawn on; defaults to `0 0 24 24`. */
+  viewBox?: string;
+  /** Fills the path, for an icon that is a solid shape. By default it's drawn as a line. */
+  filled?: boolean;
+}
+
+/**
+ * Your own icons, by name: the path of a line icon drawn on a 24×24 canvas, or a `WidgetIcon` for
+ * a solid one or another canvas.
+ */
 export type WidgetIcons = Readonly<
-  Partial<Record<IconName | "file" | `file:${FileIconFamily}`, string>>
+  Partial<Record<IconName | "file" | `file:${FileIconFamily}`, string | WidgetIcon>>
 >;
 
+const ownIcon = (icon: string | WidgetIcon | undefined): WidgetIcon | undefined => {
+  const own = typeof icon === "string" ? { path: icon } : icon;
+  return own?.path ? own : undefined;
+};
+
 export function iconPath(name: IconName, icons?: WidgetIcons): string {
-  return icons?.[name] || ICONS[name];
+  return ownIcon(icons?.[name])?.path ?? ICONS[name];
 }
+
+/** The attributes of the `<svg>` for one of your own icons, or the built-in ones without one. */
+export const ownIconAttributes = (icon?: string | WidgetIcon) => {
+  const { viewBox = ICON_ATTRIBUTES.viewBox, filled } = ownIcon(icon) ?? {};
+  return {
+    ...ICON_ATTRIBUTES,
+    viewBox,
+    ...(filled ? { fill: "currentColor", stroke: "none" } : {}),
+  };
+};
+
+/** The attributes of the `<svg>` that `iconPath` goes in. */
+export const iconAttributes = (name: IconName, icons?: WidgetIcons) =>
+  ownIconAttributes(icons?.[name]);
+
+/** Your icon for a type of file, or the one you have for every file. */
+export const ownFileIcon = (family: string, icons?: WidgetIcons) => {
+  const given = icons?.[`file:${family as FileIconFamily}`] || icons?.file;
+  const icon = ownIcon(given);
+  return icon && { attributes: ownIconAttributes(icon), path: icon.path };
+};
 
 /** Merges icon override maps without invoking property getters. */
 export function mergeIcons(base?: WidgetIcons, override?: WidgetIcons): WidgetIcons | undefined {
@@ -82,7 +129,8 @@ export function mergeIcons(base?: WidgetIcons, override?: WidgetIcons): WidgetIc
 /** DOM widgets use the same paths and attributes as server-rendered components. */
 export function createIcon(name: IconName, icons?: WidgetIcons) {
   const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-  for (const [key, value] of Object.entries(ICON_ATTRIBUTES)) svg.setAttribute(key, value);
+  for (const [key, value] of Object.entries(iconAttributes(name, icons)))
+    svg.setAttribute(key, value);
   const path = document.createElementNS(svg.namespaceURI, "path");
   path.setAttribute("d", iconPath(name, icons));
   svg.append(path);

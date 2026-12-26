@@ -6,9 +6,12 @@ import {
   hostedChat,
   hostedComments,
   hostedComposer,
+  hostedCropper,
   hostedDocument,
+  hostedFilmstrip,
   hostedImage,
   hostedMediaPicker,
+  hostedPageStrip,
   hostedPhotoEditor,
   hostedReportDialog,
   hostedReviewQueue,
@@ -17,6 +20,7 @@ import {
   hostedText,
   hostedUploader,
   hostedVideo,
+  hostedWaveform,
 } from "../hosted.js";
 import { createWidget } from "./Widget.jsx";
 
@@ -28,9 +32,12 @@ export const CalmLensAudio = /* @__PURE__ */ createWidget(hostedAudio);
 export const CalmLensChat = /* @__PURE__ */ createWidget(hostedChat);
 export const CalmLensComments = /* @__PURE__ */ createWidget(hostedComments);
 export const CalmLensComposer = /* @__PURE__ */ createWidget(hostedComposer);
+export const CalmLensCropper = /* @__PURE__ */ createWidget(hostedCropper);
 export const CalmLensDocument = /* @__PURE__ */ createWidget(hostedDocument);
+export const CalmLensFilmstrip = /* @__PURE__ */ createWidget(hostedFilmstrip);
 export const CalmLensImage = /* @__PURE__ */ createWidget(hostedImage);
 export const CalmLensMediaPicker = /* @__PURE__ */ createWidget(hostedMediaPicker);
+export const CalmLensPageStrip = /* @__PURE__ */ createWidget(hostedPageStrip);
 export const CalmLensPhotoEditor = /* @__PURE__ */ createWidget(hostedPhotoEditor);
 export const CalmLensReportDialog = /* @__PURE__ */ createWidget(hostedReportDialog);
 export const CalmLensReviewQueue = /* @__PURE__ */ createWidget(hostedReviewQueue);
@@ -39,3 +46,4 @@ export const CalmLensSpreadsheet = /* @__PURE__ */ createWidget(hostedSpreadshee
 export const CalmLensText = /* @__PURE__ */ createWidget(hostedText);
 export const CalmLensUploader = /* @__PURE__ */ createWidget(hostedUploader);
 export const CalmLensVideo = /* @__PURE__ */ createWidget(hostedVideo);
+export const CalmLensWaveform = /* @__PURE__ */ createWidget(hostedWaveform);

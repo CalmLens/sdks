@@ -19,7 +19,7 @@ type Component = "image" | "video" | "audio" | "picker";
 type PropsOf = {
   image: ImageOptions;
   video: VideoOptions;
-  audio: AudioOptions;
+  audio: AudioOptions & { controls?: boolean };
   picker: MediaPickerOptions;
 };
 

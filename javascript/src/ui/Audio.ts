@@ -1,10 +1,11 @@
 // What `CalmLensAudio` plays, in every binding: the asset's adaptive (HLS) stream through
-// `MediaStreamPlayer`, falling back to its rendered file, below its waveform.
-// Built from the asset URL alone, with no `/info` request first. Framework-free and DOM-free.
+// `MediaStreamPlayer`, falling back to its rendered file, with its waveform as
+// the controls. Built from the asset URL alone, with no `/info` request first. Framework-free and DOM-free.
 
 import { appendAssetLocation, assetUrlOf } from "../client/CalmLensCdn";
 import type { ViewerClaims } from "../client/CalmLensTypes";
 import type { AssetView } from "./Asset";
+import type { WidgetIcons } from "./Icons";
 import { effectiveClaims } from "./Image";
 import { type CalmLensMessages, resolveMessages } from "./Messages";
 
@@ -12,11 +13,14 @@ import { type CalmLensMessages, resolveMessages } from "./Messages";
 export interface AudioOptions {
   /** The asset URL: public (`cdn.getAssetUrl`) or signed (`cdn.signAssetUrl`). */
   src: string;
-  /** Shows the waveform above the player, which seeks when clicked; defaults to `true`. */
+  /**
+   * Plays through the waveform: press play, and click, drag or use the arrow keys to seek. Without
+   * it, the browser's own controls show. Defaults to `true`.
+   */
   waveform?: boolean;
   /**
-   * The waveform's peaks, from 0 to 1, to colour the part that has played: `content.rendered.peaks`
-   * of `getAssetInfo`.
+   * The waveform's peaks, from 0 to 1: `content.rendered.peaks` of `getAssetInfo`. Without them, it
+   * reads the asset's info itself once it's on the page.
    */
   peaks?: readonly number[];
   /**
@@ -31,6 +35,8 @@ export interface AudioOptions {
   captionsLanguage?: string;
   /** Replaces the component's text, such as the captions track's label (`captions`). */
   messages?: Partial<CalmLensMessages>;
+  /** Your own icons for the waveform's button: `play`, `pause`, `muted`, `spinner` and `error`. */
+  icons?: WidgetIcons;
   /** The viewer's region and age confirmation, added to every request. */
   viewerClaims?: ViewerClaims;
 }
@@ -62,15 +68,4 @@ export const getAudioView = (options: AudioOptions): AudioView => {
             label: resolveMessages(options.messages).captions,
           },
   };
-};
-
-/** Moves audio to where its waveform was clicked. */
-export const seekToClick = (
-  media: HTMLMediaElement | null | undefined,
-  event: { currentTarget: EventTarget | null; clientX: number },
-): void => {
-  if (!media || !Number.isFinite(media.duration) || media.duration <= 0) return;
-  const { left, width } = (event.currentTarget as HTMLElement).getBoundingClientRect();
-  if (width <= 0) return;
-  media.currentTime = Math.min(1, Math.max(0, (event.clientX - left) / width)) * media.duration;
 };

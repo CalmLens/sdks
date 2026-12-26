@@ -1,5 +1,5 @@
 import { escapeHtml } from "./EscapeHtml";
-import type { WidgetIcons } from "./Icons";
+import { ownFileIcon, type WidgetIcons } from "./Icons";
 import { Markup } from "./ServerHtml";
 
 /**
@@ -171,9 +171,8 @@ export const renderFileIconSvg = (
   icons?: WidgetIcons,
 ): string => {
   const safeSize = escapeHtml(size);
-  const custom = icons?.[`file:${family}`] || icons?.file;
-  if (custom)
-    return `<svg class="calmlens-file-icon" width="${safeSize}" height="${safeSize}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${escapeHtml(custom)}"/></svg>`;
+  if (ownFileIcon(family, icons))
+    return fileIconMarkup({ family, extension }, size, icons).toString();
   const tint = FILE_ICON_COLORS[family] ?? FILE_ICON_COLORS.unknown;
   const { compact, symbol, outlineStroke, band, label } = getFileIconLayout(size);
   const safeExtension = extension.replace(/[^a-z0-9]/gi, "").slice(0, 8);
@@ -220,21 +219,15 @@ const drawFileIcon = <N extends { append(...nodes: (N | string)[]): void }>(
   size: number,
   icons?: WidgetIcons,
 ): N => {
-  const custom = icons?.[`file:${family}`] || icons?.file;
-  if (custom) {
+  const own = ownFileIcon(family, icons);
+  if (own) {
     const svg = make("svg", {
+      ...own.attributes,
       class: "calmlens-file-icon",
       width: size,
       height: size,
-      viewBox: "0 0 24 24",
-      fill: "none",
-      stroke: "currentColor",
-      "stroke-width": 2,
-      "stroke-linecap": "round",
-      "stroke-linejoin": "round",
-      "aria-hidden": "true",
     });
-    svg.append(make("path", { d: custom }));
+    svg.append(make("path", { d: own.path }));
     return svg;
   }
   const tint = FILE_ICON_COLORS[family] ?? FILE_ICON_COLORS.unknown;

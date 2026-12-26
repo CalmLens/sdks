@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -76,8 +75,9 @@ internal fun Announcement(text: String) {
 @Composable
 internal fun ProblemText(text: String, tag: String) {
   val style = LocalCalmLensStyle.current
+  val icons = LocalCalmLensIcons.current
   Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-    Icon(CalmLensVectors.AlertCircle, contentDescription = null, modifier = Modifier.size(14.dp), tint = style.dangerColor())
+    IconView(icons.error, Modifier.size(14.dp), tint = style.dangerColor())
     Text(
       text,
       Modifier.testTag(tag).semantics { liveRegion = LiveRegionMode.Assertive },
@@ -160,6 +160,7 @@ internal fun AttachedMedia(
 
 @Composable
 private fun AudioClip(url: String, label: String, tag: String) {
+  val icons = LocalCalmLensIcons.current
   val context = LocalContext.current
   var playing by remember(url) { mutableStateOf(false) }
   var player by remember(url) { mutableStateOf<MediaPlayer?>(null) }
@@ -200,7 +201,7 @@ private fun AudioClip(url: String, label: String, tag: String) {
     modifier = Modifier.testTag(tag),
     colors = ButtonDefaults.textButtonColors(contentColor = androidx.compose.material3.LocalContentColor.current),
   ) {
-    Icon(if (playing) CalmLensVectors.Pause else CalmLensVectors.Play, contentDescription = null, modifier = Modifier.size(20.dp))
+    IconView(if (playing) icons.pause else icons.play, Modifier.size(20.dp))
     Spacer(Modifier.size(6.dp))
     Text(label)
   }

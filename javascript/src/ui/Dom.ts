@@ -19,10 +19,21 @@ export const el = <K extends keyof HTMLElementTagNameMap>(
   return node;
 };
 
+/** An `<svg>` with one path. */
+const svg = (attributes: Record<string, string | number>, path: string): SVGSVGElement => {
+  const node = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  for (const [name, value] of Object.entries(attributes)) node.setAttribute(name, String(value));
+  const line = document.createElementNS(node.namespaceURI, "path");
+  line.setAttribute("d", path);
+  node.append(line);
+  return node;
+};
+
 /** What makes a widget's parts: `pageDraw` in the browser, `serverDraw` where there's only HTML. */
 export interface Draw {
   el: typeof el;
   icon: typeof createIcon;
+  svg: typeof svg;
 }
 
-export const pageDraw: Draw = { el, icon: createIcon };
+export const pageDraw: Draw = { el, icon: createIcon, svg };

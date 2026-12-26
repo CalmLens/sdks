@@ -23,13 +23,7 @@ import {
   watchEffect,
 } from "vue";
 import type { AssetAvailability, ViewerClaims } from "./client/CalmLensTypes";
-import {
-  type Exposed,
-  type ExposedWaveform,
-  ImageElement,
-  PlayerElement,
-  Waveform,
-} from "./media/VueParts";
+import { type Exposed, ImageElement, PlayerElement } from "./media/VueParts";
 import {
   type AssetDisplay,
   type AssetDocumentOptions,
@@ -43,7 +37,6 @@ import {
   getAssetImageView,
   getAssetView,
   getAssetViewKey,
-  getPlayedPercent,
   getShownAvailability,
   INSTANT_LOAD_MS,
   isImageReady,
@@ -64,8 +57,8 @@ import { widgetButtons } from "./ui/Button";
 import { toInputAccept } from "./ui/FileAccept";
 import { renderFileIconSvg } from "./ui/FileIcons";
 import {
-  ICON_ATTRIBUTES,
   type IconName,
+  iconAttributes,
   iconPath,
   mergeIcons,
   OUTCOME_ICONS,
@@ -86,11 +79,15 @@ import { type UploadController, type UploadFile, withProvidedOptions } from "./u
 import { syncUploaderTheme, uploaderThemeKey } from "./ui/UploaderTheme";
 import { hasVueListener, useCalmLensProvided } from "./ui/VueContext";
 import type { ViewerAsset } from "./ui/viewers";
+import { CalmLensWaveform } from "./waveform/Vue";
 
 export * from "./chat/Vue";
 export * from "./comments/Vue";
 export * from "./composer/Vue";
+export * from "./cropper/Vue";
+export * from "./filmstrip/Vue";
 export * from "./media/Vue";
+export * from "./pages/Vue";
 export * from "./photos/Vue";
 export * from "./queue/Vue";
 export * from "./report/Vue";
@@ -114,9 +111,12 @@ export * from "./ui/Core";
 export * from "./ui/chat";
 export * from "./ui/comments";
 export * from "./ui/composer";
+export * from "./ui/cropper";
+export * from "./ui/filmstrip";
 export type { HlsLoader, PdfLoaders } from "./ui/MediaLibraries";
 export { enableHls, enablePdf } from "./ui/MediaLibraries";
 export { MediaStreamPlayer } from "./ui/MediaStream";
+export * from "./ui/pages";
 export * from "./ui/photos";
 export * from "./ui/picker";
 export * from "./ui/queue";
@@ -125,16 +125,19 @@ export * from "./ui/reviews";
 export * from "./ui/ServerPreview";
 export * from "./ui/SiteTheme";
 export * from "./ui/ThemeColors";
+export type { TimelineOptions, TimelineRange } from "./ui/timeline";
 export type { CalmLensVueProvidedOptions } from "./ui/VueContext";
 export { provideCalmLens } from "./ui/VueContext";
 export * from "./ui/viewers";
+export * from "./ui/waveform";
 export * from "./viewers/Vue";
+export * from "./waveform/Vue";
 
 const icon = (name: IconName, icons?: WidgetIcons, size?: number, part?: string) =>
   h(
     "svg",
     {
-      ...ICON_ATTRIBUTES,
+      ...iconAttributes(name, icons),
       ...(size === undefined ? {} : { width: String(size), height: String(size) }),
       ...(part ? { "data-cl-part": part } : {}),
     },
@@ -288,6 +291,7 @@ export const CalmLensUploader = /* @__PURE__ */ defineComponent({
         // The site's human check shows below the uploader, in the colour scheme the theme applied.
         element: () => root.value,
         messages: mergedMessages,
+        icons: mergeIcons(defaults?.icons, props.icons),
         onUploaded: (value) => emit("uploaded", value),
         onRejected: (item) => emit("rejected", item),
         onFailed: (item) => emit("failed", item),
@@ -663,8 +667,6 @@ export const CalmLensAsset = /* @__PURE__ */ defineComponent({
     const loadError = ref<Error>();
     const instant = ref(false);
     let loadStartedAt = 0;
-    const waveform = ref<ExposedWaveform>();
-    const setPlayed = (percent: number) => waveform.value?.setPlayed(percent);
     const mounted = ref(false);
     const imageElement = ref<Exposed<HTMLImageElement>>();
     const image = computed(() => imageElement.value?.element);
@@ -717,7 +719,6 @@ export const CalmLensAsset = /* @__PURE__ */ defineComponent({
       load.value = "loading";
       loadError.value = undefined;
       instant.value = false;
-      setPlayed(0);
     });
     watch(
       [loadKey, image],
@@ -784,7 +785,6 @@ export const CalmLensAsset = /* @__PURE__ */ defineComponent({
       onEnded: () => emit("ended"),
       onTimeupdate: (event: Event) => {
         const element = event.target as HTMLMediaElement;
-        setPlayed(getPlayedPercent(element));
         emit("timeupdate", element.currentTime);
       },
     };
@@ -889,7 +889,18 @@ export const CalmLensAsset = /* @__PURE__ */ defineComponent({
               [drawImage(current)],
             ),
           current.kind === "audio" &&
-            h(Waveform, { ref: waveform, view: current, media: media.value }),
+            h(CalmLensWaveform, {
+              media: media.value,
+              src: props.src,
+              peaks: current.peaks ?? [],
+              duration: state.value.info?.content?.durationSeconds ?? undefined,
+              viewerClaims: options.value.viewerClaims,
+              messages: text,
+              icons: options.value.icons,
+              label: alt.value || undefined,
+              trackOnly: video.controls === false,
+              theme: null,
+            }),
           (current.kind === "video" || current.kind === "audio") &&
             h(PlayerElement, {
               key: current.kind,
@@ -898,7 +909,7 @@ export const CalmLensAsset = /* @__PURE__ */ defineComponent({
               view: current,
               captionsLabel: text.captions,
               recoverStream,
-              controls: video.controls ?? true,
+              controls: current.kind === "video" && (video.controls ?? true),
               autoplay: video.autoPlay,
               muted: video.muted,
               loop: video.loop,

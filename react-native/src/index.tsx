@@ -9,13 +9,16 @@ import type {
   ChatReactionChoice,
   ChatRevealed,
   EditorPhoto,
+  ImageCrop,
   ReportReason,
   ReportSubmission,
   ReviewQueueDecision,
   ReviewQueueItem,
   ReviewQueuePage,
   ReviewQueueVerdict,
+  WidgetIcons,
 } from "calmlens/ui";
+import type { ImageTransformOptions } from "calmlens";
 import { requireNativeModule, requireNativeView, requireOptionalNativeModule } from "expo";
 import { type ReactNode, useCallback, useEffect, useId, useRef, useState } from "react";
 import { nextMeasuredHeight, resolveAutoSizeStyle } from "./autoSize";
@@ -55,6 +58,7 @@ export type {
   ChatRevealed,
   EditorPhoto,
   EditorPhotoStatus,
+  ImageCrop,
   ReportReason,
   ReportSubmission,
   ReviewQueueDecision,
@@ -95,6 +99,66 @@ export interface CalmLensTheme {
 
 const themeProp = (theme: CalmLensTheme | undefined) =>
   theme === undefined ? undefined : JSON.stringify(theme);
+
+/** An icon of your own on each platform. One you leave out keeps the built-in icon there. */
+export interface CalmLensIcon {
+  /** An SF Symbol, or an image in your app's asset catalogue. */
+  ios?: string;
+  /** A vector or bitmap drawable in your app's resources, without its extension. */
+  android?: string;
+  /** SVG path data, as the JavaScript components take it. */
+  web?: NonNullable<WidgetIcons["play"]>;
+}
+
+/** What the views' icons are for, mostly by the same names as in the JavaScript components. */
+export type CalmLensIconName =
+  | "play"
+  | "pause"
+  | "star"
+  | "starFilled"
+  | "react"
+  | "report"
+  | "more"
+  | "attach"
+  | "send"
+  | "add"
+  | "remove"
+  | "check"
+  | "success"
+  | "warning"
+  | "error"
+  | "camera"
+  | "folder"
+  | "image"
+  | "video"
+  | "audio"
+  | "document"
+  | "file"
+  | "previousPage"
+  | "nextPage"
+  | "captions"
+  | "captionsOff"
+  | "rotate"
+  | "mirror"
+  | "zoomIn"
+  | "zoomOut"
+  | "grip";
+
+/** Your own icons, shown in the colour of the text around them. */
+export type CalmLensIcons = Partial<Record<CalmLensIconName, CalmLensIcon>>;
+
+/** This platform's names for the icons. */
+const iconsProp = (icons: CalmLensIcons | undefined) =>
+  icons === undefined
+    ? undefined
+    : JSON.stringify(
+        Object.fromEntries(
+          Object.entries(icons).map(([name, icon]) => [
+            name,
+            Platform.OS === "ios" ? icon?.ios : icon?.android,
+          ]),
+        ),
+      );
 
 /** A comment the reader posted. */
 export interface PostedComment {
@@ -152,6 +216,7 @@ export interface CalmLensReviewsProps {
   live?: boolean;
   messages?: CalmLensMessageOverrides;
   theme?: CalmLensTheme;
+  icons?: CalmLensIcons;
   onReviewPosted?: (review: PostedReview) => void;
   style?: StyleProp<ViewStyle>;
 }
@@ -187,6 +252,7 @@ export interface CalmLensCommentsProps {
   live?: boolean;
   messages?: CalmLensMessageOverrides;
   theme?: CalmLensTheme;
+  icons?: CalmLensIcons;
   onCommentPosted?: (comment: PostedComment) => void;
   style?: StyleProp<ViewStyle>;
 }
@@ -249,6 +315,7 @@ export interface CalmLensUploaderProps {
   cdnBaseUrl?: string;
   messages?: CalmLensMessageOverrides;
   theme?: CalmLensTheme;
+  icons?: CalmLensIcons;
   /**
    * Opens your app's picker, such as `expo-image-picker` or `expo-document-picker`, in place of the
    * system's document picker, and resolves with the picked files; none when the person cancels.
@@ -319,6 +386,7 @@ export interface CalmLensMediaPickerProps {
   cdnBaseUrl?: string;
   messages?: CalmLensMessageOverrides;
   theme?: CalmLensTheme;
+  icons?: CalmLensIcons;
   /** Called with the chosen assets when the reader presses the select button. */
   onSelect: (assets: PickedAsset[]) => void;
   /** Called when the reader presses the cancel button, which shows only with it. */
@@ -385,6 +453,7 @@ export interface CalmLensAssetProps {
   stream?: boolean;
   messages?: CalmLensMessageOverrides;
   theme?: CalmLensTheme;
+  icons?: CalmLensIcons;
   /**
    * Returns a fresh asset URL once a signed one expires; your server signs it. Without it, an
    * expired URL shows the unavailable notice.
@@ -498,6 +567,10 @@ const NativeMediaPicker = nativeView("CalmLensMediaPickerView");
 const NativeImage = nativeView("CalmLensImageView");
 const NativeVideo = nativeView("CalmLensVideoView");
 const NativeAudio = nativeView("CalmLensAudioView");
+const NativeWaveform = nativeView("CalmLensWaveformView");
+const NativeFilmstrip = nativeView("CalmLensFilmstripView");
+const NativeCropper = nativeView("CalmLensCropperView");
+const NativePageStrip = nativeView("CalmLensPageStripView");
 const NativeComposer = nativeView("CalmLensComposerView");
 const NativeChat = nativeView("CalmLensChatView");
 const NativeReportDialog = nativeView("CalmLensReportDialogView");
@@ -548,6 +621,7 @@ export function CalmLensMediaPicker({
   onCancel,
   onSelectionChange,
   theme,
+  icons,
   style,
   ...props
 }: CalmLensMediaPickerProps): ReactNode {
@@ -556,6 +630,7 @@ export function CalmLensMediaPicker({
     <NativeMediaPicker
       {...props}
       theme={themeProp(theme)}
+      icons={iconsProp(icons)}
       requestsTokens={tokenSource !== undefined}
       onTokenRequest={(event: Event<{ requestId: string }>) =>
         answerText(event.nativeEvent.requestId, tokenSource)
@@ -604,6 +679,7 @@ export function CalmLensComments({
   tokenUrl,
   onCommentPosted,
   theme,
+  icons,
   style,
   ...props
 }: CalmLensCommentsProps): ReactNode {
@@ -619,6 +695,7 @@ export function CalmLensComments({
     <NativeComments
       {...props}
       theme={themeProp(theme)}
+      icons={iconsProp(icons)}
       token={resolvedToken}
       requestsTokens={requestsTokens}
       onTokenRequest={(event: Event<{ requestId: string }>) =>
@@ -643,6 +720,7 @@ export function CalmLensReviews({
   tokenUrl,
   onReviewPosted,
   theme,
+  icons,
   style,
   ...props
 }: CalmLensReviewsProps): ReactNode {
@@ -658,6 +736,7 @@ export function CalmLensReviews({
     <NativeReviews
       {...props}
       theme={themeProp(theme)}
+      icons={iconsProp(icons)}
       token={resolvedToken}
       requestsTokens={requestsTokens}
       onTokenRequest={(event: Event<{ requestId: string }>) =>
@@ -771,6 +850,7 @@ export function CalmLensUploader({
   onRejected,
   onFailed,
   theme,
+  icons,
   style,
   ...props
 }: CalmLensUploaderProps): ReactNode {
@@ -784,6 +864,7 @@ export function CalmLensUploader({
     <NativeUploader
       {...props}
       theme={themeProp(theme)}
+      icons={iconsProp(icons)}
       requestsTokens={tokenSource !== undefined}
       onTokenRequest={(event: Event<{ requestId: string }>) =>
         answerText(event.nativeEvent.requestId, tokenSource)
@@ -818,6 +899,7 @@ export function CalmLensAsset({
   onExpired,
   renderPlayer,
   theme,
+  icons,
   style,
   ...props
 }: CalmLensAssetProps): ReactNode {
@@ -827,6 +909,7 @@ export function CalmLensAsset({
     <NativeAsset
       {...props}
       theme={themeProp(theme)}
+      icons={iconsProp(icons)}
       region={viewerClaims?.region}
       ageConfirmed={viewerClaims?.ageConfirmed ?? false}
       transform={transform === undefined ? undefined : JSON.stringify(transform)}
@@ -874,12 +957,14 @@ export type CalmLensTextProps = ViewerProps & { text: string };
 export type CalmLensSpreadsheetProps = CalmLensTextProps & {
   pageSize?: number;
   messages?: CalmLensMessageOverrides;
+  icons?: CalmLensIcons;
 };
 export type CalmLensDocumentProps = ViewerProps & {
   /** URL of the rendered PDF. */
   src: string;
   initialPage?: number;
   messages?: CalmLensMessageOverrides;
+  icons?: CalmLensIcons;
 };
 
 /** @deprecated Renamed to `CalmLensTextProps`. */
@@ -908,6 +993,7 @@ export function CalmLensSpreadsheet({
   pageSize = 100,
   messages,
   theme,
+  icons,
   style,
 }: CalmLensSpreadsheetProps) {
   const autoSize = useAutoSizeStyle(style);
@@ -918,6 +1004,7 @@ export function CalmLensSpreadsheet({
       pageSize={pageSize}
       messages={messages}
       theme={themeProp(theme)}
+      icons={iconsProp(icons)}
       autoSize={Platform.OS === "ios" ? autoSize.autoSize : undefined}
       onAutoSize={autoSize.onAutoSize}
       style={autoSize.resolvedStyle}
@@ -930,6 +1017,7 @@ export function CalmLensDocument({
   initialPage,
   messages,
   theme,
+  icons,
   style,
 }: CalmLensDocumentProps) {
   const autoSize = useAutoSizeStyle(style);
@@ -940,6 +1028,7 @@ export function CalmLensDocument({
       initialPage={initialPage}
       messages={messages}
       theme={themeProp(theme)}
+      icons={iconsProp(icons)}
       autoSize={Platform.OS === "ios" ? autoSize.autoSize : undefined}
       onAutoSize={autoSize.onAutoSize}
       style={autoSize.resolvedStyle}
@@ -1000,6 +1089,7 @@ export interface CalmLensVideoProps {
   viewerClaims?: { region?: string; ageConfirmed?: boolean };
   messages?: CalmLensMessageOverrides;
   theme?: CalmLensTheme;
+  icons?: CalmLensIcons;
   style?: StyleProp<ViewStyle>;
 }
 
@@ -1007,6 +1097,7 @@ export interface CalmLensVideoProps {
 export function CalmLensVideo({
   viewerClaims,
   theme,
+  icons,
   style,
   ...props
 }: CalmLensVideoProps): ReactNode {
@@ -1014,6 +1105,7 @@ export function CalmLensVideo({
     <NativeVideo
       {...props}
       theme={themeProp(theme)}
+      icons={iconsProp(icons)}
       region={viewerClaims?.region}
       ageConfirmed={viewerClaims?.ageConfirmed ?? false}
       style={style}
@@ -1022,14 +1114,15 @@ export function CalmLensVideo({
 }
 
 export interface CalmLensAudioProps extends CalmLensVideoProps {
-  /** Shows the waveform above the controls, which seeks when tapped; true by default. */
+  /** Draws the waveform along the track, in place of a plain line; true by default. */
   waveform?: boolean;
 }
 
-/** Audio player component with its waveform, adaptive HLS fallback and WebVTT captions. */
+/** Plays audio through its waveform, which seeks, with adaptive HLS fallback and WebVTT captions. */
 export function CalmLensAudio({
   viewerClaims,
   theme,
+  icons,
   style,
   ...props
 }: CalmLensAudioProps): ReactNode {
@@ -1037,9 +1130,221 @@ export function CalmLensAudio({
     <NativeAudio
       {...props}
       theme={themeProp(theme)}
+      icons={iconsProp(icons)}
       region={viewerClaims?.region}
       ageConfirmed={viewerClaims?.ageConfirmed ?? false}
       style={style}
+    />
+  );
+}
+
+/** The part that plays, in seconds. */
+export interface TimelineRange {
+  start: number;
+  end: number;
+}
+
+type TimelineProps = {
+  /** The position in seconds. */
+  currentTime?: number;
+  /** The length in seconds. */
+  duration?: number;
+  playing?: boolean;
+  /**
+   * Marks the part that plays. With `onRangeChange`, it has a handle at each end to trim with.
+   */
+  range?: TimelineRange;
+  /** The shortest `range` the handles leave, in seconds; 0.1 by default. */
+  minRange?: number;
+  /** Leaves out the play button and the times. */
+  trackOnly?: boolean;
+  /** What it plays, for screen readers. */
+  label?: string;
+  disabled?: boolean;
+  messages?: CalmLensMessageOverrides;
+  theme?: CalmLensTheme;
+  icons?: CalmLensIcons;
+  /** The person moved to this many seconds. */
+  onSeek?: (seconds: number) => void;
+  /** The person pressed play (`true`) or pause. */
+  onPlayingChange?: (playing: boolean) => void;
+  /** The person is moving a handle. Pass the range you keep back as `range`. */
+  onRangeChange?: (range: TimelineRange, moved: "start" | "end") => void;
+  style?: StyleProp<ViewStyle>;
+};
+
+export type CalmLensWaveformProps = TimelineProps & {
+  /** How loud the audio is along its length, from 0 to 1, as an asset's info lists them. */
+  peaks?: readonly number[];
+};
+
+export type CalmLensFilmstripProps = TimelineProps & {
+  /** The video's URL. */
+  src: string;
+};
+
+const useTimelineProps = ({
+  theme,
+  icons,
+  onSeek,
+  onPlayingChange,
+  onRangeChange,
+  style,
+  ...props
+}: TimelineProps) => {
+  const autoSize = useAutoSizeStyle(style);
+  return {
+    ...props,
+    theme: themeProp(theme),
+    icons: iconsProp(icons),
+    trims: onRangeChange !== undefined,
+    onSeek: (event: Event<{ seconds: number }>) => onSeek?.(event.nativeEvent.seconds),
+    onPlayingChange: (event: Event<{ playing: boolean }>) =>
+      onPlayingChange?.(event.nativeEvent.playing),
+    onRangeChange: (event: Event<TimelineRange & { moved: "start" | "end" }>) => {
+      const { start, end, moved } = event.nativeEvent;
+      onRangeChange?.({ start, end }, moved);
+    },
+    autoSize: Platform.OS === "ios" ? autoSize.autoSize : undefined,
+    onAutoSize: autoSize.onAutoSize,
+    style: autoSize.resolvedStyle,
+  };
+};
+
+/**
+ * Audio's waveform, which is also its controls: press play, or tap or drag along it to seek. It
+ * controls your own player through `currentTime`, `duration`, `playing`, `onSeek` and
+ * `onPlayingChange`. `CalmLensAudio` plays an asset with one.
+ */
+export function CalmLensWaveform({ peaks, ...props }: CalmLensWaveformProps): ReactNode {
+  return <NativeWaveform peaks={peaks} {...useTimelineProps(props)} />;
+}
+
+/**
+ * A video's frames along its length, which are also its controls: press play, or tap or drag along
+ * them to seek. It controls your own player, as `CalmLensWaveform` does.
+ */
+export function CalmLensFilmstrip({ src, ...props }: CalmLensFilmstripProps): ReactNode {
+  return <NativeFilmstrip src={src} {...useTimelineProps(props)} />;
+}
+
+export interface CalmLensCropperProps {
+  /** The image's URL. */
+  src: string;
+  /** The image's full size, when `src` is a smaller copy of it, so crops are in its own pixels. */
+  imageSize?: { width: number; height: number };
+  /** The crop to show. Without one, it starts with as much of the image as it can keep. */
+  value?: ImageCrop | null;
+  /** The only width over height to offer for a rectangle. */
+  aspectRatio?: number;
+  /** The shapes to offer, the first already chosen; a rectangle by default. */
+  shapes?: readonly ("rectangle" | "circle")[];
+  /** Names the cropper for screen readers. */
+  label?: string;
+  disabled?: boolean;
+  messages?: CalmLensMessageOverrides;
+  theme?: CalmLensTheme;
+  icons?: CalmLensIcons;
+  /** The crop changed, while it's dragged too. `cropTransform` makes a CDN transform of it. */
+  onChange?: (crop: ImageCrop) => void;
+  style?: StyleProp<ViewStyle>;
+}
+
+/**
+ * Chooses what part of an image to keep: drag its corners, pick a shape, zoom, turn and mirror it.
+ * `onChange` has the crop, and `cropTransform` makes a CDN transform of it, so the image can be
+ * delivered cropped without uploading it again.
+ */
+export function CalmLensCropper({
+  value,
+  theme,
+  icons,
+  onChange,
+  style,
+  ...props
+}: CalmLensCropperProps): ReactNode {
+  const autoSize = useAutoSizeStyle(style);
+  return (
+    <NativeCropper
+      {...props}
+      value={value ? JSON.stringify(value) : undefined}
+      theme={themeProp(theme)}
+      icons={iconsProp(icons)}
+      onChange={(event: Event<ImageCrop & { flip?: "h" | null }>) => {
+        const { x, y, width, height, rotate, flip, shape } = event.nativeEvent;
+        onChange?.({ x, y, width, height, rotate, ...(flip ? { flip } : {}), shape });
+      }}
+      autoSize={autoSize.autoSize}
+      onAutoSize={autoSize.onAutoSize}
+      style={autoSize.resolvedStyle}
+    />
+  );
+}
+
+/**
+ * A crop as a CDN transform, to deliver the image cropped without uploading it again. Add a `width`
+ * or a `format` as you would to any other. A circle's corners are transparent, in formats that can be.
+ */
+export const cropTransform = ({
+  x,
+  y,
+  width,
+  height,
+  rotate,
+  flip,
+  shape,
+}: ImageCrop): ImageTransformOptions => ({
+  trim: { left: x, top: y, width, height },
+  ...(rotate ? { rotate } : {}),
+  ...(flip ? { flip } : {}),
+  ...(shape === "circle" ? { radius: "max" as const } : {}),
+});
+
+export interface CalmLensPageStripProps {
+  /** The PDF's URL. */
+  src: string;
+  /** The pages to keep, in order, from 1. Defaults to all of them. */
+  pages?: readonly number[];
+  /** The page that is shown elsewhere, such as in a preview. */
+  selected?: number;
+  /** Turns the pages it keeps clockwise. */
+  rotate?: 0 | 90 | 180 | 270;
+  /** Names the pages for screen readers. */
+  label?: string;
+  disabled?: boolean;
+  messages?: CalmLensMessageOverrides;
+  theme?: CalmLensTheme;
+  icons?: CalmLensIcons;
+  /** Pages were moved, left out or added back. Without it, pages can only be picked. */
+  onPagesChange?: (pages: number[]) => void;
+  onSelect?: (page: number) => void;
+  style?: StyleProp<ViewStyle>;
+}
+
+/**
+ * A PDF's pages in a row. With `onPagesChange` they can be dragged into order, left out and added
+ * back, and `onSelect` says which one was picked.
+ */
+export function CalmLensPageStrip({
+  theme,
+  icons,
+  onPagesChange,
+  onSelect,
+  style,
+  ...props
+}: CalmLensPageStripProps): ReactNode {
+  const autoSize = useAutoSizeStyle(style);
+  return (
+    <NativePageStrip
+      {...props}
+      theme={themeProp(theme)}
+      icons={iconsProp(icons)}
+      changes={onPagesChange !== undefined}
+      onPagesChange={(event: Event<{ pages: number[] }>) => onPagesChange?.(event.nativeEvent.pages)}
+      onSelect={(event: Event<{ page: number }>) => onSelect?.(event.nativeEvent.page)}
+      autoSize={Platform.OS === "ios" ? autoSize.autoSize : undefined}
+      onAutoSize={autoSize.onAutoSize}
+      style={autoSize.resolvedStyle}
     />
   );
 }
@@ -1069,6 +1374,7 @@ export interface CalmLensComposerProps {
   cdnBaseUrl?: string;
   messages?: CalmLensMessageOverrides;
   theme?: CalmLensTheme;
+  icons?: CalmLensIcons;
   onSubmit: (submission: ComposerSubmission) => void;
   onCancel?: () => void;
   style?: StyleProp<ViewStyle>;
@@ -1081,6 +1387,7 @@ export function CalmLensComposer({
   onSubmit,
   onCancel,
   theme,
+  icons,
   style,
   ...props
 }: CalmLensComposerProps): ReactNode {
@@ -1094,6 +1401,7 @@ export function CalmLensComposer({
     <NativeComposer
       {...props}
       theme={themeProp(theme)}
+      icons={iconsProp(icons)}
       requestsTokens={tokenSource !== undefined}
       onTokenRequest={(event: Event<{ requestId: string }>) =>
         answerText(event.nativeEvent.requestId, tokenSource)
@@ -1144,6 +1452,7 @@ export interface CalmLensChatProps {
   reactionChoices?: readonly ChatReactionChoice[];
   messages?: CalmLensMessageOverrides;
   theme?: CalmLensTheme;
+  icons?: CalmLensIcons;
   /**
    * Sends a message through your server. An error keeps what was written and shows its message.
    * Without `onSend` there's no message box.
@@ -1174,6 +1483,7 @@ export function CalmLensChat({
   composer: { getToken, tokenUrl, messages: composerMessages, ...composer } = {},
   reactionChoices,
   theme,
+  icons,
   onSend,
   onRetry,
   onReveal,
@@ -1200,6 +1510,7 @@ export function CalmLensChat({
       composerMessages={composerMessages}
       reactionChoices={reactionChoices && JSON.stringify(reactionChoices)}
       theme={themeProp(theme)}
+      icons={iconsProp(icons)}
       callbacks={given({ onSend, onRetry, onReveal, onReport, onReact, onLoadOlder, onTyping })}
       requestsTokens={tokenSource !== undefined}
       onTokenRequest={(event: Event<{ requestId: string }>) =>
@@ -1233,6 +1544,7 @@ export interface CalmLensReportDialogProps<S = unknown> {
   noteMaxLength?: number;
   messages?: CalmLensMessageOverrides;
   theme?: CalmLensTheme;
+  icons?: CalmLensIcons;
   /** Sends the report through your server. An error keeps the dialog open and shows its message. */
   onReport: (report: ReportSubmission<S>) => void | Promise<void>;
   /** Called however the dialog closes. Set `open` to `false` here. */
@@ -1245,6 +1557,7 @@ export function CalmLensReportDialog<S = unknown>({
   subject,
   reasons,
   theme,
+  icons,
   onReport,
   onClose,
   ...props
@@ -1255,6 +1568,7 @@ export function CalmLensReportDialog<S = unknown>({
       open={open}
       reasons={reasons ? JSON.stringify(reasons) : undefined}
       theme={themeProp(theme)}
+      icons={iconsProp(icons)}
       onCall={(event: NativeCall) =>
         answerCall(event, {
           onReport: (report: { reason: string; note: string }) => onReport({ ...report, subject }),
@@ -1291,6 +1605,7 @@ export interface CalmLensPhotoEditorProps {
   /** The editor's text, and any of the uploader's, such as `face-detection/too-few`. */
   messages?: CalmLensMessageOverrides;
   theme?: CalmLensTheme;
+  icons?: CalmLensIcons;
   /** Opens your app's picker in place of the system's; resolves with none when the person cancels. */
   pick?: (request: PickRequest) => Promise<readonly PickedFile[] | null | undefined>;
   /**
@@ -1320,6 +1635,7 @@ export function CalmLensPhotoEditor({
   getToken,
   tokenUrl,
   theme,
+  icons,
   pick,
   onAdd,
   onRemove,
@@ -1338,6 +1654,7 @@ export function CalmLensPhotoEditor({
       {...props}
       photos={JSON.stringify(photos)}
       theme={themeProp(theme)}
+      icons={iconsProp(icons)}
       callbacks={given({ onAdd, onRemove, onReorder })}
       requestsTokens={tokenSource !== undefined}
       onTokenRequest={(event: Event<{ requestId: string }>) =>
@@ -1377,6 +1694,7 @@ export interface CalmLensReviewQueueProps {
   noteMaxLength?: number;
   messages?: CalmLensMessageOverrides;
   theme?: CalmLensTheme;
+  icons?: CalmLensIcons;
   style?: StyleProp<ViewStyle>;
 }
 
@@ -1390,6 +1708,7 @@ export function CalmLensReviewQueue({
   onDecide,
   decisions,
   theme,
+  icons,
   style,
   ...props
 }: CalmLensReviewQueueProps): ReactNode {
@@ -1401,6 +1720,7 @@ export function CalmLensReviewQueue({
       {...props}
       decisions={decisions ? [...decisions] : undefined}
       theme={themeProp(theme)}
+      icons={iconsProp(icons)}
       onCall={(event: NativeCall) =>
         answerCall(event, {
           load: async ({ cursor }: { cursor?: string | null }) => {

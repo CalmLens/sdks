@@ -17,12 +17,18 @@ export type {
   CalmLensChatProps,
   CalmLensCommentsProps,
   CalmLensComposerProps,
+  CalmLensCropperProps,
   CalmLensDocumentProps,
   CalmLensDocumentViewerProps,
   CalmLensFileSource,
+  CalmLensFilmstripProps,
+  CalmLensIcon,
+  CalmLensIconName,
+  CalmLensIcons,
   CalmLensImageProps,
   CalmLensMediaPickerProps,
   CalmLensMessageOverrides,
+  CalmLensPageStripProps,
   CalmLensPhotoEditorProps,
   CalmLensReportDialogProps,
   CalmLensReviewQueueProps,
@@ -34,6 +40,7 @@ export type {
   CalmLensTheme,
   CalmLensUploaderProps,
   CalmLensVideoProps,
+  CalmLensWaveformProps,
   ChatAttachment,
   ChatComposerOptions,
   ChatItem,
@@ -44,6 +51,7 @@ export type {
   ComposerSubmission,
   EditorPhoto,
   EditorPhotoStatus,
+  ImageCrop,
   MediaPlayback,
   MediaPlayerSource,
   PickedAsset,
@@ -57,6 +65,7 @@ export type {
   ReviewQueueItem,
   ReviewQueuePage,
   ReviewQueueVerdict,
+  TimelineRange,
   UploadedFile,
   UploadFailure,
 } from "./index";
@@ -64,20 +73,26 @@ export type {
 import { type BackgroundUploads, createBackgroundUploads, createUriUpload } from "./backgroundUploads";
 import type { ComposerSubmission, UploadedFile } from "./index";
 import type { CdnTransform } from "calmlens";
+
+export { cropTransform } from "calmlens/react";
 import {
   CalmLensAsset as WebAsset,
   CalmLensAudio as WebAudio,
   CalmLensChat as WebChat,
   CalmLensComments as WebComments,
   CalmLensComposer as WebComposer,
+  CalmLensCropper as WebCropper,
+  CalmLensFilmstrip as WebFilmstrip,
   CalmLensImage as WebImage,
   CalmLensMediaPicker as WebMediaPicker,
+  CalmLensPageStrip as WebPageStrip,
   CalmLensPhotoEditor as WebPhotoEditor,
   CalmLensReportDialog as WebReportDialog,
   CalmLensReviewQueue as WebReviewQueue,
   CalmLensReviews as WebReviews,
   CalmLensUploader as WebUploader,
   CalmLensVideo as WebVideo,
+  CalmLensWaveform as WebWaveform,
 } from "calmlens/react";
 import {
   type ComposerSubmission as WebSubmission,
@@ -87,6 +102,7 @@ import {
   type SiteTheme,
   type ViewerAsset,
   type ViewerMessages,
+  type WidgetIcons,
 } from "calmlens/ui";
 import { type CSSProperties, type ReactNode, useEffect, useRef } from "react";
 import { type StyleProp, StyleSheet, type ViewStyle } from "react-native";
@@ -96,9 +112,14 @@ import type {
   CalmLensChatProps,
   CalmLensCommentsProps,
   CalmLensComposerProps,
+  CalmLensCropperProps,
   CalmLensDocumentProps,
+  CalmLensFilmstripProps,
+  CalmLensIconName,
+  CalmLensIcons,
   CalmLensImageProps,
   CalmLensMediaPickerProps,
+  CalmLensPageStripProps,
   CalmLensPhotoEditorProps,
   CalmLensReportDialogProps,
   CalmLensReviewQueueProps,
@@ -108,6 +129,7 @@ import type {
   CalmLensTheme,
   CalmLensUploaderProps,
   CalmLensVideoProps,
+  CalmLensWaveformProps,
 } from "./index";
 
 /** Background uploads need the native iOS or Android module: `isSupported` is false on the web. */
@@ -125,6 +147,25 @@ function toSiteTheme(theme: CalmLensTheme | undefined): SiteTheme | undefined {
     radius: theme.radius ?? null,
     fontFamily: null,
   };
+}
+
+/** The web's names for the icons that have another there. It has none for sending and captions. */
+const WEB_ICON_NAMES: Partial<Record<CalmLensIconName, keyof WidgetIcons | null>> = {
+  audio: "file:audio",
+  document: "file:documents",
+  send: null,
+  captions: null,
+  captionsOff: null,
+};
+
+function toWebIcons(icons: CalmLensIcons | undefined): WidgetIcons | undefined {
+  if (!icons) return undefined;
+  const out: Record<string, WidgetIcons[keyof WidgetIcons]> = {};
+  for (const [name, icon] of Object.entries(icons)) {
+    const webName = WEB_ICON_NAMES[name as CalmLensIconName];
+    if (icon?.web && webName !== null) out[webName ?? name] = icon.web;
+  }
+  return out;
 }
 
 function toWebStyle(
@@ -163,6 +204,7 @@ export function CalmLensComments({
   live,
   messages,
   theme,
+  icons,
   onCommentPosted,
   style,
 }: CalmLensCommentsProps): ReactNode {
@@ -181,6 +223,7 @@ export function CalmLensComments({
       live={live}
       messages={messages}
       onCommentPosted={onCommentPosted}
+      icons={toWebIcons(icons)}
       style={toWebStyle(style, theme)}
     />
   );
@@ -203,6 +246,7 @@ export function CalmLensReviews({
   live,
   messages,
   theme,
+  icons,
   onReviewPosted,
   style,
 }: CalmLensReviewsProps): ReactNode {
@@ -236,6 +280,7 @@ export function CalmLensReviews({
               })
           : undefined
       }
+      icons={toWebIcons(icons)}
       style={toWebStyle(style, theme)}
     />
   );
@@ -253,6 +298,7 @@ export function CalmLensUploader({
   cdnBaseUrl,
   messages,
   theme,
+  icons,
   onUploaded,
   onRejected,
   onFailed,
@@ -311,6 +357,7 @@ export function CalmLensUploader({
               })
           : undefined
       }
+      icons={toWebIcons(icons)}
       style={toWebStyle(style, theme)}
     />
   );
@@ -328,6 +375,7 @@ export function CalmLensMediaPicker({
   baseUrl,
   messages,
   theme,
+  icons,
   onSelect,
   onCancel,
   onSelectionChange,
@@ -353,6 +401,7 @@ export function CalmLensMediaPicker({
           ? (assets) => onSelectionChange(assets as Parameters<typeof onSelectionChange>[0])
           : undefined
       }
+      icons={toWebIcons(icons)}
       style={toWebStyle(style, theme)}
     />
   );
@@ -369,6 +418,7 @@ export function CalmLensAsset({
   stream,
   messages,
   theme,
+  icons,
   onExpired,
   style,
 }: CalmLensAssetProps): ReactNode {
@@ -391,6 +441,7 @@ export function CalmLensAsset({
       video={video}
       messages={messages}
       onExpired={onExpired}
+      icons={toWebIcons(icons)}
       style={toWebStyle(style, theme)}
     />
   );
@@ -460,6 +511,7 @@ export function CalmLensAudio({
   viewerClaims,
   messages,
   theme,
+  icons,
   style,
 }: CalmLensAudioProps): ReactNode {
   return (
@@ -471,6 +523,73 @@ export function CalmLensAudio({
       aria-label={alt}
       viewerClaims={viewerClaims}
       messages={messages}
+      icons={toWebIcons(icons)}
+      style={toWebStyle(style, theme)}
+    />
+  );
+}
+
+export function CalmLensWaveform({
+  peaks,
+  theme,
+  icons,
+  style,
+  ...props
+}: CalmLensWaveformProps): ReactNode {
+  return (
+    <WebWaveform
+      {...props}
+      peaks={peaks}
+      theme={toSiteTheme(theme)}
+      icons={toWebIcons(icons)}
+      style={toWebStyle(style, theme)}
+    />
+  );
+}
+
+export function CalmLensFilmstrip({
+  theme,
+  icons,
+  style,
+  ...props
+}: CalmLensFilmstripProps): ReactNode {
+  return (
+    <WebFilmstrip
+      {...props}
+      theme={toSiteTheme(theme)}
+      icons={toWebIcons(icons)}
+      style={toWebStyle(style, theme)}
+    />
+  );
+}
+
+export function CalmLensCropper({
+  theme,
+  icons,
+  style,
+  ...props
+}: CalmLensCropperProps): ReactNode {
+  return (
+    <WebCropper
+      {...props}
+      theme={toSiteTheme(theme)}
+      icons={toWebIcons(icons)}
+      style={toWebStyle(style, theme)}
+    />
+  );
+}
+
+export function CalmLensPageStrip({
+  theme,
+  icons,
+  style,
+  ...props
+}: CalmLensPageStripProps): ReactNode {
+  return (
+    <WebPageStrip
+      {...props}
+      theme={toSiteTheme(theme)}
+      icons={toWebIcons(icons)}
       style={toWebStyle(style, theme)}
     />
   );
@@ -507,6 +626,7 @@ export function CalmLensComposer({
   cdnBaseUrl,
   messages,
   theme,
+  icons,
   onSubmit,
   onCancel,
   style,
@@ -533,6 +653,7 @@ export function CalmLensComposer({
       theme={toSiteTheme(theme)}
       onSubmit={(submission) => onSubmit(toSubmission(submission))}
       onCancel={onCancel}
+      icons={toWebIcons(icons)}
       style={toWebStyle(style, theme)}
     />
   );
@@ -570,6 +691,7 @@ export function CalmLensSpreadsheet({
   pageSize = 100,
   messages,
   theme,
+  icons,
   style,
 }: CalmLensSpreadsheetProps): ReactNode {
   const ref = useRef<HTMLDivElement>(null);
@@ -581,9 +703,10 @@ export function CalmLensSpreadsheet({
       text,
       pageSize,
       messages: messages as Partial<ViewerMessages> | undefined,
+      icons: toWebIcons(icons),
     });
     return () => viewer.destroy();
-  }, [text, pageSize, messages]);
+  }, [text, pageSize, messages, icons]);
   return <div ref={ref} style={toWebStyle(style, theme)} />;
 }
 
@@ -592,6 +715,7 @@ export function CalmLensDocument({
   initialPage,
   messages,
   theme,
+  icons,
   style,
 }: CalmLensDocumentProps): ReactNode {
   const ref = useRef<HTMLDivElement>(null);
@@ -602,9 +726,10 @@ export function CalmLensDocument({
       asset: SYNTHETIC_VIEWER_ASSET("multimedia-document", src),
       initialPage,
       messages: messages as Partial<ViewerMessages> | undefined,
+      icons: toWebIcons(icons),
     });
     return () => viewer.destroy();
-  }, [src, initialPage, messages]);
+  }, [src, initialPage, messages, icons]);
   return <div ref={ref} style={toWebStyle(style, theme)} />;
 }
 
@@ -618,6 +743,7 @@ export const CalmLensDocumentViewer = CalmLensDocument;
 export function CalmLensChat({
   composer: { accept, ...composer } = {},
   theme,
+  icons,
   onSend,
   style,
   ...props
@@ -628,6 +754,7 @@ export function CalmLensChat({
       composer={{ ...composer, accept: accept?.length ? accept.join(",") : undefined }}
       theme={toSiteTheme(theme)}
       onSend={onSend ? (submission) => onSend(toSubmission(submission)) : undefined}
+      icons={toWebIcons(icons)}
       style={toWebStyle(style, theme)}
     />
   );
@@ -635,6 +762,7 @@ export function CalmLensChat({
 
 export function CalmLensReportDialog<S = unknown>({
   theme,
+  icons,
   onReport,
   ...props
 }: CalmLensReportDialogProps<S>): ReactNode {
@@ -643,6 +771,7 @@ export function CalmLensReportDialog<S = unknown>({
       {...props}
       theme={toSiteTheme(theme)}
       onReport={(report) => onReport({ ...report, subject: props.subject })}
+      icons={toWebIcons(icons)}
       style={toWebStyle(undefined, theme)}
     />
   );
@@ -651,6 +780,7 @@ export function CalmLensReportDialog<S = unknown>({
 export function CalmLensPhotoEditor({
   accept,
   theme,
+  icons,
   onAdd,
   style,
   // The browser has its own picker.
@@ -675,11 +805,12 @@ export function CalmLensPhotoEditor({
               })
           : undefined
       }
+      icons={toWebIcons(icons)}
       style={toWebStyle(style, theme)}
     />
   );
 }
 
-export function CalmLensReviewQueue({ theme, style, ...props }: CalmLensReviewQueueProps): ReactNode {
-  return <WebReviewQueue {...props} theme={toSiteTheme(theme)} style={toWebStyle(style, theme)} />;
+export function CalmLensReviewQueue({ theme, icons, style, ...props }: CalmLensReviewQueueProps): ReactNode {
+  return <WebReviewQueue {...props} theme={toSiteTheme(theme)} icons={toWebIcons(icons)} style={toWebStyle(style, theme)} />;
 }

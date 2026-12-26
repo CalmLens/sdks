@@ -8,11 +8,16 @@ import type {
   CommentsOptions,
   ComposerHandle,
   ComposerOptions,
+  CropperHandle,
+  CropperOptions,
   DocumentViewerOptions,
+  FilmstripHandle,
+  FilmstripOptions,
   HostedDefaults,
   ImageHostOptions,
   MediaPickerHandle,
   MediaPickerOptions,
+  PageStripOptions,
   PhotoEditorHandle,
   PhotoEditorOptions,
   PlayerHandle,
@@ -27,6 +32,8 @@ import type {
   UploaderHandle,
   UploaderOptions,
   VideoHostOptions,
+  WaveformHandle,
+  WaveformOptions,
 } from "../hosted.js";
 import type {
   CalmLensUpload as CoreCalmLensUpload,
@@ -44,6 +51,8 @@ export type {
   ChatHandle,
   CommentsHandle,
   ComposerHandle,
+  CropperHandle,
+  FilmstripHandle,
   MediaPickerHandle,
   PhotoEditorHandle,
   PlayerHandle,
@@ -51,6 +60,7 @@ export type {
   ReviewQueueHandle,
   ReviewsHandle,
   UploaderHandle,
+  WaveformHandle,
 };
 
 // The browser's files are `File`s, so the upload types default to `File` here.
@@ -155,8 +165,23 @@ export declare const CalmLensComments: WidgetComponent<CommentsOptions, Comments
  */
 export declare const CalmLensComposer: WidgetComponent<ComposerOptions, ComposerHandle>;
 
+/**
+ * Chooses what part of an image to keep: drag its corners, pick a shape, zoom, turn and mirror it.
+ * `onChange` has the crop, and `cropTransform` makes a CDN transform of it, so the image can be
+ * delivered cropped without uploading it again.
+ */
+export declare const CalmLensCropper: WidgetComponent<CropperOptions, CropperHandle>;
+
 /** Shows a PDF, or a document rendered as one, a page at a time with pdf.js (preview). */
 export declare const CalmLensDocument: WidgetComponent<DocumentViewerOptions>;
+
+/**
+ * A video's frames along its length, which are also its controls: press play, click or drag along
+ * them to seek, or use the arrow keys. It controls the `<video>` in `media`, or your own player
+ * through `currentTime`, `duration`, `playing`, `onSeek` and `onPlayingChange`. With `range` and
+ * `onRangeChange` it has handles to trim with.
+ */
+export declare const CalmLensFilmstrip: WidgetComponent<FilmstripOptions, FilmstripHandle>;
 
 /**
  * A responsive image for an asset URL: `srcset` at several widths through the CDN's transforms,
@@ -170,6 +195,12 @@ export declare const CalmLensImage: WidgetComponent<ImageHostOptions>;
  * `token`, `getToken` or `tokenUrl`.
  */
 export declare const CalmLensMediaPicker: WidgetComponent<MediaPickerOptions, MediaPickerHandle>;
+
+/**
+ * A PDF's pages in a row. With `onPagesChange` they can be dragged into order, left out and added
+ * back, and `onSelect` says which one was picked. It draws them with pdf.js: see `enablePdf`.
+ */
+export declare const CalmLensPageStrip: WidgetComponent<PageStripOptions>;
 
 /**
  * A profile's photos: add, remove and reorder them, with each one checked as it uploads.
@@ -210,3 +241,11 @@ export declare const CalmLensUploader: WidgetComponent<UploaderOptions, Uploader
  * with its preview still as the poster.
  */
 export declare const CalmLensVideo: WidgetComponent<VideoHostOptions, PlayerHandle>;
+
+/**
+ * Audio's waveform, which is also its controls: press play, click or drag along it to seek, or use
+ * the arrow keys. It controls the `<audio>` or `<video>` in `media`, or your own player through
+ * `currentTime`, `duration`, `playing`, `onSeek` and `onPlayingChange`. With `range` and
+ * `onRangeChange` it has handles to trim with. `CalmLensAudio` plays an asset with one.
+ */
+export declare const CalmLensWaveform: WidgetComponent<WaveformOptions, WaveformHandle>;

@@ -8,12 +8,15 @@ export { default as CalmLensChat } from "./CalmLensChat.svelte";
 export { default as CalmLensComments } from "./CalmLensComments.svelte";
 export { default as CalmLensCommentsPreview } from "./CalmLensCommentsPreview.svelte";
 export { default as CalmLensComposer } from "./CalmLensComposer.svelte";
+export { default as CalmLensCropper } from "./CalmLensCropper.svelte";
 export {
   default as CalmLensDocument,
   default as CalmLensDocumentViewer,
 } from "./CalmLensDocument.svelte";
+export { default as CalmLensFilmstrip } from "./CalmLensFilmstrip.svelte";
 export { default as CalmLensImage } from "./CalmLensImage.svelte";
 export { default as CalmLensMediaPicker } from "./CalmLensMediaPicker.svelte";
+export { default as CalmLensPageStrip } from "./CalmLensPageStrip.svelte";
 export { default as CalmLensPhotoEditor } from "./CalmLensPhotoEditor.svelte";
 export { default as CalmLensReportDialog } from "./CalmLensReportDialog.svelte";
 export { default as CalmLensReviewQueue } from "./CalmLensReviewQueue.svelte";
@@ -26,4 +29,5 @@ export {
 export { default as CalmLensText, default as CalmLensTextViewer } from "./CalmLensText.svelte";
 export { default as CalmLensUploader } from "./CalmLensUploader.svelte";
 export { default as CalmLensVideo } from "./CalmLensVideo.svelte";
+export { default as CalmLensWaveform } from "./CalmLensWaveform.svelte";
 export { getCalmLensContext, setCalmLensContext } from "./context.js";

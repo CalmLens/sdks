@@ -5,6 +5,7 @@ import android.net.Uri
 import android.os.Handler
 import android.os.Looper
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
@@ -16,11 +17,13 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.constrainHeight
 import androidx.compose.ui.unit.dp
@@ -29,13 +32,21 @@ import com.calmlens.android.CalmLensAudio
 import com.calmlens.android.CalmLensChat
 import com.calmlens.android.CalmLensComments
 import com.calmlens.android.CalmLensComposer
+import com.calmlens.android.CalmLensCropShape
+import com.calmlens.android.CalmLensCropper
 import com.calmlens.android.CalmLensDocument
 import com.calmlens.android.CalmLensFilePicker
 import com.calmlens.android.CalmLensFileSource
+import com.calmlens.android.CalmLensFilmstrip
+import com.calmlens.android.CalmLensIcon
+import com.calmlens.android.CalmLensIcons
 import com.calmlens.android.CalmLensImage
+import com.calmlens.android.CalmLensImageCrop
+import com.calmlens.android.CalmLensImageSize
 import com.calmlens.android.CalmLensMediaPicker
 import com.calmlens.android.CalmLensMediaSource
 import com.calmlens.android.CalmLensMessages
+import com.calmlens.android.CalmLensPageStrip
 import com.calmlens.android.CalmLensPhotoEditor
 import com.calmlens.android.CalmLensReportDialog
 import com.calmlens.android.CalmLensReviewQueue
@@ -45,9 +56,11 @@ import com.calmlens.android.CalmLensStyle
 import com.calmlens.android.CalmLensText
 import com.calmlens.android.CalmLensUploader
 import com.calmlens.android.CalmLensVideo
+import com.calmlens.android.CalmLensWaveform
 import com.calmlens.android.ChatComposerOptions
 import com.calmlens.android.ChatReactionChoice
 import com.calmlens.android.ComposerSubmission
+import com.calmlens.android.LocalCalmLensIcons
 import com.calmlens.android.LocalCalmLensStyle
 import com.calmlens.android.MediaPlayback
 import com.calmlens.android.PickedFile
@@ -86,6 +99,8 @@ data class CalmLensCommentsProps(
   val messages: Map<String, String> = emptyMap(),
   /** The theme, as JSON. */
   val theme: String? = null,
+  /** The app's icons, as JSON. */
+  val icons: String? = null,
 ) : ComposeProps
 
 data class CalmLensReviewsProps(
@@ -105,6 +120,8 @@ data class CalmLensReviewsProps(
   val messages: Map<String, String> = emptyMap(),
   /** The theme, as JSON. */
   val theme: String? = null,
+  /** The app's icons, as JSON. */
+  val icons: String? = null,
 ) : ComposeProps
 
 data class CalmLensUploaderProps(
@@ -121,6 +138,8 @@ data class CalmLensUploaderProps(
   val cdnBaseUrl: String? = null,
   val messages: Map<String, String> = emptyMap(),
   val theme: String? = null,
+  /** The app's icons, as JSON. */
+  val icons: String? = null,
 ) : ComposeProps
 
 data class CalmLensImageProps(
@@ -133,6 +152,8 @@ data class CalmLensImageProps(
   val ageConfirmed: Boolean = false,
   val contentMode: String = "fit",
   val theme: String? = null,
+  /** The app's icons, as JSON. */
+  val icons: String? = null,
 ) : ComposeProps
 
 data class CalmLensVideoProps(
@@ -144,6 +165,8 @@ data class CalmLensVideoProps(
   val ageConfirmed: Boolean = false,
   val messages: Map<String, String> = emptyMap(),
   val theme: String? = null,
+  /** The app's icons, as JSON. */
+  val icons: String? = null,
 ) : ComposeProps
 
 data class CalmLensAudioProps(
@@ -156,6 +179,80 @@ data class CalmLensAudioProps(
   val ageConfirmed: Boolean = false,
   val messages: Map<String, String> = emptyMap(),
   val theme: String? = null,
+  /** The app's icons, as JSON. */
+  val icons: String? = null,
+) : ComposeProps
+
+data class CalmLensWaveformProps(
+  val peaks: List<Double> = emptyList(),
+  val currentTime: Double = 0.0,
+  val duration: Double = 0.0,
+  val playing: Boolean = false,
+  val range: Map<String, Double>? = null,
+  /** Whether the app takes `onRangeChange`. */
+  val trims: Boolean = false,
+  val minRange: Double = 0.1,
+  val trackOnly: Boolean = false,
+  val label: String? = null,
+  val disabled: Boolean = false,
+  val messages: Map<String, String> = emptyMap(),
+  /** The theme, as JSON. */
+  val theme: String? = null,
+  /** The app's icons, as JSON. */
+  val icons: String? = null,
+) : ComposeProps
+
+data class CalmLensFilmstripProps(
+  val src: String = "",
+  val currentTime: Double = 0.0,
+  val duration: Double = 0.0,
+  val playing: Boolean = false,
+  val range: Map<String, Double>? = null,
+  /** Whether the app takes `onRangeChange`. */
+  val trims: Boolean = false,
+  val minRange: Double = 0.1,
+  val trackOnly: Boolean = false,
+  val label: String? = null,
+  val disabled: Boolean = false,
+  val messages: Map<String, String> = emptyMap(),
+  /** The theme, as JSON. */
+  val theme: String? = null,
+  /** The app's icons, as JSON. */
+  val icons: String? = null,
+) : ComposeProps
+
+data class CalmLensCropperProps(
+  val src: String = "",
+  val imageSize: Map<String, Double>? = null,
+  /** The crop, as JSON. */
+  val value: String? = null,
+  val aspectRatio: Double? = null,
+  val shapes: List<String> = emptyList(),
+  val label: String? = null,
+  val disabled: Boolean = false,
+  val messages: Map<String, String> = emptyMap(),
+  /** The theme, as JSON. */
+  val theme: String? = null,
+  /** The app's icons, as JSON. */
+  val icons: String? = null,
+  /** Whether it takes its own height, as the app's style gives it none. */
+  val autoSize: Boolean = true,
+) : ComposeProps
+
+data class CalmLensPageStripProps(
+  val src: String = "",
+  val pages: List<Int>? = null,
+  val selected: Int? = null,
+  val rotate: Int = 0,
+  val label: String? = null,
+  val disabled: Boolean = false,
+  /** Whether the app takes `onPagesChange`. */
+  val changes: Boolean = false,
+  val messages: Map<String, String> = emptyMap(),
+  /** The theme, as JSON. */
+  val theme: String? = null,
+  /** The app's icons, as JSON. */
+  val icons: String? = null,
 ) : ComposeProps
 
 data class CalmLensViewerProps(
@@ -165,6 +262,8 @@ data class CalmLensViewerProps(
   val initialPage: Int = 1,
   val src: String = "",
   val theme: String? = null,
+  /** The app's icons, as JSON. */
+  val icons: String? = null,
   val messages: Map<String, String> = emptyMap(),
 ) : ComposeProps
 
@@ -181,6 +280,8 @@ data class CalmLensAssetProps(
   val stream: Boolean = true,
   val messages: Map<String, String> = emptyMap(),
   val theme: String? = null,
+  /** The app's icons, as JSON. */
+  val icons: String? = null,
   /** Whether JavaScript opens media itself, through onOpen. */
   val handlesOpen: Boolean = false,
   /** Whether JavaScript fetches a fresh asset URL once a signed one expires, through onExpiredRequest. */
@@ -208,6 +309,8 @@ data class CalmLensMediaPickerProps(
   val cdnBaseUrl: String? = null,
   val messages: Map<String, String> = emptyMap(),
   val theme: String? = null,
+  /** The app's icons, as JSON. */
+  val icons: String? = null,
 ) : ComposeProps
 
 data class CalmLensComposerProps(
@@ -230,6 +333,8 @@ data class CalmLensComposerProps(
   val cdnBaseUrl: String? = null,
   val messages: Map<String, String> = emptyMap(),
   val theme: String? = null,
+  /** The app's icons, as JSON. */
+  val icons: String? = null,
 ) : ComposeProps
 
 data class CalmLensChatProps(
@@ -249,6 +354,8 @@ data class CalmLensChatProps(
   val requestsTokens: Boolean = false,
   val messages: Map<String, String> = emptyMap(),
   val theme: String? = null,
+  /** The app's icons, as JSON. */
+  val icons: String? = null,
 ) : ComposeProps
 
 data class CalmLensReportDialogProps(
@@ -258,6 +365,8 @@ data class CalmLensReportDialogProps(
   val noteMaxLength: Int = 1000,
   val messages: Map<String, String> = emptyMap(),
   val theme: String? = null,
+  /** The app's icons, as JSON. */
+  val icons: String? = null,
 ) : ComposeProps
 
 data class CalmLensPhotoEditorProps(
@@ -280,6 +389,8 @@ data class CalmLensPhotoEditorProps(
   val cdnBaseUrl: String? = null,
   val messages: Map<String, String> = emptyMap(),
   val theme: String? = null,
+  /** The app's icons, as JSON. */
+  val icons: String? = null,
 ) : ComposeProps
 
 data class CalmLensReviewQueueProps(
@@ -288,6 +399,8 @@ data class CalmLensReviewQueueProps(
   val noteMaxLength: Int = 1499,
   val messages: Map<String, String> = emptyMap(),
   val theme: String? = null,
+  /** The app's icons, as JSON. */
+  val icons: String? = null,
 ) : ComposeProps
 
 /**
@@ -332,7 +445,7 @@ class CalmLensModule : Module() {
       Content { props ->
         AutoHeight(view.shadowNodeProxy) {
           key(props.projectId, props.thread, props.namespace, props.url, props.title, props.baseUrl, props.cdnBaseUrl, props.live, props.requestsTokens) {
-            Styled(props.theme) {
+            Styled(props.theme, props.icons) {
             CalmLensComments(
               thread = props.thread,
               projectId = props.projectId,
@@ -360,7 +473,7 @@ class CalmLensModule : Module() {
       Content { props ->
         AutoHeight(view.shadowNodeProxy) {
           key(props.projectId, props.thread, props.namespace, props.url, props.title, props.sort, props.showTitle, props.allowReplies, props.baseUrl, props.cdnBaseUrl, props.live, props.requestsTokens) {
-            Styled(props.theme) {
+            Styled(props.theme, props.icons) {
               CalmLensReviews(
                 thread = props.thread,
                 projectId = props.projectId,
@@ -417,7 +530,7 @@ class CalmLensModule : Module() {
         }
         AutoHeight(view.shadowNodeProxy) {
           key(props.projectId, props.uploaderId, props.requestsTokens, props.baseUrl, props.cdnBaseUrl) {
-            Styled(props.theme) {
+            Styled(props.theme, props.icons) {
             CalmLensUploader(
               uploaderId = props.uploaderId,
               token = if (props.requestsTokens) null else props.token,
@@ -442,7 +555,7 @@ class CalmLensModule : Module() {
     View<CalmLensViewerProps>("CalmLensViewerView") {
       Content { props ->
         AutoHeight(view.shadowNodeProxy) {
-          Styled(props.theme) {
+          Styled(props.theme, props.icons) {
             when (props.kind) {
               "text" -> CalmLensText(props.text)
               "spreadsheet" -> CalmLensSpreadsheet(props.text, pageSize = props.pageSize, messages = CalmLensMessages.viewer.with(props.messages))
@@ -462,7 +575,7 @@ class CalmLensModule : Module() {
         val options = AssetView.Options(props.display, claims, props.lens, transform(props.transform), props.widths, props.stream)
         val playerId = props.playerId
         key(props.src, options, playerId) {
-          Styled(props.theme) {
+          Styled(props.theme, props.icons) {
             CalmLensAsset(
               src = props.src,
               alt = props.alt,
@@ -503,7 +616,7 @@ class CalmLensModule : Module() {
           props.projectId, props.requestsTokens, props.multiple, props.maxSelected, props.accept, props.folderId,
           props.uploaderId, props.sources, props.picksFiles, props.baseUrl, props.cdnBaseUrl,
         ) {
-          Styled(props.theme) {
+          Styled(props.theme, props.icons) {
             CalmLensMediaPicker(
               onSelect = { assets -> onChoose(mapOf("assets" to assets.map(::asset))) },
               projectId = props.projectId,
@@ -533,7 +646,7 @@ class CalmLensModule : Module() {
       Content { props ->
         val claims = if (props.region != null || props.ageConfirmed) AssetView.ViewerClaims(props.region, props.ageConfirmed) else null
         key(props.src, props.lens, props.transform, claims) {
-          Styled(props.theme) {
+          Styled(props.theme, props.icons) {
             CalmLensImage(
               src = props.src,
               alt = props.alt,
@@ -554,7 +667,7 @@ class CalmLensModule : Module() {
       Content { props ->
         val claims = if (props.region != null || props.ageConfirmed) AssetView.ViewerClaims(props.region, props.ageConfirmed) else null
         key(props.src, props.stream, props.captions, claims) {
-          Styled(props.theme) {
+          Styled(props.theme, props.icons) {
             CalmLensVideo(
               src = props.src,
               stream = props.stream,
@@ -572,7 +685,7 @@ class CalmLensModule : Module() {
       Content { props ->
         val claims = if (props.region != null || props.ageConfirmed) AssetView.ViewerClaims(props.region, props.ageConfirmed) else null
         key(props.src, props.stream, props.captions, claims) {
-          Styled(props.theme) {
+          Styled(props.theme, props.icons) {
             CalmLensAudio(
               src = props.src,
               stream = props.stream,
@@ -581,6 +694,126 @@ class CalmLensModule : Module() {
               alt = props.alt,
               viewerClaims = claims,
               messages = CalmLensMessages.viewer.with(props.messages),
+            )
+          }
+        }
+      }
+    }
+
+    View<CalmLensWaveformProps>("CalmLensWaveformView") {
+      val onSeek by Event<Map<String, Any?>>()
+      val onPlayingChange by Event<Map<String, Any?>>()
+      val onRangeChange by Event<Map<String, Any?>>()
+      Content { props ->
+        AutoHeight(view.shadowNodeProxy) {
+          Styled(props.theme, props.icons) {
+            CalmLensWaveform(
+              peaks = props.peaks,
+              currentTime = props.currentTime,
+              duration = props.duration,
+              playing = props.playing,
+              range = timelineRange(props.range),
+              minRange = props.minRange,
+              trackOnly = props.trackOnly,
+              label = props.label,
+              disabled = props.disabled,
+              messages = CalmLensMessages.viewer.with(props.messages),
+              onSeek = { onSeek(mapOf("seconds" to it)) },
+              onPlayingChange = { onPlayingChange(mapOf("playing" to it)) },
+              onRangeChange = if (props.trims) {
+                { range, moved -> onRangeChange(mapOf("start" to range.start, "end" to range.endInclusive, "moved" to moved.name.lowercase())) }
+              } else {
+                null
+              },
+            )
+          }
+        }
+      }
+    }
+
+    View<CalmLensCropperProps>("CalmLensCropperView") {
+      val onChange by Event<Map<String, Any?>>()
+      Content { props ->
+        val cropper = @Composable { modifier: Modifier ->
+          Styled(props.theme, props.icons) {
+            CalmLensCropper(
+              src = props.src,
+              modifier = modifier,
+              imageSize = props.imageSize?.let { size ->
+                size["width"]?.let { width -> size["height"]?.let { height -> CalmLensImageSize(width, height) } }
+              },
+              value = remember(props.value) { imageCrop(props.value) },
+              aspectRatio = props.aspectRatio,
+              shapes = props.shapes.map(::cropShape),
+              label = props.label,
+              disabled = props.disabled,
+              messages = CalmLensMessages.uploader.with(props.messages),
+              onChange = { crop ->
+                onChange(
+                  mapOf(
+                    "x" to crop.x, "y" to crop.y, "width" to crop.width, "height" to crop.height, "rotate" to crop.rotate, "flip" to crop.flip,
+                    "shape" to crop.shape.name.lowercase(),
+                  ),
+                )
+              },
+            )
+          }
+        }
+        if (props.autoSize) AutoHeight(view.shadowNodeProxy) { cropper(Modifier) } else cropper(Modifier.fillMaxSize())
+      }
+    }
+
+    View<CalmLensPageStripProps>("CalmLensPageStripView") {
+      val onPagesChange by Event<Map<String, Any?>>()
+      val onSelect by Event<Map<String, Any?>>()
+      Content { props ->
+        AutoHeight(view.shadowNodeProxy) {
+          Styled(props.theme, props.icons) {
+            CalmLensPageStrip(
+              src = props.src,
+              pages = props.pages,
+              selected = props.selected,
+              rotate = props.rotate,
+              label = props.label,
+              disabled = props.disabled,
+              messages = CalmLensMessages.pages.with(props.messages),
+              onPagesChange = if (props.changes) {
+                { pages -> onPagesChange(mapOf("pages" to pages)) }
+              } else {
+                null
+              },
+              onSelect = { onSelect(mapOf("page" to it)) },
+            )
+          }
+        }
+      }
+    }
+
+    View<CalmLensFilmstripProps>("CalmLensFilmstripView") {
+      val onSeek by Event<Map<String, Any?>>()
+      val onPlayingChange by Event<Map<String, Any?>>()
+      val onRangeChange by Event<Map<String, Any?>>()
+      Content { props ->
+        AutoHeight(view.shadowNodeProxy) {
+          Styled(props.theme, props.icons) {
+            CalmLensFilmstrip(
+              src = props.src,
+              currentTime = props.currentTime,
+              duration = props.duration,
+              playing = props.playing,
+              range = timelineRange(props.range),
+              minRange = props.minRange,
+              trackOnly = props.trackOnly,
+              label = props.label,
+              disabled = props.disabled,
+              messages = CalmLensMessages.viewer.with(props.messages),
+              onSeek = { onSeek(mapOf("seconds" to it)) },
+              onPlayingChange = { onPlayingChange(mapOf("playing" to it)) },
+              onRangeChange = if (props.trims) {
+                { range, moved -> onRangeChange(mapOf("start" to range.start, "end" to range.endInclusive, "moved" to moved.name.lowercase())) }
+              } else {
+                null
+              },
             )
           }
         }
@@ -609,7 +842,7 @@ class CalmLensModule : Module() {
         }
         AutoHeight(view.shadowNodeProxy) {
           key(props.projectId, props.uploaderId, props.requestsTokens, props.baseUrl, props.cdnBaseUrl) {
-            Styled(props.theme) {
+            Styled(props.theme, props.icons) {
               CalmLensComposer(
                 defaultValue = props.defaultValue,
                 placeholder = props.placeholder,
@@ -649,7 +882,7 @@ class CalmLensModule : Module() {
         } else {
           null
         }
-        Styled(props.theme) {
+        Styled(props.theme, props.icons) {
           CalmLensChat(
             items = items,
             label = props.label,
@@ -682,7 +915,7 @@ class CalmLensModule : Module() {
       val onClose by Event<Map<String, Any?>>()
       Content { props ->
         if (props.open) {
-          Styled(props.theme) {
+          Styled(props.theme, props.icons) {
             CalmLensReportDialog(
               onReport = { report ->
                 CallRequests.call("onReport", mapOf("reason" to report.reason, "note" to report.note)) { onCall(it) }
@@ -720,7 +953,7 @@ class CalmLensModule : Module() {
         }
         AutoHeight(view.shadowNodeProxy) {
           key(props.uploaderId, props.projectId, props.baseUrl, props.cdnBaseUrl) {
-            Styled(props.theme) {
+            Styled(props.theme, props.icons) {
               CalmLensPhotoEditor(
                 photos = photos,
                 uploaderId = props.uploaderId,
@@ -751,7 +984,7 @@ class CalmLensModule : Module() {
       val onCall by Event<Map<String, Any?>>()
       Content { props ->
         AutoHeight(view.shadowNodeProxy) {
-          Styled(props.theme) {
+          Styled(props.theme, props.icons) {
             CalmLensReviewQueue(
               load = { cursor -> reviewQueuePage(CallRequests.call("load", mapOf("cursor" to cursor)) { onCall(it) }) },
               onDecide = { item, verdict ->
@@ -838,16 +1071,95 @@ private fun AutoHeight(node: ShadowNodeProxy, content: @Composable () -> Unit) {
 }
 
 /**
- * The views' style inside [content], from the JavaScript theme. React Native has no Material theme for
+ * The views' style and icons inside [content], from the JavaScript theme and icons. React Native has no Material theme for
  * them to follow, so this makes one: light or dark as the app is, in the theme's colours.
  */
 @Composable
-private fun Styled(theme: String?, content: @Composable () -> Unit) {
+private fun Styled(theme: String?, icons: String?, content: @Composable () -> Unit) {
   val style = remember(theme) { style(theme) }
   val dark = isSystemInDarkTheme()
   val colors = remember(style, dark) { colorScheme(style, dark) }
   MaterialTheme(colorScheme = colors) {
-    CompositionLocalProvider(LocalCalmLensStyle provides style, LocalContentColor provides colors.onSurface, content = content)
+    CompositionLocalProvider(
+      LocalCalmLensStyle provides style,
+      LocalCalmLensIcons provides icons(icons),
+      LocalContentColor provides colors.onSurface,
+      content = content,
+    )
+  }
+}
+
+private fun cropShape(name: String?): CalmLensCropShape =
+  if (name == "circle") CalmLensCropShape.CIRCLE else CalmLensCropShape.RECTANGLE
+
+private fun imageCrop(json: String?): CalmLensImageCrop? {
+  val crop = json?.let { runCatching { Gson().fromJson(it, Map::class.java) }.getOrNull() } ?: return null
+  val number = { name: String -> (crop[name] as? Number)?.toDouble() }
+  return CalmLensImageCrop(
+    x = number("x") ?: return null,
+    y = number("y") ?: return null,
+    width = number("width") ?: return null,
+    height = number("height") ?: return null,
+    rotate = number("rotate")?.toInt() ?: 0,
+    flip = crop["flip"] as? String,
+    shape = cropShape(crop["shape"] as? String),
+  )
+}
+
+private fun timelineRange(range: Map<String, Double>?): ClosedRange<Double>? {
+  val start = range?.get("start") ?: return null
+  val end = range["end"] ?: return null
+  return if (start <= end) start..end else null
+}
+
+/** The app's icons, by the names of its drawables. */
+@Composable
+private fun icons(json: String?): CalmLensIcons {
+  val context = LocalContext.current
+  val ids = remember(json) {
+    val names = json?.let { runCatching { Gson().fromJson(it, Map::class.java) }.getOrNull() }.orEmpty()
+    names.mapNotNull { (key, name) ->
+      val id = if (name is String) context.resources.getIdentifier(name, "drawable", context.packageName) else 0
+      if (id == 0) null else key to id
+    }
+  }
+  if (ids.isEmpty()) return remember { CalmLensIcons() }
+  val own = ids.associate { (key, id) -> key to CalmLensIcon(painterResource(id)) }
+  return remember(own) {
+    val base = CalmLensIcons()
+    CalmLensIcons(
+      play = own["play"] ?: base.play,
+      pause = own["pause"] ?: base.pause,
+      star = own["star"] ?: base.star,
+      starFilled = own["starFilled"] ?: base.starFilled,
+      react = own["react"] ?: base.react,
+      report = own["report"] ?: base.report,
+      more = own["more"] ?: base.more,
+      attach = own["attach"] ?: base.attach,
+      send = own["send"] ?: base.send,
+      add = own["add"] ?: base.add,
+      remove = own["remove"] ?: base.remove,
+      check = own["check"] ?: base.check,
+      success = own["success"] ?: base.success,
+      warning = own["warning"] ?: base.warning,
+      error = own["error"] ?: base.error,
+      camera = own["camera"] ?: base.camera,
+      folder = own["folder"] ?: base.folder,
+      image = own["image"] ?: base.image,
+      video = own["video"] ?: base.video,
+      audio = own["audio"] ?: base.audio,
+      document = own["document"] ?: base.document,
+      file = own["file"] ?: base.file,
+      previousPage = own["previousPage"] ?: base.previousPage,
+      nextPage = own["nextPage"] ?: base.nextPage,
+      captions = own["captions"] ?: base.captions,
+      captionsOff = own["captionsOff"] ?: base.captionsOff,
+      rotate = own["rotate"] ?: base.rotate,
+      mirror = own["mirror"] ?: base.mirror,
+      zoomIn = own["zoomIn"] ?: base.zoomIn,
+      zoomOut = own["zoomOut"] ?: base.zoomOut,
+      grip = own["grip"] ?: base.grip,
+    )
   }
 }
 

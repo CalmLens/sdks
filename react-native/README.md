@@ -41,7 +41,11 @@ Native apps send no browser `Origin` header, so enable **Native apps** in your p
 | `CalmLensAsset`               | Responsive image, inline PDF/text/spreadsheet, and video/audio rendering with `renderPlayer`        |
 | `CalmLensImage`               | Responsive CDN image with blurred placeholder and memory bitmap caching                             |
 | `CalmLensVideo`               | Video player with adaptive HLS stream fallback and synchronized WebVTT captions                     |
-| `CalmLensAudio`               | Audio player with its waveform, adaptive HLS stream fallback and synchronized WebVTT captions       |
+| `CalmLensAudio`               | Audio played and sought along its waveform, with HLS stream fallback and WebVTT captions            |
+| `CalmLensWaveform`            | A waveform that controls your own player, with optional trim handles                                |
+| `CalmLensFilmstrip`           | A video's frames that control your own player, with optional trim handles                           |
+| `CalmLensCropper`             | Chooses what part of an image to keep, with `cropTransform` to deliver it cropped                   |
+| `CalmLensPageStrip`           | A PDF's pages, to pick from, put in order and leave out                                             |
 | `CalmLensChat` (preview)      | A conversation and message box on your own chat service, with held, covered and refused messages    |
 | `CalmLensReportDialog` (preview) | A form that asks what's wrong with a post, message or person                                    |
 | `CalmLensPhotoEditor` (preview) | A profile's photos, to add, remove and reorder, each moderated as it uploads                     |
@@ -162,6 +166,7 @@ To render already-resolved text, spreadsheet data, or PDF URLs directly, use `<C
 Every component accepts:
 
 - `theme` (`CalmLensTheme`): `accent`, `accentText`, `text`, `muted`, `border`, `surface`, `background`, `success`, `warning`, `danger`, and `radius`. Colors accept hex (`#rgb`, `#rrggbb`, `#rrggbbaa`), `rgb()`, or `rgba()`, and omitted fields follow system light/dark mode.
+- `icons` (`CalmLensIcons`), on every component that has icons: your own by name, such as `icons={{ play: { ios: "play.circle", android: "ic_play", web: "M7 4.5v15l12-7.5z" } }}`. `ios` is an SF Symbol or an image in your asset catalogue, `android` a vector or bitmap drawable, and `web` SVG path data.
 - `messages` (`CalmLensMessageOverrides`): override UI strings by message key or error code (for example `messages={{ post: "Send" }}`).
 
 ## Links

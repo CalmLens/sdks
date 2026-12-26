@@ -1,16 +1,17 @@
 import { type AudioHTMLAttributes, type CSSProperties, forwardRef, useRef } from "react";
-import { getPlayedPercent } from "../ui/Asset";
 import { type AudioOptions, getAudioView } from "../ui/Audio";
+import { mergeIcons } from "../ui/Icons";
 import { useCalmLensContext } from "../ui/ReactContext";
 import { audioSheets } from "../ui/ReactStyleSheets";
 import { WidgetStyles } from "../ui/ReactStyles";
-import { PlayerElement, useIsomorphicLayoutEffect, Waveform } from "./ReactParts";
+import { CalmLensWaveform } from "../waveform/React";
+import { PlayerElement } from "./ReactParts";
 
 export type CalmLensAudioProps = AudioOptions &
   Omit<AudioHTMLAttributes<HTMLAudioElement>, keyof AudioOptions> & {
-    /** On the element around the waveform and the player. */
+    /** On the element around the waveform and the `<audio>`. */
     className?: string;
-    /** On the element around the waveform and the player. */
+    /** On the element around the waveform and the `<audio>`. */
     style?: CSSProperties;
     /** Leaves out the stylesheet, so you can style `[data-cl-widget="audio"]` yourself. */
     unstyled?: boolean;
@@ -20,8 +21,9 @@ export type CalmLensAudioProps = AudioOptions &
 
 /**
  * Plays an audio asset: its adaptive (HLS) stream where there is one (natively on Safari and iOS,
- * elsewhere through hls.js, which loads only then), otherwise its rendered file, below its
- * waveform. Every other prop goes to the `<audio>`; `controls` defaults to `true`.
+ * elsewhere through hls.js, which loads only then), otherwise its rendered file. Its
+ * waveform is its controls. `controls={false}` shows the waveform without the play button and times,
+ * and `waveform={false}` the browser's own controls. Every other prop goes to the `<audio>`.
  */
 export const CalmLensAudio = /* @__PURE__ */ forwardRef<HTMLAudioElement, CalmLensAudioProps>(
   function CalmLensAudio(props, ref) {
@@ -34,15 +36,18 @@ export const CalmLensAudio = /* @__PURE__ */ forwardRef<HTMLAudioElement, CalmLe
       captions,
       captionsLanguage,
       messages,
+      icons,
       viewerClaims,
       unstyled,
       styleNonce,
       className,
       style,
       controls = true,
-      onTimeUpdate,
       ...attributes
     } = props;
+    const allMessages = ctx?.messages || messages ? { ...ctx?.messages, ...messages } : undefined;
+    const claims =
+      ctx?.viewerClaims || viewerClaims ? { ...ctx?.viewerClaims, ...viewerClaims } : undefined;
     const view = getAudioView({
       src,
       waveform,
@@ -50,20 +55,28 @@ export const CalmLensAudio = /* @__PURE__ */ forwardRef<HTMLAudioElement, CalmLe
       stream,
       captions,
       captionsLanguage,
-      messages: ctx?.messages || messages ? { ...ctx?.messages, ...messages } : undefined,
-      viewerClaims:
-        ctx?.viewerClaims || viewerClaims ? { ...ctx?.viewerClaims, ...viewerClaims } : undefined,
+      messages: allMessages,
+      viewerClaims: claims,
     });
     const media = useRef<HTMLMediaElement>(null);
-    const progress = useRef<HTMLDivElement>(null);
-    useIsomorphicLayoutEffect(() => {
-      progress.current?.style.setProperty("--calmlens-played", "0%");
-    }, [view.src]);
     return (
       <>
         <WidgetStyles sheets={audioSheets} unstyled={unstyled} nonce={styleNonce} />
         <div className={className} style={style} data-cl-widget="audio">
-          <Waveform view={view} media={media} progressRef={progress} />
+          {waveform !== false && (
+            <CalmLensWaveform
+              media={media}
+              src={src}
+              peaks={peaks}
+              viewerClaims={claims}
+              messages={allMessages}
+              icons={mergeIcons(ctx?.icons, icons)}
+              label={attributes["aria-label"]}
+              trackOnly={!controls}
+              theme={null}
+              unstyled
+            />
+          )}
           <PlayerElement
             {...attributes}
             ref={(element) => {
@@ -72,14 +85,7 @@ export const CalmLensAudio = /* @__PURE__ */ forwardRef<HTMLAudioElement, CalmLe
               else if (ref) ref.current = element;
             }}
             view={view}
-            controls={controls}
-            onTimeUpdate={(event) => {
-              progress.current?.style.setProperty(
-                "--calmlens-played",
-                `${getPlayedPercent(event.currentTarget)}%`,
-              );
-              onTimeUpdate?.(event);
-            }}
+            controls={controls && waveform === false}
           />
         </div>
       </>
