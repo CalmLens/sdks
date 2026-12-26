@@ -72,6 +72,13 @@ export const FIXTURES: Record<string, Fixture> = {
     { src: `${ASSET}2` },
     `${ASSET}2/rendered`,
   ),
+  audioWidget: fixture(
+    ui.audioWidget,
+    { src: ASSET, stream: false },
+    `${ASSET}/rendered`,
+    { src: `${ASSET}2` },
+    `${ASSET}2/rendered`,
+  ),
   assetWidget: fixture(
     ui.assetWidget,
     { src: ASSET, info: text },
@@ -155,22 +162,16 @@ export const FIXTURES: Record<string, Fixture> = {
     { messages: { empty: "Nothing waiting" } },
     "Nothing waiting",
   ),
-  textViewerWidget: fixture(
-    ui.textViewerWidget,
-    { src: ASSET, asset: text },
-    TEXT,
-    { text: "Next" },
-    "Next",
-  ),
-  documentViewerWidget: fixture(
-    ui.documentViewerWidget,
+  textWidget: fixture(ui.textWidget, { src: ASSET, asset: text }, TEXT, { text: "Next" }, "Next"),
+  documentWidget: fixture(
+    ui.documentWidget,
     { src: ASSET, asset: document },
     `${ASSET}/rendered`,
     { src: `${ASSET}2`, asset: { ...document, id: "asset_12" } },
     `${ASSET}2/rendered`,
   ),
-  spreadsheetViewerWidget: fixture(
-    ui.spreadsheetViewerWidget,
+  spreadsheetWidget: fixture(
+    ui.spreadsheetWidget,
     { src: ASSET, asset: text, text: '# Sheet "Orders"\nRow 1: A=Apples' },
     "Apples",
     { text: '# Sheet "Orders"\nRow 1: A=Pears' },

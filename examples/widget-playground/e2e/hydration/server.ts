@@ -15,6 +15,8 @@ function lightDom(name: Widget, props: Record<string, unknown>) {
       return elements.renderImagePreview(props as never);
     case "CalmLensVideo":
       return elements.renderVideoPreview(props as never);
+    case "CalmLensAudio":
+      return elements.renderAudioPreview(props as never);
     case "CalmLensUploader":
       return elements.renderUploaderPreview(props);
     case "CalmLensComments":
@@ -24,11 +26,11 @@ function lightDom(name: Widget, props: Record<string, unknown>) {
       return elements.renderAssetPreview(props as never);
     case "CalmLensMediaPicker":
       return elements.renderPickerPreview(props);
-    case "CalmLensSpreadsheetViewer":
+    case "CalmLensSpreadsheet":
       return elements.renderViewerPreview("spreadsheet", props as never);
-    case "CalmLensDocumentViewer":
+    case "CalmLensDocument":
       return elements.renderViewerPreview("document", props as never);
-    case "CalmLensTextViewer":
+    case "CalmLensText":
       return elements.renderViewerPreview("text", props as never);
   }
 }

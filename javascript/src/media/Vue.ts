@@ -1,18 +1,20 @@
-// `CalmLensImage`, `CalmLensVideo` and `CalmLensMediaPicker` for Vue. The image and video render
-// on the server too; the picker mounts the shared widget from `calmlens/ui` once in the page.
+// `CalmLensImage`, `CalmLensVideo`, `CalmLensAudio` and `CalmLensMediaPicker` for Vue. The first
+// three render on the server too; the picker mounts the shared widget from `calmlens/ui` once in the page.
 
 import {
+  computed,
   defineComponent,
   getCurrentInstance,
   h,
   onBeforeUnmount,
   onMounted,
-  onUpdated,
   type PropType,
   ref,
   watch,
 } from "vue";
 import type { CdnTransform, ViewerClaims } from "../client/CalmLensTypes";
+import { getPlayedPercent } from "../ui/Asset";
+import { getAudioView } from "../ui/Audio";
 import { mergeIcons, type WidgetIcons } from "../ui/Icons";
 import {
   getImageView,
@@ -20,9 +22,7 @@ import {
   type ImageOptions,
   placeholderCssValue,
 } from "../ui/Image";
-import { MediaStreamPlayer } from "../ui/MediaStream";
 import type { CalmLensMessages } from "../ui/Messages";
-import { hasFailed, PendingImage } from "../ui/PendingImage";
 import type { PickedAsset, PickerFetch, PickerPage, PickerTokenSource } from "../ui/picker/Api";
 import { createMediaPicker, type MediaPicker, type MediaPickerOptions } from "../ui/picker/Widget";
 import { renderPickerPreview } from "../ui/ServerPreview";
@@ -30,6 +30,13 @@ import { serverTheme } from "../ui/ServerTheme";
 import type { SiteTheme } from "../ui/SiteTheme";
 import { getVideoView } from "../ui/Video";
 import { hasVueListener, useCalmLensProvided } from "../ui/VueContext";
+import {
+  type Exposed,
+  type ExposedWaveform,
+  ImageElement,
+  PlayerElement,
+  Waveform,
+} from "./VueParts";
 
 const optional = <T>(type: PropType<T>) => ({ type, default: undefined });
 
@@ -56,8 +63,7 @@ export const CalmLensImage = /* @__PURE__ */ defineComponent({
   emits: ["load", "error"],
   setup(props, { emit, expose }) {
     const provided = useCalmLensProvided();
-    const image = ref<HTMLImageElement>();
-    const pending = new PendingImage();
+    const image = ref<Exposed<HTMLImageElement>>();
     const getView = () => {
       const defaults = provided?.value;
       const viewerClaims =
@@ -66,49 +72,19 @@ export const CalmLensImage = /* @__PURE__ */ defineComponent({
           : undefined;
       return getImageView({ ...(props as ImageOptions), viewerClaims });
     };
-    const markLoaded = () => {
-      pending.stop();
-      const current = image.value;
-      if (!current) return;
-      if (current.complete && current.naturalWidth > 0) current.dataset.clLoaded = "";
-      else {
-        delete current.dataset.clLoaded;
-        pending.begin(current, getView());
-      }
-      // One that failed before hydration fires no `error`.
-      if (hasFailed(current)) pending.failed(current, getView());
-    };
-    onMounted(markLoaded);
-    watch(() => getView().src, markLoaded, { flush: "post" });
-    onBeforeUnmount(() => pending.stop());
-    expose({ element: image });
+    expose({ element: computed(() => image.value?.element) });
     return () => {
       const view = getView();
-      return h("img", {
+      return h(ImageElement, {
         ref: image,
+        view,
         "data-cl-widget": "image",
-        loading: view.loading,
-        decoding: view.decoding,
-        fetchpriority: view.fetchPriority,
-        sizes: view.sizes,
-        srcset: view.srcSet,
-        src: view.src,
         alt: props.alt,
-        width: view.width,
-        height: view.height,
         style: view.placeholderUrl
           ? { [IMAGE_PLACEHOLDER_PROPERTY]: placeholderCssValue(view.placeholderUrl) }
           : undefined,
-        onLoad: (event: Event) => {
-          if (pending.waiting) return;
-          (event.currentTarget as HTMLImageElement).dataset.clLoaded = "";
-          emit("load", event);
-        },
-        onError: (event: Event) => {
-          if (pending.waiting) return;
-          pending.failed(event.currentTarget as HTMLImageElement, view);
-          emit("error", event);
-        },
+        onLoad: (event: Event) => emit("load", event),
+        onError: (event: Event) => emit("error", event),
       });
     };
   },
@@ -134,8 +110,8 @@ export const CalmLensVideo = /* @__PURE__ */ defineComponent({
   emits: ["error"],
   setup(props, { emit, slots, expose }) {
     const provided = useCalmLensProvided();
-    const video = ref<HTMLVideoElement>();
-    const streams = new MediaStreamPlayer(() => false);
+    const player = ref<Exposed<HTMLMediaElement>>();
+    const video = computed(() => player.value?.element as HTMLVideoElement | undefined);
     const view = () => {
       const defaults = provided?.value;
       return getVideoView({
@@ -150,45 +126,95 @@ export const CalmLensVideo = /* @__PURE__ */ defineComponent({
             : undefined,
       });
     };
-    const sync = () => streams.update(video.value, view());
-    onMounted(sync);
-    onUpdated(sync);
-    onBeforeUnmount(() => streams.stop());
     expose({
       element: video,
       play: () => video.value?.play(),
       pause: () => video.value?.pause(),
     });
-    return () => {
-      const current = view();
-      return h(
-        "video",
+    return () =>
+      h(
+        PlayerElement,
         {
-          ref: video,
+          ref: player,
+          view: view(),
           "data-cl-widget": "video",
-          playsinline: true,
-          preload: "metadata",
           controls: props.controls,
-          src: current.stream ? undefined : current.src,
-          poster: current.poster,
-          // The captions come from the CDN, another origin: a track loads only through CORS.
-          crossorigin: current.captions ? "anonymous" : undefined,
-          onError: (event: Event) => {
-            if (!streams.recover(event.currentTarget as HTMLVideoElement)) emit("error", event);
-          },
+          onError: (event: Event) => emit("error", event),
         },
-        [
-          slots.default?.(),
-          current.captions &&
-            h("track", {
-              kind: "captions",
-              src: current.captions.src,
-              srclang: current.captions.language,
-              label: current.captions.label,
-              default: true,
-            }),
-        ],
+        slots.default && { default: slots.default },
       );
+  },
+});
+
+/**
+ * Plays an audio asset: its adaptive (HLS) stream where there is one, otherwise its rendered file,
+ * below its waveform. `class` and `style` go to the element around both, and other attributes to
+ * the `<audio>`.
+ */
+export const CalmLensAudio = /* @__PURE__ */ defineComponent({
+  name: "CalmLensAudio",
+  inheritAttrs: false,
+  props: {
+    src: { type: String, required: true as const },
+    waveform: { type: Boolean, default: true },
+    peaks: /* @__PURE__ */ optional(Array as PropType<readonly number[]>),
+    stream: { type: Boolean, default: true },
+    captions: { type: Boolean, default: true },
+    captionsLanguage: /* @__PURE__ */ optional(String),
+    messages: /* @__PURE__ */ optional(Object as PropType<Partial<CalmLensMessages>>),
+    viewerClaims: /* @__PURE__ */ optional(Object as PropType<ViewerClaims>),
+    controls: { type: Boolean, default: true },
+  },
+  emits: ["error"],
+  setup(props, { attrs, emit, slots, expose }) {
+    const provided = useCalmLensProvided();
+    const player = ref<Exposed<HTMLMediaElement>>();
+    const waveform = ref<ExposedWaveform>();
+    const audio = computed(() => player.value?.element as HTMLAudioElement | undefined);
+    const view = computed(() => {
+      const defaults = provided?.value;
+      return getAudioView({
+        ...props,
+        viewerClaims:
+          defaults?.viewerClaims || props.viewerClaims
+            ? { ...defaults?.viewerClaims, ...props.viewerClaims }
+            : undefined,
+        messages:
+          defaults?.messages || props.messages
+            ? { ...defaults?.messages, ...props.messages }
+            : undefined,
+      });
+    });
+    const setPlayed = (percent: number) => waveform.value?.setPlayed(percent);
+    watch(
+      () => view.value.src,
+      () => setPlayed(0),
+      { flush: "post" },
+    );
+    onMounted(() =>
+      audio.value?.addEventListener("timeupdate", () => setPlayed(getPlayedPercent(audio.value!))),
+    );
+    expose({
+      element: audio,
+      play: () => audio.value?.play(),
+      pause: () => audio.value?.pause(),
+    });
+    return () => {
+      const { class: className, style, ...rest } = attrs;
+      return h("div", { "data-cl-widget": "audio", class: className, style } as never, [
+        h(Waveform, { ref: waveform, view: view.value, media: audio.value }),
+        h(
+          PlayerElement,
+          {
+            ...rest,
+            ref: player,
+            view: view.value,
+            controls: props.controls,
+            onError: (event: Event) => emit("error", event),
+          },
+          slots.default && { default: slots.default },
+        ),
+      ]);
     };
   },
 });

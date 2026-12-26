@@ -1,23 +1,44 @@
 package com.calmlens.android
 
+import android.content.Context
+import android.media.AudioAttributes
+import android.media.AudioFocusRequest
+import android.media.AudioManager
+import android.media.MediaPlayer
 import android.net.Uri
+import android.os.Handler
+import android.os.Looper
+import android.text.format.DateUtils
 import android.widget.MediaController
 import android.widget.VideoView
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconToggleButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -27,17 +48,24 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.lifecycle.compose.LifecycleStartEffect
 import com.calmlens.app.AssetView
 import com.calmlens.internal.CdnUrls
 import com.calmlens.internal.Json
@@ -47,6 +75,7 @@ import java.io.IOException
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.withContext
@@ -238,6 +267,93 @@ private val captionsHttpClient: OkHttpClient by lazy {
 }
 
 /**
+ * What a video or audio view plays: the HLS stream until it fails, then the rendered file, with the
+ * asset's WebVTT captions.
+ */
+@Stable
+private class StreamedMedia(src: String, stream: Boolean, private val claims: AssetView.ViewerClaims?) {
+  private val base = if (src.isEmpty()) "" else assetUrlOf(src)
+  private val streamUrl = if (stream) resourceUrl("hls") else null
+  private val renderedUrl = resourceUrl("rendered")
+  private var streamFailed by mutableStateOf(false)
+
+  val streaming: Boolean get() = streamUrl != null && !streamFailed
+  val url: String? get() = if (streaming) streamUrl else renderedUrl
+
+  var cues by mutableStateOf<List<WebVTTCue>>(emptyList())
+  var activeCue by mutableStateOf<String?>(null)
+  var showCaptions by mutableStateOf(true)
+
+  fun resourceUrl(resource: String): String? =
+    if (base.isEmpty()) null else runCatching { buildAssetLocationUrl(base, resource, claims = claims) }.getOrNull()
+
+  /** The player failed: a stream gives way to the file. False when there is nothing left to play. */
+  fun failed(): Boolean {
+    if (!streaming) return false
+    streamFailed = true
+    return true
+  }
+
+  /** Follows the captions of a player at [position], in seconds. */
+  suspend fun followCaptions(position: () -> Double) {
+    if (cues.isEmpty()) {
+      activeCue = null
+      return
+    }
+    while (currentCoroutineContext().isActive) {
+      val seconds = position()
+      activeCue = cues.firstOrNull { seconds >= it.startSeconds && seconds <= it.endSeconds }?.text
+      delay(200)
+    }
+  }
+}
+
+@Composable
+private fun rememberStreamedMedia(
+  src: String,
+  stream: Boolean,
+  captions: Boolean,
+  viewerClaims: AssetView.ViewerClaims?,
+): StreamedMedia {
+  val media = remember(src, stream, viewerClaims) { StreamedMedia(src, stream, viewerClaims) }
+  LaunchedEffect(media, captions) {
+    media.cues = emptyList()
+    media.activeCue = null
+    media.showCaptions = true
+    val url = (if (captions) media.resourceUrl("captions") else null) ?: return@LaunchedEffect
+    media.cues = withContext(Dispatchers.IO) {
+      try {
+        captionsHttpClient.newCall(Request.Builder().url(url).build()).execute().use { response ->
+          if (!response.isSuccessful) emptyList()
+          else response.body?.string()?.let(WebVTTCue::parse).orEmpty()
+        }
+      } catch (_: IOException) {
+        emptyList()
+      }
+    }
+  }
+  return media
+}
+
+@Composable
+private fun CaptionsToggle(media: StreamedMedia, label: String, modifier: Modifier) {
+  IconButton(
+    onClick = { media.showCaptions = !media.showCaptions },
+    modifier = modifier
+      .size(32.dp)
+      .background(Color.Black.copy(alpha = 0.55f), CircleShape)
+      .semantics { contentDescription = label },
+  ) {
+    Text(
+      "CC",
+      color = if (media.showCaptions) Color.White else Color.White.copy(alpha = 0.55f),
+      style = MaterialTheme.typography.labelSmall,
+      fontWeight = FontWeight.Bold,
+    )
+  }
+}
+
+/**
  * Plays a CalmLens video asset (`stream` HLS playlist with `rendered` fallback) and overlays
  * WebVTT captions when available, or hands the active URL and fallback trigger to a custom [player].
  */
@@ -253,62 +369,14 @@ public fun CalmLensVideo(
   player: (@Composable (url: String, streaming: Boolean, onError: () -> Unit) -> Unit)? = null,
 ): Unit {
   val style = LocalCalmLensStyle.current
-  val base = remember(src) { if (src.isEmpty()) "" else assetUrlOf(src) }
-  var fallbackToFile by remember(src, stream, viewerClaims) { mutableStateOf(false) }
-
-  val streamUrl = remember(base, stream, fallbackToFile, viewerClaims) {
-    if (!stream || fallbackToFile || base.isEmpty()) null
-    else runCatching { buildAssetLocationUrl(base, "hls", claims = viewerClaims) }.getOrNull()
-  }
-  val renderedUrl = remember(base, viewerClaims) {
-    if (base.isEmpty()) null
-    else runCatching { buildAssetLocationUrl(base, "rendered", claims = viewerClaims) }.getOrNull()
-  }
-  val captionsUrl = remember(base, captions, viewerClaims) {
-    if (!captions || base.isEmpty()) null
-    else runCatching { buildAssetLocationUrl(base, "captions", claims = viewerClaims) }.getOrNull()
-  }
-
-  var cues by remember(captionsUrl) { mutableStateOf<List<WebVTTCue>>(emptyList()) }
-  var activeCue by remember(captionsUrl) { mutableStateOf<String?>(null) }
-  var showCaptions by remember(captionsUrl) { mutableStateOf(true) }
+  val media = rememberStreamedMedia(src, stream, captions, viewerClaims)
+  val currentMedia by rememberUpdatedState(media)
   var videoViewRef by remember { mutableStateOf<VideoView?>(null) }
 
-  LaunchedEffect(captionsUrl) {
-    cues = emptyList()
-    activeCue = null
-    val url = captionsUrl ?: return@LaunchedEffect
-    val parsed = withContext(Dispatchers.IO) {
-      try {
-        captionsHttpClient.newCall(Request.Builder().url(url).build()).execute().use { response ->
-          if (!response.isSuccessful) emptyList()
-          else response.body?.string()?.let(WebVTTCue::parse).orEmpty()
-        }
-      } catch (_: IOException) {
-        emptyList()
-      }
-    }
-    cues = parsed
-  }
-
-  val targetUrl = streamUrl ?: renderedUrl
-  val isStreaming = streamUrl != null
-  val onStreamError = {
-    if (streamUrl != null && !fallbackToFile) fallbackToFile = true
-  }
-
   if (player == null) {
-    LaunchedEffect(videoViewRef, cues) {
+    LaunchedEffect(videoViewRef, media, media.cues) {
       val view = videoViewRef ?: return@LaunchedEffect
-      if (cues.isEmpty()) {
-        activeCue = null
-        return@LaunchedEffect
-      }
-      while (isActive) {
-        val seconds = runCatching { view.currentPosition / 1000.0 }.getOrDefault(0.0)
-        activeCue = cues.firstOrNull { seconds >= it.startSeconds && seconds <= it.endSeconds }?.text
-        delay(200)
-      }
+      media.followCaptions { runCatching { view.currentPosition / 1000.0 }.getOrDefault(0.0) }
     }
     DisposableEffect(Unit) {
       onDispose {
@@ -325,9 +393,10 @@ public fun CalmLensVideo(
       .testTag("calmlens.video")
       .semantics { contentDescription = alt ?: messages["videoLabel"] },
   ) {
+    val targetUrl = media.url
     if (targetUrl != null) {
       if (player != null) {
-        player(targetUrl, isStreaming, onStreamError)
+        player(targetUrl, media.streaming) { media.failed() }
       } else {
         var attachedUrl by remember { mutableStateOf<String?>(null) }
         AndroidView(
@@ -336,14 +405,7 @@ public fun CalmLensVideo(
               val controller = MediaController(context)
               controller.setAnchorView(this)
               setMediaController(controller)
-              setOnErrorListener { _, _, _ ->
-                if (streamUrl != null && !fallbackToFile) {
-                  fallbackToFile = true
-                  true
-                } else {
-                  false
-                }
-              }
+              setOnErrorListener { _, _, _ -> currentMedia.failed() }
               videoViewRef = this
             }
           },
@@ -359,9 +421,9 @@ public fun CalmLensVideo(
         )
       }
     }
-    if (showCaptions && activeCue != null) {
+    if (media.showCaptions && media.activeCue != null) {
       Text(
-        activeCue ?: "",
+        media.activeCue ?: "",
         modifier = Modifier
           .align(Alignment.BottomCenter)
           .padding(horizontal = 12.dp, vertical = 40.dp)
@@ -374,24 +436,239 @@ public fun CalmLensVideo(
         textAlign = TextAlign.Center,
       )
     }
-    if (cues.isNotEmpty() && player == null) {
-      IconButton(
-        onClick = { showCaptions = !showCaptions },
-        modifier = Modifier
-          .align(Alignment.TopEnd)
-          .padding(8.dp)
-          .size(32.dp)
-          .background(Color.Black.copy(alpha = 0.55f), CircleShape)
-          .testTag("calmlens.video.captions-toggle")
-          .semantics { contentDescription = messages["captions"] },
+    if (media.cues.isNotEmpty() && player == null) {
+      CaptionsToggle(media, messages["captions"], Modifier.align(Alignment.TopEnd).padding(8.dp).testTag("calmlens.video.captions-toggle"))
+    }
+  }
+}
+
+/**
+ * Plays a CalmLens audio asset (`stream` HLS playlist with `rendered` fallback) below its waveform,
+ * which seeks when tapped, with WebVTT captions when available, or hands the active URL and fallback
+ * trigger to a custom [player].
+ */
+@Composable
+public fun CalmLensAudio(
+  src: String,
+  modifier: Modifier = Modifier,
+  stream: Boolean = true,
+  captions: Boolean = true,
+  waveform: Boolean = true,
+  alt: String? = null,
+  viewerClaims: AssetView.ViewerClaims? = LocalCalmLensViewerClaims.current,
+  messages: CalmLensMessages = CalmLensMessages.viewer,
+  player: (@Composable (url: String, streaming: Boolean, onError: () -> Unit) -> Unit)? = null,
+): Unit {
+  val style = LocalCalmLensStyle.current
+  val context = LocalContext.current.applicationContext
+  val media = rememberStreamedMedia(src, stream, captions, viewerClaims)
+  val audio = remember(media) { AudioPlayback(context) { media.failed() } }
+  val label = alt ?: messages["audioLabel"]
+  val targetUrl = media.url
+
+  if (player == null) {
+    LaunchedEffect(audio, targetUrl) { targetUrl?.let(audio::load) }
+    LaunchedEffect(audio, media.cues) { media.followCaptions { audio.position.toDouble() } }
+    LifecycleStartEffect(audio) { onStopOrDispose { audio.pause() } }
+  }
+  DisposableEffect(audio) { onDispose { audio.release() } }
+
+  Column(
+    modifier
+      .fillMaxWidth()
+      .clip(RoundedCornerShape(style.cornerRadius()))
+      .background(style.surfaceColor())
+      .padding(12.dp)
+      .testTag("calmlens.audio")
+      .semantics { contentDescription = label },
+    verticalArrangement = Arrangement.spacedBy(8.dp),
+  ) {
+    val waveformUrl = remember(media, waveform) { if (waveform) media.resourceUrl("preview") else null }
+    var missing by remember(waveformUrl) { mutableStateOf(false) }
+    if (waveformUrl != null && !missing) {
+      Box(
+        Modifier
+          .fillMaxWidth()
+          .height(64.dp)
+          .pointerInput(audio) { detectTapGestures { audio.seekTo(audio.duration * it.x / size.width) } }
+          .testTag("calmlens.audio.waveform"),
       ) {
-        Text(
-          "CC",
-          color = if (showCaptions) Color.White else Color.White.copy(alpha = 0.55f),
-          style = MaterialTheme.typography.labelSmall,
-          fontWeight = FontWeight.Bold,
+        RemoteImage(
+          waveformUrl,
+          null,
+          LocalCalmLensImageLoader.current,
+          Modifier.fillMaxSize(),
+          failed = { missing = true },
+          contentScale = ContentScale.FillBounds,
         )
       }
     }
+    if (player != null) {
+      if (targetUrl != null) player(targetUrl, media.streaming) { media.failed() }
+      return@Column
+    }
+    if (media.cues.isNotEmpty()) {
+      Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(
+          media.activeCue?.takeIf { media.showCaptions } ?: "",
+          Modifier.weight(1f).testTag("calmlens.audio.caption"),
+          color = style.textColor(),
+          style = MaterialTheme.typography.bodyMedium,
+        )
+        CaptionsToggle(media, messages["captions"], Modifier.testTag("calmlens.audio.captions-toggle"))
+      }
+    }
+    // Time runs left to right in every language.
+    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) { AudioControls(audio, label, messages["play"]) }
+  }
+}
+
+/** Play and pause, a position to drag and the time: a MediaController floats over a picture instead. */
+@Composable
+private fun AudioControls(audio: AudioPlayback, label: String, playLabel: String) {
+  val style = LocalCalmLensStyle.current
+  var dragged by remember(audio) { mutableStateOf<Float?>(null) }
+  val position = dragged ?: audio.position
+  val time = if (audio.duration > 0f) "${clock(position)} / ${clock(audio.duration)}" else clock(position)
+  Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    IconToggleButton(
+      checked = audio.playing,
+      onCheckedChange = { if (it) audio.play() else audio.pause() },
+      modifier = Modifier.testTag("calmlens.audio.play").semantics { contentDescription = playLabel },
+      enabled = !audio.failed,
+    ) {
+      Icon(if (audio.playing) CalmLensVectors.Pause else CalmLensVectors.Play, null, tint = style.accentColor())
+    }
+    Slider(
+      value = position.coerceIn(0f, maxOf(audio.duration, 1f)),
+      onValueChange = { dragged = it },
+      modifier = Modifier.weight(1f).testTag("calmlens.audio.position").semantics {
+        contentDescription = label
+        stateDescription = time
+      },
+      enabled = audio.duration > 0f,
+      valueRange = 0f..maxOf(audio.duration, 1f),
+      onValueChangeFinished = {
+        dragged?.let(audio::seekTo)
+        dragged = null
+      },
+      colors = SliderDefaults.colors(thumbColor = style.accentColor(), activeTrackColor = style.accentColor()),
+    )
+    Text(time, Modifier.clearAndSetSemantics {}, color = style.mutedColor(), style = MaterialTheme.typography.bodySmall)
+  }
+}
+
+private fun clock(seconds: Float): String = DateUtils.formatElapsedTime(seconds.toLong())
+
+/** Plays one asset's audio with the platform's player; its times are in seconds. */
+@Stable
+private class AudioPlayback(private val context: Context, private val onError: () -> Boolean) {
+  private val audioManager = context.getSystemService(AudioManager::class.java)
+  private val attributes = AudioAttributes.Builder()
+    .setUsage(AudioAttributes.USAGE_MEDIA)
+    .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
+    .build()
+  private val focus = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
+    .setAudioAttributes(attributes)
+    .setOnAudioFocusChangeListener { if (it < 0) pause() }
+    .build()
+  private val handler = Handler(Looper.getMainLooper())
+  private var player: MediaPlayer? = null
+  private var prepared = false
+
+  /** Playing, or about to once the audio is ready. */
+  var playing by mutableStateOf(false)
+    private set
+  var failed by mutableStateOf(false)
+    private set
+  var position by mutableFloatStateOf(0f)
+    private set
+  var duration by mutableFloatStateOf(0f)
+    private set
+
+  private val tick = object : Runnable {
+    override fun run() {
+      val current = player?.takeIf { prepared && playing } ?: return
+      position = current.currentPosition / 1000f
+      handler.postDelayed(this, 200)
+    }
+  }
+
+  /** Loads a URL, carrying on from where the one before it failed. */
+  fun load(url: String) {
+    close()
+    failed = false
+    val next = MediaPlayer()
+    player = next
+    next.setAudioAttributes(attributes)
+    next.setOnPreparedListener {
+      prepared = true
+      duration = maxOf(next.duration, 0) / 1000f
+      if (position > 0f) next.seekTo((position * 1000).toInt())
+      if (playing) start()
+    }
+    next.setOnCompletionListener {
+      pause()
+      position = 0f
+      next.seekTo(0)
+    }
+    next.setOnErrorListener { _, _, _ ->
+      fail()
+      true
+    }
+    try {
+      next.setDataSource(context, Uri.parse(url))
+      next.prepareAsync()
+    } catch (_: IOException) {
+      fail()
+    }
+  }
+
+  private fun fail() {
+    close()
+    if (onError()) return
+    pause()
+    failed = true
+  }
+
+  fun play() {
+    playing = true
+    if (prepared) start()
+  }
+
+  private fun start() {
+    if (audioManager.requestAudioFocus(focus) != AudioManager.AUDIOFOCUS_REQUEST_GRANTED) {
+      playing = false
+      return
+    }
+    player?.start()
+    handler.removeCallbacks(tick)
+    handler.post(tick)
+  }
+
+  fun pause() {
+    if (!playing) return
+    playing = false
+    handler.removeCallbacks(tick)
+    if (prepared) player?.pause()
+    audioManager.abandonAudioFocusRequest(focus)
+  }
+
+  fun seekTo(seconds: Float) {
+    if (!prepared || duration <= 0f) return
+    position = seconds.coerceIn(0f, duration)
+    player?.seekTo((position * 1000).toInt())
+  }
+
+  private fun close() {
+    handler.removeCallbacks(tick)
+    prepared = false
+    player?.release()
+    player = null
+  }
+
+  fun release() {
+    pause()
+    close()
   }
 }

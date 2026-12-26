@@ -34,6 +34,8 @@ export interface ViewerAsset {
   externalUrl?: string | null;
   /** Whether this viewer may see the content, as `/info` reports it. */
   availability?: AssetAvailability;
+  /** Unavailable only until its moderation finishes, as `/info` reports it. */
+  moderationPending?: boolean;
   /** Describes the content, for an image's `alt`; only given while the content is available. */
   altText?: string | null;
   content?: {

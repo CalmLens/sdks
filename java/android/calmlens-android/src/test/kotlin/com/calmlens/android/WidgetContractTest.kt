@@ -21,7 +21,7 @@ class WidgetContractTest {
   @Test fun shipsAllMessageDomainsWithoutWebOnlyCopy() {
     val contract = read("widget-contract.json")
     val messages = read("ui-messages.json")
-    assertEquals(15, contract.getAsJsonArray("widgets").size())
+    assertEquals(16, contract.getAsJsonArray("widgets").size())
     assertEquals(3, contract.getAsJsonArray("appClients").size())
 
     val forbidden = Regex("""\b(this site|on this site|from this page|click to|drag and drop)\b""", RegexOption.IGNORE_CASE)
@@ -42,6 +42,7 @@ class WidgetContractTest {
     assertFalse(CalmLensMessages.composer["submitting"].isEmpty())
     assertFalse(CalmLensMessages.composer["submitFailed"].isEmpty())
     assertFalse(CalmLensMessages.viewer["videoLabel"].isEmpty())
+    assertFalse(CalmLensMessages.viewer["audioLabel"].isEmpty())
     assertFalse(CalmLensMessages.viewer["previousRows"].isEmpty())
     assertFalse(CalmLensMessages.viewer["nextRows"].isEmpty())
     assertFalse(CalmLensMessages.viewer["documentFailed"].isEmpty())
@@ -54,7 +55,7 @@ class WidgetContractTest {
   @Test fun composeWidgetsAndAppClientsExposeContractMethods() {
     val contract = read("widget-contract.json")
     val widgets = contract.getAsJsonArray("widgets")
-    val spreadsheet = widgets.first { it.asJsonObject.get("name").asString == "CalmLensSpreadsheetViewer" }.asJsonObject
+    val spreadsheet = widgets.first { it.asJsonObject.get("name").asString == "CalmLensSpreadsheet" }.asJsonObject
     assertEquals(100, spreadsheet.getAsJsonObject("props").getAsJsonObject("pageSize").get("default").asInt)
 
     val viewMethodNames = listOf(
@@ -75,6 +76,9 @@ class WidgetContractTest {
     for (widget in widgets) {
       val name = widget.asJsonObject.get("name").asString
       assertTrue("Missing composable $name", name in viewMethodNames)
+    }
+    for (name in listOf("CalmLensTextViewer", "CalmLensSpreadsheetViewer", "CalmLensDocumentViewer")) {
+      assertTrue("Missing earlier name $name", name in viewMethodNames)
     }
 
     val clientClasses = mapOf(

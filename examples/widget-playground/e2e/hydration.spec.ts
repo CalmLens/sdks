@@ -9,8 +9,8 @@ import { extra, type Framework, frameworks, names, type Scenario } from "./hydra
 const enhanced = new Set<Scenario>([
   ...(Object.keys(extra) as Scenario[]),
   "CalmLensMediaPicker",
-  "CalmLensSpreadsheetViewer",
-  "CalmLensDocumentViewer",
+  "CalmLensSpreadsheet",
+  "CalmLensDocument",
   "SignedComments",
   "AssetDocument",
   "AssetSpreadsheet",
@@ -69,7 +69,7 @@ async function mounted(page: Page, framework: Framework, fresh: boolean) {
     signed.getByText("Thanks, Ada!", { exact: true }).filter({ visible: true }),
   ).toBeVisible();
   await expect(
-    page.locator("#CalmLensSpreadsheetViewer").getByText("Apples", { exact: true }),
+    page.locator("#CalmLensSpreadsheet").getByText("Apples", { exact: true }),
   ).toBeVisible();
   const picker = page.locator("#CalmLensMediaPicker");
 

@@ -8,7 +8,7 @@ import { CalmLensChatElement } from "./chat/Elements";
 import type { CdnTransform, ViewerClaims } from "./client/CalmLensTypes";
 import { type CalmLensCommentsElement, defineCalmLensCommentsElement } from "./comments/Element";
 import { type CalmLensComposerElement, defineCalmLensComposerElement } from "./composer/Elements";
-import { CalmLensImageElement, CalmLensVideoElement } from "./media/Elements";
+import { CalmLensAudioElement, CalmLensImageElement, CalmLensVideoElement } from "./media/Elements";
 import { CalmLensPhotoEditorElement } from "./photos/Elements";
 import { CalmLensMediaPickerElement } from "./picker/Elements";
 import { CalmLensReviewQueueElement } from "./queue/Elements";
@@ -25,8 +25,11 @@ import type { ReviewQueueOptions } from "./ui/queue/Widget";
 import type { ReportDialogOptions } from "./ui/report/Widget";
 import { CalmLensUploaderElement } from "./uploader/Elements";
 import {
+  type CalmLensDocumentElement,
   type CalmLensDocumentViewerElement,
+  type CalmLensSpreadsheetElement,
   type CalmLensSpreadsheetViewerElement,
+  type CalmLensTextElement,
   type CalmLensTextViewerElement,
   defineCalmLensViewerElements,
 } from "./viewers/Elements";
@@ -65,12 +68,15 @@ export const defineCalmLensElements = (): void => {
   }
 };
 
-/** Defines `<calmlens-image>`, `<calmlens-video>` and `<calmlens-media-picker>`. */
+/**
+ * Defines `<calmlens-image>`, `<calmlens-video>`, `<calmlens-audio>` and `<calmlens-media-picker>`.
+ */
 export const defineCalmLensMediaElements = (): void => {
   if (typeof customElements === "undefined") return;
   const elements = {
     "calmlens-image": CalmLensImageElement,
     "calmlens-video": CalmLensVideoElement,
+    "calmlens-audio": CalmLensAudioElement,
     "calmlens-media-picker": CalmLensMediaPickerElement,
   };
   for (const [name, element] of Object.entries(elements)) {
@@ -173,6 +179,7 @@ declare global {
   interface HTMLElementTagNameMap {
     "calmlens-image": CalmLensImageElement;
     "calmlens-video": CalmLensVideoElement;
+    "calmlens-audio": CalmLensAudioElement;
     "calmlens-media-picker": CalmLensMediaPickerElement;
   }
   namespace JSX {
@@ -211,6 +218,26 @@ declare global {
         loop?: boolean | string;
         width?: number | string;
         height?: number | string;
+        label?: string;
+        "viewer-claims"?: string;
+        viewerClaims?: ViewerClaims;
+      }>;
+      "calmlens-audio": CustomElementAttributes<{
+        src: string;
+        "no-waveform"?: boolean | string;
+        waveform?: boolean;
+        "no-stream"?: boolean | string;
+        stream?: boolean;
+        "no-captions"?: boolean | string;
+        captions?: boolean;
+        "captions-language"?: string;
+        captionsLanguage?: string;
+        "no-controls"?: boolean | string;
+        controls?: boolean;
+        autoplay?: boolean | string;
+        autoPlay?: boolean;
+        muted?: boolean | string;
+        loop?: boolean | string;
         label?: string;
         "viewer-claims"?: string;
         viewerClaims?: ViewerClaims;
@@ -366,21 +393,37 @@ type CommonViewerAttrs = {
   viewerClaims?: ViewerClaims;
 };
 
+type TextAttributes = CustomElementAttributes<CommonViewerAttrs & { text?: string }>;
+type DocumentAttributes = CustomElementAttributes<
+  CommonViewerAttrs & { "initial-page"?: number | string; initialPage?: number }
+>;
+type SpreadsheetAttributes = CustomElementAttributes<
+  CommonViewerAttrs & { "page-size"?: number | string; pageSize?: number; text?: string }
+>;
+
 declare global {
   interface HTMLElementTagNameMap {
+    "calmlens-text": CalmLensTextElement;
+    /** @deprecated Use `calmlens-text`. */
     "calmlens-text-viewer": CalmLensTextViewerElement;
+    "calmlens-document": CalmLensDocumentElement;
+    /** @deprecated Use `calmlens-document`. */
     "calmlens-document-viewer": CalmLensDocumentViewerElement;
+    "calmlens-spreadsheet": CalmLensSpreadsheetElement;
+    /** @deprecated Use `calmlens-spreadsheet`. */
     "calmlens-spreadsheet-viewer": CalmLensSpreadsheetViewerElement;
   }
   namespace JSX {
     interface IntrinsicElements {
-      "calmlens-text-viewer": CustomElementAttributes<CommonViewerAttrs & { text?: string }>;
-      "calmlens-document-viewer": CustomElementAttributes<
-        CommonViewerAttrs & { "initial-page"?: number | string; initialPage?: number }
-      >;
-      "calmlens-spreadsheet-viewer": CustomElementAttributes<
-        CommonViewerAttrs & { "page-size"?: number | string; pageSize?: number; text?: string }
-      >;
+      "calmlens-text": TextAttributes;
+      "calmlens-document": DocumentAttributes;
+      "calmlens-spreadsheet": SpreadsheetAttributes;
+      /** @deprecated Use `calmlens-text`. */
+      "calmlens-text-viewer": TextAttributes;
+      /** @deprecated Use `calmlens-document`. */
+      "calmlens-document-viewer": DocumentAttributes;
+      /** @deprecated Use `calmlens-spreadsheet`. */
+      "calmlens-spreadsheet-viewer": SpreadsheetAttributes;
     }
   }
 }

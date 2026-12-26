@@ -17,9 +17,11 @@ import {
   DEFAULT_IMAGE_WIDTHS,
   effectiveClaims,
   hasExplicitSize,
+  type ImageView,
   withWidth,
 } from "./Image";
-import { decodePlaceholderHash } from "./PlaceholderHash";
+import { localTransformOf } from "./LocalTransform";
+import { decodePlaceholderHash, onUploadedImage, uploadedImageOf } from "./PlaceholderHash";
 import { getAssetViewerKind, type PdfAssetOptions, type ViewerAsset } from "./viewers/ViewerAsset";
 
 export { assetAlt } from "./viewers/ViewerAsset";
@@ -337,6 +339,67 @@ export const getAssetView = (
   }
 };
 
+/** The image `CalmLensAsset` shows, as the `<img>` that every binding's `CalmLensImage` renders. */
+export const getAssetImageView = (
+  view: Extract<AssetView, { kind: "image" | "website" }>,
+  options: Pick<AssetOptions, "viewerClaims" | "image"> & {
+    lazy?: boolean;
+    fetchPriority?: ImageView["fetchPriority"];
+  },
+  state: { src?: string; info?: ViewerAsset },
+): ImageView => {
+  const src = state.src ?? "";
+  const base = baseOf(src);
+  const { image, lazy } = options;
+  return {
+    src: view.src,
+    srcSet: view.srcSet,
+    sizes: view.srcSet ? (image?.sizes ?? (lazy ? "auto, 100vw" : "100vw")) : undefined,
+    width: view.width,
+    height: view.height,
+    loading: lazy ? "lazy" : undefined,
+    decoding: "async",
+    fetchPriority: options.fetchPriority,
+    infoUrl: appendAssetLocation(base, {
+      resource: "info",
+      viewerClaims: effectiveClaims(src, options.viewerClaims),
+    }),
+    // A signed URL doesn't name the asset
+    blurOf: state.info?.id ?? base,
+    localTransform: localTransformOf(image?.lens, image?.transform),
+  };
+};
+
+/** Whether the viewer can see the asset, once that is known. */
+export const getShownAvailability = (
+  view: AssetView,
+  state: Pick<AssetSessionState, "waiting">,
+): AssetAvailability | undefined => {
+  if (view.kind === "pending" || state.waiting) return undefined;
+  if (view.kind === "unavailable" || view.kind === "age-restricted") return view.kind;
+  return "available";
+};
+
+/** An image's info before CalmLens can give it, so that the image has somewhere to show. */
+const toImageInfo = (info: ViewerAsset | undefined, id: string, hash?: string): ViewerAsset => {
+  const content = info?.content;
+  return {
+    ...info,
+    id: info?.id ?? id,
+    type: "image",
+    availability: "available",
+    content: {
+      ...content,
+      rendered: content?.rendered ?? {
+        kind: "image",
+        width: content?.width,
+        height: content?.height,
+      },
+      preview: content?.preview ?? (hash ? { thumbhash: hash } : undefined),
+    },
+  };
+};
+
 /** Width divided by height of what the view shows, when it is known, so the box keeps its size. */
 export const getAssetAspectRatio = (
   view: AssetView,
@@ -423,6 +486,11 @@ export interface AssetSessionState {
    * its error callback. It shows the unavailable notice too.
    */
   failed: boolean;
+  /**
+   * An image uploaded from this page, or still being moderated: its `<img>` shows what it can until
+   * CalmLens serves it.
+   */
+  waiting: boolean;
   /** The underlying error when the asset failed or was refused, if known. */
   error?: Error;
 }
@@ -458,6 +526,13 @@ export class AssetSession {
   #refreshPromise?: Promise<string>;
   #resume?: MediaPlayback;
   #generation = 0;
+  #waiting = false;
+  /** The info an image is shown with while it waits. */
+  #waitingInfo?: ViewerAsset;
+  /** Waiting ended without the image. */
+  #gaveUp = false;
+  #hasLoaded = false;
+  #stopListening?: () => void;
 
   constructor(onChange: () => void) {
     this.#onChange = onChange;
@@ -480,31 +555,74 @@ export class AssetSession {
       this.#refreshing = false;
       this.#refreshPromise = undefined;
       this.#resume = undefined;
+      this.#waiting = false;
+      this.#waitingInfo = undefined;
+      this.#gaveUp = false;
+      this.#hasLoaded = false;
     }
     const claimsKey = JSON.stringify(effectiveClaims(this.#src, options.viewerClaims) ?? null);
     if (claimsKey !== this.#claimsKey) {
       this.#claimsKey = claimsKey;
       this.#override = undefined;
     }
+    this.#wait(options.info ?? this.#info);
     return this.state;
+  }
+
+  /** Shows an image that CalmLens can't serve yet, if this is one. */
+  #wait(info: ViewerAsset | undefined): void {
+    if (!this.#src || this.#waitingInfo || this.#gaveUp || this.#hasLoaded) return;
+    if (info?.availability === "age-restricted" || this.#override === "age-restricted") return;
+    if (info?.type && info.type !== "image") return;
+    const base = baseOf(this.#src);
+    const uploaded = uploadedImageOf(info?.id ?? base);
+    if (!uploaded && !(info?.moderationPending && info.type === "image")) return;
+    this.#waiting = true;
+    this.#waitingInfo = toImageInfo(info, base.slice(base.lastIndexOf("/") + 1), uploaded?.hash);
+    this.#override = undefined;
+    this.#unavailable = false;
+    this.#failed = false;
+    this.#error = undefined;
+  }
+
+  /** The info of an image that waited: its own once there is one, without loading it again. */
+  #infoAfterWaiting(waited: ViewerAsset): ViewerAsset {
+    const info = this.#options.info ?? this.#info;
+    if (this.#waiting || !info || info.moderationPending) return waited;
+    if (info.availability !== "available") return info;
+    const keyOf = (shown: ViewerAsset) =>
+      getAssetViewKey(getAssetView(this.#options, { src: this.#src, info: shown }));
+    if (keyOf(info) === keyOf(waited)) return info;
+    const { rendered, preview } = waited.content ?? {};
+    return { ...info, content: { ...info.content, rendered, preview } };
   }
 
   /** The current state, without new options. */
   get state(): AssetSessionState {
     // Info fetched for an earlier URL of the same asset (before a refresh) or other claims stays
     // shown until the new one arrives, so the element isn't replaced meanwhile.
-    const info = this.#options.info ?? this.#info;
+    const info = this.#waitingInfo
+      ? this.#infoAfterWaiting(this.#waitingInfo)
+      : (this.#options.info ?? this.#info);
     return {
       src: this.#src,
       info: info && this.#override ? { ...info, availability: this.#override } : info,
       unavailable: this.#unavailable,
       failed: this.#failed,
+      waiting: this.#waiting,
       error: this.#error,
     };
   }
 
   /** Fetches the display info when it is needed and not yet fetched or loading. Call once mounted. */
   load(): void {
+    // An upload can end just after its asset is shown
+    this.#stopListening ??= onUploadedImage(() => {
+      if (this.#waiting) return;
+      this.#wait(this.#options.info ?? this.#info);
+      if (this.#waiting) this.#onChange();
+    });
+    if (this.#waiting) return;
     if (!this.#src || this.#options.info || this.#unavailable || this.#refreshPromise) return;
     const key = this.#key();
     if (this.#infoKey === key || this.#loading === key) return;
@@ -520,9 +638,17 @@ export class AssetSession {
       (error) => {
         if (this.#loading !== key) return;
         this.#loading = undefined;
-        this.#refused(error);
+        // The image is already there, so it only lacks its details
+        if (this.#waitingInfo) this.#infoKey = key;
+        else this.#refused(error);
       },
     );
+  }
+
+  /** Call once unmounted; `load` starts again. */
+  stop(): void {
+    this.#stopListening?.();
+    this.#stopListening = undefined;
   }
 
   /**
@@ -531,6 +657,9 @@ export class AssetSession {
    */
   failed(error?: unknown): void {
     if (this.#unavailable || this.#failed) return;
+    if (this.#waiting) this.#gaveUp = true;
+    this.#waiting = false;
+    this.#waitingInfo = undefined;
     if (this.#options.onExpired && !this.#refreshing) {
       // A fresh URL can be the same one (locally signed URLs are stable within a second), which
       // won't load again: then check availability as if there were nothing to refresh.
@@ -550,6 +679,12 @@ export class AssetSession {
           this.#failed = true;
           this.#error = toError(error, "Failed to load asset content");
           this.#warnCustomWidths();
+        } else if (info.moderationPending && info.type === "image" && !this.#gaveUp) {
+          const { info: given } = this.#options;
+          this.#hasLoaded = false;
+          this.#wait(
+            given?.availability === "available" ? { ...given, moderationPending: true } : info,
+          );
         } else {
           this.#override = info.availability;
           if (info.availability === "unavailable") {
@@ -583,6 +718,11 @@ export class AssetSession {
   /** For a resource that loaded: a later failure may refresh the asset URL again. */
   loaded(): void {
     this.#refreshing = false;
+    this.#hasLoaded = true;
+    if (!this.#waiting) return;
+    this.#waiting = false;
+    this.#infoKey = undefined;
+    this.#onChange();
   }
 
   /** For a refusal the component read itself: `asset/not-available` shows the unavailable notice. */
@@ -642,6 +782,7 @@ export class AssetSession {
 
   /** The browser may already have dispatched error on the server-rendered image. */
   adoptFailedImage(image?: HTMLImageElement | null): void {
+    if (this.#waiting) return;
     if (!image?.complete || !image.currentSrc || image.naturalWidth || this.#refreshing) return;
     const src = image.currentSrc;
     // A lazy image can still be waiting for its first request. Let the browser

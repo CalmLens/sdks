@@ -41,7 +41,10 @@ const attachFixture = (element: Element, name: string) => {
 };
 
 it("covers every widget calmlens/ui exports", () => {
-  const widgets = Object.keys(ui).filter((name) => /^[a-z].*Widget$/.test(name));
+  const widgets = Object.keys(ui).filter(
+    // The viewers' earlier names are the same widgets
+    (name) => /^[a-z].*Widget$/.test(name) && !name.endsWith("ViewerWidget"),
+  );
   const attachable = widgets.filter((name) => typeof ui[name as keyof typeof ui] === "object");
   expect(attachable.sort()).toEqual(Object.keys(FIXTURES).sort());
 });

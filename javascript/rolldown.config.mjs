@@ -31,6 +31,8 @@ const input = {
   "ui/ServerPreview": "src/ui/ServerPreview.ts",
   "ui/ServerTheme": "src/ui/ServerTheme.ts",
   "ui/uploader": "src/ui/uploader.ts",
+  "ui/Asset": "src/ui/Asset.ts",
+  "ui/Audio": "src/ui/Audio.ts",
   "ui/Image": "src/ui/Image.ts",
   "ui/PendingImage": "src/ui/PendingImage.ts",
   "ui/Video": "src/ui/Video.ts",
@@ -80,6 +82,7 @@ const output = (dir, format) => ({
         priority: 15,
       },
       { name: "preview", test: codeChunk(/\/src\/ui\/ServerPreview\.ts$/), priority: 15 },
+      { name: "player", test: codeChunk(/\/src\/ui\/Player\.ts$/), priority: 15 },
       {
         name: "upload-controller",
         test: codeChunk(/\/src\/ui\/UploadController\.ts$/),

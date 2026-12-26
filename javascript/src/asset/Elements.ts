@@ -8,9 +8,10 @@ import {
   AssetSession,
   assetAlt,
   getAssetAspectRatio,
+  getAssetImageView,
   getAssetView,
   getAssetViewKey,
-  getPlayedPercent,
+  getShownAvailability,
   INSTANT_LOAD_MS,
   isImageReady,
 } from "../ui/Asset";
@@ -34,8 +35,11 @@ import {
 } from "../ui/ElementUtils";
 import { renderFileIconSvg } from "../ui/FileIcons";
 import type { WidgetIcons } from "../ui/Icons";
+import type { ImageView } from "../ui/Image";
 import { MediaStreamPlayer } from "../ui/MediaStream";
 import { type CalmLensMessages, resolveMessages } from "../ui/Messages";
+import { hasFailed, PendingImage } from "../ui/PendingImage";
+import { connectWaveform, listenToPlayer } from "../ui/Player";
 import { ASSET_FILE_ICON_SIZE } from "../ui/Props";
 import type { PdfAssetOptions, ViewerAsset } from "../ui/viewers";
 
@@ -129,6 +133,9 @@ export class CalmLensAssetElement extends BaseElement {
     return true;
   });
   #viewers = new AssetViewerMount();
+  #image?: HTMLImageElement;
+  #isWaiting = false;
+  #pending = new PendingImage(() => this.#session.failed(new Error("Failed to load image")));
 
   get src(): string {
     return this.getAttribute("src") ?? "";
@@ -373,6 +380,9 @@ export class CalmLensAssetElement extends BaseElement {
   disconnectedCallback() {
     this.#streams.stop();
     this.#viewers.destroy();
+    this.#pending.stop();
+    this.#session.stop();
+    this.#image = undefined;
     // Connecting again renders afresh, starting any stream again.
     this.#loadKey = undefined;
   }
@@ -380,6 +390,17 @@ export class CalmLensAssetElement extends BaseElement {
   #rerender() {
     this.#loadKey = undefined;
     this.#render();
+  }
+
+  /** Shows what it can of an image that CalmLens can't serve yet. */
+  #syncImage(image: HTMLImageElement, view: ImageView, isWaiting: boolean) {
+    const hasChanged = image !== this.#image;
+    if (!hasChanged && isWaiting === this.#isWaiting) return;
+    this.#image = image;
+    this.#isWaiting = isWaiting;
+    if (!isWaiting) return;
+    this.#pending.begin(image, view);
+    if (hasFailed(image)) this.#pending.failed(image, view);
   }
 
   #emit(name: string, detail?: unknown) {
@@ -441,14 +462,7 @@ export class CalmLensAssetElement extends BaseElement {
     this.style.setProperty("--calmlens-fit", this.getAttribute("fit"));
     this.dataset.clKind = view.kind;
     this.toggleAttribute("aria-busy", view.kind === "pending");
-    const availability =
-      view.kind === "unavailable"
-        ? "unavailable"
-        : view.kind === "age-restricted"
-          ? "age-restricted"
-          : view.kind === "pending"
-            ? undefined
-            : "available";
+    const availability = getShownAvailability(view, state);
     if (availability && availability !== this.#availability) {
       this.#availability = availability;
       this.#emit("calmlens-availability-change", availability);
@@ -456,6 +470,11 @@ export class CalmLensAssetElement extends BaseElement {
     const viewerOptions = getMountedViewerOptions(options, this.#session);
     const messages = resolveMessages(this.#messages);
     const loadKey = getAssetViewKey(view);
+    const lazy = !this.hasAttribute("eager");
+    const syncImage = (image: HTMLImageElement) => {
+      if (view.kind !== "image" && view.kind !== "website") return;
+      this.#syncImage(image, getAssetImageView(view, { ...options, lazy }, state), state.waiting);
+    };
     if (loadKey === this.#loadKey) {
       const setAttr = (node: Element, name: string, value: string | undefined) => {
         if (value === undefined) node.removeAttribute(name);
@@ -471,6 +490,7 @@ export class CalmLensAssetElement extends BaseElement {
             ? (options.image.sizes ?? (this.hasAttribute("eager") ? "100vw" : "auto, 100vw"))
             : undefined,
         );
+        syncImage(img);
       }
       const media = this.querySelector<HTMLMediaElement>(
         'video[data-cl-part="asset-content"], audio[data-cl-part="asset-content"]',
@@ -511,6 +531,7 @@ export class CalmLensAssetElement extends BaseElement {
     this.dataset.clState = "loading";
     delete this.dataset.clInstant;
     this.#viewers.destroy();
+    this.#pending.stop();
     const loaded = (instant = false) => {
       this.#session.loaded();
       if (this.dataset.clState === "loaded") return;
@@ -523,30 +544,6 @@ export class CalmLensAssetElement extends BaseElement {
     };
     const placeholderUrl = "placeholderUrl" in view ? view.placeholderUrl : undefined;
     const placeholder = drawPlaceholder(pageDraw, view);
-    const playable = (media: HTMLMediaElement) => {
-      media.addEventListener("loadedmetadata", () => {
-        this.#session.mediaLoaded(media);
-        this.dataset.clState = "loaded";
-        this.#emit("calmlens-load");
-      });
-      media.addEventListener("error", () => {
-        if (this.#streams.recover(media)) return;
-        this.#session.mediaFailed(
-          {
-            position: media.currentTime || 0,
-            playing: !media.paused && !media.ended,
-          },
-          new Error(media.error?.message || "Failed to load media"),
-        );
-      });
-      media.addEventListener("play", () => this.#emit("calmlens-play"));
-      media.addEventListener("ended", () => this.#emit("calmlens-ended"));
-      media.addEventListener("timeupdate", () =>
-        this.#emit("calmlens-timeupdate", media.currentTime),
-      );
-      return media;
-    };
-    const lazy = !this.hasAttribute("eager");
     const draw = () =>
       drawAssetContent(pageDraw, view, {
         alt,
@@ -580,31 +577,38 @@ export class CalmLensAssetElement extends BaseElement {
       const startedAt = performance.now();
       present(placeholder, ...draw());
       const content = part<HTMLImageElement>("asset-content");
-      content.addEventListener("load", () =>
-        loaded(performance.now() - startedAt < INSTANT_LOAD_MS),
-      );
-      content.addEventListener("error", () =>
-        this.#session.failed(new Error("Failed to load image")),
-      );
-      if (isImageReady(content)) loaded(true);
+      content.addEventListener("load", () => {
+        if (!this.#pending.waiting) loaded(performance.now() - startedAt < INSTANT_LOAD_MS);
+      });
+      content.addEventListener("error", () => {
+        if (this.#pending.waiting) return;
+        if (this.#isWaiting) {
+          this.#pending.failed(content, getAssetImageView(view, { ...options, lazy }, state));
+        } else this.#session.failed(new Error("Failed to load image"));
+      });
+      syncImage(content);
+      if (!state.waiting && isImageReady(content)) loaded(true);
     } else if (view.kind === "video" || view.kind === "audio") {
       const content = draw();
-      const media = playable(content.at(-1) as HTMLMediaElement);
+      const media = content.at(-1) as HTMLMediaElement;
+      listenToPlayer(media, this.#streams, {
+        onLoad: () => {
+          this.#session.mediaLoaded(media);
+          this.dataset.clState = "loaded";
+          this.#emit("calmlens-load");
+        },
+        onError: () =>
+          this.#session.mediaFailed(
+            { position: media.currentTime || 0, playing: !media.paused && !media.ended },
+            new Error(media.error?.message || "Failed to load media"),
+          ),
+        onPlay: () => this.#emit("calmlens-play"),
+        onEnded: () => this.#emit("calmlens-ended"),
+        onTimeUpdate: () => this.#emit("calmlens-timeupdate", media.currentTime),
+      });
       present(...content);
       const waveform = part("asset-waveform");
-      const progress = part("asset-progress");
-      if (progress) {
-        media.addEventListener("timeupdate", () => {
-          progress.style.setProperty("--calmlens-played", `${getPlayedPercent(media)}%`);
-        });
-      }
-      waveform?.addEventListener("click", (event) => {
-        if (!Number.isFinite(media.duration) || media.duration <= 0) return;
-        const rect = waveform.getBoundingClientRect();
-        if (rect.width <= 0) return;
-        const ratio = Math.min(1, Math.max(0, (event.clientX - rect.left) / rect.width));
-        media.currentTime = ratio * media.duration;
-      });
+      if (waveform) connectWaveform(waveform, media);
     } else if (isMountedViewerKind(view.kind)) {
       present(...draw());
       this.#viewers.update(part("asset-viewer"), view.kind, viewerOptions, (viewerState, error) => {

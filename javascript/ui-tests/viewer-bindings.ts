@@ -12,19 +12,19 @@ import type { AssetViewerName, AssetViewerOptionsByKind } from "../src/ui";
 import * as vue from "../src/vue";
 
 const REACT = {
-  text: react.CalmLensTextViewer,
-  document: react.CalmLensDocumentViewer,
-  spreadsheet: react.CalmLensSpreadsheetViewer,
+  text: react.CalmLensText,
+  document: react.CalmLensDocument,
+  spreadsheet: react.CalmLensSpreadsheet,
 };
 const VUE = {
-  text: vue.CalmLensTextViewer,
-  document: vue.CalmLensDocumentViewer,
-  spreadsheet: vue.CalmLensSpreadsheetViewer,
+  text: vue.CalmLensText,
+  document: vue.CalmLensDocument,
+  spreadsheet: vue.CalmLensSpreadsheet,
 };
 const SVELTE = {
-  text: svelte.CalmLensTextViewer,
-  document: svelte.CalmLensDocumentViewer,
-  spreadsheet: svelte.CalmLensSpreadsheetViewer,
+  text: svelte.CalmLensText,
+  document: svelte.CalmLensDocument,
+  spreadsheet: svelte.CalmLensSpreadsheet,
 };
 
 export type MountedViewer = { container: HTMLElement; unmount: () => void };
@@ -39,9 +39,9 @@ export type ViewerBinding = {
 };
 
 const TAGS = {
-  text: "calmlens-text-viewer",
-  document: "calmlens-document-viewer",
-  spreadsheet: "calmlens-spreadsheet-viewer",
+  text: "calmlens-text",
+  document: "calmlens-document",
+  spreadsheet: "calmlens-spreadsheet",
 } as const;
 
 /** The elements' options that are attributes rather than properties. */

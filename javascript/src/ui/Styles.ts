@@ -1,7 +1,7 @@
 import { CHAT_RULES } from "./chat/Styles";
 import { COMMENT_RULES } from "./comments/Styles";
 import { COMPOSER_RULES } from "./composer/Styles";
-import { MEDIA_STYLES } from "./MediaStyles";
+import { AUDIO_STYLES, MEDIA_STYLES } from "./MediaStyles";
 import { PHOTO_EDITOR_RULES } from "./photos/Styles";
 import { PICKER_STYLES } from "./picker/Styles";
 import { REVIEW_QUEUE_RULES } from "./queue/Styles";
@@ -240,6 +240,9 @@ export const ASSET_STYLES = `
   max-width: none; max-height: none; filter: blur(12px); opacity: 1; pointer-events: none;
 }
 [data-cl-part="asset-content"] { opacity: 0; }
+/* The file an image was uploaded from, until CalmLens serves the image. */
+[data-cl-part="asset-content"][data-cl-stand-in] { opacity: 1; }
+[data-cl-part="asset-placeholder"]:has(~ [data-cl-stand-in]) { visibility: hidden; }
 [data-cl-widget="asset"][data-cl-state="loaded"] [data-cl-part="asset-content"] { opacity: 1; }
 [data-cl-widget="asset"][data-cl-state="loaded"]:not([data-cl-kind="age-restricted"]) [data-cl-part="asset-placeholder"] { opacity: 0; visibility: hidden; }
 @media (prefers-reduced-motion: no-preference) {
@@ -267,18 +270,6 @@ export const ASSET_STYLES = `
 [data-cl-widget="asset"][data-cl-kind="audio"] { background: none; display: grid; gap: 8px; }
 /* The browser's own height for its player: Chrome gives audio no height with auto. */
 [data-cl-widget="asset"][data-cl-kind="audio"] [data-cl-part="asset-content"] { position: static; height: revert; }
-/* Audio's waveform: the preview still, with the played part of its peaks in the accent colour. */
-[data-cl-part="asset-waveform"] {
-  position: relative; height: var(--calmlens-waveform-height, 64px); border-radius: var(--calmlens-media-radius, 0);
-  overflow: hidden; background: var(--calmlens-surface);
-}
-[data-cl-part="asset-wave"] { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: fill; }
-[data-cl-part="asset-progress"], [data-cl-part="asset-peaks"] { position: absolute; inset: 0; pointer-events: none; }
-[data-cl-part="asset-peaks"] { display: flex; align-items: center; gap: 1px; }
-[data-cl-part="asset-peaks"] > span { flex: 1 1 0; min-width: 1px; border-radius: 1px; background: var(--calmlens-border); }
-[data-cl-part="asset-wave"] ~ [data-cl-part="asset-progress"] [data-cl-part="asset-peaks"]:not([data-cl-played]) { visibility: hidden; }
-[data-cl-part="asset-peaks"][data-cl-played] { clip-path: inset(0 calc(100% - var(--calmlens-played, 0%)) 0 0); }
-[data-cl-part="asset-peaks"][data-cl-played] > span { background: var(--calmlens-accent); }
 [data-cl-part="asset-notice"] {
   position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 6px;
   padding: 12px; text-align: center; color: #fff; background: rgba(0, 0, 0, 0.45);
@@ -308,6 +299,7 @@ export const CALMLENS_STYLES = /* @__PURE__ */ [
   WIDGET_STYLES,
   UPLOADER_STYLES,
   ASSET_STYLES,
+  AUDIO_STYLES,
   MEDIA_STYLES,
   PICKER_STYLES,
   VIEWER_RULES,

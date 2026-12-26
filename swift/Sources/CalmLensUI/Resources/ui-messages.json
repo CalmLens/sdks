@@ -335,6 +335,7 @@
     "rowRange": "Rows {from}–{to} of {count}",
     "sheetNotes": "Comments and charts",
     "videoLabel": "Video",
+    "audioLabel": "Audio",
     "captions": "Captions",
     "play": "Play"
   },

@@ -30,6 +30,8 @@ for (const [key, props] of Object.entries(
         return elements.renderImagePreview(props as never);
       case "CalmLensVideo":
         return elements.renderVideoPreview(props as never);
+      case "CalmLensAudio":
+        return elements.renderAudioPreview(props as never);
       case "CalmLensAsset":
         return elements.renderAssetPreview(props as never);
       case "CalmLensUploader":
@@ -50,11 +52,11 @@ for (const [key, props] of Object.entries(
         return elements.renderReportDialogPreview(props);
       case "CalmLensReviewQueue":
         return elements.renderReviewQueuePreview(props as never);
-      case "CalmLensTextViewer":
+      case "CalmLensText":
         return elements.renderViewerPreview("text", props as never);
-      case "CalmLensDocumentViewer":
+      case "CalmLensDocument":
         return elements.renderViewerPreview("document", props as never);
-      case "CalmLensSpreadsheetViewer":
+      case "CalmLensSpreadsheet":
         return elements.renderViewerPreview("spreadsheet", props as never);
       default:
         throw Error(key);

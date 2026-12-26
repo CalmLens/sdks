@@ -2,6 +2,7 @@
 import Foundation
 import SwiftUI
 import Testing
+import ViewInspector
 
 @testable import CalmLens
 @testable import CalmLensUI
@@ -18,7 +19,7 @@ import Testing
     let messages = try Self.load("ui-messages.json")
 
     let widgets = try #require(contract["widgets"]?.array)
-    #expect(widgets.count == 15)
+    #expect(widgets.count == 16)
     let appClients = try #require(contract["appClients"]?.array)
     #expect(appClients.count == 3)
 
@@ -40,6 +41,7 @@ import Testing
     #expect(!CalmLensMessages.composer["submitting"].isEmpty)
     #expect(!CalmLensMessages.composer["submitFailed"].isEmpty)
     #expect(!CalmLensMessages.viewer["videoLabel"].isEmpty)
+    #expect(!CalmLensMessages.viewer["audioLabel"].isEmpty)
     #expect(!CalmLensMessages.viewer["previousRows"].isEmpty)
     #expect(!CalmLensMessages.viewer["nextRows"].isEmpty)
     #expect(!CalmLensMessages.viewer["documentFailed"].isEmpty)
@@ -50,16 +52,33 @@ import Testing
   }
 
   @Test func spreadsheetAndMediaViewsMatchContractDefaults() throws {
-    let sheet = CalmLensSpreadsheetViewer(text: "Row 1: A=1")
+    let sheet = CalmLensSpreadsheet(text: "Row 1: A=1")
     let mirror = Mirror(reflecting: sheet)
     let pageSize = mirror.children.first { $0.label == "pageSize" }?.value as? Int
     #expect(pageSize == 100)
 
-    _ = CalmLensTextViewer(text: "Hello")
+    _ = CalmLensText(text: "Hello")
     _ = CalmLensVideo(src: "https://cdn.calmlens.test/v1/assets/proj_1/asset_1")
+    _ = CalmLensAudio(src: "https://cdn.calmlens.test/v1/assets/proj_1/asset_1")
     _ = CalmLensImage(src: "https://cdn.calmlens.test/v1/assets/proj_1/asset_1")
     _ = CalmLensComposer { _ in }
     _ = CalmLensReviews(projectId: "proj_1", thread: "sku-1")
+  }
+
+  @Test func audioIsLabelledAndHasItsOwnControls() throws {
+    let src = "https://cdn.calmlens.test/v1/assets/proj_1/asset_1"
+    let audio = try CalmLensAudio(src: src).inspect()
+    #expect(try audio.find(viewWithAccessibilityIdentifier: "calmlens.audio").accessibilityLabel().string() == "Audio")
+    #expect(try audio.find(viewWithAccessibilityIdentifier: "calmlens.audio.play").accessibilityLabel().string() == "Play")
+    let named = try CalmLensAudio(src: src, alt: "Interview").inspect()
+    #expect(try named.find(viewWithAccessibilityIdentifier: "calmlens.audio.position").accessibilityLabel().string() == "Interview")
+  }
+
+  @available(*, deprecated)
+  @Test func earlierViewerNamesStillWork() {
+    #expect(CalmLensTextViewer.self == CalmLensText.self)
+    #expect(CalmLensSpreadsheetViewer.self == CalmLensSpreadsheet.self)
+    #expect(CalmLensDocumentViewer.self == CalmLensDocument.self)
   }
 }
 #endif

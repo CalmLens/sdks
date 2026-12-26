@@ -1,4 +1,4 @@
-// Mounts CalmLensImage, CalmLensVideo and the media picker through each binding, so every media
+// Mounts CalmLensImage, CalmLensVideo, CalmLensAudio and the media picker through each binding, so every media
 // test runs once per UI library against the same props.
 import { createElement } from "react";
 import { flushSync } from "react-dom";
@@ -8,13 +8,18 @@ import { createApp, h } from "vue";
 import "../src/elements";
 import * as react from "../src/react";
 import * as svelte from "../src/svelte/index.js";
-import type { ImageOptions, MediaPickerOptions, VideoOptions } from "../src/ui";
+import type { AudioOptions, ImageOptions, MediaPickerOptions, VideoOptions } from "../src/ui";
 import * as vue from "../src/vue";
 
 export type Mounted = { container: HTMLElement; unmount: () => void };
 
-type Component = "image" | "video" | "picker";
-type PropsOf = { image: ImageOptions; video: VideoOptions; picker: MediaPickerOptions };
+type Component = "image" | "video" | "audio" | "picker";
+type PropsOf = {
+  image: ImageOptions;
+  video: VideoOptions;
+  audio: AudioOptions;
+  picker: MediaPickerOptions;
+};
 
 export type MediaBinding = {
   name: string;
@@ -33,17 +38,25 @@ const done = (container: HTMLElement, unmount: () => void): Mounted => ({
 const REACT = {
   image: react.CalmLensImage,
   video: react.CalmLensVideo,
+  audio: react.CalmLensAudio,
   picker: react.CalmLensMediaPicker,
 };
-const VUE = { image: vue.CalmLensImage, video: vue.CalmLensVideo, picker: vue.CalmLensMediaPicker };
+const VUE = {
+  image: vue.CalmLensImage,
+  video: vue.CalmLensVideo,
+  audio: vue.CalmLensAudio,
+  picker: vue.CalmLensMediaPicker,
+};
 const SVELTE = {
   image: svelte.CalmLensImage,
   video: svelte.CalmLensVideo,
+  audio: svelte.CalmLensAudio,
   picker: svelte.CalmLensMediaPicker,
 };
 const TAGS = {
   image: "calmlens-image",
   video: "calmlens-video",
+  audio: "calmlens-audio",
   picker: "calmlens-media-picker",
 } as const;
 
@@ -123,6 +136,7 @@ export const MEDIA_BINDINGS: MediaBinding[] = [
           element.setAttribute("viewer-claims", JSON.stringify(value));
         else if (name === "stream") element.toggleAttribute("no-stream", value === false);
         else if (name === "captions") element.toggleAttribute("no-captions", value === false);
+        else if (name === "waveform") element.toggleAttribute("no-waveform", value === false);
         else if (name === "poster")
           element.setAttribute("poster", value === false ? "none" : String(value));
         else (element as unknown as Record<string, unknown>)[name] = value;

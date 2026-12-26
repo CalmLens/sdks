@@ -181,12 +181,12 @@ internal fun AssetContent(
           }
         }
       }
-      text?.let { CalmLensTextViewer(it, modifier) } ?: androidx.compose.material3.CircularProgressIndicator()
+      text?.let { CalmLensText(it, modifier) } ?: androidx.compose.material3.CircularProgressIndicator()
       return
     }
-    view.kind() == "spreadsheet" && extracted != null -> return CalmLensSpreadsheetViewer(extracted, modifier, messages = messages)
+    view.kind() == "spreadsheet" && extracted != null -> return CalmLensSpreadsheet(extracted, modifier, messages = messages)
     view.kind() == "document" && onOpen == null && view.src() != null ->
-      return CalmLensDocumentViewer(view.src(), modifier, messages = messages)
+      return CalmLensDocument(view.src(), modifier, messages = messages)
   }
   val ratio = view.width()?.let { width -> view.height()?.takeIf { it > 0 }?.let { width.toFloat() / it } }
   val shape = RoundedCornerShape(style.cornerRadius())

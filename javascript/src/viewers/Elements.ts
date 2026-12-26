@@ -1,5 +1,5 @@
-// The asset viewers (preview) as custom elements: `<calmlens-text-viewer>`,
-// `<calmlens-document-viewer>` and `<calmlens-spreadsheet-viewer>`. Like `<calmlens-asset>`, they
+// The asset viewers (preview) as custom elements: `<calmlens-text>`,
+// `<calmlens-document>` and `<calmlens-spreadsheet>`. Like `<calmlens-asset>`, they
 // render into the page (no shadow DOM), so `calmlens/styles.css` and your own CSS apply.
 
 import type { ViewerClaims } from "../client/CalmLensTypes";
@@ -203,20 +203,30 @@ abstract class ViewerElement<K extends AssetViewerName> extends BaseElement {
   }
 }
 
-/** `<calmlens-text-viewer>`: text, escaped, in a scrolling region. */
-export class CalmLensTextViewerElement extends ViewerElement<"text"> {
+/** `<calmlens-text>`: text, escaped, in a scrolling region. */
+export class CalmLensTextElement extends ViewerElement<"text"> {
   protected readonly kind = "text";
 }
-/** `<calmlens-document-viewer>`: a PDF a page at a time, with pdf.js loaded lazily. */
-export class CalmLensDocumentViewerElement extends ViewerElement<"document"> {
+/** `<calmlens-document>`: a PDF a page at a time, with pdf.js loaded lazily. */
+export class CalmLensDocumentElement extends ViewerElement<"document"> {
   protected readonly kind = "document";
 }
-/** `<calmlens-spreadsheet-viewer>`: a spreadsheet's sheets as tabs and paged tables. */
-export class CalmLensSpreadsheetViewerElement extends ViewerElement<"spreadsheet"> {
+/** `<calmlens-spreadsheet>`: a spreadsheet's sheets as tabs and paged tables. */
+export class CalmLensSpreadsheetElement extends ViewerElement<"spreadsheet"> {
   protected readonly kind = "spreadsheet";
 }
 
+/** @deprecated Use `<calmlens-text>`, a `CalmLensTextElement`. */
+export class CalmLensTextViewerElement extends CalmLensTextElement {}
+/** @deprecated Use `<calmlens-document>`, a `CalmLensDocumentElement`. */
+export class CalmLensDocumentViewerElement extends CalmLensDocumentElement {}
+/** @deprecated Use `<calmlens-spreadsheet>`, a `CalmLensSpreadsheetElement`. */
+export class CalmLensSpreadsheetViewerElement extends CalmLensSpreadsheetElement {}
+
 const ELEMENTS = {
+  "calmlens-text": CalmLensTextElement,
+  "calmlens-document": CalmLensDocumentElement,
+  "calmlens-spreadsheet": CalmLensSpreadsheetElement,
   "calmlens-text-viewer": CalmLensTextViewerElement,
   "calmlens-document-viewer": CalmLensDocumentViewerElement,
   "calmlens-spreadsheet-viewer": CalmLensSpreadsheetViewerElement,
@@ -249,9 +259,42 @@ const onServer = (kind: "text" | "document" | "spreadsheet") => {
 };
 
 /** The text viewer, for `attach`. */
+export const textWidget: AttachableWidget<
+  ElementOptions<CalmLensTextElement, (typeof VIEWERS_PROPERTIES)[number], "src">,
+  CalmLensTextElement
+> = /* @__PURE__ */ createElementWidget({
+  name: "text",
+  element: CalmLensTextElement,
+  optionNames: VIEWERS_PROPERTIES,
+  ...onServer("text"),
+});
+
+/** The document viewer, for `attach`. */
+export const documentWidget: AttachableWidget<
+  ElementOptions<CalmLensDocumentElement, (typeof VIEWERS_PROPERTIES)[number], "src">,
+  CalmLensDocumentElement
+> = /* @__PURE__ */ createElementWidget({
+  name: "document",
+  element: CalmLensDocumentElement,
+  optionNames: VIEWERS_PROPERTIES,
+  ...onServer("document"),
+});
+
+/** The spreadsheet viewer, for `attach`. */
+export const spreadsheetWidget: AttachableWidget<
+  ElementOptions<CalmLensSpreadsheetElement, (typeof VIEWERS_PROPERTIES)[number], "src">,
+  CalmLensSpreadsheetElement
+> = /* @__PURE__ */ createElementWidget({
+  name: "spreadsheet",
+  element: CalmLensSpreadsheetElement,
+  optionNames: VIEWERS_PROPERTIES,
+  ...onServer("spreadsheet"),
+});
+
+/** @deprecated Use `textWidget`. */
 export const textViewerWidget: AttachableWidget<
-  ElementOptions<CalmLensTextViewerElement, (typeof VIEWERS_PROPERTIES)[number], "src">,
-  CalmLensTextViewerElement
+  ElementOptions<CalmLensTextElement, (typeof VIEWERS_PROPERTIES)[number], "src">,
+  CalmLensTextElement
 > = /* @__PURE__ */ createElementWidget({
   name: "text-viewer",
   element: CalmLensTextViewerElement,
@@ -259,10 +302,10 @@ export const textViewerWidget: AttachableWidget<
   ...onServer("text"),
 });
 
-/** The document viewer, for `attach`. */
+/** @deprecated Use `documentWidget`. */
 export const documentViewerWidget: AttachableWidget<
-  ElementOptions<CalmLensDocumentViewerElement, (typeof VIEWERS_PROPERTIES)[number], "src">,
-  CalmLensDocumentViewerElement
+  ElementOptions<CalmLensDocumentElement, (typeof VIEWERS_PROPERTIES)[number], "src">,
+  CalmLensDocumentElement
 > = /* @__PURE__ */ createElementWidget({
   name: "document-viewer",
   element: CalmLensDocumentViewerElement,
@@ -270,10 +313,10 @@ export const documentViewerWidget: AttachableWidget<
   ...onServer("document"),
 });
 
-/** The spreadsheet viewer, for `attach`. */
+/** @deprecated Use `spreadsheetWidget`. */
 export const spreadsheetViewerWidget: AttachableWidget<
-  ElementOptions<CalmLensSpreadsheetViewerElement, (typeof VIEWERS_PROPERTIES)[number], "src">,
-  CalmLensSpreadsheetViewerElement
+  ElementOptions<CalmLensSpreadsheetElement, (typeof VIEWERS_PROPERTIES)[number], "src">,
+  CalmLensSpreadsheetElement
 > = /* @__PURE__ */ createElementWidget({
   name: "spreadsheet-viewer",
   element: CalmLensSpreadsheetViewerElement,

@@ -191,10 +191,10 @@ struct AssetContent: View {
             .accessibilityIdentifier("asset.open")
         }
       case "document" where onOpen == nil:
-        if let url = view.src.flatMap(URL.init(string:)) { CalmLensDocumentViewer(url: url, messages: messages).id(url) }
+        if let url = view.src.flatMap(URL.init(string:)) { CalmLensDocument(url: url, messages: messages).id(url) }
       case "text":
         Group {
-          if let text = extracted ?? originalText { CalmLensTextViewer(text: text) }
+          if let text = extracted ?? originalText { CalmLensText(text: text) }
           else { ProgressView() }
         }.task(id: model.src) {
           originalText = nil
@@ -207,7 +207,7 @@ struct AssetContent: View {
           } catch { if !Task.isCancelled { await model.resourceFailed() } }
         }
       case "spreadsheet" where extracted != nil:
-        CalmLensSpreadsheetViewer(text: extracted ?? "").id(model.src)
+        CalmLensSpreadsheet(text: extracted ?? "").id(model.src)
       case "video" where player != nil, "audio" where player != nil:
         if let source = mediaSource(view, description), let player { player(source).id(source.id) }
       default:

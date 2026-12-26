@@ -5,9 +5,11 @@
 export * from "./hooks";
 export type {
   CalmLensAssetProps,
+  CalmLensAudioProps,
   CalmLensChatProps,
   CalmLensCommentsProps,
   CalmLensComposerProps,
+  CalmLensDocumentProps,
   CalmLensDocumentViewerProps,
   CalmLensFileSource,
   CalmLensImageProps,
@@ -17,7 +19,9 @@ export type {
   CalmLensReportDialogProps,
   CalmLensReviewQueueProps,
   CalmLensReviewsProps,
+  CalmLensSpreadsheetProps,
   CalmLensSpreadsheetViewerProps,
+  CalmLensTextProps,
   CalmLensTextViewerProps,
   CalmLensTheme,
   CalmLensUploaderProps,
@@ -53,6 +57,7 @@ import type { ComposerSubmission, UploadedFile } from "./index";
 import type { CdnTransform } from "calmlens";
 import {
   CalmLensAsset as WebAsset,
+  CalmLensAudio as WebAudio,
   CalmLensChat as WebChat,
   CalmLensComments as WebComments,
   CalmLensComposer as WebComposer,
@@ -78,18 +83,19 @@ import { type CSSProperties, type ReactNode, useEffect, useRef } from "react";
 import { type StyleProp, StyleSheet, type ViewStyle } from "react-native";
 import type {
   CalmLensAssetProps,
+  CalmLensAudioProps,
   CalmLensChatProps,
   CalmLensCommentsProps,
   CalmLensComposerProps,
-  CalmLensDocumentViewerProps,
+  CalmLensDocumentProps,
   CalmLensImageProps,
   CalmLensMediaPickerProps,
   CalmLensPhotoEditorProps,
   CalmLensReportDialogProps,
   CalmLensReviewQueueProps,
   CalmLensReviewsProps,
-  CalmLensSpreadsheetViewerProps,
-  CalmLensTextViewerProps,
+  CalmLensSpreadsheetProps,
+  CalmLensTextProps,
   CalmLensTheme,
   CalmLensUploaderProps,
   CalmLensVideoProps,
@@ -430,6 +436,31 @@ export function CalmLensVideo({
   );
 }
 
+export function CalmLensAudio({
+  src,
+  stream,
+  captions,
+  waveform,
+  alt,
+  viewerClaims,
+  messages,
+  theme,
+  style,
+}: CalmLensAudioProps): ReactNode {
+  return (
+    <WebAudio
+      src={src}
+      stream={stream}
+      captions={captions}
+      waveform={waveform}
+      aria-label={alt}
+      viewerClaims={viewerClaims}
+      messages={messages}
+      style={toWebStyle(style, theme)}
+    />
+  );
+}
+
 /** What a composer sent, as the native views report it. */
 const toSubmission = (submission: WebSubmission): ComposerSubmission => ({
   text: submission.text,
@@ -505,7 +536,7 @@ const SYNTHETIC_VIEWER_ASSET = (type: ViewerAsset["type"], src = ""): ViewerAsse
       : { ...(src ? {} : {}) },
 });
 
-export function CalmLensTextViewer({ text, theme, style }: CalmLensTextViewerProps): ReactNode {
+export function CalmLensText({ text, theme, style }: CalmLensTextProps): ReactNode {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!ref.current) return;
@@ -519,13 +550,13 @@ export function CalmLensTextViewer({ text, theme, style }: CalmLensTextViewerPro
   return <div ref={ref} style={toWebStyle(style, theme)} />;
 }
 
-export function CalmLensSpreadsheetViewer({
+export function CalmLensSpreadsheet({
   text,
   pageSize = 100,
   messages,
   theme,
   style,
-}: CalmLensSpreadsheetViewerProps): ReactNode {
+}: CalmLensSpreadsheetProps): ReactNode {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!ref.current) return;
@@ -541,13 +572,13 @@ export function CalmLensSpreadsheetViewer({
   return <div ref={ref} style={toWebStyle(style, theme)} />;
 }
 
-export function CalmLensDocumentViewer({
+export function CalmLensDocument({
   src,
   initialPage,
   messages,
   theme,
   style,
-}: CalmLensDocumentViewerProps): ReactNode {
+}: CalmLensDocumentProps): ReactNode {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!ref.current) return;
@@ -561,6 +592,13 @@ export function CalmLensDocumentViewer({
   }, [src, initialPage, messages]);
   return <div ref={ref} style={toWebStyle(style, theme)} />;
 }
+
+/** @deprecated Renamed to `CalmLensText`. */
+export const CalmLensTextViewer = CalmLensText;
+/** @deprecated Renamed to `CalmLensSpreadsheet`. */
+export const CalmLensSpreadsheetViewer = CalmLensSpreadsheet;
+/** @deprecated Renamed to `CalmLensDocument`. */
+export const CalmLensDocumentViewer = CalmLensDocument;
 
 export function CalmLensChat({
   composer: { accept, ...composer } = {},

@@ -1,9 +1,10 @@
 // What `<calmlens-asset>` shows for each kind of asset, for a page or for a server's HTML.
-import { type AssetView, getPeakHeights } from "./Asset";
+import type { AssetView } from "./Asset";
 import { widgetButtons } from "./Button";
 import type { Child, Draw } from "./Dom";
 import type { WidgetIcons } from "./Icons";
 import { type CalmLensMessages, formatMessage } from "./Messages";
+import { drawPlayer, drawWaveform } from "./Player";
 
 export interface AssetContentOptions {
   alt: string;
@@ -49,59 +50,6 @@ const drawImage = (
     decoding: "async",
     fetchpriority: fetchPriority,
   });
-
-/** Audio's progress drawn over its waveform; decorative, as the audio's own controls report it. */
-const drawProgress = ({ el }: Draw, peaks: readonly number[]) => {
-  const bars = (played: boolean) =>
-    el(
-      "div",
-      { "data-cl-part": "asset-peaks", "data-cl-played": played },
-      getPeakHeights(peaks).map((height) => el("span", { style: `height: ${height}%` })),
-    );
-  return el(
-    "div",
-    {
-      "data-cl-part": "asset-progress",
-      "aria-hidden": "true",
-      style: "--calmlens-played: 0%",
-    },
-    [bars(false), bars(true)],
-  );
-};
-
-const drawMedia = (
-  { el }: Draw,
-  view: Extract<AssetView, { kind: "video" | "audio" }>,
-  { alt, messages, controls, autoPlay, muted, loop }: AssetContentOptions,
-) =>
-  el(
-    view.kind,
-    {
-      "data-cl-part": "asset-content",
-      // A stream sets the element's source itself.
-      src: view.stream ? undefined : view.src,
-      poster: view.kind === "video" ? view.poster : undefined,
-      controls,
-      autoplay: autoPlay,
-      muted,
-      loop,
-      playsinline: view.kind === "video",
-      preload: "metadata",
-      // The captions come from the CDN, another origin: a track loads only through CORS.
-      crossorigin: view.captions ? "anonymous" : undefined,
-      "aria-label": alt || undefined,
-    },
-    [
-      view.captions &&
-        el("track", {
-          kind: "captions",
-          src: view.captions.src,
-          srclang: view.captions.language,
-          label: messages.captions,
-          default: true,
-        }),
-    ],
-  ) as HTMLVideoElement | HTMLAudioElement;
 
 /** A website's screenshot in a region that scrolls, below a link to it. */
 const drawWebsite = (
@@ -175,21 +123,15 @@ export const drawAssetContent = (
     case "website":
       return drawWebsite(draw, view, options);
     case "video":
-      return [drawMedia(draw, view, options)];
     case "audio":
       return [
-        (view.waveformUrl || view.peaks) &&
-          el("div", { "data-cl-part": "asset-waveform" }, [
-            view.waveformUrl &&
-              el("img", {
-                "data-cl-part": "asset-wave",
-                src: view.waveformUrl,
-                alt: "",
-                "aria-hidden": "true",
-              }),
-            view.peaks && drawProgress(draw, view.peaks),
-          ]),
-        drawMedia(draw, view, options),
+        view.kind === "audio" && drawWaveform(draw, view),
+        drawPlayer(
+          draw,
+          view,
+          { ...options, label: alt, captionsLabel: messages.captions },
+          { "data-cl-part": "asset-content" },
+        ),
       ];
     case "document":
     case "text":

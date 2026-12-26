@@ -265,6 +265,13 @@ export const CASES: Record<string, Record<string, VisualCase>> = {
       ),
     },
   ),
+  audioWidget: states(ui.audioWidget, {
+    default: { src: asset("audio_1"), stream: false },
+    "no-waveform": { src: asset("audio_1"), stream: false, waveform: false, label: "A talk" },
+    peaks: { src: asset("audio_1"), stream: false, peaks: [0.1, 0.8, 0.4, 1, 0.2, 0.6] },
+    "no-controls": { src: asset("audio_1"), stream: false, controls: false },
+    captions: { src: asset("audio_1"), stream: false, captionsLanguage: "en" },
+  }),
   assetWidget: states(ui.assetWidget, {
     "no-info": { src: asset("info_1"), aspectRatio: 2 },
     image: {
@@ -518,7 +525,7 @@ export const CASES: Record<string, Record<string, VisualCase>> = {
     custom: queue([queued], { messages: { title: HOSTILE }, icons: { success: square } }),
     ...looks(queue([queued])),
   }),
-  textViewerWidget: states(ui.textViewerWidget, {
+  textWidget: states(ui.textWidget, {
     loading: { src: asset("text_1"), asset: info("plaintext-document", {}), getText: never },
     empty: { src: asset("text_1"), asset: text(""), text: "" },
     text: { src: asset("text_1"), asset: text(`\nTwo lines\n${HOSTILE}\n${LONG}`) },
@@ -530,7 +537,7 @@ export const CASES: Record<string, Record<string, VisualCase>> = {
       messages: { loading: HOSTILE },
     },
   }),
-  documentViewerWidget: states(ui.documentViewerWidget, {
+  documentWidget: states(ui.documentWidget, {
     loading: {
       src: asset("document_1"),
       asset: info("multimedia-document", { preview, rendered: { kind: "pdf" } }),
@@ -541,7 +548,7 @@ export const CASES: Record<string, Record<string, VisualCase>> = {
       messages: { loading: HOSTILE },
     },
   }),
-  spreadsheetViewerWidget: states(ui.spreadsheetViewerWidget, {
+  spreadsheetWidget: states(ui.spreadsheetWidget, {
     loading: { src: asset("sheet_1"), asset: text(""), getText: never },
     empty: { src: asset("sheet_1"), asset: text(""), text: "" },
     single: { src: asset("sheet_1"), asset: text('# Sheet "Orders"\nRow 1: A=Apples') },

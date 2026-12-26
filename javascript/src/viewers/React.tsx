@@ -1,6 +1,6 @@
 "use client";
-// React asset viewers (preview): `CalmLensTextViewer`, `CalmLensDocumentViewer` and
-// `CalmLensSpreadsheetViewer`. Each mounts the shared viewer from `calmlens/ui` into its element
+// React asset viewers (preview): `CalmLensText`, `CalmLensDocument` and
+// `CalmLensSpreadsheet`. Each mounts the shared viewer from `calmlens/ui` into its element
 // once it is in the page.
 
 import {
@@ -45,9 +45,9 @@ type ElementProps = Omit<HTMLAttributes<HTMLDivElement>, "children"> & {
   style?: CSSProperties;
 };
 
-export type CalmLensTextViewerProps = TextViewerOptions & ElementProps;
-export type CalmLensDocumentViewerProps = DocumentViewerOptions & ElementProps;
-export type CalmLensSpreadsheetViewerProps = SpreadsheetViewerOptions & ElementProps;
+export type CalmLensTextProps = TextViewerOptions & ElementProps;
+export type CalmLensDocumentProps = DocumentViewerOptions & ElementProps;
+export type CalmLensSpreadsheetProps = SpreadsheetViewerOptions & ElementProps;
 
 /** Mounts a viewer into the element after it renders, and shows each render's options. */
 function Viewer<K extends AssetViewerName>({
@@ -130,25 +130,39 @@ function Viewer<K extends AssetViewerName>({
 }
 
 /** Shows a text asset's text, escaped, in a scrolling region. */
-export const CalmLensTextViewer = /* @__PURE__ */ forwardRef<
-  CalmLensViewerHandle,
-  CalmLensTextViewerProps
->(function CalmLensTextViewer(props, ref) {
-  return <Viewer kind="text" props={props} viewerRef={ref} />;
-});
+export const CalmLensText = /* @__PURE__ */ forwardRef<CalmLensViewerHandle, CalmLensTextProps>(
+  function CalmLensText(props, ref) {
+    return <Viewer kind="text" props={props} viewerRef={ref} />;
+  },
+);
 
 /** Shows a PDF, or a document rendered as one, a page at a time with pdf.js (loaded lazily). */
-export const CalmLensDocumentViewer = /* @__PURE__ */ forwardRef<
+export const CalmLensDocument = /* @__PURE__ */ forwardRef<
   CalmLensViewerHandle,
-  CalmLensDocumentViewerProps
->(function CalmLensDocumentViewer(props, ref) {
+  CalmLensDocumentProps
+>(function CalmLensDocument(props, ref) {
   return <Viewer kind="document" props={props} viewerRef={ref} />;
 });
 
 /** Shows a spreadsheet's sheets as tabs and paged tables, from its extracted text. */
-export const CalmLensSpreadsheetViewer = /* @__PURE__ */ forwardRef<
+export const CalmLensSpreadsheet = /* @__PURE__ */ forwardRef<
   CalmLensViewerHandle,
-  CalmLensSpreadsheetViewerProps
->(function CalmLensSpreadsheetViewer(props, ref) {
+  CalmLensSpreadsheetProps
+>(function CalmLensSpreadsheet(props, ref) {
   return <Viewer kind="spreadsheet" props={props} viewerRef={ref} />;
 });
+
+export {
+  /** @deprecated Use `CalmLensDocument`. */
+  CalmLensDocument as CalmLensDocumentViewer,
+  /** @deprecated Use `CalmLensSpreadsheet`. */
+  CalmLensSpreadsheet as CalmLensSpreadsheetViewer,
+  /** @deprecated Use `CalmLensText`. */
+  CalmLensText as CalmLensTextViewer,
+};
+/** @deprecated Use `CalmLensTextProps`. */
+export type CalmLensTextViewerProps = CalmLensTextProps;
+/** @deprecated Use `CalmLensDocumentProps`. */
+export type CalmLensDocumentViewerProps = CalmLensDocumentProps;
+/** @deprecated Use `CalmLensSpreadsheetProps`. */
+export type CalmLensSpreadsheetViewerProps = CalmLensSpreadsheetProps;

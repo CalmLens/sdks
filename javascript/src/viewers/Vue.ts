@@ -1,5 +1,5 @@
-// Vue asset viewers (preview): `CalmLensTextViewer`, `CalmLensDocumentViewer` and
-// `CalmLensSpreadsheetViewer`. Each mounts the shared viewer from `calmlens/ui` into its element
+// Vue asset viewers (preview): `CalmLensText`, `CalmLensDocument` and
+// `CalmLensSpreadsheet`. Each mounts the shared viewer from `calmlens/ui` into its element
 // once it is in the page.
 
 import {
@@ -113,25 +113,34 @@ const setupViewer =
   };
 
 /** Shows a text asset's text, escaped, in a scrolling region. */
-export const CalmLensTextViewer = /* @__PURE__ */ defineComponent({
-  name: "CalmLensTextViewer",
+export const CalmLensText = /* @__PURE__ */ defineComponent({
+  name: "CalmLensText",
   props: TEXT_VIEWER_PROPS,
   emits: { unavailable: () => true },
   setup: /* @__PURE__ */ setupViewer("text"),
 });
 
 /** Shows a PDF, or a document rendered as one, a page at a time with pdf.js (loaded lazily). */
-export const CalmLensDocumentViewer = /* @__PURE__ */ defineComponent({
-  name: "CalmLensDocumentViewer",
+export const CalmLensDocument = /* @__PURE__ */ defineComponent({
+  name: "CalmLensDocument",
   props: DOCUMENT_VIEWER_PROPS,
   emits: { unavailable: () => true },
   setup: /* @__PURE__ */ setupViewer("document"),
 });
 
 /** Shows a spreadsheet's sheets as tabs and paged tables, from its extracted text. */
-export const CalmLensSpreadsheetViewer = /* @__PURE__ */ defineComponent({
-  name: "CalmLensSpreadsheetViewer",
+export const CalmLensSpreadsheet = /* @__PURE__ */ defineComponent({
+  name: "CalmLensSpreadsheet",
   props: SPREADSHEET_VIEWER_PROPS,
   emits: { unavailable: () => true },
   setup: /* @__PURE__ */ setupViewer("spreadsheet"),
 });
+
+export {
+  /** @deprecated Use `CalmLensDocument`. */
+  CalmLensDocument as CalmLensDocumentViewer,
+  /** @deprecated Use `CalmLensSpreadsheet`. */
+  CalmLensSpreadsheet as CalmLensSpreadsheetViewer,
+  /** @deprecated Use `CalmLensText`. */
+  CalmLensText as CalmLensTextViewer,
+};

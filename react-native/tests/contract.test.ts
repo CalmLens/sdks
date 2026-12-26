@@ -32,10 +32,10 @@ describe("React Native widget contract", () => {
   });
 
   it("matches spreadsheet pageSize=100 default and CalmLensComments url/title props", () => {
-    const spreadsheet = contract.widgets.find((w) => w.name === "CalmLensSpreadsheetViewer");
+    const spreadsheet = contract.widgets.find((w) => w.name === "CalmLensSpreadsheet");
     expect(spreadsheet?.props.pageSize?.default).toBe(100);
-    expect(nativeEntry).toMatch(/export function CalmLensSpreadsheetViewer[\s\S]*?pageSize\s*=\s*100/);
-    expect(webEntry).toMatch(/export function CalmLensSpreadsheetViewer[\s\S]*?pageSize\s*=\s*100/);
+    expect(nativeEntry).toMatch(/export function CalmLensSpreadsheet\b[\s\S]*?pageSize\s*=\s*100/);
+    expect(webEntry).toMatch(/export function CalmLensSpreadsheet\b[\s\S]*?pageSize\s*=\s*100/);
     expect(swiftModule).toMatch(/@Field var pageSize: Int = 100/);
     expect(kotlinModule).toMatch(/val pageSize: Int = 100/);
 
@@ -45,6 +45,33 @@ describe("React Native widget contract", () => {
     expect(swiftModule).toMatch(/CalmLensCommentsProps[\s\S]*?@Field var title: String\?/);
     expect(kotlinModule).toMatch(/CalmLensCommentsProps[\s\S]*?val url: String\?/);
     expect(kotlinModule).toMatch(/CalmLensCommentsProps[\s\S]*?val title: String\?/);
+  });
+
+  it("keeps the viewers' earlier names, marked deprecated", () => {
+    for (const name of ["CalmLensText", "CalmLensSpreadsheet", "CalmLensDocument"]) {
+      const alias = `/\\*\\* @deprecated Renamed to \`${name}\`\\. \\*/\\nexport const ${name}Viewer = ${name};`;
+      expect(nativeEntry).toMatch(new RegExp(alias));
+      expect(webEntry).toMatch(new RegExp(alias));
+      expect(nativeEntry).toContain(`export type ${name}ViewerProps = ${name}Props;`);
+      expect(webEntry).toContain(`  ${name}ViewerProps,`);
+    }
+  });
+
+  it("passes every contracted media prop on to both native views", () => {
+    for (const name of ["CalmLensVideo", "CalmLensAudio"]) {
+      const widget = contract.widgets.find((w) => w.name === name);
+      const props = Object.keys(widget?.props ?? {}).filter((prop) => prop !== "viewerClaims");
+      expect(props).not.toBeEmpty();
+      const swiftProps = swiftModule.split(`final class ${name}Props`)[1]?.split("\n}\n")[0] ?? "";
+      const kotlinProps = kotlinModule.split(`data class ${name}Props(`)[1]?.split("\n)")[0] ?? "";
+      for (const prop of props) {
+        expect(swiftProps).toMatch(new RegExp(`@Field var ${prop}:`));
+        expect(kotlinProps).toMatch(new RegExp(`val ${prop}:`));
+      }
+      expect(nativeEntry).toContain(`nativeView("${name}View")`);
+      expect(swiftModule).toContain(`View(${name}View.self)`);
+      expect(kotlinModule).toContain(`View<${name}Props>("${name}View")`);
+    }
   });
 
   it("uses auto-sizing without clipping and canonical native message domains", () => {

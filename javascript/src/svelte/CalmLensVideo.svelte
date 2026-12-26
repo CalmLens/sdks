@@ -2,10 +2,10 @@
   // Plays a video asset: its adaptive (HLS) stream where there is one, otherwise its rendered
   // file, with its preview still as the poster and its captions as a `<track>`. Other attributes
   // go to the `<video>`.
-  import { onMount, type Snippet, untrack } from "svelte";
-  import { MediaStreamPlayer } from "../ui/MediaStream.js";
+  import type { Snippet } from "svelte";
   import { getVideoView, type VideoOptions } from "../ui/Video.js";
   import { getCalmLensContext } from "./context.js";
+  import PlayerElement from "./PlayerElement.svelte";
 
   let {
     src,
@@ -19,16 +19,11 @@
     controls = true,
     class: className,
     style: styleAttr,
-    crossorigin: userCrossOrigin,
-    onerror: userOnError,
-    children,
     ...attributes
   }: VideoOptions & {
     controls?: boolean;
     class?: string;
     style?: string;
-    crossorigin?: string | null;
-    onerror?: (event: Event) => void;
     children?: Snippet;
     [attribute: string]: unknown;
   } = $props();
@@ -55,8 +50,7 @@
       viewerClaims: effectiveClaims,
     }),
   );
-  let video: HTMLVideoElement | undefined = $state();
-  const streams = new MediaStreamPlayer(() => false);
+  let video: HTMLMediaElement | undefined = $state();
 
   export function play() {
     return video?.play();
@@ -65,40 +59,14 @@
   export function pause() {
     video?.pause();
   }
-
-  $effect(() => {
-    const currentView = view;
-    const element = video;
-    untrack(() => streams.update(element, currentView));
-  });
-  onMount(() => () => streams.stop());
 </script>
 
-<!-- biome-ignore lint/a11y/useMediaCaption: the captions track is added when the video has one -->
-<video
-  playsinline
-  preload="metadata"
+<PlayerElement
   {...attributes}
-  bind:this={video}
+  {view}
   {controls}
-  src={view.stream ? undefined : view.src}
-  poster={view.poster}
-  crossorigin={view.captions ? "anonymous" : (userCrossOrigin ?? undefined)}
+  bind:media={video}
   class={className}
   style={styleAttr}
   data-cl-widget="video"
-  onerror={(event) => {
-    if (!streams.recover(event.currentTarget as HTMLVideoElement)) userOnError?.(event);
-  }}
->
-  {@render children?.()}
-  {#if view.captions}
-    <track
-      kind="captions"
-      src={view.captions.src}
-      srclang={view.captions.language}
-      label={view.captions.label}
-      default
-    />
-  {/if}
-</video>
+/>

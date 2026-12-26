@@ -1,5 +1,6 @@
 "use client";
-// `CalmLensImage`, `CalmLensVideo` and `CalmLensMediaPicker` for React.
+// `CalmLensImage`, `CalmLensVideo`, `CalmLensAudio` and `CalmLensMediaPicker` for React.
 
+export * from "./AudioReact";
 export * from "./MediaReact";
 export * from "./PickerReact";

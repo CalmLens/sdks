@@ -142,17 +142,28 @@ struct WebVTTCue: Sendable, Equatable {
   }
 }
 
-/// Plays a CalmLens video asset (`stream` HLS playlist with rendered fallback) and overlays WebVTT captions when available.
-public struct CalmLensVideo: View {
-  private let src: String
-  private let stream: Bool
-  private let captions: Bool
-  private let viewerClaims: ViewerClaims?
-  private let messages: CalmLensMessages
-  private let alt: String?
-  @Environment(\.calmLensViewerClaims) private var envClaims
-  @Environment(\.calmLensStyle) private var style
-  @State private var fallbackToFile = false
+/// What a video or audio view shows at a moment.
+private struct StreamedPlayback {
+  /// The stream, or the rendered file once the stream failed.
+  let url: URL?
+  #if canImport(AVKit)
+    let player: AVPlayer
+  #endif
+  let hasCaptions: Bool
+  /// The caption to show now, unless captions are switched off.
+  let caption: String?
+  let showCaptions: Binding<Bool>
+}
+
+/// Plays an asset's HLS stream, then its rendered file when the stream fails, and follows its
+/// WebVTT captions. The video and audio views draw `content` with it.
+private struct StreamedMedia<Content: View>: View {
+  let src: String
+  let stream: Bool
+  let captions: Bool
+  let viewerClaims: ViewerClaims?
+  @ViewBuilder let content: (StreamedPlayback) -> Content
+  @State private var failedStream: URL?
   @State private var cues: [WebVTTCue] = []
   @State private var activeCue: String?
   @State private var showCaptions = true
@@ -161,81 +172,21 @@ public struct CalmLensVideo: View {
     @State private var currentItemURL: URL?
   #endif
 
-  public init(src: String, stream: Bool = true, captions: Bool = true, alt: String? = nil,
-    viewerClaims: ViewerClaims? = nil, messages: CalmLensMessages = .viewer)
-  {
-    self.src = src
-    self.stream = stream
-    self.captions = captions
-    self.alt = alt
-    self.viewerClaims = viewerClaims
-    self.messages = messages
-  }
-
-  private var resolvedClaims: ViewerClaims? { viewerClaims ?? envClaims }
-
   private var streamURL: URL? {
-    guard stream && !fallbackToFile, !src.isEmpty else { return nil }
-    return (try? CdnUrls.appendAssetLocation(assetBaseURL(of: src), resource: "hls", viewerClaims: resolvedClaims))
-      .flatMap(URL.init(string:))
+    guard stream, let url = assetResourceURL(src, "hls", viewerClaims), url != failedStream else { return nil }
+    return url
   }
 
-  private var renderedURL: URL? {
-    guard !src.isEmpty else { return nil }
-    return (try? CdnUrls.appendAssetLocation(assetBaseURL(of: src), resource: "rendered", viewerClaims: resolvedClaims))
-      .flatMap(URL.init(string:))
-  }
+  private var captionsURL: URL? { captions ? assetResourceURL(src, "captions", viewerClaims) : nil }
 
-  private var captionsURL: URL? {
-    guard captions, !src.isEmpty else { return nil }
-    return (try? CdnUrls.appendAssetLocation(assetBaseURL(of: src), resource: "captions", viewerClaims: resolvedClaims))
-      .flatMap(URL.init(string:))
-  }
-
-  public var body: some View {
-    let targetURL = streamURL ?? renderedURL
-    ZStack(alignment: .bottom) {
-      #if canImport(AVKit)
-        VideoPlayer(player: player)
-          .onAppear { syncPlayer(url: targetURL) }
-          .onChange(of: targetURL) { next in syncPlayer(url: next) }
-          .onDisappear { player.pause() }
-      #else
-        if let targetURL { Link(messages["play"], destination: targetURL) }
-      #endif
-      if showCaptions, let activeCue {
-        Text(activeCue)
-          .font(.callout.weight(.medium))
-          .foregroundStyle(.white)
-          .multilineTextAlignment(.center)
-          .padding(.horizontal, 10)
-          .padding(.vertical, 6)
-          .background(Color.black.opacity(0.75), in: RoundedRectangle(cornerRadius: 6))
-          .padding(.bottom, 44)
-          .padding(.horizontal, 12)
-          .accessibilityLabel(activeCue)
-          .accessibilityIdentifier("calmlens.video.caption")
-      }
-      if !cues.isEmpty {
-        HStack {
-          Spacer()
-          Button {
-            showCaptions.toggle()
-          } label: {
-            Image(systemName: showCaptions ? "captions.bubble.fill" : "captions.bubble")
-              .padding(8)
-              .background(.ultraThinMaterial, in: Circle())
-          }
-          .accessibilityLabel(messages["captions"])
-          .accessibilityIdentifier("calmlens.video.captions-toggle")
-          .padding(8)
-        }
-        .frame(maxHeight: .infinity, alignment: .topTrailing)
-      }
-    }
-    .background(style.surface)
-    .clipShape(RoundedRectangle(cornerRadius: style.radius))
-    .accessibilityLabel(alt ?? messages["videoLabel"])
+  var body: some View {
+    let targetURL = streamURL ?? assetResourceURL(src, "rendered", viewerClaims)
+    content(playback(of: targetURL))
+    #if canImport(AVKit)
+      .onAppear { syncPlayer(url: targetURL) }
+      .onChange(of: targetURL) { next in syncPlayer(url: next) }
+      .onDisappear { player.pause() }
+    #endif
     .task(id: captionsURL?.absoluteString ?? "") {
       cues = []
       activeCue = nil
@@ -250,8 +201,8 @@ public struct CalmLensVideo: View {
       .task(id: "\(targetURL?.absoluteString ?? "")|\(cues.count)") {
         guard targetURL != nil else { return }
         while !Task.isCancelled {
-          if let item = player.currentItem, item.status == .failed, !fallbackToFile, streamURL != nil {
-            fallbackToFile = true
+          if let item = player.currentItem, item.status == .failed, let streamURL, currentItemURL == streamURL {
+            failedStream = streamURL
           }
           let time = player.currentTime().seconds
           if time.isFinite, !cues.isEmpty {
@@ -265,6 +216,15 @@ public struct CalmLensVideo: View {
     #endif
   }
 
+  private func playback(of url: URL?) -> StreamedPlayback {
+    let caption = showCaptions ? activeCue : nil
+    #if canImport(AVKit)
+      return StreamedPlayback(url: url, player: player, hasCaptions: !cues.isEmpty, caption: caption, showCaptions: $showCaptions)
+    #else
+      return StreamedPlayback(url: url, hasCaptions: !cues.isEmpty, caption: caption, showCaptions: $showCaptions)
+    #endif
+  }
+
   #if canImport(AVKit)
     private func syncPlayer(url: URL?) {
       guard let url, currentItemURL != url else { return }
@@ -272,6 +232,270 @@ public struct CalmLensVideo: View {
       player.replaceCurrentItem(with: AVPlayerItem(url: url))
     }
   #endif
+}
+
+private struct CaptionsToggle: View {
+  @Binding var isOn: Bool
+  let label: String
+  let identifier: String
+
+  var body: some View {
+    Button {
+      isOn.toggle()
+    } label: {
+      Image(systemName: isOn ? "captions.bubble.fill" : "captions.bubble")
+        .padding(8)
+        .background(.ultraThinMaterial, in: Circle())
+    }
+    .accessibilityLabel(label)
+    .accessibilityIdentifier(identifier)
+  }
+}
+
+/// Plays a CalmLens video asset (`stream` HLS playlist with rendered fallback) and overlays WebVTT captions when available.
+public struct CalmLensVideo: View {
+  private let src: String
+  private let stream: Bool
+  private let captions: Bool
+  private let viewerClaims: ViewerClaims?
+  private let messages: CalmLensMessages
+  private let alt: String?
+  @Environment(\.calmLensViewerClaims) private var envClaims
+  @Environment(\.calmLensStyle) private var style
+
+  public init(src: String, stream: Bool = true, captions: Bool = true, alt: String? = nil,
+    viewerClaims: ViewerClaims? = nil, messages: CalmLensMessages = .viewer)
+  {
+    self.src = src
+    self.stream = stream
+    self.captions = captions
+    self.alt = alt
+    self.viewerClaims = viewerClaims
+    self.messages = messages
+  }
+
+  public var body: some View {
+    StreamedMedia(src: src, stream: stream, captions: captions, viewerClaims: viewerClaims ?? envClaims) { media in
+      ZStack(alignment: .bottom) {
+        #if canImport(AVKit)
+          VideoPlayer(player: media.player)
+        #else
+          if let url = media.url { Link(messages["play"], destination: url) }
+        #endif
+        if let caption = media.caption {
+          Text(caption)
+            .font(.callout.weight(.medium))
+            .foregroundStyle(.white)
+            .multilineTextAlignment(.center)
+            .padding(.horizontal, 10)
+            .padding(.vertical, 6)
+            .background(Color.black.opacity(0.75), in: RoundedRectangle(cornerRadius: 6))
+            .padding(.bottom, 44)
+            .padding(.horizontal, 12)
+            .accessibilityLabel(caption)
+            .accessibilityIdentifier("calmlens.video.caption")
+        }
+        if media.hasCaptions {
+          HStack {
+            Spacer()
+            CaptionsToggle(isOn: media.showCaptions, label: messages["captions"], identifier: "calmlens.video.captions-toggle")
+              .padding(8)
+          }
+          .frame(maxHeight: .infinity, alignment: .topTrailing)
+        }
+      }
+      .background(style.surface)
+      .clipShape(RoundedRectangle(cornerRadius: style.radius))
+      .accessibilityLabel(alt ?? messages["videoLabel"])
+    }
+  }
+}
+
+/// Plays a CalmLens audio asset (`stream` HLS playlist with rendered fallback) below its waveform,
+/// which seeks when tapped, with WebVTT captions when available.
+public struct CalmLensAudio: View {
+  private let src: String
+  private let stream: Bool
+  private let captions: Bool
+  private let waveform: Bool
+  private let viewerClaims: ViewerClaims?
+  private let messages: CalmLensMessages
+  private let alt: String?
+  @Environment(\.calmLensImageLoader) private var imageLoader
+  @Environment(\.calmLensViewerClaims) private var envClaims
+  @Environment(\.calmLensStyle) private var style
+  @State private var still: Image?
+  /// The waveform that couldn't be loaded, whose space is given up.
+  @State private var missingWaveform: URL?
+
+  public init(src: String, stream: Bool = true, captions: Bool = true, waveform: Bool = true, alt: String? = nil,
+    viewerClaims: ViewerClaims? = nil, messages: CalmLensMessages = .viewer)
+  {
+    self.src = src
+    self.stream = stream
+    self.captions = captions
+    self.waveform = waveform
+    self.alt = alt
+    self.viewerClaims = viewerClaims
+    self.messages = messages
+  }
+
+  public var body: some View {
+    let claims = viewerClaims ?? envClaims
+    let label = alt ?? messages["audioLabel"]
+    let waveformURL = waveform ? assetResourceURL(src, "preview", claims) : nil
+    StreamedMedia(src: src, stream: stream, captions: captions, viewerClaims: claims) { media in
+      VStack(spacing: 8) {
+        if let waveformURL, waveformURL != missingWaveform { waveformImage(media) }
+        if media.hasCaptions {
+          HStack(spacing: 8) {
+            Text(media.caption ?? "")
+              .font(.callout)
+              .foregroundStyle(style.text)
+              .frame(maxWidth: .infinity, alignment: .leading)
+              .accessibilityIdentifier("calmlens.audio.caption")
+            CaptionsToggle(isOn: media.showCaptions, label: messages["captions"], identifier: "calmlens.audio.captions-toggle")
+          }
+        }
+        #if canImport(AVKit)
+          AudioControls(player: media.player, label: label, playLabel: messages["play"])
+        #else
+          if let url = media.url { Link(messages["play"], destination: url) }
+        #endif
+      }
+      .padding(12)
+      .frame(maxWidth: .infinity)
+      .background(style.surface)
+      .clipShape(RoundedRectangle(cornerRadius: style.radius))
+      .accessibilityElement(children: .contain)
+      .accessibilityLabel(label)
+      .accessibilityIdentifier("calmlens.audio")
+    }
+    .task(id: waveformURL) {
+      still = nil
+      missingWaveform = nil
+      guard let waveformURL else { return }
+      let image = await imageLoader.load(waveformURL)
+      if Task.isCancelled { return }
+      still = image
+      if image == nil { missingWaveform = waveformURL }
+    }
+  }
+
+  private func waveformImage(_ media: StreamedPlayback) -> some View {
+    GeometryReader { proxy in
+      ZStack {
+        if let still { still.resizable() }
+      }
+      .frame(width: proxy.size.width, height: proxy.size.height)
+      .contentShape(Rectangle())
+      #if canImport(AVKit)
+        .onTapGesture { point in media.player.seek(toFraction: point.x / max(proxy.size.width, 1)) }
+      #endif
+    }
+    .frame(height: 64)
+    // Time runs left to right in every language.
+    .environment(\.layoutDirection, .leftToRight)
+    .accessibilityHidden(true)
+  }
+}
+
+#if canImport(AVKit)
+  extension AVPlayer {
+    /// The current item's length in seconds, or nil until it's known.
+    fileprivate var knownDuration: TimeInterval? {
+      guard let seconds = currentItem?.duration.seconds, seconds.isFinite, seconds > 0 else { return nil }
+      return seconds
+    }
+
+    fileprivate func seek(toSeconds seconds: TimeInterval) { seek(to: CMTime(seconds: seconds, preferredTimescale: 600)) }
+
+    fileprivate func seek(toFraction fraction: Double) {
+      guard let knownDuration else { return }
+      seek(toSeconds: knownDuration * min(1, max(0, fraction)))
+    }
+  }
+
+  /// Play and pause, a position to drag and the time: AVKit's own player leaves room for a picture.
+  private struct AudioControls: View {
+    let player: AVPlayer
+    let label: String
+    let playLabel: String
+    @Environment(\.calmLensStyle) private var style
+    @State private var playing = false
+    @State private var position: TimeInterval = 0
+    @State private var duration: TimeInterval?
+    @State private var dragging = false
+
+    var body: some View {
+      HStack(spacing: 12) {
+        Button(action: toggle) {
+          Image(systemName: playing ? "pause.fill" : "play.fill")
+            .font(.title2)
+            .frame(width: 44, height: 44)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .foregroundStyle(style.accent)
+        .accessibilityLabel(playLabel)
+        .accessibilityAddTraits(playing ? [.startsMediaSession, .isSelected] : .startsMediaSession)
+        .accessibilityIdentifier("calmlens.audio.play")
+        Slider(
+          value: Binding(
+            get: { min(position, duration ?? 1) },
+            set: { next in
+              position = next
+              player.seek(toSeconds: next)
+            }),
+          in: 0...(duration ?? 1)
+        ) { dragging = $0 }
+          .tint(style.accent)
+          .disabled(duration == nil)
+          .accessibilityLabel(label)
+          .accessibilityValue(time)
+          .accessibilityIdentifier("calmlens.audio.position")
+        Text(time)
+          .font(.footnote.monospacedDigit())
+          .foregroundStyle(style.muted)
+          .fixedSize()
+          .accessibilityHidden(true)
+      }
+      .environment(\.layoutDirection, .leftToRight)
+      .task {
+        while !Task.isCancelled {
+          playing = player.timeControlStatus != .paused
+          duration = player.knownDuration
+          let seconds = player.currentTime().seconds
+          if !dragging, seconds.isFinite { position = seconds }
+          try? await Task.sleep(for: .milliseconds(200))
+        }
+      }
+    }
+
+    private var time: String {
+      func clock(_ seconds: TimeInterval) -> String {
+        Duration.seconds(seconds.rounded(.down)).formatted(.time(pattern: seconds >= 3600 ? .hourMinuteSecond : .minuteSecond))
+      }
+      return duration.map { "\(clock(position)) / \(clock($0))" } ?? clock(position)
+    }
+
+    private func toggle() {
+      if player.timeControlStatus != .paused {
+        player.pause()
+        playing = false
+        return
+      }
+      if let duration, player.currentTime().seconds >= duration - 0.1 { player.seek(toSeconds: 0) }
+      player.play()
+      playing = true
+    }
+  }
+#endif
+
+/// One of an asset's resources, such as its stream, for the viewer.
+private func assetResourceURL(_ src: String, _ resource: String, _ claims: ViewerClaims?) -> URL? {
+  guard !src.isEmpty else { return nil }
+  return (try? CdnUrls.appendAssetLocation(assetBaseURL(of: src), resource: resource, viewerClaims: claims)).flatMap(URL.init(string:))
 }
 
 private func assetBaseURL(of url: String) -> String {

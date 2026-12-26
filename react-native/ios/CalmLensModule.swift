@@ -44,6 +44,7 @@ public final class CalmLensModule: Module {
     View(CalmLensMediaPickerView.self)
     View(CalmLensImageView.self)
     View(CalmLensVideoView.self)
+    View(CalmLensAudioView.self)
     View(CalmLensComposerView.self)
     View(CalmLensChatView.self)
     View(CalmLensReportDialogView.self)
@@ -527,13 +528,13 @@ struct CalmLensViewerView: ExpoSwiftUI.View, ExpoSwiftUI.WithHostingView {
       Group {
         switch props.kind {
         case "text":
-          CalmLensTextViewer(text: props.text)
+          CalmLensText(text: props.text)
         case "spreadsheet":
-          CalmLensSpreadsheetViewer(text: props.text, pageSize: props.pageSize, messages: CalmLensMessages.viewer.with(props.messages))
+          CalmLensSpreadsheet(text: props.text, pageSize: props.pageSize, messages: CalmLensMessages.viewer.with(props.messages))
             .id(props.text).id(props.pageSize)
         case "document":
           if let url = URL(string: props.src), ["http", "https"].contains(url.scheme ?? "") {
-            CalmLensDocumentViewer(url: url, initialPage: props.initialPage, messages: CalmLensMessages.viewer.with(props.messages))
+            CalmLensDocument(url: url, initialPage: props.initialPage, messages: CalmLensMessages.viewer.with(props.messages))
               .id(url).id(props.initialPage)
           }
         default:
@@ -755,6 +756,37 @@ struct CalmLensVideoView: ExpoSwiftUI.View, ExpoSwiftUI.WithHostingView {
       src: props.src,
       stream: props.stream,
       captions: props.captions,
+      alt: props.alt,
+      viewerClaims: claims,
+      messages: CalmLensMessages.viewer.with(props.messages)
+    )
+    .id([props.src, String(props.stream), String(props.captions), props.region ?? "", String(props.ageConfirmed)])
+    .calmLensStyle(style(props.theme))
+  }
+}
+
+final class CalmLensAudioProps: ExpoSwiftUI.ViewProps {
+  @Field var src: String = ""
+  @Field var stream: Bool = true
+  @Field var captions: Bool = true
+  @Field var waveform: Bool = true
+  @Field var alt: String?
+  @Field var region: String?
+  @Field var ageConfirmed: Bool = false
+  @Field var messages: [String: String] = [:]
+  @Field var theme: String?
+}
+
+struct CalmLensAudioView: ExpoSwiftUI.View, ExpoSwiftUI.WithHostingView {
+  @ObservedObject var props: CalmLensAudioProps
+
+  var body: some View {
+    let claims = props.region != nil || props.ageConfirmed ? ViewerClaims(region: props.region, ageConfirmed: props.ageConfirmed) : nil
+    CalmLensAudio(
+      src: props.src,
+      stream: props.stream,
+      captions: props.captions,
+      waveform: props.waveform,
       alt: props.alt,
       viewerClaims: claims,
       messages: CalmLensMessages.viewer.with(props.messages)

@@ -12,7 +12,7 @@ export { assetWidget } from "./asset/Elements";
 export { chatWidget } from "./chat/Elements";
 export { commentsWidget } from "./comments/Element";
 export { composerWidget } from "./composer/Elements";
-export { videoWidget } from "./media/Elements";
+export { audioWidget, videoWidget } from "./media/Elements";
 export { photoEditorWidget } from "./photos/Elements";
 export { mediaPickerWidget } from "./picker/Elements";
 export { reviewQueueWidget } from "./queue/Elements";
@@ -52,8 +52,11 @@ export * from "./ui/viewers";
 export { uploaderWidget } from "./uploader/Elements";
 export {
   documentViewerWidget,
+  documentWidget,
   spreadsheetViewerWidget,
+  spreadsheetWidget,
   textViewerWidget,
+  textWidget,
 } from "./viewers/Elements";
 
 // The events of every widget, so a listener on an attached widget's element knows its `detail`

@@ -31,7 +31,7 @@ import kotlinx.coroutines.withContext
 
 /** Selectable, scrolling plain text. */
 @Composable
-public fun CalmLensTextViewer(text: String, modifier: Modifier = Modifier): Unit {
+public fun CalmLensText(text: String, modifier: Modifier = Modifier): Unit {
   SelectionContainer(modifier.heightIn(max = 440.dp).verticalScroll(rememberScrollState()).padding(12.dp)) {
     Text(text, color = LocalCalmLensStyle.current.textColor())
   }
@@ -59,7 +59,7 @@ internal fun readSheets(text: String): List<ExtractedSheet> {
 
 /** The sheets, rows and notes from a spreadsheet's extracted text. */
 @Composable
-public fun CalmLensSpreadsheetViewer(
+public fun CalmLensSpreadsheet(
   text: String,
   modifier: Modifier = Modifier,
   pageSize: Int = 100,
@@ -111,7 +111,7 @@ private class OpenPdfHolder(val fd: ParcelFileDescriptor, val renderer: PdfRende
 
 /** Downloads once per URL, keeps [PdfRenderer] open across page flips, and supports pinch-zoom and pan. */
 @Composable
-public fun CalmLensDocumentViewer(
+public fun CalmLensDocument(
   url: String,
   modifier: Modifier = Modifier,
   initialPage: Int = 1,
@@ -256,3 +256,34 @@ public fun CalmLensDocumentViewer(
     }
   }
 }
+
+/** The earlier name of [CalmLensText]. */
+@Deprecated("Renamed to CalmLensText.", ReplaceWith("CalmLensText(text, modifier)", "com.calmlens.android.CalmLensText"))
+@Composable
+public fun CalmLensTextViewer(text: String, modifier: Modifier = Modifier): Unit = CalmLensText(text, modifier)
+
+/** The earlier name of [CalmLensSpreadsheet]. */
+@Deprecated(
+  "Renamed to CalmLensSpreadsheet.",
+  ReplaceWith("CalmLensSpreadsheet(text, modifier, pageSize, messages)", "com.calmlens.android.CalmLensSpreadsheet"),
+)
+@Composable
+public fun CalmLensSpreadsheetViewer(
+  text: String,
+  modifier: Modifier = Modifier,
+  pageSize: Int = 100,
+  messages: CalmLensMessages = CalmLensMessages.viewer,
+): Unit = CalmLensSpreadsheet(text, modifier, pageSize, messages)
+
+/** The earlier name of [CalmLensDocument]. */
+@Deprecated(
+  "Renamed to CalmLensDocument.",
+  ReplaceWith("CalmLensDocument(url, modifier, initialPage, messages)", "com.calmlens.android.CalmLensDocument"),
+)
+@Composable
+public fun CalmLensDocumentViewer(
+  url: String,
+  modifier: Modifier = Modifier,
+  initialPage: Int = 1,
+  messages: CalmLensMessages = CalmLensMessages.viewer,
+): Unit = CalmLensDocument(url, modifier, initialPage, messages)

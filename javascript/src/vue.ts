@@ -12,7 +12,6 @@ import {
   onMounted,
   onScopeDispose,
   type PropType,
-  type Ref,
   ref,
   type ShallowRef,
   type SlotsType,
@@ -25,6 +24,13 @@ import {
 } from "vue";
 import type { AssetAvailability, ViewerClaims } from "./client/CalmLensTypes";
 import {
+  type Exposed,
+  type ExposedWaveform,
+  ImageElement,
+  PlayerElement,
+  Waveform,
+} from "./media/VueParts";
+import {
   type AssetDisplay,
   type AssetDocumentOptions,
   type AssetImageOptions,
@@ -34,10 +40,11 @@ import {
   type AssetView,
   assetAlt,
   getAssetAspectRatio,
+  getAssetImageView,
   getAssetView,
   getAssetViewKey,
-  getPeakHeights,
   getPlayedPercent,
+  getShownAvailability,
   INSTANT_LOAD_MS,
   isImageReady,
 } from "./ui/Asset";
@@ -64,7 +71,6 @@ import {
   OUTCOME_ICONS,
   type WidgetIcons,
 } from "./ui/Icons";
-import { MediaStreamPlayer } from "./ui/MediaStream";
 import {
   type CalmLensMessages,
   describeUploader,
@@ -556,48 +562,6 @@ export const CalmLensUploader = /* @__PURE__ */ defineComponent({
 
 type LoadState = "loading" | "loaded" | "error";
 
-/** Audio's waveform: the preview still, with the played part of its peaks drawn over it. */
-const waveform = (
-  url: string | undefined,
-  peaks: readonly number[] | undefined,
-  progressRef: Ref<HTMLElement | undefined>,
-  onSeek?: (ratio: number) => void,
-) => {
-  if (!url && !peaks) return undefined;
-  const bars = () =>
-    getPeakHeights(peaks ?? []).map((height) => h("span", { style: { height: `${height}%` } }));
-  return h(
-    "div",
-    {
-      "data-cl-part": "asset-waveform",
-      onClick: (event: MouseEvent) => {
-        if (!onSeek) return;
-        const rect = (event.currentTarget as HTMLElement).getBoundingClientRect();
-        if (rect.width <= 0) return;
-        onSeek(Math.min(1, Math.max(0, (event.clientX - rect.left) / rect.width)));
-      },
-    },
-    [
-      url && h("img", { "data-cl-part": "asset-wave", src: url, alt: "", "aria-hidden": "true" }),
-      // Decorative: the audio element's own controls report its progress.
-      peaks &&
-        h(
-          "div",
-          {
-            ref: progressRef,
-            "data-cl-part": "asset-progress",
-            "aria-hidden": "true",
-            style: { "--calmlens-played": "0%" },
-          },
-          [
-            h("div", { "data-cl-part": "asset-peaks" }, bars()),
-            h("div", { "data-cl-part": "asset-peaks", "data-cl-played": "" }, bars()),
-          ],
-        ),
-    ],
-  );
-};
-
 /**
  * Shows any asset from its asset URL (public, or signed by your server), natively in the page: an
  * image with responsive widths, a website's screenshot and link, video and audio with their
@@ -699,31 +663,32 @@ export const CalmLensAsset = /* @__PURE__ */ defineComponent({
     const loadError = ref<Error>();
     const instant = ref(false);
     let loadStartedAt = 0;
-    const waveformProgress = ref<HTMLElement>();
+    const waveform = ref<ExposedWaveform>();
+    const setPlayed = (percent: number) => waveform.value?.setPlayed(percent);
     const mounted = ref(false);
-    const image = ref<HTMLImageElement>();
-    const media = ref<HTMLMediaElement>();
+    const imageElement = ref<Exposed<HTMLImageElement>>();
+    const image = computed(() => imageElement.value?.element);
+    const player = ref<Exposed<HTMLMediaElement>>();
+    const media = computed(() => player.value?.element);
     const viewerRoot = ref<HTMLElement>();
     const failedAt = (element: HTMLMediaElement) => ({
       position: element.currentTime || 0,
       playing: !element.paused && !element.ended,
     });
-    const streams = new MediaStreamPlayer((element) => {
+    const recoverStream = (element: HTMLMediaElement) => {
       if (!props.onExpired) return false;
       session.mediaFailed(
         failedAt(element),
         new Error(element.error?.message || "Failed to load media stream"),
       );
       return true;
-    });
+    };
     const viewers = new AssetViewerMount();
     // The info is read once mounted, never during server rendering.
     watchEffect(() => {
       void state.value;
       if (mounted.value) session.load();
     });
-    // A video or audio stream plays through its element, so it starts after the render.
-    watch([media, view], () => streams.update(media.value, view.value), { flush: "post" });
     watch(
       [viewerRoot, view, options, state],
       () => {
@@ -745,21 +710,21 @@ export const CalmLensAsset = /* @__PURE__ */ defineComponent({
       { flush: "post" },
     );
     onScopeDispose(() => {
-      streams.stop();
+      session.stop();
       viewers.destroy();
     });
     watch(loadKey, () => {
       load.value = "loading";
       loadError.value = undefined;
       instant.value = false;
-      waveformProgress.value?.style.setProperty("--calmlens-played", "0%");
+      setPlayed(0);
     });
     watch(
       [loadKey, image],
       () => {
         if (!image.value) return;
         loadStartedAt = performance.now();
-        if (isImageReady(image.value)) {
+        if (!state.value.waiting && isImageReady(image.value)) {
           instant.value = true;
           load.value = "loaded";
         }
@@ -778,15 +743,7 @@ export const CalmLensAsset = /* @__PURE__ */ defineComponent({
         if (failed) emit("error", state.value.error ?? new Error("Failed to load asset"));
       },
     );
-    const availability = computed(() =>
-      view.value.kind === "unavailable"
-        ? "unavailable"
-        : view.value.kind === "age-restricted"
-          ? "age-restricted"
-          : view.value.kind === "pending"
-            ? undefined
-            : "available",
-    );
+    const availability = computed(() => getShownAvailability(view.value, state.value));
     let emittedAvailability: AssetAvailability | undefined;
     watch(
       availability,
@@ -804,35 +761,30 @@ export const CalmLensAsset = /* @__PURE__ */ defineComponent({
       const mediaFailed = session.adoptFailedMedia(media.value);
       loadStartedAt = performance.now();
       // An image that loaded before hydration or from the browser cache shows without fading.
-      if (isImageReady(image.value)) {
+      if (!state.value.waiting && isImageReady(image.value)) {
         instant.value = true;
         load.value = "loaded";
       } else if (!mediaFailed && session.adoptLoadedMedia(media.value)) {
         load.value = "loaded";
       }
     });
-    const onMediaError = (event: Event) => {
-      const element = event.target as HTMLMediaElement;
-      if (!streams.recover(element))
-        session.mediaFailed(
-          failedAt(element),
-          new Error(element.error?.message || "Failed to load media"),
-        );
-    };
     const playerEvents = {
       onLoadedmetadata: (event: Event) => {
         session.mediaLoaded(event.target as HTMLMediaElement);
         load.value = "loaded";
       },
-      onError: onMediaError,
+      onError: (event: Event) => {
+        const element = event.target as HTMLMediaElement;
+        session.mediaFailed(
+          failedAt(element),
+          new Error(element.error?.message || "Failed to load media"),
+        );
+      },
       onPlay: () => emit("play"),
       onEnded: () => emit("ended"),
       onTimeupdate: (event: Event) => {
         const element = event.target as HTMLMediaElement;
-        if (view.value.kind === "audio" && waveformProgress.value) {
-          const percent = getPlayedPercent(element);
-          waveformProgress.value.style.setProperty("--calmlens-played", `${percent}%`);
-        }
+        setPlayed(getPlayedPercent(element));
         emit("timeupdate", element.currentTime);
       },
     };
@@ -851,29 +803,29 @@ export const CalmLensAsset = /* @__PURE__ */ defineComponent({
       const notice = (children: VNodeArrayChildren) =>
         h("figcaption", { "data-cl-part": "asset-notice" }, children);
       const video = props.video ?? {};
-      const imageElement = (shown: Extract<AssetView, { kind: "image" | "website" }>) =>
-        h("img", {
+      const drawImage = (shown: Extract<AssetView, { kind: "image" | "website" }>) =>
+        h(ImageElement, {
           key: loadKey.value,
-          ref: image,
+          ref: imageElement,
           "data-cl-part": "asset-content",
-          src: shown.src,
-          srcset: shown.srcSet,
-          sizes: shown.srcSet
-            ? (props.image?.sizes ?? (props.lazy ? "auto, 100vw" : "100vw"))
-            : undefined,
+          view: getAssetImageView(
+            shown,
+            { ...options.value, lazy: props.lazy, fetchPriority: props.fetchPriority },
+            state.value,
+          ),
+          waits: state.value.waiting,
           alt: alt.value,
-          width: shown.width,
-          height: shown.height,
-          loading: props.lazy ? "lazy" : undefined,
-          decoding: "async",
-          fetchpriority: props.fetchPriority,
           onLoad: () => {
             session.loaded();
             if (load.value === "loaded") return;
             instant.value = performance.now() - loadStartedAt < INSTANT_LOAD_MS;
             load.value = "loaded";
           },
-          onError: () => session.failed(new Error("Failed to load image")),
+          // While it waits, only `refused` says that it won't come
+          onError: () => {
+            if (!state.value.waiting) session.failed(new Error("Failed to load image"));
+          },
+          onRefused: () => session.failed(new Error("Failed to load image")),
         });
       const viewerShown = isMountedViewerKind(current.kind) && mounted.value;
       const confirm = hasVueListener(instance?.vnode.props, "onAgeConfirmRequest")
@@ -904,7 +856,7 @@ export const CalmLensAsset = /* @__PURE__ */ defineComponent({
               alt: "",
               "aria-hidden": "true",
             }),
-          current.kind === "image" && imageElement(current),
+          current.kind === "image" && drawImage(current),
           current.kind === "website" &&
             current.link &&
             h("div", { "data-cl-part": "asset-bar" }, [
@@ -934,75 +886,25 @@ export const CalmLensAsset = /* @__PURE__ */ defineComponent({
                       undefined),
                 tabindex: 0,
               },
-              [imageElement(current)],
-            ),
-          current.kind === "video" &&
-            h(
-              "video",
-              {
-                ref: media,
-                "data-cl-part": "asset-content",
-                // A stream sets the element's source itself.
-                ...(current.stream ? {} : { src: current.src }),
-                poster: current.poster,
-                controls: video.controls ?? true,
-                autoplay: video.autoPlay,
-                muted: video.muted,
-                loop: video.loop,
-                playsinline: true,
-                preload: "metadata",
-                // The captions come from the CDN, another origin: a track loads only through CORS.
-                crossorigin: current.captions ? "anonymous" : undefined,
-                "aria-label": alt.value || undefined,
-                ...playerEvents,
-              },
-              current.captions
-                ? [
-                    h("track", {
-                      kind: "captions",
-                      src: current.captions.src,
-                      srclang: current.captions.language,
-                      label: messages.value.captions,
-                      default: true,
-                    }),
-                  ]
-                : undefined,
+              [drawImage(current)],
             ),
           current.kind === "audio" &&
-            waveform(current.waveformUrl, current.peaks, waveformProgress, (ratio) => {
-              const el = media.value;
-              if (el && Number.isFinite(el.duration) && el.duration > 0) {
-                el.currentTime = ratio * el.duration;
-              }
+            h(Waveform, { ref: waveform, view: current, media: media.value }),
+          (current.kind === "video" || current.kind === "audio") &&
+            h(PlayerElement, {
+              key: current.kind,
+              ref: player,
+              "data-cl-part": "asset-content",
+              view: current,
+              captionsLabel: text.captions,
+              recoverStream,
+              controls: video.controls ?? true,
+              autoplay: video.autoPlay,
+              muted: video.muted,
+              loop: video.loop,
+              "aria-label": alt.value || undefined,
+              ...playerEvents,
             }),
-          current.kind === "audio" &&
-            h(
-              "audio",
-              {
-                ref: media,
-                "data-cl-part": "asset-content",
-                ...(current.stream ? {} : { src: current.src }),
-                controls: video.controls ?? true,
-                autoplay: video.autoPlay,
-                muted: video.muted,
-                loop: video.loop,
-                preload: "metadata",
-                crossorigin: current.captions ? "anonymous" : undefined,
-                "aria-label": alt.value || undefined,
-                ...playerEvents,
-              },
-              current.captions
-                ? [
-                    h("track", {
-                      kind: "captions",
-                      src: current.captions.src,
-                      srclang: current.captions.language,
-                      label: messages.value.captions,
-                      default: true,
-                    }),
-                  ]
-                : undefined,
-            ),
           current.kind === "document" &&
             !viewerShown &&
             current.still &&

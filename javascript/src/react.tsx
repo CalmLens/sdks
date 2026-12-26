@@ -10,24 +10,29 @@ import {
   forwardRef,
   type HTMLAttributes,
   type ReactNode,
-  type RefObject,
   type SyntheticEvent,
   useEffect,
   useImperativeHandle,
-  useLayoutEffect,
   useMemo,
   useRef,
   useState,
 } from "react";
 import type { AssetAvailability } from "./client/CalmLensTypes";
 import {
+  ImageElement,
+  PlayerElement,
+  useIsomorphicLayoutEffect,
+  Waveform,
+} from "./media/ReactParts";
+import {
   AssetSession,
   assetAlt,
   getAssetAspectRatio,
+  getAssetImageView,
   getAssetView,
   getAssetViewKey,
-  getPeakHeights,
   getPlayedPercent,
+  getShownAvailability,
   INSTANT_LOAD_MS,
   isImageReady,
 } from "./ui/Asset";
@@ -52,7 +57,6 @@ import {
   OUTCOME_ICONS,
   type WidgetIcons,
 } from "./ui/Icons";
-import { MediaStreamPlayer } from "./ui/MediaStream";
 import {
   describeUploader,
   describeUploadItem,
@@ -527,60 +531,6 @@ export type CalmLensAssetProps = AssetProps &
 
 type LoadState = "loading" | "loaded" | "error";
 
-const useIsomorphicLayoutEffect = typeof window !== "undefined" ? useLayoutEffect : useEffect;
-
-/** Audio's waveform: the preview still, with the played part of its peaks drawn over it. */
-const Waveform = ({
-  url,
-  peaks,
-  progressRef,
-  onSeek,
-}: {
-  url: string | undefined;
-  peaks: readonly number[] | undefined;
-  progressRef: RefObject<HTMLDivElement | null>;
-  onSeek?: (ratio: number) => void;
-}) => {
-  const bars = useMemo(
-    () =>
-      peaks
-        ? getPeakHeights(peaks).map((height, index) => (
-            <span key={index} style={{ height: `${height}%` }} />
-          ))
-        : null,
-    [peaks],
-  );
-  if (!url && !peaks) return null;
-  return (
-    // biome-ignore lint/a11y/noStaticElementInteractions: pointer seek convenience on decorative waveform; native audio controls provide keyboard seek
-    <div
-      data-cl-part="asset-waveform"
-      onClick={(event) => {
-        if (!onSeek) return;
-        const rect = event.currentTarget.getBoundingClientRect();
-        if (rect.width <= 0) return;
-        onSeek(Math.min(1, Math.max(0, (event.clientX - rect.left) / rect.width)));
-      }}
-    >
-      {url && <img data-cl-part="asset-wave" src={url} alt="" aria-hidden="true" />}
-      {peaks && (
-        // Decorative: the audio element's own controls report its progress.
-        <div
-          ref={progressRef}
-          data-cl-part="asset-progress"
-          aria-hidden="true"
-          style={{ "--calmlens-played": "0%" } as CSSProperties}
-        >
-          <div data-cl-part="asset-peaks">{bars}</div>
-          <div data-cl-part="asset-peaks" data-cl-played="">
-            {bars}
-          </div>
-        </div>
-      )}
-    </div>
-  );
-};
-
 /**
  * Shows any asset from its asset URL (public, or signed by your server), natively in the page: an
  * image with responsive widths, a website's screenshot and link, video and audio with their
@@ -652,20 +602,6 @@ export const CalmLensAsset = /* @__PURE__ */ forwardRef<CalmLensAssetHandle, Cal
     useIsomorphicLayoutEffect(() => {
       callbacks.current = { onLoad, onError, onAvailabilityChange, onExpired };
     });
-    const [streams] = useState(
-      () =>
-        new MediaStreamPlayer((mediaEl) => {
-          if (!callbacks.current.onExpired) return false;
-          session.mediaFailed(
-            {
-              position: mediaEl.currentTime || 0,
-              playing: !mediaEl.paused && !mediaEl.ended,
-            },
-            new Error(mediaEl.error?.message || "Failed to load media stream"),
-          );
-          return true;
-        }),
-    );
     const [viewers] = useState(() => new AssetViewerMount());
     const [mounted, setMounted] = useState(false);
     const state = session.update(options);
@@ -688,7 +624,7 @@ export const CalmLensAsset = /* @__PURE__ */ forwardRef<CalmLensAssetHandle, Cal
     const waveformProgressRef = useRef<HTMLDivElement>(null);
     const imageRef = useRef<HTMLImageElement>(null);
     const loadStartedAt = useRef(0);
-    const media = useRef<HTMLVideoElement & HTMLAudioElement>(null);
+    const media = useRef<HTMLMediaElement>(null);
     const viewerRoot = useRef<HTMLDivElement>(null);
 
     useImperativeHandle(
@@ -720,6 +656,7 @@ export const CalmLensAsset = /* @__PURE__ */ forwardRef<CalmLensAssetHandle, Cal
     useEffect(() => setMounted(true), []);
     // The info is read once mounted, never during server rendering.
     useEffect(() => session.load());
+    useEffect(() => () => session.stop(), [session]);
     // An image already in the browser's memory cache (or loaded before hydration) shows immediately
     // before first paint, without fading in.
     useIsomorphicLayoutEffect(() => {
@@ -727,7 +664,7 @@ export const CalmLensAsset = /* @__PURE__ */ forwardRef<CalmLensAssetHandle, Cal
       if (waveformProgressRef.current) {
         waveformProgressRef.current.style.setProperty("--calmlens-played", "0%");
       }
-      if (isImageReady(imageRef.current)) {
+      if (!state.waiting && isImageReady(imageRef.current)) {
         setLoad({ key: loadKey, state: "loaded", instant: true });
       }
     }, [loadKey]);
@@ -744,14 +681,7 @@ export const CalmLensAsset = /* @__PURE__ */ forwardRef<CalmLensAssetHandle, Cal
       if (state.failed)
         callbacks.current.onError?.(state.error ?? new Error("Failed to load asset"));
     }, [state.failed]);
-    const availability =
-      view.kind === "unavailable"
-        ? "unavailable"
-        : view.kind === "age-restricted"
-          ? "age-restricted"
-          : view.kind === "pending"
-            ? undefined
-            : "available";
+    const availability = getShownAvailability(view, state);
     const emittedAvailability = useRef<AssetAvailability | undefined>(undefined);
     useEffect(() => {
       if (availability && availability !== emittedAvailability.current) {
@@ -775,9 +705,6 @@ export const CalmLensAsset = /* @__PURE__ */ forwardRef<CalmLensAssetHandle, Cal
       );
     });
     useEffect(() => () => viewers.destroy(), [viewers]);
-    // A video or audio stream plays through its element, so it starts after the render.
-    useEffect(() => streams.update(media.current, view));
-    useEffect(() => () => streams.stop(), [streams]);
 
     const ratio = getAssetAspectRatio(view, state.info, aspectRatio);
     const placeholderUrl =
@@ -787,22 +714,28 @@ export const CalmLensAsset = /* @__PURE__ */ forwardRef<CalmLensAssetHandle, Cal
         (current.state !== "error" && !(current.state === "loaded" && current.instant)))
         ? view.placeholderUrl
         : undefined;
-    const onMediaError = (element: HTMLMediaElement) => {
-      if (streams.recover(element)) return;
-      session.mediaFailed(
-        {
-          position: element.currentTime || 0,
-          playing: !element.paused && !element.ended,
-        },
-        new Error(element.error?.message || "Failed to load media"),
-      );
-    };
+    const failedAt = (element: HTMLMediaElement) => ({
+      position: element.currentTime || 0,
+      playing: !element.paused && !element.ended,
+    });
     const playerEvents = {
       onLoadedMetadata: (event: SyntheticEvent<HTMLMediaElement>) => {
         session.mediaLoaded(event.currentTarget);
         setLoad({ key: loadKey, state: "loaded", instant: false });
       },
-      onError: (event: SyntheticEvent<HTMLMediaElement>) => onMediaError(event.currentTarget),
+      onError: ({ currentTarget: element }: SyntheticEvent<HTMLMediaElement>) =>
+        session.mediaFailed(
+          failedAt(element),
+          new Error(element.error?.message || "Failed to load media"),
+        ),
+      onRefused: (element: HTMLMediaElement) => {
+        if (!callbacks.current.onExpired) return false;
+        session.mediaFailed(
+          failedAt(element),
+          new Error(element.error?.message || "Failed to load media stream"),
+        );
+        return true;
+      },
       onPlay,
       onEnded,
       onTimeUpdate: (event: SyntheticEvent<HTMLMediaElement>) => {
@@ -815,19 +748,13 @@ export const CalmLensAsset = /* @__PURE__ */ forwardRef<CalmLensAssetHandle, Cal
     };
     const confirm = onAgeConfirmRequest;
     const imageElement = (shown: Extract<typeof view, { kind: "image" | "website" }>) => (
-      <img
+      <ImageElement
         key={loadKey}
         ref={imageRef}
         data-cl-part="asset-content"
-        src={shown.src}
-        srcSet={shown.srcSet}
-        sizes={shown.srcSet ? (image?.sizes ?? (lazy ? "auto, 100vw" : "100vw")) : undefined}
+        view={getAssetImageView(shown, { viewerClaims, image, lazy, fetchPriority }, state)}
+        waits={state.waiting}
         alt={alt}
-        width={shown.width}
-        height={shown.height}
-        loading={lazy ? "lazy" : undefined}
-        decoding="async"
-        fetchPriority={fetchPriority}
         onLoad={() => {
           session.loaded();
           setLoad((prev) =>
@@ -840,7 +767,11 @@ export const CalmLensAsset = /* @__PURE__ */ forwardRef<CalmLensAssetHandle, Cal
                 },
           );
         }}
-        onError={() => session.failed(new Error("Failed to load image"))}
+        // While it waits, only `onRefused` says that it won't come
+        onError={() => {
+          if (!state.waiting) session.failed(new Error("Failed to load image"));
+        }}
+        onRefused={() => session.failed(new Error("Failed to load image"))}
       />
     );
 
@@ -902,71 +833,23 @@ export const CalmLensAsset = /* @__PURE__ */ forwardRef<CalmLensAssetHandle, Cal
             </section>
           </>
         )}
-        {view.kind === "video" && (
-          <video
+        {view.kind === "audio" && (
+          <Waveform view={view} media={media} progressRef={waveformProgressRef} />
+        )}
+        {(view.kind === "video" || view.kind === "audio") && (
+          <PlayerElement
+            key={view.kind}
             ref={media}
             data-cl-part="asset-content"
-            src={view.stream ? undefined : view.src}
-            poster={view.poster}
+            view={view}
+            captionsLabel={messages.captions}
             controls={video?.controls ?? true}
             autoPlay={video?.autoPlay}
             muted={video?.muted}
             loop={video?.loop}
-            playsInline
-            preload="metadata"
-            // The captions come from the CDN, another origin, which a track loads only through CORS.
-            crossOrigin={view.captions ? "anonymous" : undefined}
             aria-label={alt || undefined}
             {...playerEvents}
-          >
-            {view.captions && (
-              <track
-                kind="captions"
-                src={view.captions.src}
-                srcLang={view.captions.language}
-                label={messages.captions}
-                default
-              />
-            )}
-          </video>
-        )}
-        {view.kind === "audio" && (
-          <>
-            <Waveform
-              url={view.waveformUrl}
-              peaks={view.peaks}
-              progressRef={waveformProgressRef}
-              onSeek={(ratio) => {
-                const el = media.current;
-                if (el && Number.isFinite(el.duration) && el.duration > 0) {
-                  el.currentTime = ratio * el.duration;
-                }
-              }}
-            />
-            <audio
-              ref={media}
-              data-cl-part="asset-content"
-              src={view.stream ? undefined : view.src}
-              controls={video?.controls ?? true}
-              autoPlay={video?.autoPlay}
-              muted={video?.muted}
-              loop={video?.loop}
-              preload="metadata"
-              crossOrigin={view.captions ? "anonymous" : undefined}
-              aria-label={alt || undefined}
-              {...playerEvents}
-            >
-              {view.captions && (
-                <track
-                  kind="captions"
-                  src={view.captions.src}
-                  srcLang={view.captions.language}
-                  label={messages.captions}
-                  default
-                />
-              )}
-            </audio>
-          </>
+          />
         )}
         {view.kind === "document" && !viewerKind && (
           <>

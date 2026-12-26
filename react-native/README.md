@@ -41,13 +41,14 @@ Native apps send no browser `Origin` header, so enable **Native apps** in your p
 | `CalmLensAsset`               | Responsive image, inline PDF/text/spreadsheet, and video/audio rendering with `renderPlayer`        |
 | `CalmLensImage`               | Responsive CDN image with blurred placeholder and memory bitmap caching                             |
 | `CalmLensVideo`               | Video player with adaptive HLS stream fallback and synchronized WebVTT captions                     |
+| `CalmLensAudio`               | Audio player with its waveform, adaptive HLS stream fallback and synchronized WebVTT captions       |
 | `CalmLensChat` (preview)      | A conversation and message box on your own chat service, with held, covered and refused messages    |
 | `CalmLensReportDialog` (preview) | A form that asks what's wrong with a post, message or person                                    |
 | `CalmLensPhotoEditor` (preview) | A profile's photos, to add, remove and reorder, each moderated as it uploads                     |
 | `CalmLensReviewQueue` (preview) | Waiting items for your own reviewers to decide                                                   |
-| `CalmLensTextViewer`          | Standalone text viewer for extracted document text                                                  |
-| `CalmLensSpreadsheetViewer`   | Standalone paginated spreadsheet viewer                                                             |
-| `CalmLensDocumentViewer`      | Standalone PDF viewer (`initialPage` supported)                                                     |
+| `CalmLensText`                | Standalone text viewer for extracted document text                                                  |
+| `CalmLensSpreadsheet`         | Standalone paginated spreadsheet viewer                                                             |
+| `CalmLensDocument`            | Standalone PDF viewer (`initialPage` supported)                                                     |
 | `CalmLensProvider` / `useCalmLensUpload` | Headless upload queue and shared defaults (also exported from `@calmlens/react-native/hooks`) |
 
 ### Comments
@@ -134,7 +135,7 @@ import { CalmLensAsset } from "@calmlens/react-native";
 />;
 ```
 
-To render already-resolved text, spreadsheet data, or PDF URLs directly, use `<CalmLensTextViewer />`, `<CalmLensSpreadsheetViewer />`, or `<CalmLensDocumentViewer />` with an explicit height.
+To render already-resolved text, spreadsheet data, or PDF URLs directly, use `<CalmLensText />`, `<CalmLensSpreadsheet />`, or `<CalmLensDocument />` with an explicit height.
 
 ## Styling and text overrides
 

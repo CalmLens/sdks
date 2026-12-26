@@ -23,7 +23,8 @@ const out = `${tmpdir()}/calmlens-visual`;
 await mkdir(out, { recursive: true });
 
 const widgets = Object.entries(ui)
-  .filter(([name, value]) => /^[a-z].*Widget$/.test(name) && typeof value === "object")
+  // The viewers' earlier names are the same widgets
+  .filter(([name, value]) => /^[a-z].*(?<!Viewer)Widget$/.test(name) && typeof value === "object")
   .map(([name]) => name);
 const html: Record<string, string> = {};
 const states: Record<string, Record<string, VisualCase["exceptions"]>> = {};

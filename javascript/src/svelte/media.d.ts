@@ -1,5 +1,6 @@
 export {
   CalmLensAsset,
+  CalmLensAudio,
   type CalmLensContextOptions,
   type CalmLensHtmlProps,
   CalmLensImage,

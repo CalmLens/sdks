@@ -1,15 +1,15 @@
 <script lang="ts">
   // A responsive image for an asset URL: `srcset` at several widths, lazy loading and a blurred
   // placeholder while it loads. Other attributes go to the `<img>`.
-  import { onMount, untrack } from "svelte";
+  import { onMount } from "svelte";
   import {
     getImageView,
     IMAGE_PLACEHOLDER_PROPERTY,
     type ImageOptions,
     placeholderCssValue,
   } from "../ui/Image.js";
-  import { hasFailed, PendingImage } from "../ui/PendingImage.js";
   import { getCalmLensContext } from "./context.js";
+  import ImageElement from "./ImageElement.svelte";
 
   let {
     src,
@@ -77,10 +77,6 @@
       viewerClaims: effectiveClaims,
     }),
   );
-  let image: HTMLImageElement | undefined = $state();
-  let loaded = $state(false);
-  const pending = new PendingImage();
-
   const combinedStyle = $derived(
     [
       view.placeholderUrl
@@ -91,44 +87,17 @@
       .filter(Boolean)
       .join("; ") || undefined,
   );
-
-  $effect(() => {
-    // A new image loads afresh; one already loaded (from the cache) shows at once.
-    void view.src;
-    loaded = untrack(() => Boolean(image?.complete && image.naturalWidth > 0));
-    untrack(() => {
-      // One that failed before hydration fires no `error`.
-      if (image && hasFailed(image)) pending.failed(image, view);
-    });
-    return () => pending.stop();
-  });
 </script>
 
-<!-- `loading` and `sizes` go before `srcset` and `src`, so a lazy image isn't fetched eagerly. -->
-<img
+<ImageElement
   {...attributes}
-  bind:this={image}
-  loading={view.loading}
-  decoding={view.decoding}
-  fetchpriority={view.fetchPriority}
-  sizes={view.sizes}
-  srcset={view.srcSet}
-  src={view.src}
+  {view}
   {alt}
-  width={view.width}
-  height={view.height}
   class={className}
   data-cl-widget="image"
-  data-cl-loaded={loaded ? "" : undefined}
   style={combinedStyle}
-  onload={(event) => {
-    if (pending.waiting) return;
-    loaded = true;
-    userOnLoad?.(event);
-  }}
+  onload={userOnLoad}
   onerror={(event) => {
-    if (pending.waiting) return;
-    pending.failed(event.currentTarget as HTMLImageElement, view);
     if (onExpired && attemptedSrc !== view.src) {
       attemptedSrc = view.src;
       try {

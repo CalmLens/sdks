@@ -6,10 +6,10 @@ import {
   type CSSProperties,
   forwardRef,
   type ImgHTMLAttributes,
+  type ReactEventHandler,
+  type Ref,
   type SyntheticEvent,
   useEffect,
-  useImperativeHandle,
-  useLayoutEffect,
   useRef,
   useState,
   type VideoHTMLAttributes,
@@ -20,14 +20,11 @@ import {
   type ImageOptions,
   placeholderCssValue,
 } from "../ui/Image";
-import { MediaStreamPlayer } from "../ui/MediaStream";
 import { mediaSheets } from "../ui/MediaStyles";
-import { hasFailed, PendingImage } from "../ui/PendingImage";
 import { useCalmLensContext } from "../ui/ReactContext";
 import { WidgetStyles } from "../ui/ReactStyles";
 import { getVideoView, type VideoOptions } from "../ui/Video";
-
-const useIsomorphicLayoutEffect = typeof window !== "undefined" ? useLayoutEffect : useEffect;
+import { ImageElement, PlayerElement } from "./ReactParts";
 
 const IMAGE_OPTION_NAMES = /* @__PURE__ */ new Set<string>([
   "src",
@@ -97,41 +94,14 @@ export const CalmLensImage = /* @__PURE__ */ forwardRef<HTMLImageElement, CalmLe
           : undefined,
     };
     const view = getImageView(effectiveOptions);
-    const image = useRef<HTMLImageElement>(null);
-    useImperativeHandle(ref, () => image.current!, []);
-    const [pending] = useState(() => new PendingImage());
-    const viewRef = useRef(view);
-    viewRef.current = view;
-    // An image that loaded before hydration fires no `load` for React; reset loaded state when src changes.
-    useIsomorphicLayoutEffect(() => {
-      const current = image.current;
-      if (!current) return;
-      if (current.complete && current.naturalWidth > 0) current.dataset.clLoaded = "";
-      else {
-        delete current.dataset.clLoaded;
-        // Before the first paint
-        pending.begin(current, viewRef.current);
-      }
-      // One that failed before hydration fires no `error` either.
-      if (hasFailed(current)) pending.failed(current, viewRef.current);
-      return () => pending.stop();
-    }, [view.src, pending]);
     return (
       <>
         <WidgetStyles sheets={mediaSheets} unstyled={unstyled} nonce={styleNonce} />
-        <img
+        <ImageElement
           {...attributes}
-          ref={image}
-          // `loading` and `sizes` go before `srcSet` and `src`, so a lazy image isn't fetched eagerly.
-          loading={view.loading}
-          decoding={view.decoding}
-          fetchPriority={view.fetchPriority}
-          sizes={view.sizes}
-          srcSet={view.srcSet}
-          src={view.src}
-          alt={(options.alt as string) ?? ""}
-          width={view.width}
-          height={view.height}
+          ref={ref}
+          view={view}
+          alt={options.alt as string}
           className={className}
           data-cl-widget="image"
           style={
@@ -142,14 +112,8 @@ export const CalmLensImage = /* @__PURE__ */ forwardRef<HTMLImageElement, CalmLe
                 } as CSSProperties)
               : style
           }
-          onLoad={(event: SyntheticEvent<HTMLImageElement>) => {
-            if (pending.waiting) return;
-            event.currentTarget.dataset.clLoaded = "";
-            onLoad?.(event);
-          }}
+          onLoad={onLoad}
           onError={(event: SyntheticEvent<HTMLImageElement>) => {
-            if (pending.waiting) return;
-            pending.failed(event.currentTarget, view);
             const callback = onExpiredRef.current;
             if (callback && attemptedRef.current !== view.src) {
               attemptedRef.current = view.src;
@@ -240,45 +204,20 @@ export const CalmLensVideo = /* @__PURE__ */ forwardRef<HTMLVideoElement, CalmLe
           : undefined,
     };
     const view = getVideoView(effectiveOptions);
-    const video = useRef<HTMLVideoElement>(null);
-    useImperativeHandle(ref, () => video.current!, []);
-    const streams = useRef<MediaStreamPlayer>(undefined);
-    useEffect(() => {
-      const player = (streams.current ??= new MediaStreamPlayer(() => false));
-      player.update(video.current, view);
-    });
-    useEffect(() => () => streams.current?.stop(), []);
     return (
       <>
         <WidgetStyles sheets={mediaSheets} unstyled={unstyled} nonce={styleNonce} />
-        <video
-          playsInline
-          preload="metadata"
+        <PlayerElement
           {...attributes}
-          ref={video}
+          ref={ref as Ref<HTMLMediaElement>}
+          view={view}
           controls={controls}
-          // A stream sets the element's source itself.
-          src={view.stream ? undefined : view.src}
-          poster={view.poster}
-          // The captions come from the CDN, another origin: a track loads only through CORS.
-          crossOrigin={view.captions ? "anonymous" : attributes.crossOrigin}
           className={className}
           data-cl-widget="video"
-          onError={(event) => {
-            if (!streams.current?.recover(event.currentTarget)) onError?.(event);
-          }}
+          onError={onError as ReactEventHandler<HTMLMediaElement> | undefined}
         >
           {children}
-          {view.captions && (
-            <track
-              kind="captions"
-              src={view.captions.src}
-              srcLang={view.captions.language}
-              label={view.captions.label}
-              default
-            />
-          )}
-        </video>
+        </PlayerElement>
       </>
     );
   },

@@ -52,18 +52,19 @@ const buttons = { retry: "Retry upload", chooseFile: "Choose file" };
 export const widgets = {
   CalmLensImage: { src, alt: "Cat", width: 280, eager: true },
   CalmLensVideo: { src: `${src}_video`, width: 280, stream: false, controls: false },
+  CalmLensAudio: { src: `${src}_audio`, peaks: [0.2, 0.7, 0.4, 0.8], stream: false },
   CalmLensUploader: { theme: null, messages: buttons },
   CalmLensComments: comments,
-  CalmLensTextViewer: { src, asset, text },
+  CalmLensText: { src, asset, text },
   CalmLensAsset: { src, info: asset },
   CalmLensMediaPicker: { projectId: PROJECT, initialPage: pickerPage },
-  CalmLensSpreadsheetViewer: {
+  CalmLensSpreadsheet: {
     src,
     asset: info("multimedia-document", grid),
     text: rows,
     pageSize: 1,
   },
-  CalmLensDocumentViewer: { src, asset: info("multimedia-document", pdf) },
+  CalmLensDocument: { src, asset: info("multimedia-document", pdf) },
 };
 const cases = {
   ...widgets,
@@ -116,14 +117,14 @@ export const extra = {
   PickerLoading: "CalmLensMediaPicker",
   PickerError: "CalmLensMediaPicker",
   UploadBatch: "CalmLensUploader",
-  TextLong: "CalmLensTextViewer",
-  TextLoading: "CalmLensTextViewer",
-  TextError: "CalmLensTextViewer",
-  DocumentPages: "CalmLensDocumentViewer",
-  DocumentLoading: "CalmLensDocumentViewer",
-  SheetLarge: "CalmLensSpreadsheetViewer",
-  SheetError: "CalmLensSpreadsheetViewer",
-  SheetLoading: "CalmLensSpreadsheetViewer",
+  TextLong: "CalmLensText",
+  TextLoading: "CalmLensText",
+  TextError: "CalmLensText",
+  DocumentPages: "CalmLensDocument",
+  DocumentLoading: "CalmLensDocument",
+  SheetLarge: "CalmLensSpreadsheet",
+  SheetError: "CalmLensSpreadsheet",
+  SheetLoading: "CalmLensSpreadsheet",
   ImageLoading: "CalmLensImage",
   ImageError: "CalmLensImage",
   VideoBuffering: "CalmLensVideo",
@@ -204,11 +205,11 @@ function extraProps(name: keyof typeof extra): Record<string, unknown> {
     case "DocumentPages":
     case "DocumentLoading":
       return {
-        ...widgets.CalmLensDocumentViewer,
+        ...widgets.CalmLensDocument,
         src: name === "DocumentPages" ? `${src}_report` : waiting,
       };
     case "SheetLarge":
-      return { ...widgets.CalmLensSpreadsheetViewer, text: sheetText, pageSize: 5 };
+      return { ...widgets.CalmLensSpreadsheet, text: sheetText, pageSize: 5 };
     case "SheetError":
     case "SheetLoading":
       return { src: name === "SheetLoading" ? waiting : broken, asset: textSource };

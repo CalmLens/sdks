@@ -466,6 +466,7 @@ const NativeAsset = nativeView("CalmLensAssetView");
 const NativeMediaPicker = nativeView("CalmLensMediaPickerView");
 const NativeImage = nativeView("CalmLensImageView");
 const NativeVideo = nativeView("CalmLensVideoView");
+const NativeAudio = nativeView("CalmLensAudioView");
 const NativeComposer = nativeView("CalmLensComposerView");
 const NativeChat = nativeView("CalmLensChatView");
 const NativeReportDialog = nativeView("CalmLensReportDialogView");
@@ -838,19 +839,26 @@ type ViewerProps = {
   style?: StyleProp<ViewStyle>;
 };
 
-export type CalmLensTextViewerProps = ViewerProps & { text: string };
-export type CalmLensSpreadsheetViewerProps = CalmLensTextViewerProps & {
+export type CalmLensTextProps = ViewerProps & { text: string };
+export type CalmLensSpreadsheetProps = CalmLensTextProps & {
   pageSize?: number;
   messages?: CalmLensMessageOverrides;
 };
-export type CalmLensDocumentViewerProps = ViewerProps & {
+export type CalmLensDocumentProps = ViewerProps & {
   /** URL of the rendered PDF. */
   src: string;
   initialPage?: number;
   messages?: CalmLensMessageOverrides;
 };
 
-export function CalmLensTextViewer({ text, theme, style }: CalmLensTextViewerProps) {
+/** @deprecated Renamed to `CalmLensTextProps`. */
+export type CalmLensTextViewerProps = CalmLensTextProps;
+/** @deprecated Renamed to `CalmLensSpreadsheetProps`. */
+export type CalmLensSpreadsheetViewerProps = CalmLensSpreadsheetProps;
+/** @deprecated Renamed to `CalmLensDocumentProps`. */
+export type CalmLensDocumentViewerProps = CalmLensDocumentProps;
+
+export function CalmLensText({ text, theme, style }: CalmLensTextProps) {
   const autoSize = useAutoSizeStyle(style);
   return (
     <NativeViewer
@@ -864,13 +872,13 @@ export function CalmLensTextViewer({ text, theme, style }: CalmLensTextViewerPro
   );
 }
 
-export function CalmLensSpreadsheetViewer({
+export function CalmLensSpreadsheet({
   text,
   pageSize = 100,
   messages,
   theme,
   style,
-}: CalmLensSpreadsheetViewerProps) {
+}: CalmLensSpreadsheetProps) {
   const autoSize = useAutoSizeStyle(style);
   return (
     <NativeViewer
@@ -886,13 +894,13 @@ export function CalmLensSpreadsheetViewer({
   );
 }
 
-export function CalmLensDocumentViewer({
+export function CalmLensDocument({
   src,
   initialPage,
   messages,
   theme,
   style,
-}: CalmLensDocumentViewerProps) {
+}: CalmLensDocumentProps) {
   const autoSize = useAutoSizeStyle(style);
   return (
     <NativeViewer
@@ -907,6 +915,13 @@ export function CalmLensDocumentViewer({
     />
   );
 }
+
+/** @deprecated Renamed to `CalmLensText`. */
+export const CalmLensTextViewer = CalmLensText;
+/** @deprecated Renamed to `CalmLensSpreadsheet`. */
+export const CalmLensSpreadsheetViewer = CalmLensSpreadsheet;
+/** @deprecated Renamed to `CalmLensDocument`. */
+export const CalmLensDocumentViewer = CalmLensDocument;
 
 export interface CalmLensImageProps {
   src: string;
@@ -966,6 +981,29 @@ export function CalmLensVideo({
 }: CalmLensVideoProps): ReactNode {
   return (
     <NativeVideo
+      {...props}
+      theme={themeProp(theme)}
+      region={viewerClaims?.region}
+      ageConfirmed={viewerClaims?.ageConfirmed ?? false}
+      style={style}
+    />
+  );
+}
+
+export interface CalmLensAudioProps extends CalmLensVideoProps {
+  /** Shows the waveform above the controls, which seeks when tapped; true by default. */
+  waveform?: boolean;
+}
+
+/** Audio player component with its waveform, adaptive HLS fallback and WebVTT captions. */
+export function CalmLensAudio({
+  viewerClaims,
+  theme,
+  style,
+  ...props
+}: CalmLensAudioProps): ReactNode {
+  return (
+    <NativeAudio
       {...props}
       theme={themeProp(theme)}
       region={viewerClaims?.region}

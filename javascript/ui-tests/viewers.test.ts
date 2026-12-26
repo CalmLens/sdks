@@ -12,7 +12,7 @@ import { fireEvent, waitFor, within } from "@testing-library/dom";
 import { createElement, StrictMode } from "react";
 import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
-import { CalmLensSpreadsheetViewer } from "../src/react";
+import { CalmLensSpreadsheet } from "../src/react";
 import { enablePdf, type ViewerAsset } from "../src/ui";
 import { resetMissingLibraryWarnings } from "../src/ui/MediaLibraries";
 import { makePdf } from "./pdf-fixture";
@@ -527,7 +527,7 @@ describe.each(VIEWER_BINDINGS)("$name asset viewers", (binding) => {
   });
 });
 
-describe("React CalmLensSpreadsheetViewer StrictMode", () => {
+describe("React CalmLensSpreadsheet StrictMode", () => {
   const spreadsheet = asset({
     type: "multimedia-document",
     content: {
@@ -560,7 +560,7 @@ describe("React CalmLensSpreadsheetViewer StrictMode", () => {
         createElement(
           StrictMode,
           null,
-          createElement(CalmLensSpreadsheetViewer, {
+          createElement(CalmLensSpreadsheet, {
             src: publicUrl("original"),
             asset: spreadsheet,
             getText,
@@ -593,7 +593,7 @@ describe("React CalmLensSpreadsheetViewer StrictMode", () => {
     const root2 = createRoot(container2);
     flushSync(() =>
       root2.render(
-        createElement(CalmLensSpreadsheetViewer, {
+        createElement(CalmLensSpreadsheet, {
           src: publicUrl("original"),
           asset: spreadsheet,
           getText: pendingGetText,

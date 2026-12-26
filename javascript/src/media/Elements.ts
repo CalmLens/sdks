@@ -1,10 +1,12 @@
-// `<calmlens-image>` and `<calmlens-video>`: the responsive image and the streaming video player as
-// web components. They render into the page (no shadow DOM), so the stylesheet and your own CSS
+// `<calmlens-image>`, `<calmlens-video>` and `<calmlens-audio>`: the responsive image and the
+// streaming players as web components. They render into the page (no shadow DOM), so the stylesheet and your own CSS
 // apply.
 
 import type { CdnTransform, ViewerClaims } from "../client/CalmLensTypes";
-import { renderVideoPreview } from "../ElementPreviews";
+import { renderAudioPreview, renderVideoPreview } from "../ElementPreviews";
 import { type AttachableWidget, createElementWidget, type ElementOptions } from "../ui/Attach";
+import { type AudioView, getAudioView } from "../ui/Audio";
+import { pageDraw } from "../ui/Dom";
 import {
   BaseElement,
   claimsAttribute,
@@ -19,7 +21,8 @@ import type { ImageOptions } from "../ui/Image";
 import { type MountedImage, type MountImageOptions, mountImage } from "../ui/ImageWidget";
 import { MediaStreamPlayer } from "../ui/MediaStream";
 import type { CalmLensMessages } from "../ui/Messages";
-import { getVideoView } from "../ui/Video";
+import { connectWaveform, drawWaveform, listenToPlayer } from "../ui/Player";
+import { getVideoView, type VideoView } from "../ui/Video";
 
 const IMAGE_PROPERTIES = [
   "src",
@@ -49,6 +52,22 @@ const VIDEO_PROPERTIES = [
   "loop",
   "width",
   "height",
+  "label",
+  "viewerClaims",
+  "messages",
+] as const;
+
+const AUDIO_PROPERTIES = [
+  "src",
+  "waveform",
+  "peaks",
+  "stream",
+  "captions",
+  "captionsLanguage",
+  "controls",
+  "autoPlay",
+  "muted",
+  "loop",
   "label",
   "viewerClaims",
   "messages",
@@ -243,60 +262,41 @@ export class CalmLensImageElement extends BaseElement {
   }
 }
 
-/**
- * `<calmlens-video src="…">` plays a video asset: its adaptive (HLS) stream where there is one,
- * otherwise its rendered file, with its preview still as the poster and its captions as a
- * `<track>`. Attributes: `src`, `poster` (a URL, or `none`), `lens`, `no-stream`, `no-captions`,
- * `captions-language`, `no-controls`, `autoplay`, `muted`, `loop`, `width`, `height`, `label`
- * and `viewer-claims` (JSON). Properties: `messages`. The inner `<video>` is `element.video`.
- * Dispatches `calmlens-load`, `calmlens-error`, `calmlens-play`, `calmlens-ended`, and
- * `calmlens-timeupdate`.
- */
-export class CalmLensVideoElement extends BaseElement {
-  static observedAttributes = [
-    "src",
-    "poster",
-    "lens",
-    "no-stream",
-    "no-captions",
-    "captions-language",
-    "no-controls",
-    "autoplay",
-    "muted",
-    "loop",
-    "width",
-    "height",
-    "label",
-    "viewer-claims",
-  ];
+const PLAYER_ATTRIBUTES = [
+  "src",
+  "no-stream",
+  "no-captions",
+  "captions-language",
+  "no-controls",
+  "autoplay",
+  "muted",
+  "loop",
+  "label",
+  "viewer-claims",
+];
 
+/** What `<calmlens-video>` and `<calmlens-audio>` share: the player, its attributes and events. */
+abstract class PlayerElement<E extends HTMLMediaElement> extends BaseElement {
   #upgrading = false;
-  #video?: HTMLVideoElement;
+  #media?: E;
   #track?: HTMLTrackElement;
   #messages?: Partial<CalmLensMessages>;
   #streams = new MediaStreamPlayer(() => false);
+
+  /** @internal */
+  protected abstract readonly properties: readonly string[];
+  /** @internal */
+  protected abstract getView(src: string): VideoView | AudioView;
+  /** @internal Puts a new player in the element. */
+  protected abstract place(media: E): void;
+  /** @internal Shows what the view has beyond the player, after each change. */
+  protected abstract sync(media: E, view: VideoView | AudioView): void;
 
   get src(): string {
     return this.getAttribute("src") ?? "";
   }
   set src(value: string) {
     setStringAttr(this, "src", value);
-  }
-
-  get poster(): string | false | undefined {
-    const value = this.getAttribute("poster");
-    if (value === null) return undefined;
-    return value === "none" ? false : value;
-  }
-  set poster(value: string | false | undefined) {
-    setStringAttr(this, "poster", value === false ? "none" : value);
-  }
-
-  get lens(): string | undefined {
-    return this.getAttribute("lens") ?? undefined;
-  }
-  set lens(value: string | undefined) {
-    setStringAttr(this, "lens", value);
   }
 
   get stream(): boolean {
@@ -348,20 +348,6 @@ export class CalmLensVideoElement extends BaseElement {
     setBooleanAttr(this, "loop", value);
   }
 
-  get width(): number | undefined {
-    return numberAttribute(this, "width");
-  }
-  set width(value: number | undefined) {
-    setNumberAttr(this, "width", value);
-  }
-
-  get height(): number | undefined {
-    return numberAttribute(this, "height");
-  }
-  set height(value: number | undefined) {
-    setNumberAttr(this, "height", value);
-  }
-
   get label(): string | undefined {
     return this.getAttribute("label") ?? undefined;
   }
@@ -382,31 +368,30 @@ export class CalmLensVideoElement extends BaseElement {
   }
   set messages(value: Partial<CalmLensMessages> | undefined) {
     this.#messages = value;
-    if (!this.#upgrading) this.#render();
+    this.render();
   }
 
-  /** The `<video>` the element plays in, for its media API. */
-  get video(): HTMLVideoElement | undefined {
-    return this.#video;
+  /** @internal */
+  protected get media(): E | undefined {
+    return this.#media;
   }
 
   play(): Promise<void> | undefined {
-    return this.#video?.play();
+    return this.#media?.play();
   }
 
   pause(): void {
-    this.#video?.pause();
+    this.#media?.pause();
   }
 
   connectedCallback() {
     this.#upgrading = true;
     try {
-      upgradeProperties(this, VIDEO_PROPERTIES);
+      upgradeProperties(this, this.properties);
     } finally {
       this.#upgrading = false;
     }
-    this.style.display ||= "inline-block";
-    this.#render();
+    this.render();
   }
 
   disconnectedCallback() {
@@ -414,65 +399,52 @@ export class CalmLensVideoElement extends BaseElement {
   }
 
   attributeChangedCallback() {
-    if (!this.#upgrading) this.#render();
+    this.render();
   }
 
-  #render() {
-    if (!this.isConnected) return;
+  /** @internal */
+  protected render() {
+    if (this.#upgrading || !this.isConnected) return;
     const src = this.getAttribute("src");
     if (!src) {
       this.#streams.stop();
       this.replaceChildren();
-      this.#video = undefined;
+      this.#media = undefined;
       this.#track = undefined;
       return;
     }
-    const view = getVideoView({
-      src,
-      poster: this.poster,
-      lens: this.lens,
-      stream: this.stream,
-      captions: this.captions,
-      captionsLanguage: this.captionsLanguage,
-      messages: this.#messages,
-      viewerClaims: this.viewerClaims,
-    });
-    let video = this.#video;
-    if (!video) {
-      video = document.createElement("video");
-      video.setAttribute("data-cl-widget", "video");
-      video.playsInline = true;
-      video.preload = "metadata";
-      video.addEventListener("loadedmetadata", () => dispatchElementEvent(this, "calmlens-load"));
-      video.addEventListener("play", () => dispatchElementEvent(this, "calmlens-play"));
-      video.addEventListener("ended", () => dispatchElementEvent(this, "calmlens-ended"));
-      video.addEventListener("timeupdate", () =>
-        dispatchElementEvent(this, "calmlens-timeupdate", video!.currentTime),
-      );
-      video.addEventListener("error", () => {
-        if (!this.#streams.recover(video!)) dispatchElementEvent(this, "calmlens-error");
+    const view = this.getView(src);
+    let media = this.#media;
+    if (!media) {
+      const created = document.createElement(view.kind) as HTMLMediaElement as E;
+      if (view.kind === "video") created.setAttribute("playsinline", "");
+      created.preload = "metadata";
+      listenToPlayer(created, this.#streams, {
+        onLoad: () => dispatchElementEvent(this, "calmlens-load"),
+        onError: () => dispatchElementEvent(this, "calmlens-error"),
+        onPlay: () => dispatchElementEvent(this, "calmlens-play"),
+        onEnded: () => dispatchElementEvent(this, "calmlens-ended"),
+        onTimeUpdate: () => dispatchElementEvent(this, "calmlens-timeupdate", created.currentTime),
       });
-      this.#video = video;
-      this.replaceChildren(video);
+      media = created;
+      this.#media = created;
+      this.place(created);
     }
-    video.controls = this.controls;
-    video.autoplay = this.autoPlay;
+    media.controls = this.controls;
+    media.autoplay = this.autoPlay;
     // `muted` is a property; the attribute only sets its default.
-    video.muted = this.muted;
-    video.defaultMuted = video.muted;
-    video.loop = this.loop;
-    setNumberAttr(video, "width", this.width);
-    setNumberAttr(video, "height", this.height);
-    setStringAttr(video, "aria-label", this.label);
-    setStringAttr(video, "poster", view.poster);
+    media.muted = this.muted;
+    media.defaultMuted = media.muted;
+    media.loop = this.loop;
+    setStringAttr(media, "aria-label", this.label);
     // The captions come from the CDN, another origin: a track loads only through CORS.
-    setStringAttr(video, "crossorigin", view.captions ? "anonymous" : undefined);
+    setStringAttr(media, "crossorigin", view.captions ? "anonymous" : undefined);
     if (view.captions) {
       if (!this.#track) {
         this.#track = document.createElement("track");
         this.#track.kind = "captions";
         this.#track.default = true;
-        video.append(this.#track);
+        media.append(this.#track);
       }
       setStringAttr(this.#track, "src", view.captions.src);
       setStringAttr(this.#track, "srclang", view.captions.language);
@@ -481,9 +453,175 @@ export class CalmLensVideoElement extends BaseElement {
       this.#track?.remove();
       this.#track = undefined;
     }
+    this.sync(media, view);
     // A stream sets the element's source itself; without one the file plays.
-    if (!view.stream && video.getAttribute("src") !== view.src) video.src = view.src;
-    this.#streams.update(video, view);
+    if (!view.stream && media.getAttribute("src") !== view.src) media.src = view.src;
+    this.#streams.update(media, view);
+  }
+}
+
+/**
+ * `<calmlens-video src="…">` plays a video asset: its adaptive (HLS) stream where there is one,
+ * otherwise its rendered file, with its preview still as the poster and its captions as a
+ * `<track>`. Attributes: `src`, `poster` (a URL, or `none`), `lens`, `no-stream`, `no-captions`,
+ * `captions-language`, `no-controls`, `autoplay`, `muted`, `loop`, `width`, `height`, `label`
+ * and `viewer-claims` (JSON). Properties: `messages`. The inner `<video>` is `element.video`.
+ * Dispatches `calmlens-load`, `calmlens-error`, `calmlens-play`, `calmlens-ended`, and
+ * `calmlens-timeupdate`.
+ */
+export class CalmLensVideoElement extends PlayerElement<HTMLVideoElement> {
+  static observedAttributes = [...PLAYER_ATTRIBUTES, "poster", "lens", "width", "height"];
+
+  /** @internal */
+  protected readonly properties = VIDEO_PROPERTIES;
+
+  get poster(): string | false | undefined {
+    const value = this.getAttribute("poster");
+    if (value === null) return undefined;
+    return value === "none" ? false : value;
+  }
+  set poster(value: string | false | undefined) {
+    setStringAttr(this, "poster", value === false ? "none" : value);
+  }
+
+  get lens(): string | undefined {
+    return this.getAttribute("lens") ?? undefined;
+  }
+  set lens(value: string | undefined) {
+    setStringAttr(this, "lens", value);
+  }
+
+  get width(): number | undefined {
+    return numberAttribute(this, "width");
+  }
+  set width(value: number | undefined) {
+    setNumberAttr(this, "width", value);
+  }
+
+  get height(): number | undefined {
+    return numberAttribute(this, "height");
+  }
+  set height(value: number | undefined) {
+    setNumberAttr(this, "height", value);
+  }
+
+  /** The `<video>` the element plays in, for its media API. */
+  get video(): HTMLVideoElement | undefined {
+    return this.media;
+  }
+
+  connectedCallback() {
+    this.style.display ||= "inline-block";
+    super.connectedCallback();
+  }
+
+  /** @internal */
+  protected getView(src: string) {
+    return getVideoView({
+      src,
+      poster: this.poster,
+      lens: this.lens,
+      stream: this.stream,
+      captions: this.captions,
+      captionsLanguage: this.captionsLanguage,
+      messages: this.messages,
+      viewerClaims: this.viewerClaims,
+    });
+  }
+
+  /** @internal */
+  protected place(video: HTMLVideoElement) {
+    video.setAttribute("data-cl-widget", "video");
+    this.replaceChildren(video);
+  }
+
+  /** @internal */
+  protected sync(video: HTMLVideoElement, view: VideoView) {
+    setNumberAttr(video, "width", this.width);
+    setNumberAttr(video, "height", this.height);
+    setStringAttr(video, "poster", view.poster);
+  }
+}
+
+/**
+ * `<calmlens-audio src="…">` plays an audio asset: its adaptive (HLS) stream where there is one,
+ * otherwise its rendered file, below its waveform. Attributes: `src`, `no-waveform`, `no-stream`,
+ * `no-captions`, `captions-language`, `no-controls`, `autoplay`, `muted`, `loop`, `label` and
+ * `viewer-claims` (JSON). Properties: `messages` and `peaks` (from the asset's info, to colour the
+ * part of the waveform that has played). The inner `<audio>` is `element.audio`. Dispatches
+ * `calmlens-load`, `calmlens-error`, `calmlens-play`, `calmlens-ended`, and
+ * `calmlens-timeupdate`.
+ */
+export class CalmLensAudioElement extends PlayerElement<HTMLAudioElement> {
+  static observedAttributes = [...PLAYER_ATTRIBUTES, "no-waveform"];
+
+  #peaks?: readonly number[];
+  #box?: HTMLElement;
+  #waveform?: HTMLElement;
+  #waveformKey?: string;
+
+  /** @internal */
+  protected readonly properties = AUDIO_PROPERTIES;
+
+  get waveform(): boolean {
+    return !this.hasAttribute("no-waveform");
+  }
+  set waveform(value: boolean) {
+    setBooleanAttr(this, "no-waveform", !value);
+  }
+
+  /** The waveform's peaks, from 0 to 1: `content.rendered.peaks` of `getAssetInfo`. */
+  get peaks(): readonly number[] | undefined {
+    return this.#peaks;
+  }
+  set peaks(value: readonly number[] | undefined) {
+    this.#peaks = value;
+    this.render();
+  }
+
+  /** The `<audio>` the element plays in, for its media API. */
+  get audio(): HTMLAudioElement | undefined {
+    return this.media;
+  }
+
+  connectedCallback() {
+    this.style.display ||= "block";
+    super.connectedCallback();
+  }
+
+  /** @internal */
+  protected getView(src: string) {
+    return getAudioView({
+      src,
+      waveform: this.waveform,
+      peaks: this.#peaks,
+      stream: this.stream,
+      captions: this.captions,
+      captionsLanguage: this.captionsLanguage,
+      messages: this.messages,
+      viewerClaims: this.viewerClaims,
+    });
+  }
+
+  /** @internal */
+  protected place(audio: HTMLAudioElement) {
+    this.#box = document.createElement("div");
+    this.#box.setAttribute("data-cl-widget", "audio");
+    this.#box.append(audio);
+    this.#waveformKey = undefined;
+    this.replaceChildren(this.#box);
+  }
+
+  /** @internal */
+  protected sync(audio: HTMLAudioElement, view: AudioView) {
+    const key = JSON.stringify([view.waveformUrl, view.peaks]);
+    if (key === this.#waveformKey) return;
+    this.#waveformKey = key;
+    this.#waveform?.remove();
+    this.#waveform = drawWaveform(pageDraw, view) as HTMLElement | undefined;
+    if (!this.#waveform) return;
+    connectWaveform(this.#waveform, audio);
+    this.#box?.prepend(this.#waveform);
   }
 }
 
@@ -497,4 +635,16 @@ export const videoWidget: AttachableWidget<
   optionNames: VIDEO_PROPERTIES,
   preview: renderVideoPreview,
   root: () => ({ style: "display: inline-block" }),
+});
+
+/** Plays an audio asset, for `attach`. */
+export const audioWidget: AttachableWidget<
+  ElementOptions<CalmLensAudioElement, (typeof AUDIO_PROPERTIES)[number], "src">,
+  CalmLensAudioElement
+> = /* @__PURE__ */ createElementWidget({
+  name: "audio",
+  element: CalmLensAudioElement,
+  optionNames: AUDIO_PROPERTIES,
+  preview: renderAudioPreview,
+  root: () => ({ style: "display: block" }),
 });

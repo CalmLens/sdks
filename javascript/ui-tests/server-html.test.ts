@@ -79,7 +79,7 @@ it("dates what a server renders in UTC and the page's language", () => {
 });
 
 it("keeps the widget out of sight until it has loaded, whatever the stylesheet says", async () => {
-  const { widget, options } = CASES.textViewerWidget!.loading!;
+  const { widget, options } = CASES.textWidget!.loading!;
   const parent = document.body.appendChild(document.createElement("div"));
   parent.innerHTML = ui.renderWidget(widget, options as never);
   const { element, destroy } = ui.attach(parent.children[0]!, widget, options as never);

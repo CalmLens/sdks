@@ -38,6 +38,8 @@ export interface ViewerMessages {
   sheetNotes: string;
   /** Accessible label for a video viewer when no custom alt text is given. */
   videoLabel: string;
+  /** Accessible label for an audio player when no custom alt text is given. */
+  audioLabel: string;
   /** Accessible label for the video captions toggle. */
   captions: string;
   /** Fallback play link label when an inline video player isn't used. */
@@ -73,6 +75,7 @@ export const DEFAULT_VIEWER_MESSAGES: ViewerMessages = {
   rowRange: "Rows {from}–{to} of {count}",
   sheetNotes: "Comments and charts",
   videoLabel: "Video",
+  audioLabel: "Audio",
   captions: "Captions",
   play: "Play",
 };

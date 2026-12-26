@@ -3,13 +3,15 @@
 import { assetAlt, getAssetAspectRatio, getAssetView } from "./ui/Asset";
 import { drawAssetContent, drawPlaceholder } from "./ui/AssetContent";
 import { isMountedViewerKind } from "./ui/AssetViewerMount";
+import { type AudioOptions, type AudioView, getAudioView } from "./ui/Audio";
 import { escapeHtml } from "./ui/EscapeHtml";
 import { toInputAccept } from "./ui/FileAccept";
 import { fileIconMarkup } from "./ui/FileIcons";
 import { getImageView, type ImageOptions } from "./ui/Image";
 import { describeUploader, resolveMessages } from "./ui/Messages";
+import { drawPlayer, drawWaveform } from "./ui/Player";
 import { ASSET_FILE_ICON_SIZE, type AssetProps, type UploaderProps } from "./ui/Props";
-import { attributesHtml, Markup, serverDraw } from "./ui/ServerHtml";
+import { attributesHtml, type Markup, serverDraw } from "./ui/ServerHtml";
 import {
   renderCommentsPreview,
   renderComposerPreview,
@@ -22,7 +24,7 @@ import {
 } from "./ui/ServerPreview";
 import { styleText } from "./ui/ServerTheme";
 import { drawUploader } from "./ui/UploaderContent";
-import { getVideoView, type VideoOptions } from "./ui/Video";
+import { getVideoView, type VideoOptions, type VideoView } from "./ui/Video";
 import { viewerServerRoot } from "./ui/viewers/Preview";
 
 export {
@@ -62,42 +64,48 @@ export interface VideoPreviewOptions {
   label?: string;
 }
 
-const video = (options: VideoOptions & VideoPreviewOptions) => {
-  const view = getVideoView(options);
-  const { captions } = view;
-  return new Markup(
-    "video",
-    {
+/** The player's own options, beyond what it plays. */
+export type AudioPreviewOptions = Omit<VideoPreviewOptions, "width" | "height">;
+
+/** A URL a server may write into the page. */
+const safeView = <V extends VideoView | AudioView>(view: V): V => {
+  const safe = { ...view, src: safeUrl(view.src) };
+  if ("poster" in safe && safe.poster) safe.poster = safeUrl(safe.poster);
+  if ("waveformUrl" in safe && safe.waveformUrl) safe.waveformUrl = safeUrl(safe.waveformUrl);
+  if (safe.captions) safe.captions = { ...safe.captions, src: safeUrl(safe.captions.src) };
+  return safe;
+};
+
+const player = (
+  view: VideoView | AudioView,
+  options: VideoPreviewOptions,
+  attributes?: Record<string, string | number | undefined>,
+) => drawPlayer(serverDraw, view, { ...options, controls: options.controls ?? true }, attributes);
+
+const video = (options: VideoOptions & VideoPreviewOptions) =>
+  String(
+    player(safeView(getVideoView(options)), options, {
       "data-cl-widget": "video",
-      controls: options.controls ?? true,
-      autoplay: options.autoPlay,
-      muted: options.muted,
-      loop: options.loop,
-      playsinline: true,
-      preload: "metadata",
       width: options.width,
       height: options.height,
-      "aria-label": options.label || undefined,
-      poster: view.poster && safeUrl(view.poster),
-      crossorigin: captions && "anonymous",
-      src: view.stream ? undefined : safeUrl(view.src),
-    },
-    [
-      captions &&
-        new Markup("track", {
-          kind: "captions",
-          src: safeUrl(captions.src),
-          srclang: captions.language,
-          label: captions.label,
-          default: true,
-        }),
-    ],
-  ).toString();
+    }),
+  );
+
+const audio = (options: AudioOptions & AudioPreviewOptions) => {
+  const view = safeView(getAudioView(options));
+  return String(
+    serverDraw.el("div", { "data-cl-widget": "audio" }, [
+      drawWaveform(serverDraw, view),
+      player(view, options),
+    ]),
+  );
 };
 
 export const renderImagePreview = (options: ImageOptions) => image(options);
 
 export const renderVideoPreview = (options: VideoOptions & VideoPreviewOptions) => video(options);
+
+export const renderAudioPreview = (options: AudioOptions & AudioPreviewOptions) => audio(options);
 
 /** An uploader with nothing in it yet, as an element shows it. */
 export const renderUploaderPreview = (

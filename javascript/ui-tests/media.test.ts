@@ -6,15 +6,10 @@ import { createRoot } from "react-dom/client";
 import { flushSync as flushSvelte, mount as mountSvelte, unmount as unmountSvelte } from "svelte";
 import { CalmLensImage } from "../src/react";
 import { CalmLensImage as SvelteCalmLensImage } from "../src/svelte/index.js";
-import {
-  createMediaPicker,
-  createUploadController,
-  enableHls,
-  type PickedAsset,
-  type PickerPage,
-} from "../src/ui";
+import { createMediaPicker, enableHls, type PickedAsset, type PickerPage } from "../src/ui";
 import { mountImage } from "../src/ui/ImageWidget";
 import { MEDIA_BINDINGS, type Mounted } from "./media-bindings";
+import { uploadImage } from "./uploaded-image";
 
 const ASSET = "https://cdn.calmlens.com/v1/assets/proj_1/ast_1";
 const PROJECT = "proj_7Hq2Lm4Np8Rs";
@@ -252,38 +247,6 @@ describe.each(MEDIA_BINDINGS)("CalmLensImage ($name)", (binding) => {
     }, 10_000);
 
     describe("on the page that uploaded it", () => {
-      /** Uploads an image the browser reads as this many pixels; its asset's URL. */
-      const uploadImage = async (width: number, height: number) => {
-        const original = globalThis.createImageBitmap;
-        globalThis.createImageBitmap = (async () => ({
-          width,
-          height,
-          close: () => {},
-        })) as unknown as typeof createImageBitmap;
-        const canvas = spyOn(HTMLCanvasElement.prototype, "getContext").mockImplementation(
-          () =>
-            ({
-              drawImage: () => {},
-              scale: () => {},
-              translate: () => {},
-              rotate: () => {},
-              getImageData: (_x: number, _y: number, w: number, h: number) => ({
-                data: new Uint8ClampedArray(w * h * 4).fill(255),
-              }),
-            }) as never,
-        );
-        onTestFinished(() => {
-          globalThis.createImageBitmap = original;
-          canvas.mockRestore();
-        });
-        const assetId = `ast_${crypto.randomUUID()}`;
-        const upload = () =>
-          createUploadController({ upload: async () => ({ assetId }) }).addFiles([
-            new File(["pixels"], "cat.png", { type: "image/png" }),
-          ]);
-        return { url: `https://cdn.calmlens.com/v1/assets/proj_1/${assetId}`, upload };
-      };
-
       it("shows the file, even if the upload finishes after the image is there, then the asset", async () => {
         const { url, upload } = await uploadImage(640, 480);
         const answers: object[] = [pending()];
@@ -644,6 +607,64 @@ describe.each(MEDIA_BINDINGS)("CalmLensVideo ($name)", (binding) => {
 
     expect(video.querySelector("track")).toBeNull();
     expect(video.hasAttribute("crossorigin")).toBe(false);
+  });
+});
+
+describe.each(MEDIA_BINDINGS)("CalmLensAudio ($name)", (binding) => {
+  const canPlayType = HTMLMediaElement.prototype.canPlayType;
+  beforeEach(() => {
+    HTMLMediaElement.prototype.canPlayType = () => "";
+  });
+  afterEach(() => {
+    HTMLMediaElement.prototype.canPlayType = canPlayType;
+  });
+  const part = (name: string) =>
+    mounted!.container.querySelector<HTMLElement>(`[data-cl-part="${name}"]`);
+
+  it("plays the rendered file below its waveform where HLS can't play", async () => {
+    mounted = binding.mount("audio", { src: ASSET });
+    const audio = mounted.container.querySelector("audio")!;
+    await waitFor(() => expect(audio.getAttribute("src")).toBe(`${ASSET}/rendered`));
+    expect(audio.controls).toBe(true);
+    expect(part("asset-wave")!.getAttribute("src")).toBe(`${ASSET}/preview`);
+    expect(audio.querySelector("track")!.getAttribute("src")).toBe(`${ASSET}/captions.vtt`);
+  });
+
+  it("plays the adaptive stream where the browser can, then the file if it fails", async () => {
+    HTMLMediaElement.prototype.canPlayType = (type) =>
+      type === "application/vnd.apple.mpegurl" ? "maybe" : "";
+    mounted = binding.mount("audio", { src: ASSET });
+    const audio = mounted.container.querySelector("audio")!;
+    await waitFor(() => expect(audio.src).toBe(`${ASSET}/hls/index.m3u8`));
+    audio.dispatchEvent(new Event("error"));
+    await waitFor(() => expect(audio.src).toBe(`${ASSET}/rendered`));
+  });
+
+  it("colours the peaks that have played, and seeks where the waveform is clicked", async () => {
+    mounted = binding.mount("audio", { src: ASSET, stream: false, peaks: [0.2, 0.8] });
+    const audio = mounted.container.querySelector("audio")!;
+    Object.defineProperty(audio, "duration", { configurable: true, get: () => 100 });
+    const waveform = await waitFor(() => part("asset-waveform")!);
+    waveform.getBoundingClientRect = () => ({ left: 10, width: 200 }) as DOMRect;
+    await waitFor(() => {
+      fireEvent.click(waveform, { clientX: 60 });
+      expect(audio.currentTime).toBe(25);
+    });
+    audio.dispatchEvent(new Event("timeupdate"));
+    await waitFor(() =>
+      expect(part("asset-progress")!.style.getPropertyValue("--calmlens-played")).toBe("25%"),
+    );
+  });
+
+  it("shows no waveform when asked not to, or when the asset has none", async () => {
+    mounted = binding.mount("audio", { src: ASSET, waveform: false, captions: false });
+    expect(part("asset-waveform")).toBeNull();
+    expect(mounted.container.querySelector("track")).toBeNull();
+    mounted.unmount();
+
+    mounted = binding.mount("audio", { src: ASSET });
+    fireEvent.error(part("asset-wave")!);
+    await waitFor(() => expect(part("asset-waveform")?.hidden ?? true).toBe(true));
   });
 });
 

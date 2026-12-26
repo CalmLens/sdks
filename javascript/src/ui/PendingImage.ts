@@ -34,6 +34,12 @@ export class PendingImage {
   /** One that isn't being moderated, or not any more as far as we'll wait: its next failure is final. */
   #gaveUpOn?: string;
   #stopListening?: () => void;
+  readonly #onRefused?: () => void;
+
+  /** `onRefused` is called for an image that failed with nothing to wait for, once that's known. */
+  constructor(onRefused?: () => void) {
+    this.#onRefused = onRefused;
+  }
 
   /** Whether the `<img>` shows a placeholder, whose own `load` and `error` say nothing. */
   get waiting(): boolean {
@@ -46,6 +52,7 @@ export class PendingImage {
    */
   begin(image: HTMLImageElement, view: ImageView): void {
     const { blurOf } = view;
+    delete image.dataset.clStandIn;
     if (!blurOf) return;
     const showFile = () => {
       if (!uploadedImageOf(blurOf)) return false;
@@ -62,7 +69,11 @@ export class PendingImage {
 
   /** The image failed to load: if that's because its asset is being moderated, waits for it. */
   failed(image: HTMLImageElement, view: ImageView): void {
-    if (this.#current?.src === view.src || this.#gaveUpOn === view.src) return;
+    if (this.#current?.src === view.src) return;
+    if (this.#gaveUpOn === view.src) {
+      this.#onRefused?.();
+      return;
+    }
     this.stop();
     const current = { src: view.src, stop: new AbortController(), waiting: false };
     this.#current = current;
@@ -110,8 +121,13 @@ export class PendingImage {
       if (next === shown) return;
       shown = next;
       // The file is the image, so nothing shows behind it
-      if (next === fileUrl) image.dataset.clLoaded = "";
-      else delete image.dataset.clLoaded;
+      if (next === fileUrl) {
+        image.dataset.clLoaded = "";
+        image.dataset.clStandIn = "";
+      } else {
+        delete image.dataset.clLoaded;
+        delete image.dataset.clStandIn;
+      }
       // Already decoded, so it can be in the image's first frame
       image.setAttribute("decoding", "sync");
       // Laid out by `sizes`, as the image itself will be. A `srcset` shows a frame or two later than
@@ -182,7 +198,10 @@ export class PendingImage {
       if (signal.aborted) return;
     }
     finish();
-    if (!current.waiting) return;
+    if (!current.waiting) {
+      this.#onRefused?.();
+      return;
+    }
     // Allowed, it loads; refused, it fails once more and is reported as any image is.
     for (const name of reserved) image.removeAttribute(name);
     current.waiting = false;
@@ -223,6 +242,16 @@ const isShown = (image: HTMLImageElement): boolean => image.complete && image.na
 /** Whether an image has already failed to load, for one whose `error` no listener heard. */
 export const hasFailed = (image: HTMLImageElement): boolean =>
   image.complete && image.naturalWidth === 0 && Boolean(image.currentSrc);
+
+/** Calls back if an image had already failed to load before anything listened for its `error`. */
+export const adoptFailure = (image: HTMLImageElement | null | undefined, onFailed: () => void) => {
+  if (!image || !hasFailed(image)) return;
+  const src = image.currentSrc;
+  // A lazy image that has yet to load looks the same
+  void image.decode().catch(() => {
+    if (image.isConnected && image.currentSrc === src) onFailed();
+  });
+};
 
 /** `undefined` if there was no answer. */
 const readInfo = async (

@@ -25,10 +25,11 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.constrainHeight
 import androidx.compose.ui.unit.dp
 import com.calmlens.android.CalmLensAsset
+import com.calmlens.android.CalmLensAudio
 import com.calmlens.android.CalmLensChat
 import com.calmlens.android.CalmLensComments
 import com.calmlens.android.CalmLensComposer
-import com.calmlens.android.CalmLensDocumentViewer
+import com.calmlens.android.CalmLensDocument
 import com.calmlens.android.CalmLensFilePicker
 import com.calmlens.android.CalmLensFileSource
 import com.calmlens.android.CalmLensImage
@@ -39,9 +40,9 @@ import com.calmlens.android.CalmLensPhotoEditor
 import com.calmlens.android.CalmLensReportDialog
 import com.calmlens.android.CalmLensReviewQueue
 import com.calmlens.android.CalmLensReviews
-import com.calmlens.android.CalmLensSpreadsheetViewer
+import com.calmlens.android.CalmLensSpreadsheet
 import com.calmlens.android.CalmLensStyle
-import com.calmlens.android.CalmLensTextViewer
+import com.calmlens.android.CalmLensText
 import com.calmlens.android.CalmLensUploader
 import com.calmlens.android.CalmLensVideo
 import com.calmlens.android.ChatComposerOptions
@@ -138,6 +139,18 @@ data class CalmLensVideoProps(
   val src: String = "",
   val stream: Boolean = true,
   val captions: Boolean = true,
+  val alt: String? = null,
+  val region: String? = null,
+  val ageConfirmed: Boolean = false,
+  val messages: Map<String, String> = emptyMap(),
+  val theme: String? = null,
+) : ComposeProps
+
+data class CalmLensAudioProps(
+  val src: String = "",
+  val stream: Boolean = true,
+  val captions: Boolean = true,
+  val waveform: Boolean = true,
   val alt: String? = null,
   val region: String? = null,
   val ageConfirmed: Boolean = false,
@@ -429,9 +442,9 @@ class CalmLensModule : Module() {
         AutoHeight(view.shadowNodeProxy) {
           Styled(props.theme) {
             when (props.kind) {
-              "text" -> CalmLensTextViewer(props.text)
-              "spreadsheet" -> CalmLensSpreadsheetViewer(props.text, pageSize = props.pageSize, messages = CalmLensMessages.viewer.with(props.messages))
-              "document" -> CalmLensDocumentViewer(props.src, initialPage = props.initialPage, messages = CalmLensMessages.viewer.with(props.messages))
+              "text" -> CalmLensText(props.text)
+              "spreadsheet" -> CalmLensSpreadsheet(props.text, pageSize = props.pageSize, messages = CalmLensMessages.viewer.with(props.messages))
+              "document" -> CalmLensDocument(props.src, initialPage = props.initialPage, messages = CalmLensMessages.viewer.with(props.messages))
             }
           }
         }
@@ -544,6 +557,25 @@ class CalmLensModule : Module() {
               src = props.src,
               stream = props.stream,
               captions = props.captions,
+              alt = props.alt,
+              viewerClaims = claims,
+              messages = CalmLensMessages.viewer.with(props.messages),
+            )
+          }
+        }
+      }
+    }
+
+    View<CalmLensAudioProps>("CalmLensAudioView") {
+      Content { props ->
+        val claims = if (props.region != null || props.ageConfirmed) AssetView.ViewerClaims(props.region, props.ageConfirmed) else null
+        key(props.src, props.stream, props.captions, claims) {
+          Styled(props.theme) {
+            CalmLensAudio(
+              src = props.src,
+              stream = props.stream,
+              captions = props.captions,
+              waveform = props.waveform,
               alt = props.alt,
               viewerClaims = claims,
               messages = CalmLensMessages.viewer.with(props.messages),

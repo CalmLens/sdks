@@ -6,7 +6,7 @@ import CalmLens
 #endif
 
 /// Scrollable, selectable plain text. Markup is always displayed literally.
-public struct CalmLensTextViewer: View {
+public struct CalmLensText: View {
   let text: String
   @Environment(\.calmLensStyle) private var style
   public init(text: String) { self.text = text }
@@ -60,7 +60,7 @@ struct ExtractedSheet {
 }
 
 /// Paged sheets from the asset's extracted text.
-public struct CalmLensSpreadsheetViewer: View {
+public struct CalmLensSpreadsheet: View {
   private let sheets: [ExtractedSheet]
   private let pageSize: Int
   private let messages: CalmLensMessages
@@ -138,7 +138,7 @@ extension PDFPages: UIViewRepresentable {
 #endif
 
 /// Displays a rendered PDF in the platform's PDF viewer.
-public struct CalmLensDocumentViewer: View {
+public struct CalmLensDocument: View {
   let url: URL
   let initialPage: Int
   let messages: CalmLensMessages
@@ -176,4 +176,16 @@ public struct CalmLensDocumentViewer: View {
     }
   }
 }
+
+/// The earlier name of `CalmLensText`.
+@available(*, deprecated, renamed: "CalmLensText")
+public typealias CalmLensTextViewer = CalmLensText
+
+/// The earlier name of `CalmLensSpreadsheet`.
+@available(*, deprecated, renamed: "CalmLensSpreadsheet")
+public typealias CalmLensSpreadsheetViewer = CalmLensSpreadsheet
+
+/// The earlier name of `CalmLensDocument`.
+@available(*, deprecated, renamed: "CalmLensDocument")
+public typealias CalmLensDocumentViewer = CalmLensDocument
 #endif

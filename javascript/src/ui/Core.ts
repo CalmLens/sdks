@@ -24,6 +24,8 @@ export {
   isImageReady,
   pickAssetSource,
 } from "./Asset";
+export type { AudioOptions, AudioView } from "./Audio";
+export { getAudioView } from "./Audio";
 export { createUploadController } from "./BrowserUpload";
 export type { FileType, UploadOptionsByType, UploadTypeOptions } from "./FileAccept";
 export { isFileAccepted, toInputAccept } from "./FileAccept";

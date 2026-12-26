@@ -193,6 +193,7 @@ describe("public widget content", () => {
   const fixtures = {
     CalmLensImage: { src: SRC, alt: "cat" },
     CalmLensVideo: { src: SRC, stream: false },
+    CalmLensAudio: { src: SRC, stream: false },
     CalmLensAsset: { src: SRC, info: asset },
     CalmLensUploader: { uploaderId: "upload", token, messages: { chooseFile: "Browse" } },
     CalmLensComments: {
@@ -234,9 +235,9 @@ describe("public widget content", () => {
     CalmLensReviewQueue: {
       initialPage: { items: [{ id: "1", type: "text", text }], nextCursor: null },
     },
-    CalmLensTextViewer: { src: SRC, asset },
-    CalmLensDocumentViewer: { src: SRC, asset: DOCUMENT },
-    CalmLensSpreadsheetViewer: {
+    CalmLensText: { src: SRC, asset },
+    CalmLensDocument: { src: SRC, asset: DOCUMENT },
+    CalmLensSpreadsheet: {
       src: SRC,
       asset,
       text: '# Sheet "Orders"\nRow 1: A=Apples\nRow 2: A=Oranges',
@@ -259,13 +260,17 @@ describe("public widget content", () => {
       case "CalmLensVideo":
         expect(root.querySelector("video")?.src).toBe(`${SRC}/rendered`);
         break;
+      case "CalmLensAudio":
+        expect(root.querySelector("audio")?.src).toBe(`${SRC}/rendered`);
+        expect(root.querySelector("img")?.src).toBe(`${SRC}/preview`);
+        break;
       case "CalmLensUploader":
         expect(screen.getByRole("button", { name: "Browse" }).textContent).toContain("Browse");
         break;
-      case "CalmLensDocumentViewer":
+      case "CalmLensDocument":
         expect(screen.getByRole("link").getAttribute("href")).toBe(`${SRC}/rendered`);
         break;
-      case "CalmLensSpreadsheetViewer":
+      case "CalmLensSpreadsheet":
         expect(screen.getByRole("cell", { name: "Apples" }).textContent).toBe("Apples");
         expect(root.textContent).not.toContain("Oranges");
         break;
@@ -328,9 +333,9 @@ describe("public widget content", () => {
 
   async function checkMounted(name: Name, target: HTMLElement) {
     const screen = within(target);
-    if (name === "CalmLensTextViewer" || name === "CalmLensAsset") await screen.findByText(text);
-    if (name === "CalmLensSpreadsheetViewer") await screen.findByRole("cell", { name: "Apples" });
-    if (name === "CalmLensDocumentViewer") await screen.findByRole("link");
+    if (name === "CalmLensText" || name === "CalmLensAsset") await screen.findByText(text);
+    if (name === "CalmLensSpreadsheet") await screen.findByRole("cell", { name: "Apples" });
+    if (name === "CalmLensDocument") await screen.findByRole("link");
     if (name === "CalmLensComments") {
       await screen.findByRole("combobox");
       expect(screen.getAllByRole("article")).toHaveLength(1);
@@ -349,7 +354,7 @@ describe("public widget content", () => {
     }
     if (name === "CalmLensMediaPicker") await screen.findByRole("button", { name: text });
     checkContent(name, target);
-    if (name === "CalmLensSpreadsheetViewer") {
+    if (name === "CalmLensSpreadsheet") {
       const next = screen.getByRole("button", { name: fixtures[name].messages.nextRows });
       next.click();
       expect(target.textContent).toContain("Oranges");

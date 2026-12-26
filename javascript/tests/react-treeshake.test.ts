@@ -169,7 +169,7 @@ describe("SDK tree-shaking", () => {
       expect(bundleText).not.toContain("CalmLensComments");
       expect(bundleText).not.toContain("CalmLensReviews");
       expect(bundleText).not.toContain("createReviewsWidget");
-      expect(bundleText).not.toContain("CalmLensSpreadsheetViewer");
+      expect(bundleText).not.toContain("CalmLensSpreadsheet");
       expect(bundleText).not.toContain("viewer-sheet");
       expect(bundleText).not.toContain("CalmLensUploader");
       expect(bundleText).not.toContain("UploadController");

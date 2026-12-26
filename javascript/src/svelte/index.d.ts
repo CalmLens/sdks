@@ -2,6 +2,7 @@ import type { Component, Snippet } from "svelte";
 import type { ViewerClaims } from "../index.js";
 import type {
   AssetProps,
+  AudioOptions,
   CalmLensMessages,
   CalmLensProvidedOptions,
   ChatOptions,
@@ -200,6 +201,28 @@ export declare const CalmLensVideo: Component<
 >;
 
 /**
+ * Plays an audio asset: its adaptive (HLS) stream where there is one, otherwise its rendered file,
+ * below its waveform. `class` and `style` go to the element around both, and other attributes to
+ * the `<audio>`.
+ */
+export declare const CalmLensAudio: Component<
+  AudioOptions &
+    CalmLensHtmlProps & {
+      controls?: boolean;
+      autoplay?: boolean;
+      loop?: boolean;
+      muted?: boolean;
+      preload?: "none" | "metadata" | "auto" | "";
+      crossorigin?: "anonymous" | "use-credentials" | "" | null;
+      children?: Snippet;
+    },
+  {
+    play(): Promise<void> | undefined;
+    pause(): void;
+  }
+>;
+
+/**
  * Lists a site's folders and assets for your users to choose one or several, with search, and
  * calls `onSelect` with each chosen asset's ID and URL. It needs a client token from your server:
  * `token`, `getToken` or `tokenUrl`.
@@ -262,12 +285,17 @@ export declare const CalmLensReviewQueue: Component<
 >;
 
 /** Shows a text asset's text, escaped, in a scrolling region (preview). */
-export declare const CalmLensTextViewer: Component<TextViewerOptions & CalmLensHtmlProps>;
+export declare const CalmLensText: Component<TextViewerOptions & CalmLensHtmlProps>;
 /** Shows a PDF, or a document rendered as one, a page at a time with pdf.js (preview). */
-export declare const CalmLensDocumentViewer: Component<DocumentViewerOptions & CalmLensHtmlProps>;
+export declare const CalmLensDocument: Component<DocumentViewerOptions & CalmLensHtmlProps>;
 /** Shows a spreadsheet's sheets as tabs and paged tables, from its extracted text (preview). */
-export declare const CalmLensSpreadsheetViewer: Component<
-  SpreadsheetViewerOptions & CalmLensHtmlProps
->;
+export declare const CalmLensSpreadsheet: Component<SpreadsheetViewerOptions & CalmLensHtmlProps>;
 
 export * from "../ui.js";
+
+/** @deprecated Use `CalmLensText`. */
+export declare const CalmLensTextViewer: typeof CalmLensText;
+/** @deprecated Use `CalmLensDocument`. */
+export declare const CalmLensDocumentViewer: typeof CalmLensDocument;
+/** @deprecated Use `CalmLensSpreadsheet`. */
+export declare const CalmLensSpreadsheetViewer: typeof CalmLensSpreadsheet;

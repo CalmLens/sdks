@@ -1,7 +1,7 @@
 import "calmlens/elements";
 
 export function mountDocumentAttachment(container, { src, info }) {
-  const viewer = document.createElement("calmlens-document-viewer");
+  const viewer = document.createElement("calmlens-document");
   viewer.setAttribute("src", src);
   viewer.setAttribute("label", "Attachment");
   viewer.style.display = "block";
