@@ -139,6 +139,48 @@
       }
     },
     {
+      "name": "the HLS stream of a video as a lens shows it",
+      "apiKey": "clsk_use_abcdefghijklmnopqrstuvwxyz0123456789ABCDEFGHabcdef",
+      "cdnBaseUrl": "https://cdn.calmlens.com/v1",
+      "clientProjectId": "proj_8fK2mQx7Lp4NvB3tRz9Y",
+      "now": 1700000000000,
+      "options": {
+        "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
+        "resource": "hls",
+        "lens": "square"
+      },
+      "expected": {
+        "url": "https://cdn.calmlens.com/v1/assets/proj_8fK2mQx7Lp4NvB3tRz9Y/sig_azEubTRzSEZaYnNPLTZ1LnM0NHgzOC5Ac3F1YXJlLmFzc2V0X2U1R20yUms4WHFUM3dMcDlWYk405eNbqT3kiIhoU-jTxk8cnw/hls/@square/index.m3u8",
+        "expiresAt": 1700000900000,
+        "token": "sig_azEubTRzSEZaYnNPLTZ1LnM0NHgzOC5Ac3F1YXJlLmFzc2V0X2U1R20yUms4WHFUM3dMcDlWYk405eNbqT3kiIhoU-jTxk8cnw",
+        "signingSecret": "0f0cf99015b87fb626aac8b5174a54ffa8b571f61419a1e692d59022105218d1",
+        "keyId": "m4sHFZbsO-6u",
+        "payload": "k1.m4sHFZbsO-6u.s44x38.@square.asset_e5Gm2Rk8XqT3wLp9VbN4",
+        "mac": "e5e35ba93de488886853e8d3c64f1c9f"
+      }
+    },
+    {
+      "name": "the DASH stream of a video as a lens shows it",
+      "apiKey": "clsk_use_abcdefghijklmnopqrstuvwxyz0123456789ABCDEFGHabcdef",
+      "cdnBaseUrl": "https://cdn.calmlens.com/v1",
+      "clientProjectId": "proj_8fK2mQx7Lp4NvB3tRz9Y",
+      "now": 1700000000000,
+      "options": {
+        "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
+        "resource": "dash",
+        "lens": "square"
+      },
+      "expected": {
+        "url": "https://cdn.calmlens.com/v1/assets/proj_8fK2mQx7Lp4NvB3tRz9Y/sig_azEubTRzSEZaYnNPLTZ1LnM0NHgzOC5Ac3F1YXJlLmFzc2V0X2U1R20yUms4WHFUM3dMcDlWYk405eNbqT3kiIhoU-jTxk8cnw/dash/@square/manifest.mpd",
+        "expiresAt": 1700000900000,
+        "token": "sig_azEubTRzSEZaYnNPLTZ1LnM0NHgzOC5Ac3F1YXJlLmFzc2V0X2U1R20yUms4WHFUM3dMcDlWYk405eNbqT3kiIhoU-jTxk8cnw",
+        "signingSecret": "0f0cf99015b87fb626aac8b5174a54ffa8b571f61419a1e692d59022105218d1",
+        "keyId": "m4sHFZbsO-6u",
+        "payload": "k1.m4sHFZbsO-6u.s44x38.@square.asset_e5Gm2Rk8XqT3wLp9VbN4",
+        "mac": "e5e35ba93de488886853e8d3c64f1c9f"
+      }
+    },
+    {
       "name": "the info",
       "apiKey": "clsk_use_abcdefghijklmnopqrstuvwxyz0123456789ABCDEFGHabcdef",
       "cdnBaseUrl": "https://cdn.calmlens.com/v1",
@@ -490,10 +532,10 @@
       "error": "sdk/invalid-argument"
     },
     {
-      "name": "the HLS stream through a lens",
+      "name": "the captions through a lens",
       "options": {
         "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
-        "resource": "hls",
+        "resource": "captions",
         "lens": "thumbnail"
       },
       "error": "sdk/invalid-argument"

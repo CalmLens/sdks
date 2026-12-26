@@ -105,9 +105,9 @@ type CDNServeOptions struct {
 // seconds, at least 1 (0 for DefaultSignedURLExpiresIn); the CDN accepts up to MaxSignedURLExpiresIn. Resource is the
 // resource the URL is signed for (ResourceRendered when empty), and it ends in it: only a URL
 // signed for ResourceOriginal serves the exact upload, and any other serves every other resource
-// beneath its grant. With a Lens (only with ResourceRendered or ResourcePreview, else
-// CodeSDKInvalidArgument), the grant serves only that lens's rendered and preview images, with its
-// overlays drawn: not the clean image, another lens or the original.
+// beneath its grant. With a Lens (only with ResourceRendered, ResourcePreview, ResourceHLS or
+// ResourceDASH, else CodeSDKInvalidArgument), the grant serves only that lens's rendered and
+// preview files and its stream, with its overlays drawn: not the clean image, another lens or the original.
 //
 // Transform, TransformOptions and ViewerClaims aren't part of the grant: they are appended to the
 // signed URL exactly as GetAssetURL appends them (see CDNAssetURLOptions), and can be changed later
@@ -257,7 +257,6 @@ func (l assetLocation) append(assetURL string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	endpoint := assetURL + "/" + path
 	transform, _, err := transformSelector(l.transform, l.transformOptions)
 	if err != nil {
 		return "", err
@@ -272,8 +271,14 @@ func (l assetLocation) append(assetURL string) (string, error) {
 		if err != nil {
 			return "", err
 		}
-		selector = append(selector, "@"+lens)
+		if l.resource == ResourceHLS || l.resource == ResourceDASH {
+			// A lens's stream has files of its own, so its name comes before the playlist or manifest.
+			path = strings.Replace(path, "/", "/@"+lens+"/", 1)
+		} else {
+			selector = append(selector, "@"+lens)
+		}
 	}
+	endpoint := assetURL + "/" + path
 	if l.transformOptions != nil {
 		// Serialized options are already path-safe: unreserved characters, escapes, "=", "," and ".".
 		selector = append(selector, transform)
@@ -347,8 +352,8 @@ func signAssetURL(apiKey, cdnBaseURL, clientProjectID string, options SignAssetU
 		if err != nil {
 			return nil, err
 		}
-		if resource != ResourceRendered && resource != ResourcePreview {
-			return nil, invalid(CodeSDKInvalidArgument, "A URL signed for a lens serves only its rendered or preview image")
+		if resource != ResourceRendered && resource != ResourcePreview && resource != ResourceHLS && resource != ResourceDASH {
+			return nil, invalid(CodeSDKInvalidArgument, "A URL signed for a lens serves only its rendered or preview file, or its stream")
 		}
 	}
 	location := assetLocation{options.Resource, normalizedLens, options.Transform, options.TransformOptions, options.ViewerClaims}

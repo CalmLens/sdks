@@ -2167,8 +2167,12 @@ def _append_asset_location(asset_url: str, options: Mapping[str, Any]) -> str:
     """Append a resource (``rendered`` unless one is given), its ``@lens`` and transform selector,
     and the viewer claims to an asset URL (public or signed)."""
     resource, lens, transform = options.get("resource", "rendered"), options.get("lens"), options.get("transform")
-    url = asset_url + "/" + _cdn_resource_path(resource)
+    path = _cdn_resource_path(resource)
     selector = [] if lens is None else ["@" + _id(_normalize_lens(lens), "lens")]
+    if selector and resource in ("hls", "dash"):
+        # A lens's stream has files of its own, so its name comes before the playlist or manifest.
+        path = path.replace("/", f"/{selector.pop()}/", 1)
+    url = asset_url + "/" + path
     if _has_transform(transform):
         selector.append(_transform_path(transform))
     if selector:
@@ -3932,7 +3936,7 @@ class CDN:
         The URL is signed for ``resource`` (``rendered`` unless one is given) and ends in it. Only a
         URL signed for ``original`` serves the exact uploaded file; any other serves every other resource beneath
         its grant. With a ``lens``, the grant serves only that lens's ``rendered`` and ``preview``
-        images, with its overlays drawn: not the clean image, another lens or the original; a
+        files and its stream, with its overlays drawn: not the clean image, another lens or the original; a
         ``lens`` with any other ``resource`` raises ``sdk/invalid-argument``. ``transform`` is
         bound into the grant when set (matching :meth:`sign_transform_url`), while
         ``viewer_claims`` stay outside the grant and are appended like :meth:`get_asset_url` so
@@ -3948,8 +3952,8 @@ class CDN:
         resource = merged.get("resource", "rendered")
         raw_lens = merged.get("lens")
         grant_lens = None if raw_lens is None else _normalize_lens(raw_lens)
-        if grant_lens is not None and resource not in ("rendered", "preview"):
-            raise _invalid("A URL signed for a lens serves only its rendered or preview image")
+        if grant_lens is not None and resource not in ("rendered", "preview", "hls", "dash"):
+            raise _invalid("A URL signed for a lens serves only its rendered or preview file, or its stream")
         # The location is appended to the signed URL: check it before signing.
         resource_path = _append_asset_location("", merged)
         resource_path_without_query = resource_path.split("?", 1)[0]

@@ -175,8 +175,8 @@ module CalmLens
     # may share the asset (`assets:share` on its folder); revoking the key stops every URL it signed.
     # It is signed for `resource` (`rendered` unless one is given) and ends in it;
     # only a URL signed for `original` serves the exact upload, and any other serves every other resource beneath
-    # its grant. With a `lens`, the grant serves only that lens's `rendered` and `preview` images, with
-    # its overlays drawn: not the clean image, another lens or the original. `transform` is bound
+    # its grant. With a `lens`, the grant serves only that lens's `rendered` and `preview` files and its
+    # stream, with its overlays drawn: not the clean image, another lens or the original. `transform` is bound
     # to the grant when set (`sign_transform_url` signs a separate transform URL), whereas
     # `viewer_claims` stay outside the grant and are appended like {#get_asset_url} so viewers
     # can change without re-signing.
@@ -298,9 +298,17 @@ module CalmLens
     # Appends a resource (`rendered` unless one is given), its `@lens` and transform selector, and the
     # viewer claims to an asset URL (public or signed).
     def append_location(url, api)
-      url = "#{url}/#{resource_path(api.fetch('resource', 'rendered'))}"
+      resource = api.fetch('resource', 'rendered')
+      path = resource_path(resource)
       transform = api['transform']
-      selector = [(api['lens'].nil? ? nil : "@#{Internal.segment(normalize_lens(api['lens']))}"),
+      lens = "@#{Internal.segment(normalize_lens(api['lens']))}" unless api['lens'].nil?
+      # A lens's stream has files of its own, so its name comes before the playlist or manifest.
+      if lens && %w[hls dash].include?(resource)
+        path = path.sub('/') { "/#{lens}/" }
+        lens = nil
+      end
+      url = "#{url}/#{path}"
+      selector = [lens,
                   (Transforms.path(transform) unless transform.nil? || transform == '')].compact.join(',')
       url += "/#{selector}" unless selector.empty?
       "#{url}#{viewer_claims_query(api['viewerClaims'])}"
@@ -320,8 +328,8 @@ module CalmLens
       raise Internal.invalid('expires_in must be a whole number of seconds, 1 or more') unless expires.is_a?(Integer) && expires >= 1
 
       asset_segment(api)
-      if !api['lens'].nil? && !%w[rendered preview].include?(api.fetch('resource', 'rendered'))
-        raise Internal.invalid('A URL signed for a lens serves only its rendered or preview image')
+      if !api['lens'].nil? && !%w[rendered preview hls dash].include?(api.fetch('resource', 'rendered'))
+        raise Internal.invalid('A URL signed for a lens serves only its rendered or preview file, or its stream')
       end
 
       append_location('', api)

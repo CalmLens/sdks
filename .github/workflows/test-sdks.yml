@@ -121,6 +121,10 @@ jobs:
       - name: UI Tests
         run: bun run check && bun run test
         working-directory: javascript/ui-tests
+      # Each widget as a server renders it, pixel for pixel against the running widget.
+      - name: Visual Tests
+        run: bunx playwright install --with-deps chromium && bun run visual
+        working-directory: javascript/ui-tests
       - name: Build
         run: bun run --cwd javascript build
       - name: Import Check

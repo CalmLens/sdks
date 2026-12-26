@@ -250,6 +250,8 @@ export const CASES: Record<string, Record<string, VisualCase>> = {
       "no-controls": { src: asset("video_1"), stream: false, controls: false, label: "A tour" },
       captions: { src: asset("video_1"), stream: false, captions: true, captionsLanguage: "en" },
       stream: { src: asset("video_1"), controls: false },
+      lens: { src: asset("video_1"), stream: false, lens: "square" },
+      "lens-stream": { src: asset("video_1"), controls: false, lens: "square" },
       "stream-loading": { src: asset("video_1") },
     },
     {

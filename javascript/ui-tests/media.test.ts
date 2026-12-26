@@ -535,6 +535,17 @@ describe.each(MEDIA_BINDINGS)("CalmLensVideo ($name)", (binding) => {
     await waitFor(() => expect(video.src).toBe(`${ASSET}/rendered`));
   });
 
+  it("plays a lens's own stream, and the lens's file while it is being prepared", async () => {
+    HTMLMediaElement.prototype.canPlayType = (type) =>
+      type === "application/vnd.apple.mpegurl" ? "maybe" : "";
+    mounted = binding.mount("video", { src: ASSET, lens: "square" });
+    const video = mounted.container.querySelector("video")!;
+    await waitFor(() => expect(video.src).toBe(`${ASSET}/hls/@square/index.m3u8`));
+    // The CDN has no stream to answer the first play with.
+    video.dispatchEvent(new Event("error"));
+    await waitFor(() => expect(video.src).toBe(`${ASSET}/rendered/@square`));
+  });
+
   it("plays only the file without a stream, and no poster with poster false", async () => {
     HTMLMediaElement.prototype.canPlayType = () => "maybe";
     mounted = binding.mount("video", { src: ASSET, stream: false, poster: false });

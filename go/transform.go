@@ -256,7 +256,7 @@ type ImageTransformOptions struct {
 	Format string `json:"format,omitempty"`
 	// Time: Start time in seconds on audio or video, or a video's frame position, 0 or more.
 	Time *float64 `json:"time,omitempty"`
-	// Duration: Length of an audio or video clip or animated GIF in seconds, 0.1 to 30.
+	// Duration: Length of a clip in seconds, 0.1 to 1800 for an MP4 of a video and 0.1 to 30 for audio, animated GIF and animated WebP.
 	Duration *float64 `json:"duration,omitempty"`
 	// Audio: Whether a video clip keeps its soundtrack (false mutes it).
 	Audio *bool `json:"audio,omitempty"`

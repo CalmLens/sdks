@@ -22,7 +22,10 @@ export interface VideoOptions {
    * stream, and browsers with neither, play the rendered file.
    */
   stream?: boolean;
-  /** A named video lens, such as a trimmed or smaller rendition, for the rendered file. */
+  /**
+   * A named video lens, such as a trimmed or cropped version. Its own adaptive stream plays where
+   * streaming is on; the first play prepares it, and the lens's file plays until it is ready.
+   */
   lens?: string;
   /**
    * Shows the video's captions, when it has them, through a `<track>`; defaults to `true`. A video
@@ -51,9 +54,9 @@ export const getVideoView = (options: VideoOptions): VideoView => {
     kind: "video",
     src: appendAssetLocation(base, { lens: options.lens, viewerClaims: claims }),
     stream:
-      options.stream === false || options.lens
+      options.stream === false
         ? undefined
-        : appendAssetLocation(base, { resource: "hls", viewerClaims: claims }),
+        : appendAssetLocation(base, { resource: "hls", lens: options.lens, viewerClaims: claims }),
     poster:
       options.poster === false
         ? undefined

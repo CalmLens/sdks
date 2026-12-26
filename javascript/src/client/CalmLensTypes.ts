@@ -292,7 +292,7 @@ export interface ImageTransformOptions {
   format?: "auto" | "jpg" | "png" | "webp" | "avif" | "gif" | "pdf" | "mp4" | "mp3" | "m4a";
   /** Start time in seconds on audio or video, or a video's frame position, 0 or more. */
   time?: number;
-  /** Length of an audio or video clip or animated GIF in seconds, 0.1 to 30. */
+  /** Length of a clip in seconds, 0.1 to 1800 for an MP4 of a video and 0.1 to 30 for audio, animated GIF and animated WebP. */
   duration?: number;
   /** Whether a video clip keeps its soundtrack (`false` mutes it). */
   audio?: boolean;

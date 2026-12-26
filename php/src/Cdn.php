@@ -137,8 +137,8 @@ final class Cdn extends Resource
      * (`assets:share`) on the asset's folder, so revoking the key stops every URL it signed. It is
      * signed for `resource` (`rendered` unless one is given) and ends in it; only a URL signed for
      * `original` serves the exact upload, a URL signed with a `lens` serves only that lens's
-     * `rendered` and `preview` images (with its overlays drawn), and any other serves every other
-     * resource beneath its grant. A lens with any other resource is refused.
+     * `rendered` and `preview` files and its stream (with its overlays drawn), and any other serves
+     * every other resource beneath its grant. A lens with a resource other than these is refused.
      *
      * Name the asset by exactly one of `assetId` and `externalId`; `projectId` defaults to the
      * client's project. `expiresIn` is the lifetime in whole seconds, from 1 to 86400
@@ -165,8 +165,8 @@ final class Cdn extends Resource
         self::assetSegment($api);
         $resource = $api['resource'] ?? 'rendered';
         $lens = array_key_exists('lens', $api) && $api['lens'] !== null ? self::normalizeLens($api['lens']) : null;
-        if ($lens !== null && $resource !== 'rendered' && $resource !== 'preview') {
-            Values::invalid('A URL signed for a lens serves only its rendered or preview image');
+        if ($lens !== null && !in_array($resource, ['rendered', 'preview', 'hls', 'dash'], true)) {
+            Values::invalid('A URL signed for a lens serves only its rendered or preview file, or its stream');
         }
         // The location is appended to the signed URL: check it before signing.
         $location = self::appendLocation('', $api);
@@ -298,16 +298,23 @@ final class Cdn extends Resource
     {
         $resource = $options['resource'] ?? 'rendered';
         // A resource this SDK doesn't list is sent as one path segment, for the CDN to judge.
-        $url = $assetUrl . '/' . (is_string($resource) && isset(self::RESOURCE_PATHS[$resource])
-            ? self::RESOURCE_PATHS[$resource] : Values::segment($resource));
+        $path = is_string($resource) && isset(self::RESOURCE_PATHS[$resource])
+            ? self::RESOURCE_PATHS[$resource] : Values::segment($resource);
         // One path segment: the lens, then options that replace the lens's same-named options.
         $selector = [];
         if (array_key_exists('lens', $options)) {
-            $selector[] = '@' . Values::segment(self::normalizeLens($options['lens']));
+            $lens = '@' . Values::segment(self::normalizeLens($options['lens']));
+            if ($resource === 'hls' || $resource === 'dash') {
+                // A lens's stream has files of its own, so its name comes before the playlist or manifest.
+                $path = implode("/$lens/", explode('/', $path, 2));
+            } else {
+                $selector[] = $lens;
+            }
         }
         if (array_key_exists('transform', $options) && ($transform = Transforms::path($options['transform'])) !== '') {
             $selector[] = $transform;
         }
+        $url = $assetUrl . '/' . $path;
         if ($selector !== []) {
             $url .= '/' . implode(',', $selector);
         }

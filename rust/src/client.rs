@@ -3849,9 +3849,11 @@ pub(crate) fn sign_asset_url(
     if location.lens.is_some()
         && resource != CdnResource::Rendered.as_str()
         && resource != CdnResource::Preview.as_str()
+        && resource != "hls"
+        && resource != "dash"
     {
         return Err(invalid_argument(
-            "A URL signed for a lens serves only its rendered or preview image",
+            "A URL signed for a lens serves only its rendered or preview file, or its stream",
         ));
     }
     let resource_path = location.append("")?;
@@ -4253,12 +4255,19 @@ impl AssetLocation<'_> {
     /// The asset URL (public or signed) with the location appended: the resource (`rendered`
     /// unless one is given), its selector and the viewer claims.
     fn append(&self, asset_url: &str) -> Result<String> {
-        let path = self.resource_path()?;
-        let mut url = format!("{asset_url}/{path}");
+        let mut path = self.resource_path()?;
         let mut selector = Vec::new();
         if let Some(lens) = self.lens {
-            selector.push(format!("@{}", id(normalize_lens(lens)?)?));
+            let lens = format!("@{}", id(normalize_lens(lens)?)?);
+            if matches!(self.resource(), "hls" | "dash") {
+                // A lens's stream has files of its own, so its name comes before the playlist or
+                // manifest.
+                path = path.replacen('/', &format!("/{lens}/"), 1);
+            } else {
+                selector.push(lens);
+            }
         }
+        let mut url = format!("{asset_url}/{path}");
         if let Some(value) = self.transform.filter(|value| !value.is_empty()) {
             selector.push(match value {
                 CdnTransform::Selector(_) => encode_selector(&value.selector()?),

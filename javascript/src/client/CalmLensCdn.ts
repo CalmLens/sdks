@@ -103,12 +103,16 @@ export const appendAssetLocation = (assetUrl: string, location: CdnAssetLocation
     : encodePathSegment(resource, "resource");
   const normalizedLens = lens !== undefined ? normalizeLens(lens) : undefined;
   const selector = transformSelector(transform);
+  const lensSegment =
+    normalizedLens !== undefined ? `@${encodePathSegment(normalizedLens, "Lens")}` : undefined;
+  // A lens's stream has files of its own, so its name comes before the playlist or manifest.
+  const streamed = lensSegment !== undefined && (resource === "hls" || resource === "dash");
   const parts = [
-    ...(normalizedLens !== undefined ? [`@${encodePathSegment(normalizedLens, "Lens")}`] : []),
+    ...(lensSegment !== undefined && !streamed ? [lensSegment] : []),
     // Structured options are already path-safe: unreserved characters, escapes, `=`, `,`, `.`.
     ...(selector ? [typeof transform === "string" ? encodeURI(selector) : selector] : []),
   ];
-  const path = `${assetUrl}/${resourcePath}`;
+  const path = `${assetUrl}/${streamed ? resourcePath.replace("/", `/${lensSegment}/`) : resourcePath}`;
   return `${parts.length ? `${path}/${parts.join(",")}` : path}${viewerClaimsQuery(viewerClaims)}`;
 };
 
@@ -155,8 +159,8 @@ export const signTransformedUrl = async (
 /**
  * Signs an asset URL with `apiKey`, locally, as `cdn.signAssetUrl` does: a grant to one asset of
  * `projectId`, by ID or external ID, until it expires, for the original only when signed for
- * `original`. With a `lens`, the grant serves only that lens's `rendered` and `preview` images,
- * with its overlays drawn: not the clean image, another lens or the original. With a `transform`
+ * `original`. With a `lens`, the grant serves only that lens's `rendered` and `preview` files and
+ * its stream, with its overlays drawn: not the clean image, another lens or the original. With a `transform`
  * (and no `lens`) that has options beyond `format` and `dpr`, the grant also binds that resource
  * and those normalized transform options (`t:<hash>`). The CDN checks it against the key, which
  * must still be active and allowed to share the asset. A transform is signed apart, as
@@ -178,8 +182,10 @@ export const signAssetUrlWithApiKey = async (
   getAssetSegment({ assetId, externalId });
   const resource = location.resource ?? "rendered";
   const normalizedLens = location.lens !== undefined ? normalizeLens(location.lens) : undefined;
-  if (normalizedLens !== undefined && resource !== "rendered" && resource !== "preview") {
-    throw invalidArgument("A URL signed for a lens serves only its rendered or preview image");
+  if (normalizedLens !== undefined && !["rendered", "preview", "hls", "dash"].includes(resource)) {
+    throw invalidArgument(
+      "A URL signed for a lens serves only its rendered or preview file, or its stream",
+    );
   }
   const project = encodePathSegment(projectId, "Project ID");
   const resourcePath = appendAssetLocation("", location);

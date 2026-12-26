@@ -3767,9 +3767,9 @@ pub struct SignAssetUrlOptions {
     /// `signed-url/not-granted`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub resource: Option<CdnResource>,
-    /// A lens identifier, for the rendered or preview resource (any other is
+    /// A lens identifier, for the rendered, preview, HLS or DASH resource (any other is
     /// `sdk/invalid-argument`). The grant then serves only that lens's `rendered` and `preview`
-    /// images, with its overlays drawn: not the clean image, another lens or the original.
+    /// files and its stream, with its overlays drawn: not the clean image, another lens or the original.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub lens: Option<String>,
     /// A transform, for the rendered or preview resource: a selector such as `width=320` or
@@ -8636,7 +8636,7 @@ pub struct ImageTransformOptions {
     /// Start time in seconds on audio or video, or a video's frame position, 0 or more.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub time: Option<f64>,
-    /// Length of an audio or video clip or animated GIF in seconds, 0.1 to 30.
+    /// Length of a clip in seconds, 0.1 to 1800 for an MP4 of a video and 0.1 to 30 for audio, animated GIF and animated WebP.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub duration: Option<f64>,
     /// Whether a video clip keeps its soundtrack (`false` mutes it).
@@ -8837,7 +8837,7 @@ impl ImageTransformOptions {
         self.time = Some(value);
         self
     }
-    /// Length of an audio or video clip or animated GIF in seconds, 0.1 to 30.
+    /// Length of a clip in seconds, 0.1 to 1800 for an MP4 of a video and 0.1 to 30 for audio, animated GIF and animated WebP.
     pub fn duration(mut self, value: f64) -> Self {
         self.duration = Some(value);
         self

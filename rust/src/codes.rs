@@ -16,7 +16,7 @@ error_codes! {
     SignedUrlInvalid = "signed-url/invalid", 403;
     /// `signed-url/signer-cannot-share` (HTTP 403): The API key that signed this URL can't share the asset: serving a signed URL needs the signing key's `assets:share` permission in the asset's folder. Sign it with a key that has that permission.
     SignedUrlSignerCannotShare = "signed-url/signer-cannot-share", 403;
-    /// `signed-url/not-granted` (HTTP 403): This signed asset URL doesn't grant what the request asks for: the original file needs a URL signed for the original resource, a lens grant serves only that lens's rendered and preview images without overlays of its own, and a transform grant serves only its signed resource and transform options. Sign a URL for what you serve.
+    /// `signed-url/not-granted` (HTTP 403): This signed asset URL doesn't grant what the request asks for: the original file needs a URL signed for the original resource, a lens grant serves only that lens's rendered and preview files and its stream, without overlays of the URL's own, and a transform grant serves only its signed resource and transform options. Sign a URL for what you serve.
     SignedUrlNotGranted = "signed-url/not-granted", 403;
     /// `validation/invalid-request` (HTTP 400): The request's parameters, query or body are invalid. details.issues lists each problem, with its path and issue code.
     ValidationInvalidRequest = "validation/invalid-request", 400;

@@ -284,9 +284,15 @@ public final class CdnUrls {
     String lens = str(o, "lens", null);
     // A resource this SDK doesn't know is sent as one path segment, for the CDN to judge.
     String path = RESOURCE_PATHS.getOrDefault(resource, id(resource));
-    String url = assetUrl + "/" + path;
     List<String> selector = new ArrayList<>();
-    if (lens != null) selector.add("@" + id(normalizeLens(lens)));
+    if (lens != null) {
+      String segment = "@" + id(normalizeLens(lens));
+      // A lens's stream has files of its own, so its name comes before the playlist or manifest.
+      if (resource.equals("hls") || resource.equals("dash")) {
+        path = path.substring(0, path.indexOf('/')) + "/" + segment + path.substring(path.indexOf('/'));
+      } else selector.add(segment);
+    }
+    String url = assetUrl + "/" + path;
     if (transform instanceof String text) { if (!text.isEmpty()) selector.add(transformPath(text)); }
     // Serialized options are already path-safe: unreserved characters, escapes, "=", "," and ".".
     else if (transform != null) selector.add(transformSelector(transform));

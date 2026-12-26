@@ -39,7 +39,7 @@ final class TransformSchema
             "duration": {
               "type": "number",
               "minimum": 0.1,
-              "maximum": 30
+              "maximum": 1800
             },
             "audio": {
               "type": "boolean"

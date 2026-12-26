@@ -207,8 +207,8 @@ extension CalmLensServerClient.Cdn {
     guard expiresIn >= 1 else { throw CalmLensError.argument("expiresIn must be a whole number of seconds, 1 or more") }
     _ = try CdnUrls.assetSegment(assetId: location.assetId, externalId: location.externalId)
     let normalizedLens = try location.lens.map { try CdnUrls.normalizeLens($0) }
-    if normalizedLens != nil && !["rendered", "preview"].contains(location.resource) {
-      throw CalmLensError.argument("A URL signed for a lens serves only its rendered or preview image")
+    if normalizedLens != nil && !["rendered", "preview", "hls", "dash"].contains(location.resource) {
+      throw CalmLensError.argument("A URL signed for a lens serves only its rendered or preview file, or its stream")
     }
     let resourcePath = try CdnUrls.appendAssetLocation("", resource: location.resource, lens: normalizedLens, transform: location.transform)
     let pathWithoutQuery = String(resourcePath.split(separator: "?", maxSplits: 1, omittingEmptySubsequences: false)[0])

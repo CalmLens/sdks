@@ -4699,8 +4699,8 @@ public final class CalmLensServerClient implements AutoCloseable {
      * grant when set, matching {@link #signTransformUrl}, while {@code viewerClaims} stay outside
      * the grant); only a URL signed for {@code original}
      * serves the exact upload, a URL signed with a {@code lens} serves only that lens's {@code
-     * rendered} and {@code preview} images (with its overlays drawn), and any other serves every
-     * other resource beneath its grant. A lens with any other resource is refused. The
+     * rendered} and {@code preview} files and its stream (with its overlays drawn), and any other serves every
+     * other resource beneath its grant. A lens with a resource other than these is refused. The
      * lifetime defaults to {@link #DEFAULT_SIGNED_URL_EXPIRES_IN_SECONDS} and is at most 24 hours.
      *
      * @param params the asset, lifetime, resource and the location beneath the grant
@@ -4724,8 +4724,8 @@ public final class CalmLensServerClient implements AutoCloseable {
       String resource = resourceOf(o);
       String rawLens = str(o, "lens", null);
       String lens = rawLens == null ? null : CdnUrls.normalizeLens(rawLens);
-      if (lens != null && !resource.equals("rendered") && !resource.equals("preview")) {
-        throw argument("A URL signed for a lens serves only its rendered or preview image");
+      if (lens != null && !List.of("rendered", "preview", "hls", "dash").contains(resource)) {
+        throw argument("A URL signed for a lens serves only its rendered or preview file, or its stream");
       }
       String location = appendAssetLocation("", o, transform);
       int queryAt = location.indexOf('?');

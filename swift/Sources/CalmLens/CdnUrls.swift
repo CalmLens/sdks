@@ -73,9 +73,18 @@ public enum CdnUrls {
   public static func appendAssetLocation(_ assetURL: String, resource: String = "rendered", lens: String? = nil,
     transform: CdnTransform? = nil, viewerClaims: ViewerClaims? = nil) throws -> String
   {
-    var url = assetURL + "/" + (try resourcePaths[resource] ?? id(resource))
+    var path = try resourcePaths[resource] ?? id(resource)
     var selector: [String] = []
-    if let lens { selector.append("@" + (try id(try normalizeLens(lens)))) }
+    if let lens {
+      let segment = "@" + (try id(try normalizeLens(lens)))
+      if resource == "hls" || resource == "dash", let slash = path.firstIndex(of: "/") {
+        // A lens's stream has files of its own, so its name comes before the playlist or manifest.
+        path.insert(contentsOf: "/" + segment, at: slash)
+      } else {
+        selector.append(segment)
+      }
+    }
+    var url = assetURL + "/" + path
     switch transform {
     case .selector(let text)?: if !text.isEmpty { selector.append(try transformPath(text)) }
     case .options(let options)?: selector.append(try serialize(options))

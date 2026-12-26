@@ -96,9 +96,9 @@ public final class ImageTransformOptions {
   public ImageTransformOptions time(Double value) { time = value; return this; }
   /** @return Start time in seconds on audio or video, or a video's frame position, 0 or more. */
   public Double time() { return time; }
-  /** @param value Length of an audio or video clip or animated GIF in seconds, 0.1 to 30. @return these options */
+  /** @param value Length of a clip in seconds, 0.1 to 1800 for an MP4 of a video and 0.1 to 30 for audio, animated GIF and animated WebP. @return these options */
   public ImageTransformOptions duration(Double value) { duration = value; return this; }
-  /** @return Length of an audio or video clip or animated GIF in seconds, 0.1 to 30. */
+  /** @return Length of a clip in seconds, 0.1 to 1800 for an MP4 of a video and 0.1 to 30 for audio, animated GIF and animated WebP. */
   public Double duration() { return duration; }
   /** @param value Whether a video clip keeps its soundtrack (false mutes it). @return these options */
   public ImageTransformOptions audio(Boolean value) { audio = value; return this; }

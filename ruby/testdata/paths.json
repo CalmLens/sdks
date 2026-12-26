@@ -689,6 +689,14 @@
     },
     {
       "options": {
+        "assetId": "asset-1",
+        "resource": "dash",
+        "lens": "@square"
+      },
+      "url": "https://cdn.calmlens.com/v1/assets/project-1/asset-1/dash/@square/manifest.mpd"
+    },
+    {
+      "options": {
         "assetId": "a/b c",
         "resource": "hls",
         "viewerClaims": {
@@ -703,7 +711,7 @@
         "resource": "hls",
         "lens": "thumbnail"
       },
-      "url": "https://cdn.calmlens.com/v1/assets/project-1/asset-1/hls/index.m3u8/@thumbnail"
+      "url": "https://cdn.calmlens.com/v1/assets/project-1/asset-1/hls/@thumbnail/index.m3u8"
     },
     {
       "options": {
