@@ -1,5 +1,9 @@
 # @calmlens/sdk-rust
 
+## 0.74.0
+
+No changes in this release.
+
 ## 0.73.0
 
 No changes in this release.
