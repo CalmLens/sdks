@@ -1,3 +1,14 @@
+## 0.72.0
+
+### Minor Changes
+
+- 8480e36: `attach(element, widget, options)` shows any widget in place of an element on a page with no framework, and `destroy` puts the element back. `renderWidget(widget, options)` gives the widget's HTML for a server to send, which `attach` takes over without a flash. Import both from `calmlens/ui` with the widgets you use, such as `imageWidget` or `commentsWidget`: a bundle has only those.
+- 3dd14e8: Asset URLs, signed or not, take a named lens with the `hls` and `dash` resources, for a video's adaptive stream as that lens shows it. The first play of each video and lens prepares the stream, billed once as stream encoding, where streaming is on.
+- 8511a8a: `CalmLensVideo` and `<calmlens-video>` with a `lens` play that lens's own adaptive stream, and its file until the stream is ready; `stream: false` keeps playing the file.
+- 8480e36: Every web widget now renders on the server as it first looks in the browser, including the photo editor, review queue and report dialog, in React, Vue, Svelte and `renderWidget`. `calmlens/elements` has `renderPhotoEditorPreview`, `renderReviewQueuePreview` and `renderReportDialogPreview`, and the review queue takes an `initialPage`. Comments and reviews say they're loading when they have no `initialPage`, and with a `token` they render as the reader it signs in sees them. A widget `attach` takes over no longer shows twice while it loads, and a date and its time are joined the same way on the server and in every browser.
+- da25ada: `CalmLensImage` shows an image at once on the page that uploaded it. The upload widgets and `createUploadController` share the picked file with it by asset ID, with a blur made in the browser for files that are too large to show, or that a lens or transform changes. Nothing is needed to turn it on; `placeholder="none"` turns it off.
+- 8480e36: `<calmlens-uploader>` takes `concurrency`, `decision-timeout-ms` and `token` attributes and a `humanCheck` property, as the framework components take them as props.
+
 ## 0.71.0
 
 ### Minor Changes
