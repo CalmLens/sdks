@@ -1,6 +1,6 @@
 {
   "name": "nodebb-plugin-calmlens",
-  "version": "0.72.0",
+  "version": "0.73.0",
   "description": "Checks new and edited NodeBB posts and their images with CalmLens and holds what your project's moderation policy blocks in the post queue.",
   "license": "MIT",
   "homepage": "https://calmlens.com/docs/integrations/nodebb",
