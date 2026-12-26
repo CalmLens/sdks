@@ -14,5 +14,5 @@
     "types": ["node", "bun"]
   },
   "include": ["src"],
-  "exclude": ["bin", "esm", "cjs", "src/svelte"]
+  "exclude": ["bin", "esm", "cjs", "src/svelte", "src/angular"]
 }

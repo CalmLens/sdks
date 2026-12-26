@@ -46,6 +46,7 @@ export async function check(client: CalmLensServerClient): Promise<string[]> {
   const sveltePhotos = await import("calmlens/svelte/photos");
   const svelteQueue = await import("calmlens/svelte/queue");
   const solid = await import("calmlens/solid");
+  const angular = await import("calmlens/angular");
   const page = await client.assets.list({ pageSize: 10 }, { timeoutMs: 1000 });
   const ids = page.items.map((asset: Asset) => asset.id);
   for await (const asset of client.assets.list()) ids.push(asset.id);
@@ -70,6 +71,8 @@ export async function check(client: CalmLensServerClient): Promise<string[]> {
     svelteQueue.CalmLensReviewQueue,
     solid.CalmLensChat,
     solid.createCalmLensUpload,
+    angular.CalmLensChat,
+    angular.provideCalmLens,
   ];
   return ids;
 }
@@ -125,6 +128,12 @@ try {
           module,
           moduleResolution,
           jsx: "react-jsx",
+          // Angular is installed with the compiler that builds its bindings.
+          paths: {
+            "@angular/core": [
+              join(packageDirectory, "angular/node_modules/@angular/core/types/core.d.ts"),
+            ],
+          },
           // The SDK's own declarations are checked, not only the consumer's use of them.
           skipLibCheck: false,
           types: [],

@@ -11,6 +11,7 @@ import * as svelte from "../src/svelte/index.js";
 import type { AssetProps, CalmLensProvidedOptions } from "../src/ui";
 import type { UploaderProps } from "../src/ui/BrowserUpload";
 import * as vue from "../src/vue";
+import { mountAngular } from "./angular-mount";
 import ProvidedUploader from "./ProvidedUploader.svelte";
 import { mountSolid, solid } from "./solid-mount";
 
@@ -244,6 +245,24 @@ export const BINDINGS: Binding[] = [
       const container = containerFor();
       const { unmount } = mountSolid(container, solid.CalmLensAsset, props);
       return done(container, unmount);
+    },
+  },
+  {
+    name: "Angular",
+    ...HTML,
+    checksPreloadedImages: false,
+    mountUploader: (props) => {
+      const container = containerFor();
+      return done(container, mountAngular(container, "CalmLensUploader", props).unmount);
+    },
+    mountProvidedUploader: (provided, props) => {
+      const container = containerFor();
+      const { unmount } = mountAngular(container, "CalmLensUploader", props, provided);
+      return done(container, unmount);
+    },
+    mountAsset: (props) => {
+      const container = containerFor();
+      return done(container, mountAngular(container, "CalmLensAsset", props).unmount);
     },
   },
   {

@@ -12,12 +12,12 @@ type Props = Record<string, unknown>;
 /** The props of `<Component {...current()} />`, as each version compiles it. */
 const spread: (...sources: unknown[]) => Props = core.mergeProps ?? core.merge;
 
-/** Mounts a component in `container`, beneath a provider when `provided` is given. */
+/** Mounts a component in `container`, beneath a provider for each of `provided`, outermost first. */
 export const mountSolid = (
   container: HTMLElement,
   component: unknown,
   initial: object,
-  provided?: object,
+  ...provided: object[]
 ) => {
   const [current, setCurrent] = core.createSignal(initial);
   let handle: Record<string, unknown> | undefined;
@@ -26,19 +26,17 @@ export const mountSolid = (
       handle = given;
     },
   });
-  const show = () => core.createComponent(component, props);
-  const unmount = web.render(
-    () =>
-      provided
-        ? core.createComponent(components.CalmLensProvider, {
-            ...provided,
-            get children() {
-              return show();
-            },
-          })
-        : show(),
-    container,
+  const show = provided.reduceRight<() => unknown>(
+    (inner, defaults) => () =>
+      core.createComponent(components.CalmLensProvider, {
+        ...defaults,
+        get children() {
+          return inner();
+        },
+      }),
+    () => core.createComponent(component, props),
   );
+  const unmount = web.render(show, container);
   core.flush?.();
   return {
     handle: () => handle,

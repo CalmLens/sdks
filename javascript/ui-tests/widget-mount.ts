@@ -8,6 +8,7 @@ import "../src/elements";
 import * as react from "../src/react";
 import * as svelte from "../src/svelte/index.js";
 import * as vue from "../src/vue";
+import { mountAngular } from "./angular-mount";
 import ChangingWidget from "./ChangingWidget.svelte";
 import { mountSolid, solid } from "./solid-mount";
 
@@ -135,6 +136,22 @@ export const WIDGET_BINDINGS: {
         container,
         update: async (next) => mounted.update(next),
         call: (method, ...args) => (mounted.handle() as Methods | undefined)?.[method]?.(...args),
+        unmount: () => {
+          mounted.unmount();
+          container.remove();
+        },
+      };
+    },
+  },
+  {
+    name: "Angular",
+    mount: async (widget, options) => {
+      const container = host();
+      const mounted = mountAngular(container, widget, options);
+      return {
+        container,
+        update: async (next) => mounted.update(next),
+        call: (method, ...args) => (mounted.handle() as Methods)[method]?.(...args),
         unmount: () => {
           mounted.unmount();
           container.remove();

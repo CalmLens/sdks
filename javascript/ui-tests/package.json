@@ -1,10 +1,10 @@
 {
   "name": "calmlens-sdk-ui-tests",
   "private": true,
-  "description": "Behaviour tests for the SDK’s React, Vue, Svelte and web component bindings.",
+  "description": "Behaviour tests for the SDK’s React, Vue, Svelte, Solid, Angular and web component bindings.",
   "type": "module",
   "scripts": {
-    "test": "bun test --conditions browser",
+    "test": "bun test --conditions browser && SOLID=1 bun test --conditions browser -t Solid",
     "check": "bun check -p tsconfig.json",
     "visual": "bun visual/build.ts && playwright test -c visual/playwright.config.ts"
   },

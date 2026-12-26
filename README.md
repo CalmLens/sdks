@@ -51,10 +51,11 @@ bun run --cwd javascript test
 bun run --cwd javascript build
 ```
 
-The JavaScript SDK's React, Vue, Svelte and web component bindings are tested in
+The JavaScript SDK's React, Vue, Svelte, Solid, Angular and web component bindings are tested in
 [`javascript/ui-tests`](javascript/ui-tests), which installs the UI libraries apart from the SDK:
 
 ```sh
+(cd javascript/angular && bun install --frozen-lockfile)
 (cd javascript/ui-tests && bun install --frozen-lockfile && bun run check && bun run test)
 ```
 

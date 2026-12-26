@@ -10,6 +10,7 @@ import * as react from "../src/react";
 import * as svelte from "../src/svelte/index.js";
 import type { AudioOptions, ImageOptions, MediaPickerOptions, VideoOptions } from "../src/ui";
 import * as vue from "../src/vue";
+import { mountAngular } from "./angular-mount";
 import { mountSolid, solid } from "./solid-mount";
 
 export type Mounted = { container: HTMLElement; unmount: () => void };
@@ -59,6 +60,12 @@ const SOLID = {
   video: solid.CalmLensVideo,
   audio: solid.CalmLensAudio,
   picker: solid.CalmLensMediaPicker,
+};
+const ANGULAR = {
+  image: "CalmLensImage",
+  video: "CalmLensVideo",
+  audio: "CalmLensAudio",
+  picker: "CalmLensMediaPicker",
 };
 const TAGS = {
   image: "calmlens-image",
@@ -130,6 +137,13 @@ export const MEDIA_BINDINGS: MediaBinding[] = [
       const container = containerFor();
       const { unmount } = mountSolid(container, SOLID[kind], props);
       return done(container, unmount);
+    },
+  },
+  {
+    name: "Angular",
+    mount: (kind, props) => {
+      const container = containerFor();
+      return done(container, mountAngular(container, ANGULAR[kind], props).unmount);
     },
   },
   {

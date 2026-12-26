@@ -3087,7 +3087,7 @@ describe("<calmlens-comments> upgrade, cross-tab sync, and error serialization",
       posts: [{ id: "cmt_1", author: { name: "Ada" }, status: "published", body: "Hello" }],
     };
     const renderSsr = Bun.spawnSync({
-      cmd: [process.execPath, "run", "./server-render.ts"],
+      cmd: [process.execPath, "run", "./server-render.ts", "--without-compiled"],
       cwd: import.meta.dir,
       stdin: Buffer.from(
         JSON.stringify({

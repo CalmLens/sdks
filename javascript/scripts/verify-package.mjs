@@ -120,6 +120,7 @@ export const ENTRY_RUNTIME_PACKAGES = {
   "esm/svelte/report.js": ["svelte"],
   "esm/svelte/photos.js": ["svelte", "@floating-ui/dom"],
   "esm/svelte/queue.js": ["svelte"],
+  "esm/angular/index.js": ["@angular/core", "@floating-ui/dom"],
   "esm/solid/index.jsx": ["solid-js", "@floating-ui/dom"],
   "esm/testing.js": ["zod"],
   "cjs/testing.js": ["zod"],

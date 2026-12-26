@@ -34,7 +34,8 @@
     "check:fix": "bun check --no-script --project tsconfig.json && biome check --write",
     "check": "bun check --project tsconfig.json && bun check --project tsconfig.contract.json && biome check",
     "cleanup": "rimraf esm && rimraf cjs && rimraf bin",
-    "build": "npm run cleanup && rolldown -c rolldown.config.mjs && node scripts/post-build.js && npm run build:cli && npm run verify:package && npm run verify:types",
+    "build": "npm run cleanup && rolldown -c rolldown.config.mjs && node scripts/post-build.js && npm run build:angular && npm run build:cli && npm run verify:package && npm run verify:types",
+    "build:angular": "bun install --cwd angular --frozen-lockfile --ignore-scripts && node angular/build.mjs",
     "build:cli": "bun scripts/build-cli.ts",
     "build:cli:binary": "bun scripts/build-cli.ts --binary",
     "verify:package": "node scripts/verify-package.mjs",
@@ -225,6 +226,10 @@
       "svelte": "./esm/svelte/queue.js",
       "default": "./esm/svelte/queue.js"
     },
+    "./angular": {
+      "types": "./esm/angular/index.d.ts",
+      "default": "./esm/angular/index.js"
+    },
     "./solid": {
       "types": "./esm/solid/index.d.ts",
       "solid": "./esm/solid/index.jsx",
@@ -291,6 +296,7 @@
     "url": "https://github.com/CalmLens/sdks/issues"
   },
   "peerDependencies": {
+    "@angular/core": ">=19",
     "@solidjs/web": ">=2",
     "hls.js": "^1.6.0",
     "pdfjs-dist": ">=5",
@@ -300,6 +306,9 @@
     "vue": ">=3.3"
   },
   "peerDependenciesMeta": {
+    "@angular/core": {
+      "optional": true
+    },
     "@solidjs/web": {
       "optional": true
     },

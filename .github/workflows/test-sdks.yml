@@ -114,9 +114,11 @@ jobs:
         run: bun run --cwd javascript check
       - name: Tests
         run: bun run --cwd javascript test
-      # The React, Vue, Svelte and web component bindings, with the UI libraries installed apart.
+      # Every UI library's bindings, with the libraries installed apart, as is Angular's compiler.
       - name: Install UI Tests
-        run: bun install --frozen-lockfile --ignore-scripts
+        run: >
+          bun install --frozen-lockfile --ignore-scripts &&
+          bun install --cwd ../angular --frozen-lockfile --ignore-scripts
         working-directory: javascript/ui-tests
       - name: UI Tests
         run: bun run check && bun run test

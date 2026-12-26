@@ -11,6 +11,7 @@ import * as react from "../src/react";
 import * as svelte from "../src/svelte/index.js";
 import { renderComposerPreview, type ViewerAsset } from "../src/ui";
 import * as vue from "../src/vue";
+import { appOf, browser } from "./angular";
 import { comment, PROJECT, page, session } from "./comment-fixtures";
 import { loadSolid, type SolidVersion } from "./solid";
 
@@ -58,7 +59,26 @@ const LIBRARIES = [
   ["Svelte", 2],
   ["Solid 2", 4],
   ["Solid 1", 5],
+  ["Angular", 6],
 ] as const;
+
+/** Boots an Angular app with a widget over the server's HTML, or in an empty page. */
+const showAngular = async (
+  name: string,
+  target: HTMLElement,
+  props: object,
+  hydrating: boolean,
+) => {
+  if (!hydrating) target.append(document.createElement("app-root"));
+  // Angular looks for what the server left at the top of the body
+  const nodes = [...target.childNodes];
+  document.body.prepend(...nodes);
+  const app = await browser.bootstrapApplication(appOf(name, { ...props }), {
+    providers: hydrating ? [browser.provideClientHydration()] : [],
+  });
+  target.append(...nodes);
+  return () => app.destroy();
+};
 
 /** Shows a Solid component in `target`, over the server's HTML when `hydrating`. */
 const showSolid = async (
@@ -446,6 +466,10 @@ describe("public widget content", () => {
                 cleanup = () => app.unmount();
                 app.mount(target);
                 await nextTick();
+              } else if (framework === "Angular") {
+                const served = target.querySelector("[data-cl-widget], app-root > * > *");
+                cleanup = await showAngular(name, target, props, hydrating);
+                if (hydrating) expect(served?.isConnected).toBe(true);
               } else if (framework !== "Svelte") {
                 const served = target.firstElementChild;
                 cleanup = await showSolid(framework, name, target, props, hydrating);
