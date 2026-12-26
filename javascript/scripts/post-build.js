@@ -53,12 +53,12 @@ const TESTING_EXPORTS = [
 ];
 
 /**
- * Svelte components ship as source, as Svelte libraries do, so the consumer's Svelte compiler
+ * Svelte and Solid components ship as source, as their libraries do, so the consumer's own compiler
  * builds them. They import the core from `../ui.js`, which sits beside them in `esm/`.
  */
-function copySvelteComponents() {
-  const sourceDir = path.join(__dirname, "..", "src", "svelte");
-  const targetDir = path.join(__dirname, "..", "esm", "svelte");
+function copyComponentSource(library) {
+  const sourceDir = path.join(__dirname, "..", "src", library);
+  const targetDir = path.join(__dirname, "..", "esm", library);
   fs.mkdirSync(targetDir, { recursive: true });
   for (const file of fs.readdirSync(sourceDir)) {
     fs.copyFileSync(path.join(sourceDir, file), path.join(targetDir, file));
@@ -234,7 +234,8 @@ function writeStylesheet() {
 
 writeModuleTypeMarkers();
 copyDeclarationsToCjs();
-copySvelteComponents();
+copyComponentSource("svelte");
+copyComponentSource("solid");
 writeStylesheet();
 checkProductionEntries("esm");
 checkProductionEntries("cjs");

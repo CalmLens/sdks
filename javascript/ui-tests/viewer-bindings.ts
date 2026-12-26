@@ -10,6 +10,7 @@ import * as react from "../src/react";
 import * as svelte from "../src/svelte/index.js";
 import type { AssetViewerName, AssetViewerOptionsByKind } from "../src/ui";
 import * as vue from "../src/vue";
+import { mountSolid, solid } from "./solid-mount";
 
 const REACT = {
   text: react.CalmLensText,
@@ -25,6 +26,12 @@ const SVELTE = {
   text: svelte.CalmLensText,
   document: svelte.CalmLensDocument,
   spreadsheet: svelte.CalmLensSpreadsheet,
+};
+
+const SOLID = {
+  text: solid.CalmLensText,
+  document: solid.CalmLensDocument,
+  spreadsheet: solid.CalmLensSpreadsheet,
 };
 
 export type MountedViewer = { container: HTMLElement; unmount: () => void };
@@ -96,6 +103,14 @@ const BINDINGS: ViewerBinding[] = [
       });
       flushSvelte();
       return done(container, () => void unmountSvelte(component));
+    },
+  },
+  {
+    name: "Solid",
+    mount: (kind, props) => {
+      const container = containerFor();
+      const { unmount } = mountSolid(container, SOLID[kind], props);
+      return done(container, unmount);
     },
   },
   {

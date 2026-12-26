@@ -43,7 +43,7 @@ import { connectWaveform, listenToPlayer } from "../ui/Player";
 import { ASSET_FILE_ICON_SIZE } from "../ui/Props";
 import type { PdfAssetOptions, ViewerAsset } from "../ui/viewers";
 
-const ASSET_PROPERTIES = [
+export const ASSET_PROPERTIES = [
   "src",
   "display",
   "viewerClaims",

@@ -9,6 +9,7 @@ import * as react from "../src/react";
 import * as svelte from "../src/svelte/index.js";
 import * as vue from "../src/vue";
 import ChangingWidget from "./ChangingWidget.svelte";
+import { mountSolid, solid } from "./solid-mount";
 
 export type WidgetName =
   "CalmLensChat" | "CalmLensReportDialog" | "CalmLensPhotoEditor" | "CalmLensReviewQueue";
@@ -120,6 +121,22 @@ export const WIDGET_BINDINGS: {
         call: (method, ...args) => component.call?.(method, ...args),
         unmount: () => {
           void unmountSvelte(component);
+          container.remove();
+        },
+      };
+    },
+  },
+  {
+    name: "Solid",
+    mount: async (widget, options) => {
+      const container = host();
+      const mounted = mountSolid(container, solid[widget], options);
+      return {
+        container,
+        update: async (next) => mounted.update(next),
+        call: (method, ...args) => (mounted.handle() as Methods | undefined)?.[method]?.(...args),
+        unmount: () => {
+          mounted.unmount();
           container.remove();
         },
       };

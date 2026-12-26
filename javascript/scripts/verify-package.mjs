@@ -18,7 +18,7 @@ const SPECIFIER_PATTERNS = [
   new RegExp(`\\bimport\\s*\\(\\s*${SPECIFIER}\\s*\\)`, "g"),
   new RegExp(`\\brequire\\s*\\(\\s*${SPECIFIER}\\s*\\)`, "g"),
 ];
-const CHECKED_FILES = /\.(?:c|m)?js$|\.d\.(?:c|m)?ts$|\.svelte$/;
+const CHECKED_FILES = /\.(?:c|m)?jsx?$|\.d\.(?:c|m)?ts$|\.svelte$/;
 const BUILTINS = new Set(builtinModules);
 
 const packageNameOf = (specifier) => {
@@ -86,8 +86,8 @@ const exportTargets = (exportsField) => {
 };
 
 /**
- * Allowed external runtime package names per exported JS/Svelte entry point. Every runtime export in
- * `package.json` must appear here so a new entry point or unexpected dependency (e.g. `zod` in
+ * Allowed external runtime package names per exported JS, Svelte or Solid entry point. Every
+ * runtime export in `package.json` must appear here so a new entry point or unexpected dependency (e.g. `zod` in
  * browser UI bundles) cannot slip into published artifacts unnoticed.
  */
 export const ENTRY_RUNTIME_PACKAGES = {
@@ -120,6 +120,7 @@ export const ENTRY_RUNTIME_PACKAGES = {
   "esm/svelte/report.js": ["svelte"],
   "esm/svelte/photos.js": ["svelte", "@floating-ui/dom"],
   "esm/svelte/queue.js": ["svelte"],
+  "esm/solid/index.jsx": ["solid-js", "@floating-ui/dom"],
   "esm/testing.js": ["zod"],
   "cjs/testing.js": ["zod"],
 };
@@ -233,7 +234,7 @@ export const findPackageProblems = (packageDirectory, options = {}) => {
     for (const target of new Set(exportTargets(manifest.exports))) {
       const normalized = target.replace(/^\.\//, "");
       if (
-        /\.(?:c|m)?js$|\.svelte$/.test(normalized) &&
+        /\.(?:c|m)?jsx?$|\.svelte$/.test(normalized) &&
         !Object.hasOwn(runtimeAllowlist, normalized)
       ) {
         problems.push(

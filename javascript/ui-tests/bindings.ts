@@ -12,6 +12,7 @@ import type { AssetProps, CalmLensProvidedOptions } from "../src/ui";
 import type { UploaderProps } from "../src/ui/BrowserUpload";
 import * as vue from "../src/vue";
 import ProvidedUploader from "./ProvidedUploader.svelte";
+import { mountSolid, solid } from "./solid-mount";
 
 export type Mounted = { container: HTMLElement; unmount: () => void };
 
@@ -222,6 +223,27 @@ export const BINDINGS: Binding[] = [
       const component = mountSvelte(svelte.CalmLensAsset, { target: container, props });
       flushSvelte();
       return done(container, () => void unmountSvelte(component));
+    },
+  },
+  {
+    name: "Solid",
+    ...HTML,
+    // It shows the element, which creates its image when it renders.
+    checksPreloadedImages: false,
+    mountUploader: (props) => {
+      const container = containerFor();
+      const { unmount } = mountSolid(container, solid.CalmLensUploader, props);
+      return done(container, unmount);
+    },
+    mountProvidedUploader: (provided, props) => {
+      const container = containerFor();
+      const { unmount } = mountSolid(container, solid.CalmLensUploader, props, provided);
+      return done(container, unmount);
+    },
+    mountAsset: (props) => {
+      const container = containerFor();
+      const { unmount } = mountSolid(container, solid.CalmLensAsset, props);
+      return done(container, unmount);
     },
   },
   {

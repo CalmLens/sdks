@@ -12,6 +12,7 @@ import * as svelte from "../src/svelte/index.js";
 import { renderComposerPreview, type ViewerAsset } from "../src/ui";
 import * as vue from "../src/vue";
 import { comment, PROJECT, page, session } from "./comment-fixtures";
+import { loadSolid, type SolidVersion } from "./solid";
 
 // Server rendering: with the info passed, the first HTML holds the real element and requests
 // nothing; without it, a sized box.
@@ -48,6 +49,33 @@ const parse = (html: string) => {
   const root = document.createElement("div");
   root.innerHTML = html;
   return root;
+};
+
+/** Where each library's HTML is in what `serverRender` gives, beside the custom element's at 3. */
+const LIBRARIES = [
+  ["React", 0],
+  ["Vue", 1],
+  ["Svelte", 2],
+  ["Solid 2", 4],
+  ["Solid 1", 5],
+] as const;
+
+/** Shows a Solid component in `target`, over the server's HTML when `hydrating`. */
+const showSolid = async (
+  framework: string,
+  name: string,
+  target: HTMLElement,
+  props: object,
+  hydrating: boolean,
+): Promise<() => void> => {
+  const version = Number(framework.at(-1)) as SolidVersion;
+  const { components, core, web } = await loadSolid(version);
+  // What Solid's hydration script leaves on a page
+  Object.assign(globalThis, { _$HY: { events: [], completed: new WeakSet(), r: {}, fe() {} } });
+  const show = () => core.createComponent(components[name], props);
+  const stop = hydrating ? web.hydrate(show, target) : web.render(show, target);
+  core.flush?.();
+  return stop;
 };
 
 const renderers = [
@@ -103,8 +131,8 @@ describe("a thread with no first page", () => {
     ["CalmLensReviews", '[data-cl-part="reviews-notice"]'],
   ] as const) {
     it(`${name} says it's loading, once, in every framework`, () => {
-      for (const output of html[name].slice(0, 3)) {
-        const root = parse(output);
+      for (const [, index] of LIBRARIES) {
+        const root = parse(html[name][index]);
         expect(root.querySelectorAll(loading)).toHaveLength(1);
         const shown = [...root.querySelectorAll<HTMLElement>("[data-cl-widget]")].filter(
           (element) => element.style.display !== "none",
@@ -122,7 +150,8 @@ describe("a player that failed before hydration", () => {
   const fresh = SRC.replace("sig_grant", "sig_fresh");
   const html = serverRender({ CalmLensAsset: { src: SRC, info: VIDEO } }).CalmLensAsset;
 
-  for (const [index, framework] of ["React", "Vue", "Svelte"].entries()) {
+  // Solid shows the custom element, whose player isn't there to fail until it runs.
+  for (const [framework, index] of LIBRARIES.slice(0, 3)) {
     it(`${framework} asks for a fresh URL once and resumes where it was`, async () => {
       const target = document.body.appendChild(parse(html[index]));
       const failed = target.querySelector("video") as HTMLVideoElement;
@@ -364,8 +393,8 @@ describe("public widget content", () => {
   }
 
   for (const name of Object.keys(fixtures) as Name[]) {
-    it(`${name} serves public content without credentials in all four bindings`, () => {
-      expect(output[name]).toHaveLength(4);
+    it(`${name} serves public content without credentials in every binding`, () => {
+      expect(output[name]).toHaveLength(LIBRARIES.length + 1);
       for (const html of output[name]) {
         expect(html).not.toContain(token);
         checkContent(name, parse(html));
@@ -383,7 +412,7 @@ describe("public widget content", () => {
       }
     });
 
-    for (const [index, framework] of ["React", "Vue", "Svelte"].entries()) {
+    for (const [framework, index] of LIBRARIES) {
       it(`${framework} ${name} preserves server content through hydration and a fresh mount`, async () => {
         const env = globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT?: boolean };
         const previous = env.IS_REACT_ACT_ENVIRONMENT;
@@ -417,6 +446,10 @@ describe("public widget content", () => {
                 cleanup = () => app.unmount();
                 app.mount(target);
                 await nextTick();
+              } else if (framework !== "Svelte") {
+                const served = target.firstElementChild;
+                cleanup = await showSolid(framework, name, target, props, hydrating);
+                if (hydrating) expect(target.firstElementChild).toBe(served);
               } else {
                 const { [name]: Widget } = svelte;
                 const component = Widget as Component<Record<string, unknown>>;

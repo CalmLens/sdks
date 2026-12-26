@@ -5,6 +5,7 @@ import { render } from "svelte/server";
 import { createSSRApp, h } from "vue";
 import { renderToString as renderVue } from "vue/server-renderer";
 import { registerBindings } from "./compile-bindings";
+import { loadSolid } from "./solid";
 
 if (typeof document !== "undefined" || typeof window !== "undefined")
   throw Error("Expected a server runtime");
@@ -18,6 +19,7 @@ const react = await import("../src/react");
 const vue = await import("../src/vue");
 const svelte = await import("../src/svelte/index.js");
 const elements = await import("../src/elements");
+const solids = [await loadSolid(2, "ssr"), await loadSolid(1, "ssr")];
 type Name = keyof typeof react & keyof typeof vue & keyof typeof svelte;
 const output: Record<string, string[]> = {};
 for (const [key, props] of Object.entries(
@@ -67,6 +69,9 @@ for (const [key, props] of Object.entries(
     await renderVue(createSSRApp({ render: () => h(vue[name] as never, props) })),
     render(svelte[name] as Component<Record<string, unknown>>, { props }).body,
     html(),
+    ...solids.map(({ components, core, web }) =>
+      web.renderToString(() => core.createComponent(components[name], props)),
+    ),
   ];
 }
 if (requests) throw Error("SSR made network requests");

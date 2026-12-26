@@ -55,7 +55,7 @@ interface UploadRow {
   remove: HTMLButtonElement;
 }
 
-const UPLOADER_PROPERTIES = [
+export const UPLOADER_PROPERTIES = [
   "projectId",
   "uploaderId",
   "tokenUrl",

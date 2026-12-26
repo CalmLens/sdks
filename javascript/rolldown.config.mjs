@@ -197,7 +197,8 @@ const output = (dir, format) => ({
 
 export default defineConfig([
   {
-    input,
+    // The Solid components, which ship as source, import `hosted`.
+    input: { ...input, hosted: "src/hosted.ts" },
     external,
     treeshake,
     preserveEntrySignatures: "allow-extension",

@@ -45,6 +45,7 @@ export async function check(client: CalmLensServerClient): Promise<string[]> {
   const svelteReport = await import("calmlens/svelte/report");
   const sveltePhotos = await import("calmlens/svelte/photos");
   const svelteQueue = await import("calmlens/svelte/queue");
+  const solid = await import("calmlens/solid");
   const page = await client.assets.list({ pageSize: 10 }, { timeoutMs: 1000 });
   const ids = page.items.map((asset: Asset) => asset.id);
   for await (const asset of client.assets.list()) ids.push(asset.id);
@@ -67,6 +68,8 @@ export async function check(client: CalmLensServerClient): Promise<string[]> {
     svelteReport.CalmLensReportDialog,
     sveltePhotos.CalmLensPhotoEditor,
     svelteQueue.CalmLensReviewQueue,
+    solid.CalmLensChat,
+    solid.createCalmLensUpload,
   ];
   return ids;
 }
