@@ -3,7 +3,7 @@
  * Plugin Name:       CalmLens
  * Plugin URI:        https://calmlens.com/comments
  * Description:       Moderated comment threads from CalmLens in place of WordPress's comments, with your users signed in and your existing comments imported.
- * Version:           0.72.0
+ * Version:           0.73.0
  * Requires at least: 6.5
  * Requires PHP:      8.2
  * Author:            CalmLens
@@ -30,7 +30,7 @@ if (defined('CALMLENS_COMMENTS_VERSION')) {
     return;
 }
 
-define('CALMLENS_COMMENTS_VERSION', '0.72.0');
+define('CALMLENS_COMMENTS_VERSION', '0.73.0');
 define('CALMLENS_COMMENTS_FILE', __FILE__);
 define('CALMLENS_COMMENTS_DIR', plugin_dir_path(__FILE__));
 /** The `<calmlens-comments>` element's script; define CALMLENS_COMMENTS_SCRIPT_URL in wp-config.php to load another. */
