@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <!-- The notification Android 14 and later show while background uploads run. An app's own string of this name replaces it. -->
+  <string name="calmlens_background_uploads_title">Uploading files</string>
+</resources>

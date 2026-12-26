@@ -72,12 +72,16 @@ dependencies {
   implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.11.0")
   // The comments view's live connection. 4.x, as React Native apps already have.
   implementation("com.squareup.okhttp3:okhttp:4.12.0")
+  // Background uploads, where Android has no user-initiated jobs.
+  implementation("androidx.work:work-runtime:2.10.5")
 
   testImplementation(composeBom)
   testImplementation("androidx.compose.ui:ui-test-junit4")
   testImplementation("androidx.compose.ui:ui-test-manifest")
   testImplementation("org.robolectric:robolectric:4.18.1")
   testImplementation("junit:junit:4.13.2")
+  testImplementation("com.squareup.okhttp3:mockwebserver:4.12.0")
+  testImplementation("androidx.work:work-testing:2.10.5")
 }
 
 // The CalmLens Maven repository serves each release's aar, jars and pom (and no Gradle module

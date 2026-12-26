@@ -1,10 +1,14 @@
 {
   "platforms": ["apple", "android"],
   "apple": {
-    "modules": ["CalmLensModule"]
+    "modules": ["CalmLensModule", "CalmLensBackgroundUploadsModule"],
+    "appDelegateSubscribers": ["CalmLensBackgroundUploadsDelegate"]
   },
   "android": {
-    "modules": ["com.calmlens.reactnative.CalmLensModule"]
+    "modules": [
+      "com.calmlens.reactnative.CalmLensModule",
+      "com.calmlens.reactnative.CalmLensBackgroundUploadsModule"
+    ]
   },
   "coreFeatures": ["compose"]
 }

@@ -65,6 +65,7 @@ public struct CalmLensPhotoEditor: View {
   private let transport: (any CalmLensTransport)?
   private let imageLoader: (any CalmLensImageLoader)?
   private let filePicker: (any CalmLensFilePicker)?
+  private let background: Bool
   @Environment(\.calmLensImageLoader) private var envImageLoader
   @Environment(\.calmLensBaseURL) private var envBaseURL
   @Environment(\.calmLensCDNBaseURL) private var envCDNBaseURL
@@ -79,6 +80,12 @@ public struct CalmLensPhotoEditor: View {
   ///   - messages: the editor's own text
   ///   - uploaderMessages: the text for each upload's progress and outcome, such as `face-detection/too-few`
   ///   - filePicker: your app's picker, in place of the system's
+  ///   - background: lets uploads carry on after the person leaves the view or the app. When the view
+  ///     opens again it shows those still going, and gives `onAdd` those that finished, so `onAdd` must
+  ///     accept a photo your webhook already added. Your client tokens must name the end user (`author`):
+  ///     the view shows an upload again only to the person who added it. Files go through iOS's own
+  ///     background session, not `transport`. See ``handleBackgroundEvents(forSession:completionHandler:)``
+  ///     and ``clearBackgroundUploads()``
   ///   - onAdd: an upload finished and wasn't refused. Save it, then pass it in `photos`. Its
   ///     decision can still be pending
   ///   - onReorder: saves a new order. An error puts the old one back and shows its description
@@ -86,7 +93,7 @@ public struct CalmLensPhotoEditor: View {
     tokenURL: String? = nil, projectId: String? = nil, maxPhotos: Int = 6, label: String? = nil, disabled: Bool = false, accept: String = "image/*",
     baseURL: String? = nil, cdnBaseURL: String? = nil, messages: CalmLensMessages = .photos, uploaderMessages: CalmLensMessages = .uploader,
     humanCheck: (any HumanCheck)? = nil, transport: (any CalmLensTransport)? = nil, imageLoader: (any CalmLensImageLoader)? = nil,
-    filePicker: (any CalmLensFilePicker)? = nil,
+    filePicker: (any CalmLensFilePicker)? = nil, background: Bool = false,
     onAdd: (@MainActor (UploadResult) async throws -> Void)? = nil,
     onRemove: (@MainActor (EditorPhoto) async throws -> Void)? = nil,
     onReorder: (@MainActor ([String]) async throws -> Void)? = nil,
@@ -109,6 +116,21 @@ public struct CalmLensPhotoEditor: View {
     self.transport = transport
     self.imageLoader = imageLoader
     self.filePicker = filePicker
+    self.background = background
+  }
+
+  /// Call from `application(_:handleEventsForBackgroundURLSession:completionHandler:)` when a photo editor
+  /// uploads in the background. Returns false, without keeping the handler, for another session's identifier.
+  @discardableResult
+  public static func handleBackgroundEvents(forSession identifier: String, completionHandler: @escaping () -> Void) -> Bool {
+    guard let uploads = PhotoUploadSessions.uploads(session: identifier) else { return false }
+    return uploads.handleEvents(forSession: identifier, completionHandler: completionHandler)
+  }
+
+  /// Cancels and forgets every background upload of the app's photo editors. Call it when someone signs
+  /// out, before anyone else can sign in.
+  public static func clearBackgroundUploads() async {
+    for identifier in CalmLensBackgroundUploads.storedSessions() { await PhotoUploadSessions.uploads(session: identifier)?.clear() }
   }
 
   private var accepted: AcceptedTypes { AcceptedTypes(accept) }
@@ -136,11 +158,59 @@ public struct CalmLensPhotoEditor: View {
     }
     .siteStyle(model.uploads.siteTheme)
     .fileSources($source, multiple: true, maxCount: max(1, model.free(configuration)), types: accepted) { model.add($0, configuration) }
-    .task(id: "\(uploaderId)|\(token ?? "")|\(tokenURL ?? "")|\(projectId ?? "")|\(resolvedBase ?? "")|\(resolvedCDN)") {
-      model.use(try? CalmLensAppClient(uploaderId: uploaderId, token: token, getToken: getToken, tokenURL: tokenURL, projectId: projectId,
-        baseURL: resolvedBase, cdnBaseURL: resolvedCDN, humanCheck: humanCheck ?? webCheck, transport: transport ?? envTransport))
-      await model.uploads.loadTheme()
+    .task(id: "\(uploaderId)|\(token ?? "")|\(tokenURL ?? "")|\(projectId ?? "")|\(resolvedBase ?? "")|\(resolvedCDN)|\(background)") {
+      let client = try? CalmLensAppClient(uploaderId: uploaderId, token: token, getToken: getToken, tokenURL: tokenURL, projectId: projectId,
+        baseURL: resolvedBase, cdnBaseURL: resolvedCDN, humanCheck: humanCheck ?? webCheck, transport: transport ?? envTransport)
+      model.use(client)
+      // Without somewhere to keep them, photos upload as they do with `background` off.
+      let uploads = background ? client.flatMap { PhotoUploadSessions.uploads(client: $0, baseURL: resolvedBase) } : nil
+      model.uploads.background = uploads
+      async let theme: Void = model.uploads.loadTheme()
+      if let client, let uploads {
+        await uploads.use(client)
+        await model.uploads.restore()
+      }
+      await theme
     }
+    .onDisappear { model.uploads.detach() }
+  }
+}
+
+/// The background uploads of the app's photo editors: a session for each uploader and API, apart from any
+/// the app makes for itself. Its identifier says which, so iOS can wake the app for it before a view opens.
+@MainActor
+enum PhotoUploadSessions {
+  private static let prefix = "com.calmlens.photo-editor."
+  private static var open: [String: CalmLensBackgroundUploads] = [:]
+
+  static func identifier(uploaderId: String, baseURL: String?) -> String {
+    prefix + uploaderId + (baseURL.map { "." + CdnUrls.encodeComponent($0) } ?? "")
+  }
+
+  static func uploads(client: CalmLensAppClient, baseURL: String?) -> CalmLensBackgroundUploads? {
+    uploads(identifier(uploaderId: client.uploaderId, baseURL: baseURL), client)
+  }
+
+  /// Those of a session an earlier launch may have made, or nil when it isn't a photo editor's.
+  static func uploads(session identifier: String) -> CalmLensBackgroundUploads? {
+    guard let (uploaderId, baseURL) = uploader(identifier) else { return nil }
+    // Until a view brings its own client, nothing here can fetch a token.
+    let client = try? CalmLensAppClient(uploaderId: uploaderId, getToken: { throw CalmLensBackgroundUploads.noTokens }, baseURL: baseURL)
+    return client.flatMap { uploads(identifier, $0) }
+  }
+
+  static func uploader(_ identifier: String) -> (uploaderId: String, baseURL: String?)? {
+    guard identifier.hasPrefix(prefix) else { return nil }
+    let parts = identifier.dropFirst(prefix.count).split(separator: ".", maxSplits: 1).map(String.init)
+    guard let uploaderId = parts.first else { return nil }
+    return (uploaderId, parts.count > 1 ? parts[1].removingPercentEncoding : nil)
+  }
+
+  private static func uploads(_ identifier: String, _ client: CalmLensAppClient) -> CalmLensBackgroundUploads? {
+    if let uploads = open[identifier] { return uploads }
+    let uploads = try? CalmLensBackgroundUploads(client: client, sessionIdentifier: identifier)
+    open[identifier] = uploads
+    return uploads
   }
 }
 
@@ -227,6 +297,7 @@ final class PhotoEditorModel: ObservableObject {
     do {
       try await editor.onAdd?(result)
       saved[key] = editor.photos
+      await uploads.forget(key)
     } catch {
       drop(key)
       fail(error, latest ?? editor, "saveFailed")
@@ -365,7 +436,7 @@ struct PhotoEditorContent: View {
     let tag = "photos.upload.\(item.id)"
     let busy = item.stage == .uploading || item.stage == .checking
     let refused = item.stage == .failed || (item.stage == .complete && (item.isBlocked || item.unmetFaceRequirement != nil))
-    let canRetry = item.stage == .failed && item.errorCode?.hasPrefix("file/") != true
+    let canRetry = item.stage == .failed && !item.restored && item.errorCode?.hasPrefix("file/") != true
     return slot(refused: refused) {
       ZStack {
         PickedPreview(file: item.file)

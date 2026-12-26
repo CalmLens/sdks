@@ -1,6 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools">
   <uses-permission android:name="android.permission.INTERNET" />
+  <!-- Background uploads: Android 14 and later run them as user-initiated data transfers, which need no foreground service type, and finish them after a restart. -->
+  <uses-permission android:name="android.permission.RUN_USER_INITIATED_JOBS" />
+  <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+  <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
   <application>
     <!-- Shares the files the camera writes for the media picker; its authority is the app's own. Its class is the library's own, so an app's own FileProvider merges beside it. -->
@@ -13,5 +17,10 @@
         android:name="android.support.FILE_PROVIDER_PATHS"
         android:resource="@xml/calmlens_file_paths" />
     </provider>
+    <service
+      android:name="com.calmlens.android.CalmLensUploadJobService"
+      android:exported="false"
+      android:permission="android.permission.BIND_JOB_SERVICE"
+      tools:targetApi="34" />
   </application>
 </manifest>

@@ -14,7 +14,7 @@ public actor CalmLensAppClient {
   public nonisolated let uploaderId: String
   public nonisolated let projectId: String?
   public nonisolated let cdnBaseURL: String
-  private let connection: Connection
+  let connection: Connection
   private let uploadTimeout: TimeInterval
   private let partSizeBytes: Int
   private let humanCheck: (any HumanCheck)?
@@ -34,6 +34,9 @@ public actor CalmLensAppClient {
   ///   - cdnBaseURL: the CDN, `https://cdn.calmlens.com/v1` by default
   ///   - humanCheck: runs the uploader's human check when its site asks for one
   ///   - transport: sends the requests; `URLSession` by default
+  ///   - timeout: how long a request that carries no file may go without progress, in seconds
+  ///   - uploadTimeout: how long a file's request may go without progress, in seconds, before it's sent
+  ///     again: an upload that stalls ends, and a slow one that keeps moving doesn't
   public init(uploaderId: String, token: String? = nil, getToken: (@Sendable () async throws -> String)? = nil,
     tokenURL: String? = nil, projectId: String? = nil, baseURL: String? = nil, cdnBaseURL: String? = nil,
     humanCheck: (any HumanCheck)? = nil, transport: (any CalmLensTransport)? = nil, timeout: TimeInterval = 30,
@@ -58,7 +61,7 @@ public actor CalmLensAppClient {
     }
   }
 
-  private var uploadsPath: String { "/uploaders/\(CdnUrls.encodeComponent(uploaderId))/assets" }
+  nonisolated var uploadsPath: String { "/uploaders/\(CdnUrls.encodeComponent(uploaderId))/assets" }
 
   private nonisolated func resolvedProjectId(_ override: String? = nil) -> String? {
     override ?? projectId ?? ClientTokenCodec.projectId(from: staticToken)
@@ -106,7 +109,7 @@ public actor CalmLensAppClient {
 
   // MARK: Uploads
 
-  private func newToken(for upload: AppUpload) async throws -> String? {
+  func newToken(for upload: AppUpload) async throws -> String? {
     if let tokens {
       let token: String
       do {
@@ -132,26 +135,54 @@ public actor CalmLensAppClient {
 
   /// A start the site's human check may refuse: runs the check, gets a pass and sends it once more.
   private func withHumanPass(_ start: ([String: String]) async throws -> [String: JSONValue]) async throws -> [String: JSONValue] {
-    let key = connection.baseURL + " " + uploaderId
     do {
-      return try await start(await HumanPasses.shared.headers(key))
+      return try await start(await humanPassHeaders())
     } catch let refusal as CalmLensError {
-      guard let humanCheck, refusal.code == CalmLensError.humanCheckRequired else { throw refusal }
-      guard let project = resolvedProjectId(refusal.details["projectId"]?.string), !project.isEmpty else {
-        throw CalmLensError.config("projectId is required to exchange a human check pass")
-      }
-      let action = refusal.details["action"]?.string ?? "upload"
-      let required = HumanCheckRequired(
-        mode: refusal.details["mode"]?.string ?? "invisible", action: action, projectId: project)
-      let path = "/projects/\(try CdnUrls.id(project))/human-check"
-      let connection = self.connection
-      // One check at a time per uploader: uploads refused together share its pass.
-      try await HumanPasses.shared.ensure(key) {
-        try await HumanPass.exchange(
-          humanCheck, required, refusal: refusal, path: path, body: ["action": .string(action)], headers: [:], connection: connection)
-      }
-      return try await start(await HumanPasses.shared.headers(key))
+      try await passHumanCheck(refusal)
+      return try await start(await humanPassHeaders())
     }
+  }
+
+  private nonisolated var humanPassKey: String { connection.baseURL + " " + uploaderId }
+
+  /// The header of the uploader's human pass, while one lasts.
+  nonisolated func humanPassHeaders() async -> [String: String] { await HumanPasses.shared.headers(humanPassKey) }
+
+  /// Runs the human check a request was refused for and keeps its pass; throws `refusal` when that
+  /// isn't why it was refused, or the client has no check to run.
+  func passHumanCheck(_ refusal: CalmLensError) async throws {
+    guard let humanCheck, refusal.code == CalmLensError.humanCheckRequired else { throw refusal }
+    guard let project = resolvedProjectId(refusal.details["projectId"]?.string), !project.isEmpty else {
+      throw CalmLensError.config("projectId is required to exchange a human check pass")
+    }
+    let action = refusal.details["action"]?.string ?? "upload"
+    let required = HumanCheckRequired(
+      mode: refusal.details["mode"]?.string ?? "invisible", action: action, projectId: project)
+    let path = "/projects/\(try CdnUrls.id(project))/human-check"
+    let connection = self.connection
+    // One check at a time per uploader: uploads refused together share its pass.
+    try await HumanPasses.shared.ensure(humanPassKey) {
+      try await HumanPass.exchange(
+        humanCheck, required, refusal: refusal, path: path, body: ["action": .string(action)], headers: [:], connection: connection)
+    }
+  }
+
+  /// Runs the uploader's human check before an upload that couldn't show it once the app is in the
+  /// background. A check whose mode can't be read is left for the upload's own request to ask for.
+  func passHumanCheckAhead() async throws {
+    guard humanCheck != nil, await humanPassHeaders().isEmpty else { return }
+    let path = "/uploaders/\(CdnUrls.encodeComponent(uploaderId))/theme"
+    guard let theme = try? await connection.json("GET", path, retryable: true),
+      let mode = theme.string("humanCheck"), mode != "off"
+    else { return }
+    try await passHumanCheck(
+      CalmLensError(code: CalmLensError.humanCheckRequired, message: "The uploader's site asks for its human check",
+        details: ["mode": .string(mode), "action": "upload", "projectId": theme["projectId"] ?? .null]))
+  }
+
+  /// Keeps the token an upload started with, so ``retrieve(_:)`` can check it.
+  func keepToken(_ token: String?, for assetId: String) {
+    if let token { uploadTokens[assetId] = token }
   }
 
   private func submit(_ upload: AppUpload, wait: Bool, onProgress: (@Sendable (_ bytesSent: Int64, _ totalBytes: Int64) -> Void)?)

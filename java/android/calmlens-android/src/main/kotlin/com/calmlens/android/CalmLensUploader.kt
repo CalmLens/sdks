@@ -344,6 +344,15 @@ internal class UploadItem(val key: Int, val file: PickedFile) {
   var unlisted by mutableStateOf(false)
   var job: Job? = null
 
+  /** The background upload that sends it, for a photo editor with `background`. */
+  @Volatile var uploadId: String? = null
+
+  /** The person took it away, perhaps before its background upload was queued. */
+  @Volatile var removed = false
+
+  /** Its asset couldn't be checked, so trying again needs a new upload. */
+  @Volatile var checkFailed = false
+
   fun message(messages: CalmLensMessages): String = when {
     stage == Stage.UPLOADING -> messages["uploading"]
     stage == Stage.CHECKING -> messages["checking"]
@@ -354,7 +363,7 @@ internal class UploadItem(val key: Int, val file: PickedFile) {
   }
 }
 
-internal class UploaderState(private val client: CalmLensAppClient) {
+internal class UploaderState(private val client: CalmLensAppClient, private val background: PhotoEditorUploads? = null) {
   val items = mutableStateListOf<UploadItem>()
   private var nextKey = 0
 
@@ -384,9 +393,27 @@ internal class UploaderState(private val client: CalmLensAppClient) {
   }
 
   fun remove(item: UploadItem) {
+    item.removed = true
     item.job?.cancel()
     items.remove(item)
+    background?.forget(item)
   }
+
+  /** Shows a background upload an earlier view left, and waits for it as for one just added. */
+  fun restore(record: UploadRecord, file: PickedFile, scope: CoroutineScope, onUploaded: (UploadResult) -> Unit, onRejected: (UploadResult) -> Unit) {
+    if (items.any { it.uploadId == record.id }) return
+    val item = UploadItem(nextKey++, file).apply { uploadId = record.id }
+    items.add(item)
+    if (record.status == BackgroundUploadStatus.FAILED) {
+      item.errorCode = record.errorCode
+      item.stage = Stage.FAILED
+    } else {
+      item.job = scope.launch { upload(item, onUploaded, onRejected) {} }
+    }
+  }
+
+  /** Stops watching the background uploads, which carry on. */
+  fun close() = items.forEach { it.job?.cancel() }
 
   /** The media picker lists the asset now: its row gives way to the asset's tile. */
   fun listed(assetId: String) {
@@ -407,7 +434,7 @@ internal class UploaderState(private val client: CalmLensAppClient) {
     try {
       val file = item.file
       item.progress = null
-      var asset = withContext(Dispatchers.IO) {
+      var asset = background?.send(item) ?: withContext(Dispatchers.IO) {
         client.create(AppUpload.ofReopenable(file.name, file.contentType, file.size) { file.open() }) { sent, total ->
           item.progress = if (total > 0) (sent.toFloat() / total.toFloat()).coerceIn(0f, 1f) else null
         }
@@ -418,10 +445,11 @@ internal class UploaderState(private val client: CalmLensAppClient) {
       while (!settled(asset) && System.currentTimeMillis() < deadline) {
         delay(waitMs)
         val id = asset.id()
-        asset = withContext(Dispatchers.IO) { client.retrieve(id) }
+        asset = item.uploadId?.let { background?.check(it) } ?: withContext(Dispatchers.IO) { client.retrieve(id) }
         waitMs *= 2
       }
       if (asset.classificationStatus() == "failed") {
+        item.checkFailed = true
         item.stage = Stage.FAILED
         onFailed(UploadFailure(file, null, asset.id()))
         return
@@ -432,8 +460,18 @@ internal class UploaderState(private val client: CalmLensAppClient) {
       item.assetId = asset.id()
       item.stage = Stage.COMPLETE
       val result = UploadResult(asset.id(), asset.decision(), file, asset.unmetFaceRequirement())
-      if (item.isBlocked || item.unmetFaceRequirement != null) onRejected(result) else onUploaded(result)
+      if (item.isBlocked || item.unmetFaceRequirement != null) {
+        background?.forget(item)
+        onRejected(result)
+      } else {
+        onUploaded(result)
+      }
     } catch (failure: CalmLensException) {
+      // Such as when the app clears its background uploads.
+      if (background != null && failure.code == ErrorCodes.SDK_CANCELLED) {
+        items.remove(item)
+        return
+      }
       item.errorCode = failure.code
       item.stage = Stage.FAILED
       onFailed(UploadFailure(item.file, failure.code, item.assetId))

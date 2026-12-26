@@ -117,6 +117,26 @@ For custom upload screens or Expo Go compatibility without native modules, impor
 import { useCalmLensUpload } from "@calmlens/react-native/hooks";
 ```
 
+By default the hook reads each file into memory. In a development build, pass `upload: uploadFromUri({ uploaderId, tokenUrl })` from `@calmlens/react-native` to send files from disk instead.
+
+## Background uploads
+
+`backgroundUploads` hands files to iOS or Android, which carries on sending them after the person leaves the app:
+
+```ts
+import { backgroundUploads } from "@calmlens/react-native";
+
+void backgroundUploads.configure({ getToken: () => api.fetchUploadToken() });
+
+await backgroundUploads.enqueue({
+  uploaderId: "upl_…",
+  uri: photo.uri,
+  idempotencyKey: photo.id,
+});
+```
+
+Read results with `addListener` and, when the app starts, `list()`. See [Background uploads](https://calmlens.com/docs/sdk/react-native#background-uploads).
+
 When bundling for Expo Web, `@calmlens/react-native` resolves to `calmlens/react` automatically via the `browser` export condition.
 
 ### Moderated assets and viewers

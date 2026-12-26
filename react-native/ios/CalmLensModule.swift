@@ -979,6 +979,8 @@ final class CalmLensPhotoEditorProps: ExpoSwiftUI.ViewProps {
   @Field var accept: [String] = []
   @Field var token: String?
   @Field var requestsTokens: Bool = false
+  /// Whether photos go as background uploads, which carry on without the editor.
+  @Field var background: Bool = false
   @Field var picksFiles: Bool = false
   /// The callbacks the app gave.
   @Field var callbacks: [String] = []
@@ -1017,6 +1019,7 @@ struct CalmLensPhotoEditorView: ExpoSwiftUI.View, ExpoSwiftUI.WithHostingView {
         messages: CalmLensMessages.photos.with(props.messages),
         uploaderMessages: CalmLensMessages.uploader.with(props.messages),
         filePicker: props.picksFiles ? JSFilePicker(dispatch: { pick($0) }, multiple: true, accept: accept) : nil,
+        background: props.background,
         onAdd: app.has("onAdd") ? { upload in
           try await app.call("onAdd", .object([
             "assetId": .string(upload.assetId),

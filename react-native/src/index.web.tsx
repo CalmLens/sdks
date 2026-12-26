@@ -4,6 +4,14 @@
 
 export * from "./hooks";
 export type {
+  BackgroundUpload,
+  BackgroundUploadOptions,
+  BackgroundUploadRequest,
+  BackgroundUploadStatus,
+  BackgroundUploadSubscription,
+  BackgroundUploads,
+} from "./backgroundUploads";
+export type {
   CalmLensAssetProps,
   CalmLensAudioProps,
   CalmLensChatProps,
@@ -53,6 +61,7 @@ export type {
   UploadFailure,
 } from "./index";
 
+import { type BackgroundUploads, createBackgroundUploads, createUriUpload } from "./backgroundUploads";
 import type { ComposerSubmission, UploadedFile } from "./index";
 import type { CdnTransform } from "calmlens";
 import {
@@ -100,6 +109,12 @@ import type {
   CalmLensUploaderProps,
   CalmLensVideoProps,
 } from "./index";
+
+/** Background uploads need the native iOS or Android module: `isSupported` is false on the web. */
+export const backgroundUploads: BackgroundUploads = createBackgroundUploads(null);
+
+/** Sends a file from its `uri` on iOS and Android. A browser's files have none: leave `upload` out there. */
+export const uploadFromUri = createUriUpload(backgroundUploads);
 
 function toSiteTheme(theme: CalmLensTheme | undefined): SiteTheme | undefined {
   if (!theme) return undefined;
@@ -640,6 +655,8 @@ export function CalmLensPhotoEditor({
   style,
   // The browser has its own picker.
   pick: _pick,
+  // A closed page can't upload.
+  background: _background,
   ...props
 }: CalmLensPhotoEditorProps): ReactNode {
   return (

@@ -113,6 +113,15 @@ describe("React Native widget contract", () => {
     expect(kotlinModule).toContain('defaultValue = text("defaultValue")');
   });
 
+  it("passes the photo editor's background option to both native views, and not to the web's", () => {
+    expect(nativeEntry).toMatch(/interface CalmLensPhotoEditorProps[\s\S]*?background\?: boolean/);
+    expect(swiftModule).toMatch(/final class CalmLensPhotoEditorProps[\s\S]*?@Field var background: Bool = false/);
+    expect(swiftModule).toMatch(/\bCalmLensPhotoEditor\([\s\S]*?background: props\.background/);
+    expect(kotlinModule).toMatch(/data class CalmLensPhotoEditorProps\([\s\S]*?val background: Boolean = false/);
+    expect(kotlinModule).toMatch(/\bCalmLensPhotoEditor\([\s\S]*?background = props\.background/);
+    expect(webEntry).toMatch(/function CalmLensPhotoEditor\(\{[^}]*\bbackground: _background,/);
+  });
+
   it("configures podspec package-name flag and bundled ui-messages.json", () => {
     expect(podspec).toContain("-package-name CalmLensReactNative");
     expect(podspec).toContain("'CalmLensUI' => ['vendor/CalmLensUI/Resources/ui-messages.json']");

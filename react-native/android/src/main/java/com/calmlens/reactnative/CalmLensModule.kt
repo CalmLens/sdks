@@ -271,6 +271,8 @@ data class CalmLensPhotoEditorProps(
   val accept: List<String> = emptyList(),
   val token: String? = null,
   val requestsTokens: Boolean = false,
+  /** Whether photos go as background uploads, which carry on without the editor. */
+  val background: Boolean = false,
   val picksFiles: Boolean = false,
   /** The callbacks the app gave. */
   val callbacks: List<String> = emptyList(),
@@ -734,6 +736,7 @@ class CalmLensModule : Module() {
                 messages = CalmLensMessages.photos.with(props.messages),
                 uploaderMessages = CalmLensMessages.uploader.with(props.messages),
                 filePicker = picker,
+                background = props.background,
                 onAdd = if (has("onAdd")) { upload -> call("onAdd", payload(upload)) } else null,
                 onRemove = if (has("onRemove")) { photo -> call("onRemove", mapOf("id" to photo.id)) } else null,
                 onReorder = if (has("onReorder")) { ids -> call("onReorder", mapOf("ids" to ids)) } else null,

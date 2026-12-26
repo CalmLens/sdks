@@ -785,6 +785,13 @@
         "messages": {
           "type": "PhotoEditorMessages"
         },
+        "background": {
+          "type": "boolean",
+          "default": false,
+          "notApplicable": {
+            "web": "Browsers can't carry on an upload once the page is closed."
+          }
+        },
         "theme": {
           "type": "Theme",
           "notApplicable": {

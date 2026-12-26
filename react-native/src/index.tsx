@@ -16,9 +16,15 @@ import type {
   ReviewQueuePage,
   ReviewQueueVerdict,
 } from "calmlens/ui";
-import { requireNativeModule, requireNativeView } from "expo";
+import { requireNativeModule, requireNativeView, requireOptionalNativeModule } from "expo";
 import { type ReactNode, useCallback, useEffect, useId, useRef, useState } from "react";
 import { nextMeasuredHeight, resolveAutoSizeStyle } from "./autoSize";
+import {
+  type BackgroundUploads,
+  createBackgroundUploads,
+  createUriUpload,
+  type NativeBackgroundUploads,
+} from "./backgroundUploads";
 import {
   type AppCallbacks,
   type CallbackRequest,
@@ -429,6 +435,31 @@ const answerText = (
       ),
   );
 };
+
+export type {
+  BackgroundUpload,
+  BackgroundUploadOptions,
+  BackgroundUploadRequest,
+  BackgroundUploadStatus,
+  BackgroundUploadSubscription,
+  BackgroundUploads,
+} from "./backgroundUploads";
+
+/**
+ * Uploads that carry on when the person leaves the app, and whose results are here the next time it
+ * runs: `URLSession` background transfers on iOS, and user-initiated transfers or WorkManager on
+ * Android. Files are read from disk, never into JavaScript.
+ */
+export const backgroundUploads: BackgroundUploads = createBackgroundUploads(
+  // Missing from a build made before the module existed, which may still get this JavaScript.
+  requireOptionalNativeModule<NativeBackgroundUploads>("CalmLensBackgroundUploads"),
+);
+
+/**
+ * An `upload` option for `useCalmLensUpload` that sends each file natively from its `uri`, instead of
+ * reading it into memory.
+ */
+export const uploadFromUri = createUriUpload(backgroundUploads);
 
 type NativeCall = Event<CallbackRequest>;
 
@@ -1262,6 +1293,13 @@ export interface CalmLensPhotoEditorProps {
   theme?: CalmLensTheme;
   /** Opens your app's picker in place of the system's; resolves with none when the person cancels. */
   pick?: (request: PickRequest) => Promise<readonly PickedFile[] | null | undefined>;
+  /**
+   * Lets uploads carry on after the person leaves the screen or the app; false by default, and ignored
+   * on the web. When the editor opens again it shows those still uploading, and gives `onAdd` those
+   * that finished. Your client tokens must name the end user (`author`), your server must accept the
+   * same asset twice, and `backgroundUploads.clear()` must be called when someone signs out.
+   */
+  background?: boolean;
   /**
    * An upload finished and wasn't refused. Save it, then pass it in `photos`. Its `decision` can
    * still be pending.

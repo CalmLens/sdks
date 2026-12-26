@@ -25,6 +25,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
@@ -50,6 +51,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -118,6 +120,11 @@ public data class EditorPhoto(
  * @param messages the editor's own text
  * @param uploaderMessages the text for each upload's progress and outcome, such as `face-detection/too-few`
  * @param filePicker your app's picker, in place of the system's
+ * @param background sends photos as background uploads ([CalmLensBackgroundUploads]), which carry on after the
+ *   person leaves or closes the app. When the editor opens again it shows those still uploading, and hands
+ *   [onAdd] those that finished. Your client tokens must name the end user (`author`): the editor shows a
+ *   photo again only to the person who added it. Your webhook may have added a photo first, so [onAdd]
+ *   must accept a repeat. Call [CalmLensBackgroundUploads.clear] when someone signs out
  * @param onAdd an upload finished and wasn't refused. Save it, then pass it in [photos]. Its decision
  *   can still be pending
  * @param onReorder saves a new order, given as the photos' IDs. An exception puts the old one back
@@ -144,6 +151,7 @@ public fun CalmLensPhotoEditor(
   transport: Transport? = LocalCalmLensTransport.current,
   imageLoader: CalmLensImageLoader = LocalCalmLensImageLoader.current,
   filePicker: CalmLensFilePicker? = null,
+  background: Boolean = false,
   onAdd: (suspend (UploadResult) -> Unit)? = null,
   onRemove: (suspend (EditorPhoto) -> Unit)? = null,
   onReorder: (suspend (List<String>) -> Unit)? = null,
@@ -157,7 +165,24 @@ public fun CalmLensPhotoEditor(
   val editor = PhotoEditorOptions(photos, maxPhotos, disabled, messages, uploaderMessages, onAdd, onRemove, onReorder, onError)
   val current by rememberUpdatedState(editor)
   val scope = rememberCoroutineScope()
-  val state = remember(client) { PhotoEditorState(client, scope) { current } }
+  val context = LocalContext.current.applicationContext
+  val kept = remember(client, background) {
+    if (!background) return@remember null
+    PhotoEditorUploads(
+      CalmLensBackgroundUploads.uploads(context), uploaderId, token, getToken, tokenUrl, projectId, baseUrl, humanCheck ?: webCheck, transport,
+    )
+  }
+  val state = remember(client, kept) { PhotoEditorState(client, kept, scope) { current } }
+  if (kept != null) {
+    DisposableEffect(state) {
+      kept.open()
+      onDispose {
+        kept.close()
+        state.close()
+      }
+    }
+    LaunchedEffect(state) { state.restore() }
+  }
   LaunchedEffect(photos) { state.settle() }
 
   var theme by remember(client) { mutableStateOf<com.calmlens.app.UploaderTheme?>(null) }
@@ -186,11 +211,16 @@ private class PhotoEditorOptions(
   val onError: ((Exception) -> Unit)?,
 )
 
-private class PhotoEditorState(client: CalmLensAppClient, private val scope: CoroutineScope, private val editor: () -> PhotoEditorOptions) {
+private class PhotoEditorState(
+  client: CalmLensAppClient,
+  private val background: PhotoEditorUploads?,
+  private val scope: CoroutineScope,
+  private val editor: () -> PhotoEditorOptions,
+) {
   /** The order on screen while a move is being saved, and the photos it reorders. */
   private class Order(val base: List<EditorPhoto>, val ids: List<String>)
 
-  private val uploads = UploaderState(client)
+  private val uploads = UploaderState(client, background)
   private var order by mutableStateOf<Order?>(null)
 
   /** The photos there were when each upload was saved: it shows until they change. */
@@ -230,6 +260,17 @@ private class PhotoEditorState(client: CalmLensAppClient, private val scope: Cor
     uploads.remove(item)
   }
 
+  /** Shows the photos this person added that were still uploading, or finished, while the editor was closed. */
+  suspend fun restore() {
+    if (background == null) return
+    for (record in background.stored()) {
+      uploads.restore(record, background.file(record), scope, { result -> uploads.items.firstOrNull { it.assetId == result.assetId }?.let { save(it, result) } }, {})
+    }
+    settle()
+  }
+
+  fun close() = uploads.close()
+
   fun retry(item: UploadItem) = uploads.retry(item, scope, { save(item, it) }, {})
 
   private fun fail(failure: Exception, fallback: String) {
@@ -255,6 +296,7 @@ private class PhotoEditorState(client: CalmLensAppClient, private val scope: Cor
       try {
         editor().onAdd?.invoke(result)
         saved[item.key] = editor().photos
+        background?.forget(item)
       } catch (e: CancellationException) {
         throw e
       } catch (e: Exception) {

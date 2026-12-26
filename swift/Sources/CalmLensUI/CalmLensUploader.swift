@@ -314,6 +314,10 @@ struct UploadItem: Identifiable {
   var assetId: String?
   /// The media picker looked it up and doesn't list it.
   var unlisted = false
+  /// Where it uploads, when that carries on without the app.
+  var background: BackgroundItem?
+  /// Started before this view opened, so its file can't be read again.
+  var restored: Bool { background?.restored == true }
 
   func message(_ messages: CalmLensMessages) -> String {
     switch stage {
@@ -326,6 +330,13 @@ struct UploadItem: Identifiable {
     case .complete: revealed ? messages[decision ?? "pending"] : messages["submitted"]
     }
   }
+}
+
+/// An item's upload among the uploader's background uploads.
+struct BackgroundItem {
+  let queue: CalmLensBackgroundUploads
+  var id = UUID().uuidString.lowercased()
+  var restored = false
 }
 
 @MainActor
@@ -343,6 +354,12 @@ final class UploaderModel: ObservableObject {
   @Published var items: [UploadItem] = []
   private var tasks: [Int: Task<Void, Never>] = [:]
   private var nextKey = 0
+  /// Whether the view shows, so background uploads are followed.
+  private var following = true
+  /// Items whose files the background uploads are still taking.
+  private var starting: Set<Int> = []
+  /// Sends files from now on, when they should carry on without the app.
+  var background: CalmLensBackgroundUploads?
 
   init(client: CalmLensAppClient?, onUploaded: @escaping (UploadResult) -> Void, onRejected: @escaping (UploadResult) -> Void,
     onFailed: @escaping (UploadFailure) -> Void = { _ in })
@@ -376,12 +393,14 @@ final class UploaderModel: ObservableObject {
   func use(_ client: CalmLensAppClient?) { self.client = client }
 
   func add(_ files: [PickedFile]) {
-    for file in files {
-      let key = nextKey
-      nextKey += 1
-      items.append(UploadItem(id: key, file: file))
-      tasks[key] = Task { await upload(key) }
-    }
+    for file in files { start(file, background.map { BackgroundItem(queue: $0) }) }
+  }
+
+  private func start(_ file: PickedFile, _ background: BackgroundItem?) {
+    let key = nextKey
+    nextKey += 1
+    items.append(UploadItem(id: key, file: file, background: background))
+    tasks[key] = Task { await upload(key) }
   }
 
   func retry(_ key: Int) {
@@ -397,8 +416,51 @@ final class UploaderModel: ObservableObject {
     tasks.removeValue(forKey: key)?.cancel()
     if let index = items.firstIndex(where: { $0.id == key }) {
       items[index].file.cleanup()
-      items.remove(at: index)
+      if let background = items.remove(at: index).background { Task { await background.queue.forget(background.id) } }
     }
+  }
+
+  /// Follows the background uploads the person signed in now left here, and those of this view it stopped
+  /// following. Tries until their token can be fetched, which says whose uploads they are.
+  func restore() async {
+    guard let background else { return }
+    following = true
+    var delay: TimeInterval = 2
+    while !Task.isCancelled {
+      if let uploads = try? await background.uploadsOfCurrentAuthor() {
+        if !Task.isCancelled { follow(uploads.filter { $0.status != .cancelled }, background) }
+        return
+      }
+      try? await Task.sleep(nanoseconds: UInt64(delay * 1_000_000_000))
+      delay = min(30, delay * 2)
+    }
+  }
+
+  private func follow(_ uploads: [BackgroundUpload], _ queue: CalmLensBackgroundUploads) {
+    let ids = Set(uploads.map(\.id))
+    for item in items where tasks[item.id] == nil && (item.stage == .uploading || item.stage == .checking) {
+      guard let background = item.background, background.queue === queue else { continue }
+      if ids.contains(background.id) {
+        tasks[item.id] = Task { await upload(item.id) }
+      } else {
+        items.removeAll { $0.id == item.id }
+      }
+    }
+    for upload in uploads where !items.contains(where: { $0.background?.id == upload.id }) {
+      start(PickedFile(name: upload.name, contentType: upload.contentType, data: Data()),
+        BackgroundItem(queue: queue, id: upload.id, restored: true))
+    }
+  }
+
+  /// Stops following background uploads, which carry on: whoever follows them next gets their results.
+  func detach() {
+    following = false
+    for item in items where item.background != nil && !starting.contains(item.id) { tasks.removeValue(forKey: item.id)?.cancel() }
+  }
+
+  /// Lets go of a finished background upload, now that its outcome was used.
+  func forget(_ key: Int) async {
+    if let background = items.first(where: { $0.id == key })?.background { await background.queue.forget(background.id) }
   }
 
   /// The media picker lists the asset now: its row gives way to the asset's tile.
@@ -413,31 +475,68 @@ final class UploaderModel: ObservableObject {
     if let index = items.firstIndex(where: { $0.id == key }) { change(&items[index]) }
   }
 
+  /// Hands the file to the background uploads, unless they have it, and waits for its asset.
+  private func uploadInBackground(_ key: Int, _ file: PickedFile, _ background: BackgroundItem,
+    onProgress: @escaping @Sendable (Int64, Int64) -> Void) async throws -> UploadedAsset
+  {
+    if !background.restored {
+      starting.insert(key)
+      defer { starting.remove(key) }
+      // In a task of its own: a cancelled one would leave the file half handed over.
+      let handover = Task { try await file.withUpload { try await background.queue.enqueue($0.withIdempotencyKey(background.id)) } }
+      _ = try await handover.value
+      // Removed before the uploads had it to cancel.
+      if !items.contains(where: { $0.id == key }) { await background.queue.forget(background.id) }
+      // The view went away meanwhile.
+      if !following { tasks.removeValue(forKey: key)?.cancel() }
+    }
+    try Task.checkCancellation()
+    let asset = try await background.queue.outcome(of: background.id, onProgress: onProgress)
+    try Task.checkCancellation()
+    return asset
+  }
+
   private func upload(_ key: Int) async {
-    guard let file = items.first(where: { $0.id == key })?.file else { return }
+    guard let item = items.first(where: { $0.id == key }) else { return }
+    let file = item.file
+    let background = item.background
     do {
       guard let client else { throw CalmLensError(code: CalmLensError.invalidConfig, message: "The uploader isn't configured") }
       update(key) { $0.progress = nil }
-      var asset = try await file.withUpload {
-        try await client.create($0) { [weak self] bytesSent, totalBytes in
-          let fraction: Double? = totalBytes > 0 ? min(1, max(0, Double(bytesSent) / Double(totalBytes))) : nil
-          Task { @MainActor [weak self] in
-            self?.update(key) {
-              if $0.stage == .uploading { $0.progress = fraction }
-            }
+      let report: @Sendable (Int64, Int64) -> Void = { [weak self] bytesSent, totalBytes in
+        let fraction: Double? = totalBytes > 0 ? min(1, max(0, Double(bytesSent) / Double(totalBytes))) : nil
+        Task { @MainActor [weak self] in
+          self?.update(key) {
+            if $0.stage == .uploading { $0.progress = fraction }
           }
         }
       }
+      var asset =
+        if let background {
+          try await uploadInBackground(key, file, background, onProgress: report)
+        } else {
+          try await file.withUpload { try await client.create($0, onProgress: report) }
+        }
       update(key) { $0.stage = .checking }
       let deadline = Date().addingTimeInterval(Self.decisionTimeout)
       var delay = Self.firstCheckDelay
       while !asset.isSettled && Date() < deadline {
         try await Task.sleep(nanoseconds: UInt64(delay * 1_000_000_000))
-        asset = try await client.retrieve(asset.id)
+        if let background {
+          // CalmLens has the photo: a lost connection only delays its decision.
+          do { asset = try await background.queue.retrieve(asset.id) } catch let error as CalmLensError where error.isRetryable {}
+        } else {
+          asset = try await client.retrieve(asset.id)
+        }
         delay *= 2
       }
       if asset.classificationStatus == "failed" {
-        update(key) { $0.stage = .failed }
+        await forget(key)
+        update(key) {
+          $0.stage = .failed
+          // Trying again uploads the file as a new asset.
+          if !$0.restored { $0.background = $0.background.map { BackgroundItem(queue: $0.queue) } }
+        }
         onFailed(UploadFailure(file: file, errorCode: nil, assetId: asset.id))
         return
       }
@@ -453,6 +552,7 @@ final class UploaderModel: ObservableObject {
       let result = UploadResult(
         assetId: asset.id, decision: asset.decision, file: file, unmetFaceRequirement: asset.unmetFaceRequirement)
       if asset.decision == "blocked" || asset.decision == "purged" || asset.unmetFaceRequirement != nil {
+        await forget(key)
         onRejected(result)
       } else {
         onUploaded(result)
@@ -460,11 +560,17 @@ final class UploaderModel: ObservableObject {
     } catch is CancellationError {
       return
     } catch let failure as CalmLensError {
-      if failure.code == CalmLensError.cancelled { return }
+      if failure.code == CalmLensError.cancelled {
+        // Cancelled where it uploads, as when the app clears its background uploads.
+        if background != nil && !Task.isCancelled { items.removeAll { $0.id == key } }
+        return
+      }
       update(key) {
         $0.errorCode = failure.code
         $0.stage = .failed
       }
+      // Shown once. One whose file is still here is kept until it's tried again or removed.
+      if background?.restored == true { await forget(key) }
       onFailed(UploadFailure(file: file, errorCode: failure.code, assetId: items.first { $0.id == key }?.assetId))
     } catch {
       update(key) {

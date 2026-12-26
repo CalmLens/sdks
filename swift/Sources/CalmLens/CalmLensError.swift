@@ -55,6 +55,9 @@ public struct CalmLensError: Error, Sendable, Equatable, CustomStringConvertible
   public static let invalidArgument = "sdk/invalid-argument"
   public static let invalidConfig = "sdk/invalid-config"
   public static let httpError = "sdk/http-error"
+  /// A background upload's connection ended after the file was sent, and its client token expired
+  /// before CalmLens could be asked whether the file arrived.
+  public static let uploadOutcomeUnknown = "sdk/upload-outcome-unknown"
   public static let invalidWebhookSignature = "sdk/invalid-webhook-signature"
   public static let invalidWebhookPayload = "sdk/invalid-webhook-payload"
   public static let humanCheckRequired = "human-check/required"
@@ -125,7 +128,7 @@ public struct CalmLensError: Error, Sendable, Equatable, CustomStringConvertible
     static func of(code: String, status: Int?) -> Kind {
       switch code {
       case CalmLensError.timeout: return .timeout
-      case CalmLensError.transportError: return .connection
+      case CalmLensError.transportError, CalmLensError.uploadOutcomeUnknown: return .connection
       case CalmLensError.cancelled: return .cancelled
       case CalmLensError.invalidResponse, CalmLensError.responseTooLarge: return .invalidResponse
       case CalmLensError.invalidWebhookSignature, CalmLensError.invalidWebhookPayload: return .webhookVerification
