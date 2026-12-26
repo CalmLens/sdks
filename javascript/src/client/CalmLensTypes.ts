@@ -1488,10 +1488,15 @@ export interface SubmitAssetCommonOptions extends IdempotencyOptions {
    * in 2,000 characters.
    */
   context?: ModerationContext | null;
+  /**
+   * Your own ID for the asset, unique in the project: find it with `assets.retrieveByExternalId`.
+   * An upload whose ID another asset has is refused with `asset/duplicate-external-id`, before a
+   * `url` is downloaded. Other libraries call this `publicId`, `customId` or `key`.
+   */
   externalId?: string;
   /**
    * Upload a new version of the asset that has this `externalId` instead of being refused with
-   * `asset/duplicate-external-id`. The upload is a new asset; once it is approved it takes over
+   * `asset/duplicate-external-id`. Other libraries call this replace, upsert or `ifExists`. The upload is a new asset; once it is approved it takes over
    * the external ID and the earlier asset becomes a previous version (`replacedByAssetId`). Needs
    * `externalId`.
    */
@@ -1507,7 +1512,8 @@ export interface SubmitAssetCommonOptions extends IdempotencyOptions {
   /**
    * The folder to put the asset in, by its path from the project's root, instead of `folderId`.
    * With `createIfMissing`, the folders that don't exist yet are created, which needs
-   * `folders:create`; without it, a missing folder is refused with `folder/not-found`.
+   * `folders:create`; without it, a missing folder is refused with `folder/not-found`. Other
+   * libraries call this `folderPath`.
    */
   folder?: UploadFolder | null;
   /**
@@ -1540,6 +1546,11 @@ export type PreparedSubmitAssetOptions =
       content: PreparedAssetContentOptions;
     })
   | (SubmitAssetCommonOptions & {
+      /**
+       * A public URL to import the file from: CalmLens downloads it, so your server doesn't have
+       * to. Works with every other option, such as `externalId` and `folder`. Other libraries
+       * call this `fromUrl`, `sourceUrl`, `remoteUrl` or `imageUrl`.
+       */
       url: string;
     })
   | (SubmitAssetCommonOptions & {
