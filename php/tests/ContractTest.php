@@ -1763,7 +1763,7 @@ final class ContractTest extends TestCase
      * which PHP takes as `content` or `part` arrays, and the project a signed URL is for.
      */
     private const NATIVE_OPTIONS = [
-        'assets.create' => ['content', 'part', 'url', 'sizeInBytes', 'totalSizeInBytes'],
+        'assets.create' => ['content', 'part', 'url', 'sizeInBytes', 'totalSizeInBytes', 'totalSha256', 'parallelParts'],
         'assets.uploadPart' => ['part', 'wait'],
         'cdn.signAssetUrl' => ['projectId'],
     ];

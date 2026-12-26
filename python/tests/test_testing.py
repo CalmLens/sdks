@@ -2,6 +2,7 @@ import hashlib
 import hmac
 import http.client
 import json
+import threading
 import unittest
 from pathlib import Path
 from urllib.parse import urlencode
@@ -1070,29 +1071,33 @@ class MockConfigurationAndCaptureTests(unittest.TestCase):
             return default_moderate(moderation)
         c = MockCalmLensServerClient(part_size_bytes=5 * mib, mock_options={"moderate": moderate})
         data = b"a" * (5 * mib) + b"b" * (5 * mib) + b"c" * 7
-        serve, answered = c.transport, []
+        serve, stored = c.transport, threading.Event()
 
-        def losing_the_second_part(request, timeout):
+        def losing_the_connection(request, timeout):
+            if request.get_header("Idempotency-Key") == "K:part-3":
+                stored.wait(5)
+                raise ConnectionResetError("part 3 never arrived")
             response = serve(request, timeout)
-            answered.append(request.get_header("Idempotency-Key"))
-            if answered[-1] == "K:part-2":
+            if request.get_header("Idempotency-Key") == "K:part-2":
+                stored.set()
                 raise ConnectionResetError("the response was lost")
             return response
-        c.transport = losing_the_second_part
+        c.transport = losing_the_connection
         with self.assertRaises(CalmLensConnectionError):
             c.assets.classify(name="a.png", content={"data": data, "type": "image/png"}, options={"idempotency_key": "K"})
-        c.transport = serve
+        c.transport, before = serve, len(c.requests)
         asset = c.assets.classify(name="a.png", content={"data": data, "type": "image/png"}, options={"idempotency_key": "K"})
         self.assertEqual((asset["type"], asset["upload"]["status"], asset["content"]["sizeInBytes"]),
                          ("image", "completed", len(data)))
         self.assertEqual(len(c.database_storage.assets), 1)
         self.assertEqual(moderated, [data])
-        # The resume asks what K stored, with an empty file, then sends only part 3: parts 1 and 2
-        # (whose response was lost) aren't sent again.
-        resumed = c.requests[len(answered):]
+        # The resume asks for K's upload with an empty file, lists the parts it has, then sends only
+        # part 3: parts 1 and 2 (whose response was lost) aren't sent again.
+        resumed = c.requests[before:]
         self.assertEqual([(r.query.get("partNumber"), r.get_header("Idempotency-key"),
                            r.get_header("Idempotency-Replay-Only"), r.status) for r in resumed],
-                         [(1, "K", "true", 200), (3, "K:part-3", None, 200)])
+                         [(1, "K", "true", 200), (None, None, None, 200), (3, "K:part-3", None, 200)])
+        self.assertEqual((resumed[1].method, resumed[1].path), ("GET", f"/assets/{asset['id']}/parts"))
         self.assertEqual(resumed[0].body["file"], b"")
         self.assertEqual(c.assets.retrieve(asset_id=asset["id"]), asset)
 

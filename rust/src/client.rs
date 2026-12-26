@@ -1120,6 +1120,22 @@ impl ServerClient {
                 "Supply exactly one of content, part, or url; isFinal belongs in part",
             ));
         }
+        let whole_file = options.total_sha256.is_some() || options.parallel_parts.is_some();
+        if whole_file && options.part.is_none() {
+            return Err(invalid_argument(
+                "total_sha256 and parallel_parts are only used with part",
+            ));
+        }
+        let plain_text = [&options.content, &options.part]
+            .into_iter()
+            .flatten()
+            .any(|content| matches!(content.payload, Payload::Text(_)));
+        if options.sha256.is_some() && options.content.is_none() && options.part.is_none() {
+            return Err(invalid_argument("sha256 is only used with content or part"));
+        }
+        if plain_text && (whole_file || options.sha256.is_some()) {
+            return Err(text_checksum());
+        }
         let explicit_key = options
             .idempotency_key
             .clone()
@@ -1149,6 +1165,7 @@ impl ServerClient {
             },
             folder: options.folder.as_ref(),
             uploader_id: options.uploader_id.as_ref(),
+            policy_id: options.policy_id.as_ref(),
         })
         .map_err(|cause| invalid_argument(cause.to_string()).with_source(cause))?;
         let serde_json::Value::Object(mut fields) = fields else {
@@ -1208,6 +1225,8 @@ impl ServerClient {
                 folder: Option<&'a UploadFolder>,
                 #[serde(skip_serializing_if = "Option::is_none")]
                 uploader_id: Option<&'a String>,
+                #[serde(skip_serializing_if = "Option::is_none")]
+                policy_id: Option<&'a String>,
             }
             let request = self
                 .prepare_for(
@@ -1235,6 +1254,7 @@ impl ServerClient {
                     folder_id: &options.folder_id,
                     folder: options.folder.as_ref(),
                     uploader_id: options.uploader_id.as_ref(),
+                    policy_id: options.policy_id.as_ref(),
                 })?;
             return self.call_upload(request).await;
         }
@@ -1285,6 +1305,7 @@ impl ServerClient {
                     "idempotency_key can be at most {MAX_SPLIT_IDEMPOTENCY_KEY_LENGTH} characters for an upload sent in parts"
                 )));
             }
+            query.opt("totalSha256", options.sha256);
             return self
                 .submit_in_parts(
                     operation,
@@ -1330,10 +1351,16 @@ impl ServerClient {
         }
         query.push("contentType", &content.mime_type);
         query.opt("sizeInBytes", size);
+        query.opt("sha256", options.sha256);
         if multipart {
             query.push("partNumber", content.part_number.unwrap_or(1));
             query.push("isFinal", is_final);
             query.opt("totalSizeInBytes", options.total_size_in_bytes);
+            query.opt("totalSha256", options.total_sha256);
+            query.opt(
+                "parallelParts",
+                options.parallel_parts.filter(|parallel| *parallel),
+            );
         }
         let (form_type, body) = upload_form(&fields, &content.mime_type, body)?;
         let mut request = self
@@ -1372,6 +1399,9 @@ impl ServerClient {
         let path = format!("/assets/{}/parts", id(&options.asset_id)?);
         let part_number = options.part.part_number.unwrap_or(0);
         let is_final = options.part.is_final.unwrap_or(false);
+        if options.sha256.is_some() && matches!(options.part.payload, Payload::Text(_)) {
+            return Err(text_checksum());
+        }
         let deadline = upload_deadline(&options.part.payload);
         let (body, size) = upload_body(options.part.payload, true, options.part.size_in_bytes)?;
         let idempotency_key = options
@@ -1381,7 +1411,7 @@ impl ServerClient {
         self.send_part(
             &path,
             (part_number, is_final),
-            (body, size),
+            (body, size, options.sha256),
             options.wait,
             &idempotency_key,
             deadline,
@@ -1394,7 +1424,7 @@ impl ServerClient {
         &self,
         path: &str,
         (part_number, is_final): (u32, bool),
-        (body, size): (RequestBody, Option<u64>),
+        (body, size, sha256): (RequestBody, Option<u64>, Option<String>),
         wait: Option<bool>,
         idempotency_key: &str,
         deadline: Deadline,
@@ -1404,6 +1434,7 @@ impl ServerClient {
         query.push("isFinal", is_final);
         query.opt("wait", wait);
         query.opt("sizeInBytes", size);
+        query.opt("sha256", sha256);
         // Later parts carry no Content-Type: the API reads the upload's saved type.
         let mut request = self
             .prepare_for("assets.uploadPart", Method::POST, path, &query.0)?
@@ -1423,7 +1454,8 @@ impl ServerClient {
     /// (`Idempotency-Replay-Only`), and sends only the missing parts. A fresh key sends part 1
     /// straight away; resending it with a key the API knows is safe, as the API replays it. A part
     /// the API already has is skipped, and a final part that finds the upload completed reads it
-    /// back.
+    /// back. The first part asks for the later ones in any order, each with its checksum: an API
+    /// that takes them so says when the upload expires, and gets several parts at once.
     async fn submit_in_parts(
         &self,
         operation: &'static str,
@@ -1445,6 +1477,9 @@ impl ServerClient {
         query.push("partNumber", 1);
         query.push("isFinal", false);
         query.push("totalSizeInBytes", total);
+        let first = piece(1).await?;
+        query.push("sha256", sha256(first.clone()).await?);
+        query.push("parallelParts", true);
         let first_part = |file: Bytes| -> Result<Prepared> {
             let (form_type, body) = upload_form(fields, mime_type, RequestBody::Bytes(file))?;
             let mut request = self
@@ -1482,10 +1517,17 @@ impl ServerClient {
             let resumed = existing.is_some();
             let asset = match existing {
                 Some(asset) => asset,
-                None => self.call_upload(first_part(piece(1).await?)?).await?,
+                None => self.call_upload(first_part(first)?).await?,
             };
             if resumed && asset.upload.status == AssetUploadStatus::Completed {
                 return Ok(asset);
+            }
+            if asset.upload.expires_at.is_some()
+                && asset.upload.status != AssetUploadStatus::Completed
+            {
+                return self
+                    .send_parts_together(&asset.id, &key, count, &piece, resumed)
+                    .await;
             }
             self.send_later_parts(asset, &key, count, &piece).await
         }
@@ -1523,7 +1565,7 @@ impl ServerClient {
                 .send_part(
                     &path,
                     (number, is_final),
-                    (RequestBody::Bytes(part), Some(size)),
+                    (RequestBody::Bytes(part), Some(size), None),
                     None,
                     &format!("{key}:part-{number}"),
                     Deadline::Upload,
@@ -1562,6 +1604,121 @@ impl ServerClient {
             }
         }
         Ok(asset)
+    }
+
+    /// Sends parts 2 to `count` of an upload that takes them in any order, [`PARALLEL_PARTS`] at
+    /// once and each with its checksum, and returns the completed asset. A `resumed` upload sends
+    /// only the parts the API doesn't have. The first failure stops the parts not sent yet.
+    async fn send_parts_together<F, P>(
+        &self,
+        asset_id: &str,
+        key: &str,
+        count: u32,
+        piece: &F,
+        resumed: bool,
+    ) -> Result<Asset>
+    where
+        F: Fn(u32) -> P,
+        P: std::future::Future<Output = Result<Bytes>>,
+    {
+        let path = format!("/assets/{}/parts", id(asset_id)?);
+        let retrieve = || async {
+            AssetsClient(self)
+                .retrieve(RetrieveAsset::new(asset_id))
+                .await
+        };
+        let (mut completed, mut failure) = (None, None);
+        let stored = if resumed {
+            self.stored_parts(&path).await
+        } else {
+            Ok(HashMap::new())
+        };
+        match stored {
+            Err(error) => failure = Some(error),
+            Ok(stored) => {
+                let stopped = std::sync::atomic::AtomicBool::new(false);
+                let (path, stored, stopped) = (&path, &stored, &stopped);
+                let send = |number: u32| async move {
+                    let part = piece(number).await?;
+                    let checksum = sha256(part.clone()).await?;
+                    // A part the API has without its checksum can't be compared.
+                    if let Some(known) = stored.get(&number) {
+                        if known.as_ref().is_none_or(|known| *known == checksum) {
+                            return Ok(None);
+                        }
+                    }
+                    let size = part.len() as u64;
+                    self.send_part(
+                        path,
+                        (number, number == count),
+                        (RequestBody::Bytes(part), Some(size), Some(checksum)),
+                        None,
+                        &format!("{key}:part-{number}"),
+                        Deadline::Upload,
+                    )
+                    .await
+                    .map(Some)
+                };
+                let mut sending = futures_util::stream::iter(2..=count)
+                    .map(|number| async move {
+                        if stopped.load(std::sync::atomic::Ordering::Relaxed) {
+                            return Ok(None);
+                        }
+                        send(number).await
+                    })
+                    .buffer_unordered(PARALLEL_PARTS);
+                while let Some(sent) = sending.next().await {
+                    match sent {
+                        Ok(Some(asset)) if asset.upload.status == AssetUploadStatus::Completed => {
+                            completed = Some(asset);
+                        }
+                        Ok(_) => {}
+                        Err(error) => {
+                            stopped.store(true, std::sync::atomic::Ordering::Relaxed);
+                            failure.get_or_insert(error);
+                        }
+                    }
+                }
+            }
+        }
+        match (completed, failure) {
+            (Some(asset), _) => Ok(asset),
+            // Every part arrived, but the response that completed the upload was lost.
+            (None, None) => retrieve().await,
+            (None, Some(error)) => {
+                if *error.code() == ErrorCode::UploadNotOpen {
+                    let asset = retrieve().await?;
+                    if asset.upload.status == AssetUploadStatus::Completed {
+                        return Ok(asset);
+                    }
+                }
+                // The whole upload resumes with its own key, not the part's.
+                Err(error.with_idempotency_key(key.to_owned()))
+            }
+        }
+    }
+
+    /// The checksums of the parts an unfinished upload has at `path` (`/assets/{id}/parts`), by
+    /// number: `None` for a part sent without one.
+    async fn stored_parts(&self, path: &str) -> Result<HashMap<u32, Option<String>>> {
+        #[derive(serde::Deserialize)]
+        #[serde(rename_all = "camelCase")]
+        struct StoredPart {
+            part_number: u32,
+            sha256: Option<String>,
+        }
+        #[derive(serde::Deserialize)]
+        struct StoredParts {
+            parts: Vec<StoredPart>,
+        }
+        let request = self.prepare_for("assets.uploadPart", Method::GET, path, &[])?;
+        let (status, headers, body, _) = self.send_keyed(request).await?;
+        let stored: StoredParts = decode(status, &headers, &body)?;
+        Ok(stored
+            .parts
+            .into_iter()
+            .map(|part| (part.part_number, part.sha256))
+            .collect())
     }
 
     async fn list_page(&self, options: &ListAssets) -> Result<AssetPage> {
@@ -1655,6 +1812,29 @@ fn uploaded_asset(
     Ok(asset)
 }
 
+/// How many parts of one upload are sent at once, to an API that takes them in any order.
+const PARALLEL_PARTS: usize = 4;
+
+/// The SHA-256 checksum of `bytes` in hexadecimal, computed on Tokio's blocking thread pool.
+async fn sha256(bytes: Bytes) -> Result<String> {
+    use sha2::{Digest, Sha256};
+    tokio::task::spawn_blocking(move || {
+        Sha256::digest(&bytes)
+            .iter()
+            .map(|byte| format!("{byte:02x}"))
+            .collect()
+    })
+    .await
+    .map_err(|cause| invalid_payload(format!("Could not read the content: {cause}")))
+}
+
+/// The `sdk/invalid-argument` error for a checksum or `parallel_parts` with plain text.
+fn text_checksum() -> Error {
+    invalid_argument(
+        "Checksums and parallel_parts need the text as bytes: use Content::bytes instead of Content::text",
+    )
+}
+
 /// Content an upload in parts reads each part from, so a part can be sent again.
 enum PartSource {
     Bytes(Bytes),
@@ -1728,6 +1908,8 @@ struct UploadFields<'a> {
     folder: Option<&'a UploadFolder>,
     #[serde(skip_serializing_if = "Option::is_none")]
     uploader_id: Option<&'a String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    policy_id: Option<&'a String>,
 }
 
 /// An upload form: `multipart/form-data` with the asset's `fields` as the JSON `options` part,
@@ -3947,6 +4129,49 @@ fn is_email_address(text: &str) -> bool {
         && !text.chars().any(char::is_whitespace)
 }
 
+/// Refuses what the API wouldn't take from a token that fixes its asset or limits its file.
+fn check_token_asset(upload: &ClientTokenUpload) -> Result<()> {
+    let is_text = |text: &str, longest: usize| {
+        !text.trim().is_empty() && text.encode_utf16().count() <= longest
+    };
+    let problem = if upload
+        .name
+        .as_deref()
+        .is_some_and(|name| !is_text(name, 1024))
+    {
+        "upload.name must be a string of 1 to 1024 characters"
+    } else if upload.max_size_in_bytes == Some(0) {
+        "upload.max_size_in_bytes must be at least 1"
+    } else if upload
+        .allowed_content_types
+        .as_ref()
+        .is_some_and(|types| !is_client_token_accept(&types.join(",")))
+    {
+        "upload.allowed_content_types must be 1 to 20 file types such as image, video/mp4 or .pdf"
+    } else if upload.metadata.as_ref().is_some_and(|metadata| {
+        metadata.len() > 100
+            || metadata.keys().any(|key| key.trim().is_empty())
+            || serde_json::to_vec(metadata).map_or(true, |json| json.len() > 8192)
+    }) {
+        "upload.metadata must have at most 100 named fields and 8192 bytes as JSON"
+    } else if upload
+        .tags
+        .as_ref()
+        .is_some_and(|tags| tags.len() > 100 || tags.iter().any(|tag| !is_text(tag, 256)))
+    {
+        "upload.tags must be at most 100 tags of 1 to 256 characters"
+    } else if upload
+        .policy_id
+        .as_deref()
+        .is_some_and(|policy_id| !is_text(policy_id, 64))
+    {
+        "upload.policy_id must be a string of 1 to 64 characters"
+    } else {
+        return Ok(());
+    };
+    Err(invalid_argument(problem))
+}
+
 /// Signs a client token for `api_key` and `project_id` at `now` (epoch milliseconds) with `nonce`.
 pub(crate) fn sign_client_token(
     api_key: &str,
@@ -3999,6 +4224,7 @@ pub(crate) fn sign_client_token(
                 "upload.parent_id must be a non-empty string",
             ));
         }
+        check_token_asset(upload)?;
         if upload.single_use == Some(false) {
             None
         } else if nonce.is_empty() {
@@ -4054,6 +4280,22 @@ pub(crate) fn sign_client_token(
         x: Option<&'a str>,
         #[serde(skip_serializing_if = "Option::is_none")]
         p: Option<&'a str>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        l: Option<&'a str>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        v: Option<&'a Visibility>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        o: Option<&'a ProcessingOptions>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        s: Option<u64>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        c: Option<String>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        m: Option<&'a serde_json::Map<String, serde_json::Value>>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        g: Option<&'a [String]>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        y: Option<&'a str>,
     }
     #[derive(Serialize)]
     struct AuthorClaims<'a> {
@@ -4097,6 +4339,17 @@ pub(crate) fn sign_client_token(
             n: upload_nonce,
             x: upload.external_id.as_deref(),
             p: upload.parent_id.as_deref(),
+            l: upload.name.as_deref(),
+            v: upload.visibility.as_ref(),
+            o: upload.processing_options.as_ref(),
+            s: upload.max_size_in_bytes,
+            c: upload
+                .allowed_content_types
+                .as_ref()
+                .map(|types| types.join(",")),
+            m: upload.metadata.as_ref(),
+            g: upload.tags.as_deref(),
+            y: upload.policy_id.as_deref(),
         }),
         a: options.author.as_ref().map(|author| AuthorClaims {
             u: &author.id,
@@ -4157,6 +4410,7 @@ impl TextClient<'_> {
             folder_id: options.folder_id,
             folder: options.folder,
             uploader_id: options.uploader_id,
+            policy_id: options.policy_id,
             idempotency_key: options.idempotency_key,
             ..SubmitAsset::blank()
         };

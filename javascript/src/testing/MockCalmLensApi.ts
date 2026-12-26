@@ -994,6 +994,7 @@ const UPLOAD_OPTION_KEYS = [
   "folderId",
   "folder",
   "uploaderId",
+  "policyId",
 ] as const;
 
 const indexOfBytes = (haystack: Uint8Array, needle: Uint8Array, from = 0) => {
@@ -2199,6 +2200,8 @@ interface UploadFields {
   /** The folder by its path, made with `createIfMissing`, instead of `folderId`. */
   folder?: { path: string; createIfMissing?: boolean } | null;
   uploaderId?: string;
+  /** The policy chosen for this upload, instead of the uploader's and the project's. */
+  policyId?: string;
   /** Whether a reviewer must decide the upload before what it holds shows. */
   reviewHold?: boolean;
   /** The website to fetch, for URL submissions. */
@@ -2207,7 +2210,47 @@ interface UploadFields {
   bytes?: Uint8Array<ArrayBuffer>;
   /** A first part's number and whether it is the last, the declared total and its own size. */
   part?: { partNumber: number; isFinal: boolean; totalSizeInBytes?: number; sizeInBytes?: number };
+  /** The checksums a file or first part is sent with, and whether later parts come in any order. */
+  sha256?: string;
+  totalSha256?: string;
+  parallelParts?: boolean;
 }
+
+/** An unfinished multipart upload: what its start declared, and the parts it has. */
+interface OpenUpload {
+  queue: boolean;
+  totalSizeInBytes?: number;
+  totalSha256?: string;
+  /** The size of every part but the last, for an upload started with `parallelParts`. */
+  parallelPartSize?: number;
+  parts: Map<number, { sizeInBytes: number; sha256: string | null }>;
+}
+
+/** How long an unfinished upload takes parts. The mock reports it, but keeps its uploads open. */
+const UPLOAD_EXPIRY_MS = 7 * 24 * 60 * 60 * 1000;
+
+/** A checksum the query sends as `name`, in lower case. */
+const sentSha256 = (query: URLSearchParams, name: string): string | undefined => {
+  const value = query.get(name);
+  if (value === null) return undefined;
+  if (!/^[0-9a-f]{64}$/i.test(value)) throw invalidField("validation/invalid-format", name, value);
+  return value.toLowerCase();
+};
+
+/** Refuses bytes that don't have the checksum sent with them, when one was. */
+const checkSha256 = async (
+  bytes: Uint8Array,
+  expected: string | undefined,
+  scope: "part" | "file",
+): Promise<void> => {
+  if (expected === undefined) return;
+  const received = await sha256Hex(bytes);
+  if (received !== expected) {
+    throw fail(API_ERROR_CODES.UPLOAD_CHECKSUM_MISMATCH, {
+      details: { scope, expected, received },
+    });
+  }
+};
 
 const createMonotonicClock = () => {
   let last = 0;
@@ -2270,7 +2313,9 @@ export class MockCalmLensApi {
   /** Each asset's automated decision, the first entry of its history. */
   private readonly automatedDecisions = new Map<string, HistoryEntry>();
   /** What each open multipart upload was started with, as the API saves it. */
-  private readonly openUploads = new Map<string, { queue: boolean; totalSizeInBytes?: number }>();
+  private readonly openUploads = new Map<string, OpenUpload>();
+  /** The latest part of each open upload, which the next one waits for. */
+  private readonly partTurns = new Map<string, Promise<unknown>>();
   private readonly idempotentResults = new Map<
     string,
     { fingerprint: string; status: number; body: string }
@@ -3363,6 +3408,8 @@ export class MockCalmLensApi {
           return [200, await this.findSimilar(id, request.query)];
         case "POST parts":
           return [200, await this.uploadPart(id, request)];
+        case "GET parts":
+          return [200, await this.listParts(id)];
         case "POST move":
           return [200, await this.moveAsset(id, this.json(request))];
         case "POST classify-features": {
@@ -7053,6 +7100,9 @@ export class MockCalmLensApi {
       ...(options as unknown as UploadFields),
       contentType: query.get("contentType") ?? "",
       bytes: form.bytes,
+      sha256: sentSha256(query, "sha256"),
+      totalSha256: sentSha256(query, "totalSha256"),
+      parallelParts: query.get("parallelParts") === "true",
       part:
         upload === "part"
           ? {
@@ -7094,6 +7144,7 @@ export class MockCalmLensApi {
     checkProcessingOptions(sent.processingOptions, "processingOptions");
     checkUploadFolder(sent);
     const fields = this.applyUploader(sent);
+    if (fields.policyId && !fields.parentId) this.findPolicy(fields.policyId);
     const existing = await this.findExistingAsset(fields);
     if (existing) return existing;
     if (fields.type === "bundle") {
@@ -7110,8 +7161,8 @@ export class MockCalmLensApi {
    * An upload joining the open bundle `parentId` names, as the API takes one (Bundles.ts,
    * resolveBundleForSubAsset, and privatePostUploadAsset.ts): one of the project's bundles, still
    * open, with room for another sub-asset; the fields the upload sent (`sent`) may not set its
-   * external ID, overwrite, folder or visibility. The sub-asset takes the bundle's folder and
-   * visibility, and its author unless it names its own.
+   * external ID, overwrite, folder, visibility or policy. The sub-asset takes the bundle's folder,
+   * visibility and policy, and its author unless it names its own.
    */
   private async asBundleSubAsset(sent: UploadFields, fields: UploadFields): Promise<UploadFields> {
     const parentId = fields.parentId as string;
@@ -7136,6 +7187,7 @@ export class MockCalmLensApi {
       "folderId",
       "folder",
       "visibility",
+      "policyId",
     ] as const) {
       const value = sent[field];
       if (value !== undefined && value !== null && value !== false)
@@ -7145,6 +7197,7 @@ export class MockCalmLensApi {
       ...fields,
       folderId: bundle.folderId ?? undefined,
       visibility: bundle.visibility,
+      policyId: bundle.policyId ?? undefined,
       authorId: fields.authorId ?? bundle.authorId ?? undefined,
     };
   }
@@ -7284,8 +7337,14 @@ export class MockCalmLensApi {
       if (!part.isFinal) {
         const totalError = this.multipartTotalSizeError(part.totalSizeInBytes, partSize, false);
         if (totalError) throw fail(totalError);
-      }
+        if (fields.parallelParts) {
+          if (part.totalSizeInBytes === undefined || part.sizeInBytes === undefined)
+            throw fail(API_ERROR_CODES.UPLOAD_PAYLOAD_INVALID);
+          if (part.totalSizeInBytes <= partSize) throw fail(API_ERROR_CODES.UPLOAD_SIZE_MISMATCH);
+        }
+      } else await checkSha256(bytes, fields.totalSha256, "file");
     }
+    await checkSha256(bytes, fields.sha256, "part");
     if (fields.folder && !fields.parentId)
       fields = { ...fields, folderId: await this.findFolderPath(fields.folder) };
     else if (fields.folderId) await this.findOwnFolder(fields.folderId);
@@ -7312,6 +7371,7 @@ export class MockCalmLensApi {
       parentPages: [],
       folderId: fields.folderId ?? null,
       uploaderId: fields.uploaderId ?? null,
+      policyId: fields.policyId ?? null,
       createdAt: now,
       updatedAt: now,
       name: fields.name,
@@ -7362,6 +7422,7 @@ export class MockCalmLensApi {
         updatedAt: now,
         // Like the API, only an open upload counts the parts received.
         partsReceived: isOpenUpload ? part.partNumber : null,
+        expiresAt: isOpenUpload ? now + UPLOAD_EXPIRY_MS : null,
       },
       classification: {
         // An open bundle waits until it is completed.
@@ -7401,7 +7462,13 @@ export class MockCalmLensApi {
         isFinal: part.isFinal,
       });
       if (isOpenUpload) {
-        this.openUploads.set(id, { queue, totalSizeInBytes: part.totalSizeInBytes });
+        this.openUploads.set(id, {
+          queue,
+          totalSizeInBytes: part.totalSizeInBytes,
+          totalSha256: fields.totalSha256,
+          parallelPartSize: fields.parallelParts ? bytes.byteLength : undefined,
+          parts: new Map([[1, { sizeInBytes: bytes.byteLength, sha256: fields.sha256 ?? null }]]),
+        });
       }
     } else if (hasContent) {
       await this.imageStorage.putContent(id, { uint8Array: bytes, type: contentType ?? "" });
@@ -7450,29 +7517,112 @@ export class MockCalmLensApi {
       });
   }
 
-  /** Continues a multipart upload: parts must arrive in order while it is `uploading`. */
+  /** What an unfinished multipart upload has received (`GET .../parts`). */
+  private async listParts(assetId: string) {
+    const asset = await this.findOwnAsset(assetId);
+    const upload = this.openUploads.get(assetId);
+    if (!upload) throw fail(API_ERROR_CODES.UPLOAD_NOT_OPEN);
+    return {
+      assetId,
+      parallel: upload.parallelPartSize !== undefined,
+      partSizeInBytes: upload.parts.get(1)!.sizeInBytes,
+      totalSizeInBytes: upload.totalSizeInBytes ?? null,
+      expiresAt: asset.createdAt + UPLOAD_EXPIRY_MS,
+      parts: [...upload.parts]
+        .sort(([first], [second]) => first - second)
+        .map(([partNumber, part]) => ({ partNumber, ...part })),
+    };
+  }
+
+  /** Continues a multipart upload, one part at a time however many arrive at once. */
   private async uploadPart(assetId: string, request: MockRequest): Promise<Asset> {
+    const previous = this.partTurns.get(assetId);
+    const turn = (async () => {
+      await previous?.catch(() => {});
+      return this.storePart(assetId, request);
+    })();
+    this.partTurns.set(assetId, turn);
+    try {
+      return await turn;
+    } finally {
+      if (this.partTurns.get(assetId) === turn) this.partTurns.delete(assetId);
+    }
+  }
+
+  /**
+   * Checks a part of an upload started with `parallelParts`, whose parts come in any order. Whether
+   * the upload has it already, and whether it is the last one missing.
+   */
+  private checkParallelPart(
+    upload: OpenUpload,
+    partSize: number,
+    {
+      partNumber,
+      sizeInBytes,
+      sha256,
+    }: { partNumber: number; sizeInBytes: number; sha256?: string },
+  ): "received" | "last" | "more" {
+    const total = upload.totalSizeInBytes!;
+    const partCount = Math.ceil(total / partSize);
+    if (partNumber < 1 || partNumber > partCount) {
+      throw fail(API_ERROR_CODES.UPLOAD_PART_INVALID_NUMBER, {
+        details: { partCount, receivedPartNumber: partNumber },
+      });
+    }
+    const expected = partNumber === partCount ? total - (partCount - 1) * partSize : partSize;
+    if (sizeInBytes !== expected) {
+      throw fail(API_ERROR_CODES.UPLOAD_SIZE_MISMATCH, {
+        details: { expectedSizeInBytes: expected, receivedSizeInBytes: sizeInBytes },
+      });
+    }
+    const received = upload.parts.get(partNumber);
+    if (!received) return upload.parts.size + 1 === partCount ? "last" : "more";
+    if (sha256 && received.sha256 && sha256 !== received.sha256)
+      throw fail(API_ERROR_CODES.UPLOAD_PART_CONFLICT, { details: { partNumber } });
+    return "received";
+  }
+
+  /**
+   * Stores a part of an `uploading` asset: in order, or in any order for an upload started with
+   * `parallelParts`.
+   */
+  private async storePart(assetId: string, request: MockRequest): Promise<Asset> {
     const { query, bytes } = request;
     const partNumber = this.coercedInteger(query, "partNumber", 0, { positive: true });
-    const isFinal = query.get("isFinal") === "true";
+    let isFinal = query.get("isFinal") === "true";
+    const sha256 = sentSha256(query, "sha256");
     // In the API's order: the upload must be open, parts arrive in order, image totals and
     // the declared total are checked, then the part itself (5 MiB unless it is the last).
     const asset = await this.findOwnAsset(assetId);
     if (asset.upload.status !== "uploading") throw fail(API_ERROR_CODES.UPLOAD_NOT_OPEN);
+    const upload = this.openUploads.get(assetId);
     const expectedPartNumber = (asset.upload.partsReceived ?? 0) + 1;
-    if (partNumber !== expectedPartNumber) {
+    if (upload?.parallelPartSize !== undefined) {
+      const state = this.checkParallelPart(upload, upload.parallelPartSize, {
+        partNumber,
+        sizeInBytes: bytes.byteLength,
+        sha256,
+      });
+      if (state === "received") return asset;
+      isFinal = state === "last";
+    } else if (partNumber !== expectedPartNumber) {
       throw fail(API_ERROR_CODES.UPLOAD_PART_INVALID_NUMBER, {
         message: `Expected part ${expectedPartNumber}`,
         details: { expectedPartNumber, receivedPartNumber: partNumber },
       });
     }
+    await checkSha256(bytes, sha256, "part");
     const received = (asset.content.sizeInBytes ?? 0) + bytes.byteLength;
-    const upload = this.openUploads.get(assetId);
     const sizeError =
       this.multipartImageSizeError(asset.type, received) ??
       this.multipartTotalSizeError(upload?.totalSizeInBytes, received, isFinal);
     if (sizeError) throw this.sizeFailure(sizeError);
-    const validation = validateAssetPayload({ uint8Array: bytes }, { multipart: true, isFinal });
+    // A parallel upload's last part may arrive before others; its size is checked above.
+    const mayBeSmall = isFinal || upload?.parallelPartSize !== undefined;
+    const validation = validateAssetPayload(
+      { uint8Array: bytes },
+      { multipart: true, isFinal: mayBeSmall },
+    );
     if (!validation.ok) {
       throw fail(API_ERROR_CODES.UPLOAD_PAYLOAD_INVALID, { message: validation.error });
     }
@@ -7483,7 +7633,23 @@ export class MockCalmLensApi {
       bytes.byteLength,
     );
 
-    await this.imageStorage.putPart(assetId, { uint8Array: bytes, partNumber, isFinal });
+    await this.imageStorage.putPart(assetId, {
+      uint8Array: bytes,
+      partNumber,
+      isFinal: mayBeSmall,
+    });
+    upload?.parts.set(partNumber, { sizeInBytes: bytes.byteLength, sha256: sha256 ?? null });
+    if (isFinal && upload?.totalSha256) {
+      try {
+        await checkSha256((await this.storedBytes(asset))!, upload.totalSha256, "file");
+      } catch (error) {
+        // Like the API, a file that isn't the one declared is removed.
+        this.openUploads.delete(assetId);
+        await this.imageStorage.deleteContent(assetId);
+        await this.databaseStorage.deleteAsset(assetId);
+        throw error;
+      }
+    }
     // `wait=false` queues the final part; without `wait`, the upload's saved choice applies.
     const waitOverride = query.get("wait");
     const queue = waitOverride === null ? (upload?.queue ?? false) : waitOverride === "false";
@@ -7494,7 +7660,12 @@ export class MockCalmLensApi {
       updatedAt: now,
       content: { ...asset.content, sizeInBytes: received },
       // Like the API, a completed upload no longer counts parts.
-      upload: { ...asset.upload, updatedAt: now, partsReceived: isFinal ? null : partNumber },
+      upload: {
+        ...asset.upload,
+        updatedAt: now,
+        partsReceived: isFinal ? null : (upload?.parts.size ?? partNumber),
+        ...(isFinal && { expiresAt: null }),
+      },
     };
     if (!isFinal) return this.databaseStorage.updateAsset(next);
     const processing = await this.applyOutcome(next, "pending");
@@ -8386,7 +8557,11 @@ export class MockCalmLensApi {
       name: asset.name,
       uploaderId,
       createdAt: asset.createdAt,
-      upload: { status: asset.upload.status, partsReceived: asset.upload.partsReceived },
+      upload: {
+        status: asset.upload.status,
+        partsReceived: asset.upload.partsReceived,
+        expiresAt: asset.upload.status === "uploading" ? asset.createdAt + UPLOAD_EXPIRY_MS : null,
+      },
       classification: {
         status: asset.classification.status,
         failureReason: asset.classification.failureReason,
@@ -8409,6 +8584,7 @@ export class MockCalmLensApi {
       if (request.method === "POST" && action === "parts") {
         return toUploaded(await this.uploadPart(assetId, request));
       }
+      if (request.method === "GET" && action === "parts") return this.listParts(assetId);
       if (request.method === "GET" && action === undefined) return toUploaded(asset);
       throw new ApiFailure(404, "not-found", "No such route");
     }
@@ -8439,6 +8615,9 @@ export class MockCalmLensApi {
         message: `The client token lasts longer than ${CLIENT_TOKEN_MAX_TTL_SECONDS} seconds, the longest a client token may last. Sign it with a shorter expiresIn.`,
         details: { maxExpiresInSeconds: CLIENT_TOKEN_MAX_TTL_SECONDS },
       });
+    // Like the API, a policy signed into a token must be one of the organisation's.
+    const tokenPolicyId = claims?.u?.y;
+    if (tokenPolicyId !== undefined) this.findPolicy(tokenPolicyId);
     // Single-use tokens (`u.n` present) can only upload one asset; `singleUse: false` omits `u.n`.
     const tokenNonce = claims?.u?.n;
     if (tokenNonce && this.usedUploadTokens.has(tokenNonce))
@@ -8462,6 +8641,9 @@ export class MockCalmLensApi {
     const tokenParentId = claims?.u?.p;
     if (fields.parentId && fields.parentId !== tokenParentId) {
       throw fail(API_ERROR_CODES.UPLOADER_FIELD_NOT_ALLOWED, { details: { field: "parentId" } });
+    }
+    if (fields.policyId && fields.policyId !== tokenPolicyId) {
+      throw fail(API_ERROR_CODES.UPLOADER_FIELD_NOT_ALLOWED, { details: { field: "policyId" } });
     }
     // Like the API, a browser can't set the fields its server sets.
     if (fields.returnExisting)
@@ -8497,6 +8679,7 @@ export class MockCalmLensApi {
       externalId: tokenExternalId,
       authorId: tokenAuthorId,
       parentId: tokenParentId,
+      policyId: tokenPolicyId,
       uploaderId,
       visibility: uploader.visibility ?? "public",
       folderId: uploader.folderId ?? settings?.defaultFolderId ?? undefined,
@@ -8508,9 +8691,10 @@ export class MockCalmLensApi {
       },
     };
     const asset = await (tokenParentId
-      ? this.asBundleSubAsset({ ...fields, externalId: tokenExternalId }, upload).then((subAsset) =>
-          this.storeAsset(subAsset, true),
-        )
+      ? this.asBundleSubAsset(
+          { ...fields, externalId: tokenExternalId, policyId: tokenPolicyId },
+          upload,
+        ).then((subAsset) => this.storeAsset(subAsset, true))
       : this.storeAsset(upload, request.query.get("wait") === "false")
     ).catch((error: unknown) => {
       if (tokenNonce) this.usedUploadTokens.delete(tokenNonce);

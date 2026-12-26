@@ -1844,6 +1844,8 @@ _NATIVE_OPTIONS: dict[str, dict[str, str]] = {
         "part": "the first part of a multipart upload, sent as the multipart file",
         "url": "a remote URL to fetch, the payload's URL form",
         "totalSizeInBytes": "the multipart upload's total size, sent with the upload payload",
+        "totalSha256": "the whole file's checksum, sent with the first part of a multipart upload",
+        "parallelParts": "whether later parts come in any order, sent with the first part of a multipart upload",
     },
     "assets.uploadPart": {
         "part": "the part's payload, sent as the multipart file",

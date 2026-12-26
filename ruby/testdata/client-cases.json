@@ -145,7 +145,8 @@
             "upload": {
               "status": "completed",
               "updatedAt": null,
-              "partsReceived": null
+              "partsReceived": null,
+              "expiresAt": null
             },
             "classification": {
               "status": "completed",
@@ -227,7 +228,8 @@
               "upload": {
                 "status": "completed",
                 "updatedAt": null,
-                "partsReceived": null
+                "partsReceived": null,
+                "expiresAt": null
               },
               "classification": {
                 "status": "completed",
@@ -331,7 +333,8 @@
             "upload": {
               "status": "completed",
               "updatedAt": null,
-              "partsReceived": null
+              "partsReceived": null,
+              "expiresAt": null
             },
             "classification": {
               "status": "completed",
@@ -407,7 +410,8 @@
             "upload": {
               "status": "completed",
               "updatedAt": null,
-              "partsReceived": null
+              "partsReceived": null,
+              "expiresAt": null
             },
             "classification": {
               "status": "completed",
@@ -498,7 +502,8 @@
               "upload": {
                 "status": "completed",
                 "updatedAt": null,
-                "partsReceived": null
+                "partsReceived": null,
+                "expiresAt": null
               },
               "classification": {
                 "status": "completed",
@@ -580,7 +585,8 @@
               "upload": {
                 "status": "completed",
                 "updatedAt": null,
-                "partsReceived": null
+                "partsReceived": null,
+                "expiresAt": null
               },
               "classification": {
                 "status": "completed",
@@ -988,7 +994,8 @@
             "upload": {
               "status": "completed",
               "updatedAt": null,
-              "partsReceived": null
+              "partsReceived": null,
+              "expiresAt": null
             },
             "classification": {
               "status": "completed",
@@ -1073,7 +1080,8 @@
               "upload": {
                 "status": "completed",
                 "updatedAt": null,
-                "partsReceived": null
+                "partsReceived": null,
+                "expiresAt": null
               },
               "classification": {
                 "status": "completed",
@@ -1197,7 +1205,8 @@
             "upload": {
               "status": "completed",
               "updatedAt": null,
-              "partsReceived": null
+              "partsReceived": null,
+              "expiresAt": null
             },
             "classification": {
               "status": "processing",
@@ -1273,7 +1282,8 @@
             "upload": {
               "status": "completed",
               "updatedAt": null,
-              "partsReceived": null
+              "partsReceived": null,
+              "expiresAt": null
             },
             "classification": {
               "status": "processing",
@@ -1514,7 +1524,8 @@
                 "upload": {
                   "status": "completed",
                   "updatedAt": null,
-                  "partsReceived": null
+                  "partsReceived": null,
+                  "expiresAt": null
                 },
                 "classification": {
                   "status": "completed",
@@ -1606,7 +1617,8 @@
                   "upload": {
                     "status": "completed",
                     "updatedAt": null,
-                    "partsReceived": null
+                    "partsReceived": null,
+                    "expiresAt": null
                   },
                   "classification": {
                     "status": "completed",
@@ -1776,7 +1788,8 @@
             "upload": {
               "status": "completed",
               "updatedAt": null,
-              "partsReceived": null
+              "partsReceived": null,
+              "expiresAt": null
             },
             "classification": {
               "status": "completed",
@@ -1852,7 +1865,8 @@
             "upload": {
               "status": "completed",
               "updatedAt": null,
-              "partsReceived": null
+              "partsReceived": null,
+              "expiresAt": null
             },
             "classification": {
               "status": "processing",
@@ -1935,7 +1949,8 @@
               "upload": {
                 "status": "completed",
                 "updatedAt": null,
-                "partsReceived": null
+                "partsReceived": null,
+                "expiresAt": null
               },
               "classification": {
                 "status": "completed",
@@ -2025,7 +2040,8 @@
               "upload": {
                 "status": "completed",
                 "updatedAt": null,
-                "partsReceived": null
+                "partsReceived": null,
+                "expiresAt": null
               },
               "classification": {
                 "status": "processing",
@@ -2167,7 +2183,8 @@
             "upload": {
               "status": "completed",
               "updatedAt": null,
-              "partsReceived": null
+              "partsReceived": null,
+              "expiresAt": null
             },
             "classification": {
               "status": "completed",
@@ -2249,7 +2266,8 @@
               "upload": {
                 "status": "completed",
                 "updatedAt": null,
-                "partsReceived": null
+                "partsReceived": null,
+                "expiresAt": null
               },
               "classification": {
                 "status": "completed",
@@ -2513,7 +2531,8 @@
             "upload": {
               "status": "completed",
               "updatedAt": null,
-              "partsReceived": null
+              "partsReceived": null,
+              "expiresAt": null
             },
             "classification": {
               "status": "completed",
@@ -2595,7 +2614,8 @@
               "upload": {
                 "status": "completed",
                 "updatedAt": null,
-                "partsReceived": null
+                "partsReceived": null,
+                "expiresAt": null
               },
               "classification": {
                 "status": "completed",
@@ -2702,7 +2722,8 @@
             "upload": {
               "status": "completed",
               "updatedAt": null,
-              "partsReceived": null
+              "partsReceived": null,
+              "expiresAt": null
             },
             "classification": {
               "status": "completed",
@@ -2784,7 +2805,8 @@
               "upload": {
                 "status": "completed",
                 "updatedAt": null,
-                "partsReceived": null
+                "partsReceived": null,
+                "expiresAt": null
               },
               "classification": {
                 "status": "completed",
@@ -2949,7 +2971,8 @@
             "upload": {
               "status": "completed",
               "updatedAt": null,
-              "partsReceived": null
+              "partsReceived": null,
+              "expiresAt": null
             },
             "classification": {
               "status": "completed",
@@ -3031,7 +3054,8 @@
               "upload": {
                 "status": "completed",
                 "updatedAt": null,
-                "partsReceived": null
+                "partsReceived": null,
+                "expiresAt": null
               },
               "classification": {
                 "status": "completed",
@@ -3810,7 +3834,8 @@
             "upload": {
               "status": "completed",
               "updatedAt": null,
-              "partsReceived": null
+              "partsReceived": null,
+              "expiresAt": null
             },
             "classification": {
               "status": "processing",
@@ -3919,7 +3944,8 @@
               "upload": {
                 "status": "completed",
                 "updatedAt": null,
-                "partsReceived": null
+                "partsReceived": null,
+                "expiresAt": null
               },
               "classification": {
                 "status": "processing",
@@ -4049,7 +4075,8 @@
             "upload": {
               "status": "completed",
               "updatedAt": null,
-              "partsReceived": null
+              "partsReceived": null,
+              "expiresAt": null
             },
             "classification": {
               "status": "processing",
@@ -4139,7 +4166,8 @@
               "upload": {
                 "status": "completed",
                 "updatedAt": null,
-                "partsReceived": null
+                "partsReceived": null,
+                "expiresAt": null
               },
               "classification": {
                 "status": "processing",
@@ -4253,7 +4281,8 @@
             "upload": {
               "status": "completed",
               "updatedAt": null,
-              "partsReceived": null
+              "partsReceived": null,
+              "expiresAt": null
             },
             "classification": {
               "status": "queued",
@@ -4329,7 +4358,8 @@
             "upload": {
               "status": "completed",
               "updatedAt": null,
-              "partsReceived": null
+              "partsReceived": null,
+              "expiresAt": null
             },
             "classification": {
               "status": "processing",
@@ -4405,7 +4435,8 @@
             "upload": {
               "status": "completed",
               "updatedAt": null,
-              "partsReceived": null
+              "partsReceived": null,
+              "expiresAt": null
             },
             "classification": {
               "status": "processing",
@@ -4481,7 +4512,8 @@
             "upload": {
               "status": "completed",
               "updatedAt": null,
-              "partsReceived": null
+              "partsReceived": null,
+              "expiresAt": null
             },
             "classification": {
               "status": "processing",
@@ -4581,7 +4613,8 @@
               "upload": {
                 "status": "completed",
                 "updatedAt": null,
-                "partsReceived": null
+                "partsReceived": null,
+                "expiresAt": null
               },
               "classification": {
                 "status": "processing",
@@ -4773,7 +4806,8 @@
             "upload": {
               "status": "completed",
               "updatedAt": null,
-              "partsReceived": null
+              "partsReceived": null,
+              "expiresAt": null
             },
             "classification": {
               "status": "completed",
@@ -4964,7 +4998,8 @@
             "upload": {
               "status": "completed",
               "updatedAt": null,
-              "partsReceived": null
+              "partsReceived": null,
+              "expiresAt": null
             },
             "classification": {
               "status": "completed",
@@ -5050,7 +5085,8 @@
               "upload": {
                 "status": "completed",
                 "updatedAt": null,
-                "partsReceived": null
+                "partsReceived": null,
+                "expiresAt": null
               },
               "classification": {
                 "status": "completed",
@@ -5160,7 +5196,8 @@
             "upload": {
               "status": "completed",
               "updatedAt": null,
-              "partsReceived": null
+              "partsReceived": null,
+              "expiresAt": null
             },
             "classification": {
               "status": "processing",
@@ -5276,7 +5313,8 @@
               "upload": {
                 "status": "completed",
                 "updatedAt": null,
-                "partsReceived": null
+                "partsReceived": null,
+                "expiresAt": null
               },
               "classification": {
                 "status": "processing",
@@ -5423,7 +5461,8 @@
             "upload": {
               "status": "completed",
               "updatedAt": null,
-              "partsReceived": null
+              "partsReceived": null,
+              "expiresAt": null
             },
             "classification": {
               "status": "processing",
@@ -5509,7 +5548,8 @@
               "upload": {
                 "status": "completed",
                 "updatedAt": null,
-                "partsReceived": null
+                "partsReceived": null,
+                "expiresAt": null
               },
               "classification": {
                 "status": "processing",
@@ -5631,7 +5671,8 @@
             "upload": {
               "status": "completed",
               "updatedAt": null,
-              "partsReceived": null
+              "partsReceived": null,
+              "expiresAt": null
             },
             "classification": {
               "status": "processing",
@@ -5719,7 +5760,8 @@
               "upload": {
                 "status": "completed",
                 "updatedAt": null,
-                "partsReceived": null
+                "partsReceived": null,
+                "expiresAt": null
               },
               "classification": {
                 "status": "processing",
@@ -5841,7 +5883,8 @@
             "upload": {
               "status": "completed",
               "updatedAt": null,
-              "partsReceived": null
+              "partsReceived": null,
+              "expiresAt": null
             },
             "classification": {
               "status": "processing",
@@ -5930,7 +5973,8 @@
               "upload": {
                 "status": "completed",
                 "updatedAt": null,
-                "partsReceived": null
+                "partsReceived": null,
+                "expiresAt": null
               },
               "classification": {
                 "status": "processing",
@@ -6052,7 +6096,8 @@
             "upload": {
               "status": "completed",
               "updatedAt": null,
-              "partsReceived": null
+              "partsReceived": null,
+              "expiresAt": null
             },
             "classification": {
               "status": "processing",
@@ -6140,7 +6185,8 @@
               "upload": {
                 "status": "completed",
                 "updatedAt": null,
-                "partsReceived": null
+                "partsReceived": null,
+                "expiresAt": null
               },
               "classification": {
                 "status": "processing",
@@ -6258,7 +6304,8 @@
             "upload": {
               "status": "completed",
               "updatedAt": null,
-              "partsReceived": null
+              "partsReceived": null,
+              "expiresAt": null
             },
             "classification": {
               "status": "processing",
@@ -6345,7 +6392,8 @@
               "upload": {
                 "status": "completed",
                 "updatedAt": null,
-                "partsReceived": null
+                "partsReceived": null,
+                "expiresAt": null
               },
               "classification": {
                 "status": "processing",
@@ -6455,7 +6503,8 @@
             "upload": {
               "status": "completed",
               "updatedAt": null,
-              "partsReceived": null
+              "partsReceived": null,
+              "expiresAt": null
             },
             "classification": {
               "status": "processing",
@@ -6555,7 +6604,8 @@
               "upload": {
                 "status": "completed",
                 "updatedAt": null,
-                "partsReceived": null
+                "partsReceived": null,
+                "expiresAt": null
               },
               "classification": {
                 "status": "processing",
@@ -6676,7 +6726,8 @@
             "upload": {
               "status": "completed",
               "updatedAt": null,
-              "partsReceived": null
+              "partsReceived": null,
+              "expiresAt": null
             },
             "classification": {
               "status": "completed",
@@ -6759,7 +6810,8 @@
               "upload": {
                 "status": "completed",
                 "updatedAt": null,
-                "partsReceived": null
+                "partsReceived": null,
+                "expiresAt": null
               },
               "classification": {
                 "status": "completed",
@@ -6866,7 +6918,8 @@
             "upload": {
               "status": "uploading",
               "updatedAt": null,
-              "partsReceived": null
+              "partsReceived": null,
+              "expiresAt": null
             },
             "classification": {
               "status": "queued",
@@ -6961,7 +7014,8 @@
               "upload": {
                 "status": "uploading",
                 "updatedAt": null,
-                "partsReceived": null
+                "partsReceived": null,
+                "expiresAt": null
               },
               "classification": {
                 "status": "queued",
@@ -7093,7 +7147,8 @@
             "upload": {
               "status": "completed",
               "updatedAt": null,
-              "partsReceived": null
+              "partsReceived": null,
+              "expiresAt": null
             },
             "classification": {
               "status": "completed",
@@ -7180,7 +7235,8 @@
               "upload": {
                 "status": "completed",
                 "updatedAt": null,
-                "partsReceived": null
+                "partsReceived": null,
+                "expiresAt": null
               },
               "classification": {
                 "status": "completed",
@@ -7310,7 +7366,8 @@
             "upload": {
               "status": "uploading",
               "updatedAt": null,
-              "partsReceived": null
+              "partsReceived": null,
+              "expiresAt": null
             },
             "classification": {
               "status": "queued",
@@ -7404,7 +7461,8 @@
               "upload": {
                 "status": "uploading",
                 "updatedAt": null,
-                "partsReceived": null
+                "partsReceived": null,
+                "expiresAt": null
               },
               "classification": {
                 "status": "queued",
@@ -7516,7 +7574,8 @@
             "upload": {
               "status": "completed",
               "updatedAt": null,
-              "partsReceived": null
+              "partsReceived": null,
+              "expiresAt": null
             },
             "classification": {
               "status": "processing",
@@ -7605,7 +7664,8 @@
               "upload": {
                 "status": "completed",
                 "updatedAt": null,
-                "partsReceived": null
+                "partsReceived": null,
+                "expiresAt": null
               },
               "classification": {
                 "status": "processing",
@@ -7716,7 +7776,8 @@
             "upload": {
               "status": "completed",
               "updatedAt": null,
-              "partsReceived": null
+              "partsReceived": null,
+              "expiresAt": null
             },
             "classification": {
               "status": "processing",
@@ -7804,7 +7865,8 @@
               "upload": {
                 "status": "completed",
                 "updatedAt": null,
-                "partsReceived": null
+                "partsReceived": null,
+                "expiresAt": null
               },
               "classification": {
                 "status": "processing",
@@ -7918,7 +7980,8 @@
             "upload": {
               "status": "uploading",
               "updatedAt": null,
-              "partsReceived": null
+              "partsReceived": null,
+              "expiresAt": null
             },
             "classification": {
               "status": "queued",
@@ -7994,7 +8057,8 @@
             "upload": {
               "status": "uploading",
               "updatedAt": null,
-              "partsReceived": null
+              "partsReceived": null,
+              "expiresAt": null
             },
             "classification": {
               "status": "queued",
@@ -8070,7 +8134,8 @@
             "upload": {
               "status": "completed",
               "updatedAt": null,
-              "partsReceived": null
+              "partsReceived": null,
+              "expiresAt": null
             },
             "classification": {
               "status": "completed",
@@ -8162,7 +8227,8 @@
               "upload": {
                 "status": "completed",
                 "updatedAt": null,
-                "partsReceived": null
+                "partsReceived": null,
+                "expiresAt": null
               },
               "classification": {
                 "status": "completed",
@@ -8209,7 +8275,7 @@
           "method": "POST",
           "origin": "https://api.calmlens.com",
           "path": "/v1/projects/project-1/assets",
-          "rawQuery": "wait=true&contentType=video%2Fmp4&sizeInBytes=5242880&partNumber=1&isFinal=false&totalSizeInBytes=11534336",
+          "rawQuery": "wait=true&contentType=video%2Fmp4&sizeInBytes=5242880&sha256=dba67a476fa78973aabb087f214a1010f3bebca053674e0af50dfe5a582112be&partNumber=1&isFinal=false&totalSizeInBytes=11534336&parallelParts=true",
           "query": [
             [
               "wait",
@@ -8224,6 +8290,10 @@
               "5242880"
             ],
             [
+              "sha256",
+              "dba67a476fa78973aabb087f214a1010f3bebca053674e0af50dfe5a582112be"
+            ],
+            [
               "partNumber",
               "1"
             ],
@@ -8234,6 +8304,10 @@
             [
               "totalSizeInBytes",
               "11534336"
+            ],
+            [
+              "parallelParts",
+              "true"
             ]
           ],
           "headers": {
@@ -8379,7 +8453,8 @@
             "upload": {
               "status": "uploading",
               "updatedAt": null,
-              "partsReceived": null
+              "partsReceived": null,
+              "expiresAt": null
             },
             "classification": {
               "status": "queued",
@@ -8469,7 +8544,8 @@
             "upload": {
               "status": "completed",
               "updatedAt": null,
-              "partsReceived": null
+              "partsReceived": null,
+              "expiresAt": null
             },
             "classification": {
               "status": "completed",
@@ -8561,7 +8637,8 @@
               "upload": {
                 "status": "completed",
                 "updatedAt": null,
-                "partsReceived": null
+                "partsReceived": null,
+                "expiresAt": null
               },
               "classification": {
                 "status": "completed",
@@ -8608,7 +8685,7 @@
           "method": "POST",
           "origin": "https://api.calmlens.com",
           "path": "/v1/projects/project-1/assets",
-          "rawQuery": "wait=false&contentType=video%2Fmp4&sizeInBytes=8388608&partNumber=1&isFinal=false&totalSizeInBytes=9437184",
+          "rawQuery": "wait=false&contentType=video%2Fmp4&sizeInBytes=8388608&sha256=0c77bc0a0795a93612d45256897456d0fcb24f151c44c150d07ecd03f4ef5168&partNumber=1&isFinal=false&totalSizeInBytes=9437184&parallelParts=true",
           "query": [
             [
               "wait",
@@ -8623,6 +8700,10 @@
               "8388608"
             ],
             [
+              "sha256",
+              "0c77bc0a0795a93612d45256897456d0fcb24f151c44c150d07ecd03f4ef5168"
+            ],
+            [
               "partNumber",
               "1"
             ],
@@ -8633,6 +8714,10 @@
             [
               "totalSizeInBytes",
               "9437184"
+            ],
+            [
+              "parallelParts",
+              "true"
             ]
           ],
           "headers": {
@@ -8807,7 +8892,8 @@
             "upload": {
               "status": "uploading",
               "updatedAt": null,
-              "partsReceived": null
+              "partsReceived": null,
+              "expiresAt": null
             },
             "classification": {
               "status": "queued",
@@ -8883,7 +8969,8 @@
             "upload": {
               "status": "uploading",
               "updatedAt": null,
-              "partsReceived": null
+              "partsReceived": null,
+              "expiresAt": null
             },
             "classification": {
               "status": "queued",
@@ -8959,7 +9046,8 @@
             "upload": {
               "status": "uploading",
               "updatedAt": null,
-              "partsReceived": null
+              "partsReceived": null,
+              "expiresAt": null
             },
             "classification": {
               "status": "queued",
@@ -9035,7 +9123,8 @@
             "upload": {
               "status": "completed",
               "updatedAt": null,
-              "partsReceived": null
+              "partsReceived": null,
+              "expiresAt": null
             },
             "classification": {
               "status": "completed",
@@ -9127,7 +9216,8 @@
               "upload": {
                 "status": "completed",
                 "updatedAt": null,
-                "partsReceived": null
+                "partsReceived": null,
+                "expiresAt": null
               },
               "classification": {
                 "status": "completed",
@@ -9174,7 +9264,7 @@
           "method": "POST",
           "origin": "https://api.calmlens.com",
           "path": "/v1/projects/project-1/assets",
-          "rawQuery": "wait=false&contentType=video%2Fmp4&sizeInBytes=13631488&partNumber=1&isFinal=false&totalSizeInBytes=53477376",
+          "rawQuery": "wait=false&contentType=video%2Fmp4&sizeInBytes=13631488&sha256=1b306b5e97569fa26ea5746bafef56cc276e0f6cb1cf30fbcdb3c6ec7fbf3f83&partNumber=1&isFinal=false&totalSizeInBytes=53477376&parallelParts=true",
           "query": [
             [
               "wait",
@@ -9189,6 +9279,10 @@
               "13631488"
             ],
             [
+              "sha256",
+              "1b306b5e97569fa26ea5746bafef56cc276e0f6cb1cf30fbcdb3c6ec7fbf3f83"
+            ],
+            [
               "partNumber",
               "1"
             ],
@@ -9199,6 +9293,10 @@
             [
               "totalSizeInBytes",
               "53477376"
+            ],
+            [
+              "parallelParts",
+              "true"
             ]
           ],
           "headers": {
@@ -9544,7 +9642,8 @@
             "upload": {
               "status": "completed",
               "updatedAt": null,
-              "partsReceived": null
+              "partsReceived": null,
+              "expiresAt": null
             },
             "classification": {
               "status": "completed",
@@ -9641,7 +9740,8 @@
               "upload": {
                 "status": "completed",
                 "updatedAt": null,
-                "partsReceived": null
+                "partsReceived": null,
+                "expiresAt": null
               },
               "classification": {
                 "status": "completed",
@@ -9762,7 +9862,8 @@
             "upload": {
               "status": "completed",
               "updatedAt": null,
-              "partsReceived": null
+              "partsReceived": null,
+              "expiresAt": null
             },
             "classification": {
               "status": "completed",
@@ -9844,7 +9945,8 @@
               "upload": {
                 "status": "completed",
                 "updatedAt": null,
-                "partsReceived": null
+                "partsReceived": null,
+                "expiresAt": null
               },
               "classification": {
                 "status": "completed",
@@ -10344,7 +10446,8 @@
             "upload": {
               "status": "completed",
               "updatedAt": null,
-              "partsReceived": null
+              "partsReceived": null,
+              "expiresAt": null
             },
             "classification": {
               "status": "completed",
@@ -10426,7 +10529,8 @@
               "upload": {
                 "status": "completed",
                 "updatedAt": null,
-                "partsReceived": null
+                "partsReceived": null,
+                "expiresAt": null
               },
               "classification": {
                 "status": "completed",
@@ -10927,7 +11031,8 @@
             "upload": {
               "status": "completed",
               "updatedAt": null,
-              "partsReceived": null
+              "partsReceived": null,
+              "expiresAt": null
             },
             "classification": {
               "status": "completed",
@@ -11020,7 +11125,8 @@
               "upload": {
                 "status": "completed",
                 "updatedAt": null,
-                "partsReceived": null
+                "partsReceived": null,
+                "expiresAt": null
               },
               "classification": {
                 "status": "completed",
@@ -11131,7 +11237,8 @@
             "upload": {
               "status": "completed",
               "updatedAt": null,
-              "partsReceived": null
+              "partsReceived": null,
+              "expiresAt": null
             },
             "classification": {
               "status": "completed",
@@ -11214,7 +11321,8 @@
               "upload": {
                 "status": "completed",
                 "updatedAt": null,
-                "partsReceived": null
+                "partsReceived": null,
+                "expiresAt": null
               },
               "classification": {
                 "status": "completed",
@@ -11661,7 +11769,8 @@
             "upload": {
               "status": "completed",
               "updatedAt": null,
-              "partsReceived": null
+              "partsReceived": null,
+              "expiresAt": null
             },
             "classification": {
               "status": "completed",
@@ -11743,7 +11852,8 @@
               "upload": {
                 "status": "completed",
                 "updatedAt": null,
-                "partsReceived": null
+                "partsReceived": null,
+                "expiresAt": null
               },
               "classification": {
                 "status": "completed",
@@ -11907,7 +12017,8 @@
             "upload": {
               "status": "completed",
               "updatedAt": null,
-              "partsReceived": null
+              "partsReceived": null,
+              "expiresAt": null
             },
             "classification": {
               "status": "completed",
@@ -11989,7 +12100,8 @@
               "upload": {
                 "status": "completed",
                 "updatedAt": null,
-                "partsReceived": null
+                "partsReceived": null,
+                "expiresAt": null
               },
               "classification": {
                 "status": "completed",
@@ -12260,7 +12372,8 @@
             "upload": {
               "status": "uploading",
               "updatedAt": null,
-              "partsReceived": null
+              "partsReceived": null,
+              "expiresAt": null
             },
             "classification": {
               "status": "queued",
@@ -12345,7 +12458,8 @@
             "upload": {
               "status": "uploading",
               "updatedAt": null,
-              "partsReceived": null
+              "partsReceived": null,
+              "expiresAt": null
             },
             "classification": {
               "status": "queued",
@@ -12438,7 +12552,8 @@
             "upload": {
               "status": "completed",
               "updatedAt": null,
-              "partsReceived": null
+              "partsReceived": null,
+              "expiresAt": null
             },
             "classification": {
               "status": "completed",
@@ -12530,7 +12645,8 @@
               "upload": {
                 "status": "completed",
                 "updatedAt": null,
-                "partsReceived": null
+                "partsReceived": null,
+                "expiresAt": null
               },
               "classification": {
                 "status": "completed",
@@ -12577,7 +12693,7 @@
           "method": "POST",
           "origin": "https://api.calmlens.com",
           "path": "/v1/projects/project-1/assets",
-          "rawQuery": "wait=false&contentType=application%2Fpdf&sizeInBytes=5242880&partNumber=1&isFinal=false&totalSizeInBytes=16777216",
+          "rawQuery": "wait=false&contentType=application%2Fpdf&sizeInBytes=5242880&sha256=dba67a476fa78973aabb087f214a1010f3bebca053674e0af50dfe5a582112be&partNumber=1&isFinal=false&totalSizeInBytes=16777216&parallelParts=true",
           "query": [
             [
               "wait",
@@ -12592,6 +12708,10 @@
               "5242880"
             ],
             [
+              "sha256",
+              "dba67a476fa78973aabb087f214a1010f3bebca053674e0af50dfe5a582112be"
+            ],
+            [
               "partNumber",
               "1"
             ],
@@ -12602,6 +12722,10 @@
             [
               "totalSizeInBytes",
               "16777216"
+            ],
+            [
+              "parallelParts",
+              "true"
             ]
           ],
           "headers": {
@@ -12847,7 +12971,8 @@
             "upload": {
               "status": "completed",
               "updatedAt": null,
-              "partsReceived": null
+              "partsReceived": null,
+              "expiresAt": null
             },
             "classification": {
               "status": "completed",
@@ -12929,7 +13054,8 @@
               "upload": {
                 "status": "completed",
                 "updatedAt": null,
-                "partsReceived": null
+                "partsReceived": null,
+                "expiresAt": null
               },
               "classification": {
                 "status": "completed",
@@ -13071,7 +13197,8 @@
             "upload": {
               "status": "completed",
               "updatedAt": null,
-              "partsReceived": null
+              "partsReceived": null,
+              "expiresAt": null
             },
             "classification": {
               "status": "completed",
@@ -13153,7 +13280,8 @@
               "upload": {
                 "status": "completed",
                 "updatedAt": null,
-                "partsReceived": null
+                "partsReceived": null,
+                "expiresAt": null
               },
               "classification": {
                 "status": "completed",
@@ -13411,7 +13539,8 @@
             "upload": {
               "status": "completed",
               "updatedAt": null,
-              "partsReceived": null
+              "partsReceived": null,
+              "expiresAt": null
             },
             "classification": {
               "status": "completed",
@@ -13493,7 +13622,8 @@
               "upload": {
                 "status": "completed",
                 "updatedAt": null,
-                "partsReceived": null
+                "partsReceived": null,
+                "expiresAt": null
               },
               "classification": {
                 "status": "completed",
@@ -13707,7 +13837,8 @@
             "upload": {
               "status": "completed",
               "updatedAt": null,
-              "partsReceived": null
+              "partsReceived": null,
+              "expiresAt": null
             },
             "classification": {
               "status": "completed",
@@ -13789,7 +13920,8 @@
               "upload": {
                 "status": "completed",
                 "updatedAt": null,
-                "partsReceived": null
+                "partsReceived": null,
+                "expiresAt": null
               },
               "classification": {
                 "status": "completed",
@@ -13988,7 +14120,8 @@
             "upload": {
               "status": "completed",
               "updatedAt": null,
-              "partsReceived": null
+              "partsReceived": null,
+              "expiresAt": null
             },
             "classification": {
               "status": "processing",
@@ -14074,7 +14207,8 @@
               "upload": {
                 "status": "completed",
                 "updatedAt": null,
-                "partsReceived": null
+                "partsReceived": null,
+                "expiresAt": null
               },
               "classification": {
                 "status": "processing",
@@ -14228,7 +14362,8 @@
             "upload": {
               "status": "completed",
               "updatedAt": null,
-              "partsReceived": null
+              "partsReceived": null,
+              "expiresAt": null
             },
             "classification": {
               "status": "processing",
@@ -14315,7 +14450,8 @@
               "upload": {
                 "status": "completed",
                 "updatedAt": null,
-                "partsReceived": null
+                "partsReceived": null,
+                "expiresAt": null
               },
               "classification": {
                 "status": "processing",
@@ -14459,7 +14595,8 @@
             "upload": {
               "status": "completed",
               "updatedAt": null,
-              "partsReceived": null
+              "partsReceived": null,
+              "expiresAt": null
             },
             "classification": {
               "status": "processing",
@@ -14542,7 +14679,8 @@
               "upload": {
                 "status": "completed",
                 "updatedAt": null,
-                "partsReceived": null
+                "partsReceived": null,
+                "expiresAt": null
               },
               "classification": {
                 "status": "processing",
@@ -14693,7 +14831,8 @@
             "upload": {
               "status": "completed",
               "updatedAt": null,
-              "partsReceived": null
+              "partsReceived": null,
+              "expiresAt": null
             },
             "classification": {
               "status": "processing",
@@ -14780,7 +14919,8 @@
               "upload": {
                 "status": "completed",
                 "updatedAt": null,
-                "partsReceived": null
+                "partsReceived": null,
+                "expiresAt": null
               },
               "classification": {
                 "status": "processing",
@@ -15963,7 +16103,8 @@
             "upload": {
               "status": "completed",
               "updatedAt": null,
-              "partsReceived": null
+              "partsReceived": null,
+              "expiresAt": null
             },
             "classification": {
               "status": "completed",
@@ -16045,7 +16186,8 @@
               "upload": {
                 "status": "completed",
                 "updatedAt": null,
-                "partsReceived": null
+                "partsReceived": null,
+                "expiresAt": null
               },
               "classification": {
                 "status": "completed",
@@ -16850,7 +16992,8 @@
               "upload": {
                 "status": "completed",
                 "updatedAt": null,
-                "partsReceived": null
+                "partsReceived": null,
+                "expiresAt": null
               },
               "classification": {
                 "status": "completed",
@@ -16935,7 +17078,8 @@
                 "upload": {
                   "status": "completed",
                   "updatedAt": null,
-                  "partsReceived": null
+                  "partsReceived": null,
+                  "expiresAt": null
                 },
                 "classification": {
                   "status": "completed",
@@ -17038,7 +17182,8 @@
             "upload": {
               "status": "completed",
               "updatedAt": null,
-              "partsReceived": null
+              "partsReceived": null,
+              "expiresAt": null
             },
             "classification": {
               "status": "completed",
@@ -17122,7 +17267,8 @@
               "upload": {
                 "status": "completed",
                 "updatedAt": null,
-                "partsReceived": null
+                "partsReceived": null,
+                "expiresAt": null
               },
               "classification": {
                 "status": "completed",
@@ -17678,7 +17824,8 @@
             "upload": {
               "status": "completed",
               "updatedAt": null,
-              "partsReceived": null
+              "partsReceived": null,
+              "expiresAt": null
             },
             "classification": {
               "status": "completed",
@@ -17760,7 +17907,8 @@
               "upload": {
                 "status": "completed",
                 "updatedAt": null,
-                "partsReceived": null
+                "partsReceived": null,
+                "expiresAt": null
               },
               "classification": {
                 "status": "completed",
@@ -17870,7 +18018,8 @@
             "upload": {
               "status": "completed",
               "updatedAt": null,
-              "partsReceived": null
+              "partsReceived": null,
+              "expiresAt": null
             },
             "classification": {
               "status": "failed",
@@ -17952,7 +18101,8 @@
               "upload": {
                 "status": "completed",
                 "updatedAt": null,
-                "partsReceived": null
+                "partsReceived": null,
+                "expiresAt": null
               },
               "classification": {
                 "status": "failed",
@@ -18062,7 +18212,8 @@
             "upload": {
               "status": "completed",
               "updatedAt": null,
-              "partsReceived": null
+              "partsReceived": null,
+              "expiresAt": null
             },
             "classification": {
               "status": "processing",
@@ -18138,7 +18289,8 @@
             "upload": {
               "status": "completed",
               "updatedAt": null,
-              "partsReceived": null
+              "partsReceived": null,
+              "expiresAt": null
             },
             "classification": {
               "status": "processing",
@@ -18214,7 +18366,8 @@
             "upload": {
               "status": "completed",
               "updatedAt": null,
-              "partsReceived": null
+              "partsReceived": null,
+              "expiresAt": null
             },
             "classification": {
               "status": "completed",
@@ -18297,7 +18450,8 @@
               "upload": {
                 "status": "completed",
                 "updatedAt": null,
-                "partsReceived": null
+                "partsReceived": null,
+                "expiresAt": null
               },
               "classification": {
                 "status": "completed",
@@ -18469,7 +18623,8 @@
             "upload": {
               "status": "completed",
               "updatedAt": null,
-              "partsReceived": null
+              "partsReceived": null,
+              "expiresAt": null
             },
             "classification": {
               "status": "processing",
@@ -18545,7 +18700,8 @@
             "upload": {
               "status": "completed",
               "updatedAt": null,
-              "partsReceived": null
+              "partsReceived": null,
+              "expiresAt": null
             },
             "classification": {
               "status": "processing",
@@ -18621,7 +18777,8 @@
             "upload": {
               "status": "completed",
               "updatedAt": null,
-              "partsReceived": null
+              "partsReceived": null,
+              "expiresAt": null
             },
             "classification": {
               "status": "processing",
@@ -18697,7 +18854,8 @@
             "upload": {
               "status": "completed",
               "updatedAt": null,
-              "partsReceived": null
+              "partsReceived": null,
+              "expiresAt": null
             },
             "classification": {
               "status": "processing",
@@ -18773,7 +18931,8 @@
             "upload": {
               "status": "completed",
               "updatedAt": null,
-              "partsReceived": null
+              "partsReceived": null,
+              "expiresAt": null
             },
             "classification": {
               "status": "processing",
@@ -18849,7 +19008,8 @@
             "upload": {
               "status": "completed",
               "updatedAt": null,
-              "partsReceived": null
+              "partsReceived": null,
+              "expiresAt": null
             },
             "classification": {
               "status": "processing",
@@ -18925,7 +19085,8 @@
             "upload": {
               "status": "completed",
               "updatedAt": null,
-              "partsReceived": null
+              "partsReceived": null,
+              "expiresAt": null
             },
             "classification": {
               "status": "completed",
@@ -19008,7 +19169,8 @@
               "upload": {
                 "status": "completed",
                 "updatedAt": null,
-                "partsReceived": null
+                "partsReceived": null,
+                "expiresAt": null
               },
               "classification": {
                 "status": "completed",
@@ -19303,7 +19465,8 @@
             "upload": {
               "status": "completed",
               "updatedAt": null,
-              "partsReceived": null
+              "partsReceived": null,
+              "expiresAt": null
             },
             "classification": {
               "status": "processing",
@@ -19432,7 +19595,8 @@
             "upload": {
               "status": "completed",
               "updatedAt": null,
-              "partsReceived": null
+              "partsReceived": null,
+              "expiresAt": null
             },
             "classification": {
               "status": "processing",
@@ -19634,7 +19798,8 @@
                 "upload": {
                   "status": "completed",
                   "updatedAt": null,
-                  "partsReceived": null
+                  "partsReceived": null,
+                  "expiresAt": null
                 },
                 "classification": {
                   "status": "completed",
@@ -19703,7 +19868,8 @@
                 "upload": {
                   "status": "completed",
                   "updatedAt": null,
-                  "partsReceived": null
+                  "partsReceived": null,
+                  "expiresAt": null
                 },
                 "classification": {
                   "status": "completed",
@@ -19785,7 +19951,8 @@
                 "upload": {
                   "status": "completed",
                   "updatedAt": null,
-                  "partsReceived": null
+                  "partsReceived": null,
+                  "expiresAt": null
                 },
                 "classification": {
                   "status": "completed",
@@ -19854,7 +20021,8 @@
                 "upload": {
                   "status": "completed",
                   "updatedAt": null,
-                  "partsReceived": null
+                  "partsReceived": null,
+                  "expiresAt": null
                 },
                 "classification": {
                   "status": "completed",
@@ -19942,7 +20110,8 @@
                 "upload": {
                   "status": "completed",
                   "updatedAt": null,
-                  "partsReceived": null
+                  "partsReceived": null,
+                  "expiresAt": null
                 },
                 "classification": {
                   "status": "completed",
@@ -20011,7 +20180,8 @@
                 "upload": {
                   "status": "completed",
                   "updatedAt": null,
-                  "partsReceived": null
+                  "partsReceived": null,
+                  "expiresAt": null
                 },
                 "classification": {
                   "status": "completed",
@@ -20080,7 +20250,8 @@
                 "upload": {
                   "status": "completed",
                   "updatedAt": null,
-                  "partsReceived": null
+                  "partsReceived": null,
+                  "expiresAt": null
                 },
                 "classification": {
                   "status": "completed",
@@ -20218,7 +20389,8 @@
                 "upload": {
                   "status": "completed",
                   "updatedAt": null,
-                  "partsReceived": null
+                  "partsReceived": null,
+                  "expiresAt": null
                 },
                 "classification": {
                   "status": "completed",
@@ -20287,7 +20459,8 @@
                 "upload": {
                   "status": "completed",
                   "updatedAt": null,
-                  "partsReceived": null
+                  "partsReceived": null,
+                  "expiresAt": null
                 },
                 "classification": {
                   "status": "completed",
@@ -20375,7 +20548,8 @@
                 "upload": {
                   "status": "completed",
                   "updatedAt": null,
-                  "partsReceived": null
+                  "partsReceived": null,
+                  "expiresAt": null
                 },
                 "classification": {
                   "status": "completed",
@@ -20444,7 +20618,8 @@
                 "upload": {
                   "status": "completed",
                   "updatedAt": null,
-                  "partsReceived": null
+                  "partsReceived": null,
+                  "expiresAt": null
                 },
                 "classification": {
                   "status": "completed",
@@ -20553,7 +20728,8 @@
                 "upload": {
                   "status": "completed",
                   "updatedAt": null,
-                  "partsReceived": null
+                  "partsReceived": null,
+                  "expiresAt": null
                 },
                 "classification": {
                   "status": "completed",
@@ -20622,7 +20798,8 @@
                 "upload": {
                   "status": "completed",
                   "updatedAt": null,
-                  "partsReceived": null
+                  "partsReceived": null,
+                  "expiresAt": null
                 },
                 "classification": {
                   "status": "completed",
@@ -20704,7 +20881,8 @@
                 "upload": {
                   "status": "completed",
                   "updatedAt": null,
-                  "partsReceived": null
+                  "partsReceived": null,
+                  "expiresAt": null
                 },
                 "classification": {
                   "status": "completed",
@@ -20792,7 +20970,8 @@
                 "upload": {
                   "status": "completed",
                   "updatedAt": null,
-                  "partsReceived": null
+                  "partsReceived": null,
+                  "expiresAt": null
                 },
                 "classification": {
                   "status": "completed",
@@ -20861,7 +21040,8 @@
                 "upload": {
                   "status": "completed",
                   "updatedAt": null,
-                  "partsReceived": null
+                  "partsReceived": null,
+                  "expiresAt": null
                 },
                 "classification": {
                   "status": "completed",
@@ -20930,7 +21110,8 @@
                 "upload": {
                   "status": "completed",
                   "updatedAt": null,
-                  "partsReceived": null
+                  "partsReceived": null,
+                  "expiresAt": null
                 },
                 "classification": {
                   "status": "completed",
@@ -21076,7 +21257,8 @@
                 "upload": {
                   "status": "completed",
                   "updatedAt": null,
-                  "partsReceived": null
+                  "partsReceived": null,
+                  "expiresAt": null
                 },
                 "classification": {
                   "status": "completed",
@@ -21160,7 +21342,8 @@
                 "upload": {
                   "status": "completed",
                   "updatedAt": null,
-                  "partsReceived": null
+                  "partsReceived": null,
+                  "expiresAt": null
                 },
                 "classification": {
                   "status": "completed",
@@ -21264,7 +21447,8 @@
                 "upload": {
                   "status": "completed",
                   "updatedAt": null,
-                  "partsReceived": null
+                  "partsReceived": null,
+                  "expiresAt": null
                 },
                 "classification": {
                   "status": "completed",
@@ -21360,7 +21544,8 @@
                 "upload": {
                   "status": "completed",
                   "updatedAt": null,
-                  "partsReceived": null
+                  "partsReceived": null,
+                  "expiresAt": null
                 },
                 "classification": {
                   "status": "completed",
@@ -21489,7 +21674,8 @@
                 "upload": {
                   "status": "completed",
                   "updatedAt": null,
-                  "partsReceived": null
+                  "partsReceived": null,
+                  "expiresAt": null
                 },
                 "classification": {
                   "status": "completed",
@@ -21571,7 +21757,8 @@
                 "upload": {
                   "status": "completed",
                   "updatedAt": null,
-                  "partsReceived": null
+                  "partsReceived": null,
+                  "expiresAt": null
                 },
                 "classification": {
                   "status": "completed",
@@ -21667,7 +21854,8 @@
                 "upload": {
                   "status": "completed",
                   "updatedAt": null,
-                  "partsReceived": null
+                  "partsReceived": null,
+                  "expiresAt": null
                 },
                 "classification": {
                   "status": "completed",
@@ -21805,7 +21993,8 @@
                 "upload": {
                   "status": "completed",
                   "updatedAt": null,
-                  "partsReceived": null
+                  "partsReceived": null,
+                  "expiresAt": null
                 },
                 "classification": {
                   "status": "completed",
@@ -21874,7 +22063,8 @@
                 "upload": {
                   "status": "completed",
                   "updatedAt": null,
-                  "partsReceived": null
+                  "partsReceived": null,
+                  "expiresAt": null
                 },
                 "classification": {
                   "status": "completed",
@@ -21956,7 +22146,8 @@
                 "upload": {
                   "status": "completed",
                   "updatedAt": null,
-                  "partsReceived": null
+                  "partsReceived": null,
+                  "expiresAt": null
                 },
                 "classification": {
                   "status": "completed",
@@ -22045,7 +22236,8 @@
                 "upload": {
                   "status": "completed",
                   "updatedAt": null,
-                  "partsReceived": null
+                  "partsReceived": null,
+                  "expiresAt": null
                 },
                 "classification": {
                   "status": "completed",
@@ -22114,7 +22306,8 @@
                 "upload": {
                   "status": "completed",
                   "updatedAt": null,
-                  "partsReceived": null
+                  "partsReceived": null,
+                  "expiresAt": null
                 },
                 "classification": {
                   "status": "completed",
@@ -22183,7 +22376,8 @@
                 "upload": {
                   "status": "completed",
                   "updatedAt": null,
-                  "partsReceived": null
+                  "partsReceived": null,
+                  "expiresAt": null
                 },
                 "classification": {
                   "status": "completed",
@@ -22329,7 +22523,8 @@
                 "upload": {
                   "status": "completed",
                   "updatedAt": null,
-                  "partsReceived": null
+                  "partsReceived": null,
+                  "expiresAt": null
                 },
                 "classification": {
                   "status": "completed",
@@ -22411,7 +22606,8 @@
                 "upload": {
                   "status": "completed",
                   "updatedAt": null,
-                  "partsReceived": null
+                  "partsReceived": null,
+                  "expiresAt": null
                 },
                 "classification": {
                   "status": "completed",
@@ -22507,7 +22703,8 @@
                 "upload": {
                   "status": "completed",
                   "updatedAt": null,
-                  "partsReceived": null
+                  "partsReceived": null,
+                  "expiresAt": null
                 },
                 "classification": {
                   "status": "completed",
@@ -22636,7 +22833,8 @@
                 "upload": {
                   "status": "completed",
                   "updatedAt": null,
-                  "partsReceived": null
+                  "partsReceived": null,
+                  "expiresAt": null
                 },
                 "classification": {
                   "status": "completed",
@@ -22705,7 +22903,8 @@
                 "upload": {
                   "status": "completed",
                   "updatedAt": null,
-                  "partsReceived": null
+                  "partsReceived": null,
+                  "expiresAt": null
                 },
                 "classification": {
                   "status": "completed",
@@ -22787,7 +22986,8 @@
                 "upload": {
                   "status": "completed",
                   "updatedAt": null,
-                  "partsReceived": null
+                  "partsReceived": null,
+                  "expiresAt": null
                 },
                 "classification": {
                   "status": "completed",
@@ -22875,7 +23075,8 @@
                 "upload": {
                   "status": "completed",
                   "updatedAt": null,
-                  "partsReceived": null
+                  "partsReceived": null,
+                  "expiresAt": null
                 },
                 "classification": {
                   "status": "completed",
@@ -22944,7 +23145,8 @@
                 "upload": {
                   "status": "completed",
                   "updatedAt": null,
-                  "partsReceived": null
+                  "partsReceived": null,
+                  "expiresAt": null
                 },
                 "classification": {
                   "status": "completed",
@@ -23013,7 +23215,8 @@
                 "upload": {
                   "status": "completed",
                   "updatedAt": null,
-                  "partsReceived": null
+                  "partsReceived": null,
+                  "expiresAt": null
                 },
                 "classification": {
                   "status": "completed",

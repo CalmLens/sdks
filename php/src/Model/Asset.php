@@ -16,6 +16,7 @@ use CalmLens\Types;
  * @property-read string $projectId
  * @property-read null|string $parentId
  * @property-read null|string $folderId
+ * @property-read null|string $policyId the moderation policy chosen for this upload, if any
  * @property-read null|string $uploaderId
  *   its comments, or named on a server upload
  * @property-read int $createdAt

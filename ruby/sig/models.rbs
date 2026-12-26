@@ -12,6 +12,7 @@ module CalmLens
     def parent_id: () -> String?
     def folder_id: () -> String?
     def uploader_id: () -> String?
+    def policy_id: () -> String?
     def trashed_at: () -> Integer?
     def version_external_id: () -> String?
     def previous_asset_id: () -> String?
@@ -526,6 +527,7 @@ module CalmLens
     def status: () -> ("uploading" | "completed")
     def updated_at: () -> Integer?
     def parts_received: () -> Integer?
+    def expires_at: () -> Integer?
   end
   class AssetSearchResult::Item < Model
     def asset: () -> Asset

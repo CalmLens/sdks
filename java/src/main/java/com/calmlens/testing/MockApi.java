@@ -209,7 +209,7 @@ final class MockApi {
   private record Saved(String fingerprint, int status, byte[] body) {}
 
   private static final Set<String> INT_QUERY = Set.of("pageSize", "partNumber", "sizeInBytes", "totalSizeInBytes");
-  private static final Set<String> BOOL_QUERY = Set.of("wait", "isFinal");
+  private static final Set<String> BOOL_QUERY = Set.of("wait", "isFinal", "parallelParts");
   /** A {@code sort} field: a name, descending when prefixed with {@code -}, as the API's {@code sortQueryField} reads it. */
   private static final Pattern SORT_FIELD = Pattern.compile("-?[A-Za-z][A-Za-z0-9.]*");
   /** Like the API: 1 to 255 printable ASCII characters, once HTTP has trimmed the header value. */
@@ -455,7 +455,7 @@ final class MockApi {
       case "assets POST decisions" -> Set.of("assets.decide");
       case "assets POST review-requests" -> Set.of("assets.requestReview");
       case "assets POST move" -> Set.of("assets.move");
-      case "assets POST parts" -> Set.of("assets.uploadPart");
+      case "assets POST parts", "assets GET parts" -> Set.of("assets.uploadPart");
       case "folders GET " -> Set.of("folders.retrieve");
       case "folders PATCH " -> Set.of("folders.update");
       case "folders DELETE " -> Set.of("folders.delete");
@@ -1288,6 +1288,7 @@ final class MockApi {
     if (authorClaims != null && str(authorClaims, "u") != null) fields.addProperty("authorId", str(authorClaims, "u"));
     // Like the API, the upload joins the bundle its token names as one of its sub-assets.
     if (uploadClaims != null && str(uploadClaims, "p") != null) fields.addProperty("parentId", str(uploadClaims, "p"));
+    if (uploadClaims != null && str(uploadClaims, "y") != null) fields.addProperty("policyId", str(uploadClaims, "y"));
     JsonObject query = new JsonObject();
     query.addProperty("wait", !queue);
     query.addProperty("contentType", contentType);
@@ -1396,6 +1397,7 @@ final class MockApi {
     // Like the API's schema: an upload form's query numbers (read with z.coerce.number()) are whole
     // and positive, and its options are checked as they are read.
     if (form) for (String field : List.of("partNumber", "sizeInBytes", "totalSizeInBytes")) coercedWhole(q.get(field), field, 1, Long.MAX_VALUE);
+    String checksum = form ? sentSha256(q, "sha256") : null, totalChecksum = form ? sentSha256(q, "totalSha256") : null;
     if (!form && !isString(o.get("name"))) throw Failure.validation("validation/invalid-type", "name", o.get("name"));
     if (!form && !isBundle && (o.has("content") || o.has("part"))) {
       String field = o.has("content") ? "content" : "part";
@@ -1455,6 +1457,7 @@ final class MockApi {
       Long uploadSize = !rawUpload ? null : multipart && declaredTotal != null ? Long.valueOf(declaredTotal.getAsLong()) : Long.valueOf(size);
       o = withUploader(o, rawUpload ? mime : null, uploadSize);
     }
+    if (str(o, "policyId") != null && str(o, "parentId") == null) policy(str(o, "policyId"));
     JsonObject existing = findExistingAsset(o, multipart, isBundle);
     if (existing != null) return existing;
     boolean isSubAsset = !isBundle && str(o, "parentId") != null;
@@ -1463,6 +1466,11 @@ final class MockApi {
     // wait=false queues the upload; the SDKs send wait=true to wait for the decision.
     // A bundle waits until it is completed, and its sub-assets are always queued: their bundle answers for them.
     boolean queue = isBundle || isSubAsset || isFalse(q, "wait"), last = !multipart || bool(t, "isFinal");
+    boolean parallel = form && multipart && !last && bool(t, "parallelParts");
+    if (form) {
+      checkSha256(checksum, "part", raw);
+      if (multipart && last) checkSha256(totalChecksum, "file", raw);
+    }
     if (multipart) {
       // In the API's order: a declared total first, then a single final part as the whole upload,
       // then the part itself (5 MiB unless it is the last).
@@ -1470,7 +1478,12 @@ final class MockApi {
       if (total != null) checkUploadSize(kind, mime, total, true);
       checkDeclaredSize(t, size, true, false);
       if (last) check(totalSizeError(total, size, true));
-      if (!last && size < MIN_PART_BYTES) throw new Failure(ErrorCodes.UPLOAD_PAYLOAD_INVALID, "Multipart upload parts must be at least 5MiB except the final part.");
+      if (parallel) {
+        // Like the API, parts in any order need the file's size and the first part's, and more than one part.
+        if (total == null || !t.has("sizeInBytes")) throw new Failure(ErrorCodes.UPLOAD_PAYLOAD_INVALID, "parallelParts needs totalSizeInBytes and sizeInBytes");
+        if (total <= size) throw new Failure(ErrorCodes.UPLOAD_SIZE_MISMATCH);
+      }
+      if (!last && !parallel && size < MIN_PART_BYTES) throw new Failure(ErrorCodes.UPLOAD_PAYLOAD_INVALID, "Multipart upload parts must be at least 5MiB except the final part.");
       if (!last) check(totalSizeError(total, size, false));
     }
     if (o.get("folder") instanceof JsonObject path && !isSubAsset) {
@@ -1514,6 +1527,7 @@ final class MockApi {
     asset.add("parentPages", new JsonArray());
     asset.add("folderId", nullable(str(o, "folderId")));
     asset.add("uploaderId", nullable(str(o, "uploaderId")));
+    asset.add("policyId", nullable(str(o, "policyId")));
     asset.addProperty("createdAt", now);
     asset.addProperty("updatedAt", now);
     asset.add("name", nullable(str(o, "name")));
@@ -1565,6 +1579,7 @@ final class MockApi {
     uploadState.addProperty("updatedAt", now);
     // Like the API, only an open upload counts the parts received.
     uploadState.add("partsReceived", last ? JsonNull.INSTANCE : new JsonPrimitive(1));
+    uploadState.add("expiresAt", last ? JsonNull.INSTANCE : new JsonPrimitive(now + UPLOAD_EXPIRY_MS));
     asset.add("upload", uploadState);
     JsonObject moderation = new JsonObject();
     moderation.add("decision", JsonNull.INSTANCE);
@@ -1611,6 +1626,11 @@ final class MockApi {
       JsonObject open = new JsonObject();
       open.addProperty("queue", queue);
       if (t.has("totalSizeInBytes")) open.add("total", t.get("totalSizeInBytes"));
+      if (totalChecksum != null) open.addProperty("totalSha256", totalChecksum);
+      if (parallel) open.addProperty("partSize", size);
+      JsonObject checksums = new JsonObject();
+      checksums.add("1", nullable(checksum));
+      open.add("checksums", checksums);
       uploads.put(id, open);
       storage.assets.put(id, asset);
       return asset;
@@ -1735,8 +1755,8 @@ final class MockApi {
    * An upload joining the open bundle its {@code parentId} names, as the API takes one (Bundles.ts,
    * resolveBundleForSubAsset, and privatePostUploadAsset.ts): one of the project's bundles, still open,
    * with room for another sub-asset; the fields the upload sent ({@code sent}) may not set its external
-   * ID, overwrite, returnExisting, folder or visibility. The sub-asset takes the bundle's folder and
-   * visibility, and its author unless it names its own.
+   * ID, overwrite, returnExisting, folder, visibility or policy. The sub-asset takes the bundle's folder,
+   * visibility and policy, and its author unless it names its own.
    */
   private JsonObject asBundleSubAsset(JsonObject sent, JsonObject fields) throws Failure {
     String parentId = str(fields, "parentId");
@@ -1747,15 +1767,16 @@ final class MockApi {
     if (bundleSubAssets(bundle) >= MAX_BUNDLE_SUB_ASSETS)
       throw new Failure(ErrorCodes.BUNDLE_TOO_MANY_SUB_ASSETS, 409, "The bundle already has the most sub-assets a bundle takes (`details.limit`). Complete it,"
           + " or split the content into several bundles.", Map.of("limit", MAX_BUNDLE_SUB_ASSETS));
-    for (String field : List.of("externalId", "overwrite", "returnExisting", "folderId", "folder", "visibility")) {
+    for (String field : List.of("externalId", "overwrite", "returnExisting", "folderId", "folder", "visibility", "policyId")) {
       JsonElement value = sent.get(field);
       if (value != null && !value.isJsonNull() && !(value instanceof JsonPrimitive flag && flag.isBoolean() && !flag.getAsBoolean()))
         throw new Failure(ErrorCodes.BUNDLE_SUB_ASSET_FIELD_NOT_ALLOWED, 400, "A bundle's sub-asset can't have this field (`details.field`): a sub-asset is"
-            + " reached through its bundle, and takes the bundle's folder and visibility. Set it on the bundle instead.", Map.of("field", field));
+            + " reached through its bundle, and takes the bundle's folder, visibility and policy. Set it on the bundle instead.", Map.of("field", field));
     }
     JsonObject subAsset = fields.deepCopy();
     subAsset.add("folderId", bundle.get("folderId").deepCopy());
     subAsset.add("visibility", bundle.get("visibility").deepCopy());
+    subAsset.add("policyId", nullable(str(bundle, "policyId")));
     if (str(subAsset, "authorId") == null) subAsset.add("authorId", bundle.get("authorId").deepCopy());
     return subAsset;
   }
@@ -2622,8 +2643,75 @@ final class MockApi {
     }
   }
 
+  /** How long an unfinished multipart upload takes parts. The mock reports it, but keeps uploads open. */
+  private static final long UPLOAD_EXPIRY_MS = 7L * 24 * 3_600_000;
+
+  /** The checksum the query sends as {@code key}, in lower case, or null. */
+  private static String sentSha256(JsonObject q, String key) throws Failure {
+    JsonElement sent = q.get(key);
+    if (sent == null) return null;
+    if (!isString(sent) || !sent.getAsString().matches("[0-9a-fA-F]{64}")) throw Failure.validation(ErrorCodes.VALIDATION_INVALID_FORMAT, key, sent);
+    return sent.getAsString().toLowerCase(Locale.ROOT);
+  }
+
+  /** Refuses bytes (one {@code part}, or the whole {@code file}) that don't have the checksum sent with them. */
+  private static void checkSha256(String expected, String scope, byte[]... chunks) throws Failure {
+    if (expected == null) return;
+    String received;
+    try {
+      java.security.MessageDigest digest = java.security.MessageDigest.getInstance("SHA-256");
+      for (byte[] chunk : chunks) if (chunk != null) digest.update(chunk);
+      received = java.util.HexFormat.of().formatHex(digest.digest());
+    } catch (java.security.NoSuchAlgorithmException impossible) {
+      throw new IllegalStateException(impossible);
+    }
+    if (!received.equals(expected))
+      throw Failure.of(ErrorCodes.UPLOAD_CHECKSUM_MISMATCH, Map.of("scope", scope, "expected", expected, "received", received));
+  }
+
+  /** What an unfinished multipart upload has received. */
+  private JsonObject listParts(JsonObject asset) throws Failure {
+    String id = str(asset, "id");
+    JsonObject open = uploads.get(id);
+    MockCalmLensServerClient.StoredContent stored = storage.content.get(id);
+    if (open == null || stored == null) throw new Failure(ErrorCodes.UPLOAD_NOT_OPEN);
+    JsonArray parts = new JsonArray();
+    for (var part : stored.parts().entrySet()) {
+      JsonObject each = new JsonObject();
+      each.addProperty("partNumber", part.getKey());
+      each.addProperty("sizeInBytes", part.getValue().length);
+      each.add("sha256", open.getAsJsonObject("checksums").get(part.getKey().toString()));
+      parts.add(each);
+    }
+    JsonObject listed = new JsonObject();
+    listed.addProperty("assetId", id);
+    listed.addProperty("parallel", open.has("partSize"));
+    listed.add("partSizeInBytes", parts.get(0).getAsJsonObject().get("sizeInBytes"));
+    listed.add("totalSizeInBytes", open.has("total") ? open.get("total") : JsonNull.INSTANCE);
+    listed.add("expiresAt", asset.getAsJsonObject("upload").get("expiresAt"));
+    listed.add("parts", parts);
+    return listed;
+  }
+
+  /**
+   * Checks a part of an upload started with {@code parallelParts}, whose parts come in any order:
+   * null when the upload has it already, otherwise whether it is the last one missing.
+   */
+  private static Boolean parallelPart(JsonObject open, long number, long size, String checksum) throws Failure {
+    long total = open.get("total").getAsLong(), partSize = open.get("partSize").getAsLong(), count = (total + partSize - 1) / partSize;
+    if (number > count) throw Failure.of(ErrorCodes.UPLOAD_PART_INVALID_NUMBER, Map.of("partCount", count, "receivedPartNumber", number));
+    long expected = number == count ? total - (count - 1) * partSize : partSize;
+    if (size != expected) throw Failure.of(ErrorCodes.UPLOAD_SIZE_MISMATCH, Map.of("expectedSizeInBytes", expected, "receivedSizeInBytes", size));
+    JsonObject checksums = open.getAsJsonObject("checksums");
+    if (!checksums.has(String.valueOf(number))) return checksums.size() + 1 == count;
+    String stored = str(checksums, String.valueOf(number));
+    if (checksum != null && stored != null && !stored.equals(checksum)) throw Failure.of(ErrorCodes.UPLOAD_PART_CONFLICT, Map.of("partNumber", number));
+    return null;
+  }
+
   private void uploadPart(JsonObject asset, JsonObject q, byte[] raw, long now) throws Failure {
-    // In the API's order: the upload must be open, parts arrive in order, image totals and the
+    // In the API's order: the upload must be open, parts arrive in order (in any order for one
+    // started with parallelParts), image totals and the
     // declared total are checked, then the part itself (5 MiB unless it is the last). First, the
     // query's numbers, which the API's schema reads with z.coerce.number().
     Long partNumber = coercedWhole(q.get("partNumber"), "partNumber", 1, Long.MAX_VALUE);
@@ -2635,23 +2723,42 @@ final class MockApi {
     if (open == null || stored == null || !"uploading".equals(str(upload, "status"))) throw new Failure(ErrorCodes.UPLOAD_NOT_OPEN);
     long expected = (upload.get("partsReceived").isJsonNull() ? 0 : upload.get("partsReceived").getAsLong()) + 1;
     long number = partNumber == null ? -1 : partNumber;
-    if (number != expected || number > MAX_UPLOAD_PARTS) {
+    byte[] part = raw == null ? new byte[0] : raw;
+    boolean last = bool(q, "isFinal"), parallel = open.has("partSize");
+    String checksum = sentSha256(q, "sha256");
+    if (parallel) {
+      Boolean completes = parallelPart(open, number, part.length, checksum);
+      if (completes == null) return;
+      last = completes;
+    } else if (number != expected || number > MAX_UPLOAD_PARTS) {
       Map<String, Object> details = new LinkedHashMap<>();
       details.put("expectedPartNumber", expected);
       details.put("receivedPartNumber", number);
       throw new Failure(ErrorCodes.UPLOAD_PART_INVALID_NUMBER, ErrorCodes.httpStatus(ErrorCodes.UPLOAD_PART_INVALID_NUMBER).orElse(409), "Expected part " + expected, details);
     }
-    byte[] part = raw == null ? new byte[0] : raw;
-    boolean last = bool(q, "isFinal");
+    checkSha256(checksum, "part", part);
     checkDeclaredSize(q, part.length, true, false);
     long received = asset.getAsJsonObject("content").get("sizeInBytes").getAsLong() + part.length;
     Long total = open.has("total") ? open.get("total").getAsLong() : null;
     checkUploadSize(str(asset, "type"), Objects.requireNonNullElse(str(asset.getAsJsonObject("content"), "format"), ""), received, true);
     check(totalSizeError(total, received, last));
-    if (!last && part.length < MIN_PART_BYTES) throw new Failure(ErrorCodes.UPLOAD_PAYLOAD_INVALID, "Multipart upload parts must be at least 5MiB except the final part.");
+    if (!last && !parallel && part.length < MIN_PART_BYTES) throw new Failure(ErrorCodes.UPLOAD_PAYLOAD_INVALID, "Multipart upload parts must be at least 5MiB except the final part.");
     stored.parts().put((int) number, part.clone());
+    open.getAsJsonObject("checksums").add(String.valueOf(number), nullable(checksum));
+    if (last) {
+      try {
+        checkSha256(str(open, "totalSha256"), "file", stored.parts().values().toArray(new byte[0][]));
+      } catch (Failure mismatch) {
+        // Like the API, a file that isn't the one declared is removed.
+        storage.assets.remove(id);
+        storage.content.remove(id);
+        uploads.remove(id);
+        throw mismatch;
+      }
+      upload.add("expiresAt", JsonNull.INSTANCE);
+    }
     asset.getAsJsonObject("content").addProperty("sizeInBytes", received);
-    upload.add("partsReceived", last ? JsonNull.INSTANCE : new JsonPrimitive(number));
+    upload.add("partsReceived", last ? JsonNull.INSTANCE : new JsonPrimitive(stored.parts().size()));
     upload.addProperty("updatedAt", now);
     asset.addProperty("updatedAt", now);
     if (last) {
@@ -3690,6 +3797,7 @@ final class MockApi {
         moveWithChildren(asset, folderId, now);
         return asset;
       }
+      case "GET parts": return listParts(asset);
       case "POST parts": uploadPart(asset, q, raw, now); return asset;
       case "PATCH ":
         // Like the API: only the given fields change, null clears one, and an externalId stays unique.

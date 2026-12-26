@@ -80,7 +80,7 @@ class AutomaticMultipartTest < Minitest::Test
     assert_equal(['true', nil, nil], sent.map { |request| request.query['wait'] })
     # The first part's form carries the asset's fields; the URL never does.
     assert_equal [{ 'name' => 'clip.mp4', 'authorId' => 'pupil-7' }, nil, nil], sent.map(&:options)
-    assert_equal(%w[contentType isFinal partNumber sizeInBytes totalSizeInBytes wait], sent[0].query.keys.sort)
+    assert_equal(%w[contentType isFinal parallelParts partNumber sha256 sizeInBytes totalSizeInBytes wait], sent[0].query.keys.sort)
     assert_equal file, sent.map(&:body).join
   end
 

@@ -229,6 +229,8 @@ pub(crate) struct TokenClaims {
     pub(crate) author_id: Option<String>,
     /// The open bundle the upload joins as a sub-asset (claim `p`).
     pub(crate) parent_id: Option<String>,
+    /// The moderation policy the asset is moderated with (claim `y`).
+    pub(crate) policy_id: Option<String>,
 }
 
 fn project_allows_origin(origins: &[Value], origin: &str) -> bool {
@@ -346,6 +348,7 @@ impl Backend {
             external_id: claims["u"]["x"].as_str().map(str::to_owned),
             author_id: claims["a"]["u"].as_str().map(str::to_owned),
             parent_id: claims["u"]["p"].as_str().map(str::to_owned),
+            policy_id: claims["u"]["y"].as_str().map(str::to_owned),
         };
         Ok((claimed, nonce))
     }

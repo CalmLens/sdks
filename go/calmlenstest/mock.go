@@ -170,6 +170,13 @@ type CapturedRequest struct {
 type upload struct {
 	queue     bool
 	totalSize *int64
+	// partSize is the size of every part but the last when the upload was started with
+	// parallelParts, or 0 when its parts arrive in order.
+	partSize int64
+	// totalSHA256 is the checksum declared for the whole file, and checksums the ones sent with
+	// parts, by part number.
+	totalSHA256 string
+	checksums   map[int]string
 	// mime is the upload's content type, for the API's size limit for it.
 	mime string
 }
@@ -2821,6 +2828,7 @@ func (m *MockServerClient) createAsset(headers http.Header, body calmlens.JSON, 
 	// An upload form's query numbers, read as the API's schema reads them (z.coerce.number()): the
 	// first part's number, the part's size and the file's declared total.
 	firstPart, declaredTotal, declaredSize := int64(1), "", int64(-1)
+	sum, totalSum, parallel := "", "", false
 	if hasContent {
 		read := map[string]int64{}
 		for _, name := range []string{"partNumber", "sizeInBytes", "totalSizeInBytes"} {
@@ -2841,6 +2849,14 @@ func (m *MockServerClient) createAsset(headers http.Header, body calmlens.JSON, 
 		if n, ok := read["totalSizeInBytes"]; ok {
 			declaredTotal = strconv.FormatInt(n, 10)
 		}
+		var err error
+		if sum, err = sentSHA256(q, "sha256"); err != nil {
+			return nil, err
+		}
+		if totalSum, err = sentSHA256(q, "totalSha256"); err != nil {
+			return nil, err
+		}
+		parallel = q.Get("parallelParts") == "true"
 	}
 	if hasContent {
 		text, file, err := readUploadForm(headers, raw)
@@ -2853,6 +2869,9 @@ func (m *MockServerClient) createAsset(headers http.Header, body calmlens.JSON, 
 		raw = file
 		if declaredSize >= 0 && declaredSize != int64(len(raw)) {
 			return nil, fail(calmlens.CodeUploadPayloadInvalid)
+		}
+		if err := checkSHA256(sum, "part", raw); err != nil {
+			return nil, err
 		}
 	} else if body["content"] != nil || body["part"] != nil {
 		name := "content"
@@ -2922,6 +2941,11 @@ func (m *MockServerClient) createAsset(headers http.Header, body calmlens.JSON, 
 	if err != nil {
 		return nil, err
 	}
+	if policyID := text(options["policyId"]); policyID != "" && text(options["parentId"]) == "" {
+		if _, err := m.findPolicy(policyID); err != nil {
+			return nil, err
+		}
+	}
 	if existing, err := m.findExistingAsset(options, multipart); err != nil || existing != nil {
 		return existing, err
 	}
@@ -2990,6 +3014,7 @@ func (m *MockServerClient) createAsset(headers http.Header, body calmlens.JSON, 
 	queue := q.Get("wait") == "false" || isSubAsset
 	open := multipart && !isFinal
 	var total *int64
+	partSize := int64(0)
 	if multipart {
 		// Like the API, later parts go to the part endpoint.
 		if firstPart > 1 {
@@ -3022,6 +3047,17 @@ func (m *MockServerClient) createAsset(headers http.Header, body calmlens.JSON, 
 		}
 		if err := totalSizeError(total, int64(len(raw)), !open); err != nil {
 			return nil, err
+		}
+		if open && parallel {
+			var err error
+			if partSize, err = parallelStart(total, declaredSize, int64(len(raw))); err != nil {
+				return nil, err
+			}
+		}
+		if !open {
+			if err := checkSHA256(totalSum, "file", raw); err != nil {
+				return nil, err
+			}
 		}
 	}
 	if options["folder"] != nil && !isSubAsset {
@@ -3086,7 +3122,7 @@ func (m *MockServerClient) createAsset(headers http.Header, body calmlens.JSON, 
 	// Fields the API returns as null when they are not set.
 	a := calmlens.JSON{
 		"id": id, "projectId": m.options.ProjectID, "parentId": orNull("parentId"), "parentPages": []any{},
-		"folderId": orNull("folderId"), "uploaderId": orNull("uploaderId"),
+		"folderId": orNull("folderId"), "uploaderId": orNull("uploaderId"), "policyId": orNull("policyId"),
 		"createdAt": now, "updatedAt": now, "name": options["name"],
 		"externalId": externalID, "externalUrl": externalURL, "versionExternalId": versionExternalID,
 		"trashedAt": nil, "previousAssetId": nil, "replacedByAssetId": nil,
@@ -3111,7 +3147,7 @@ func (m *MockServerClient) createAsset(headers http.Header, body calmlens.JSON, 
 		// nothing, so it makes no captions.
 		"rendered": nil, "hls": nil, "captions": nil, "preview": nil,
 	}
-	uploadState := calmlens.JSON{"status": "completed", "updatedAt": now, "partsReceived": nil}
+	uploadState := calmlens.JSON{"status": "completed", "updatedAt": now, "partsReceived": nil, "expiresAt": nil}
 	// The mock never reads test inputs.
 	classification := calmlens.JSON{"status": string(calmlens.ClassificationStatusProcessing), "failureReason": nil, "updatedAt": now, "completedAt": nil, "progress": nil,
 		"testInput": false, "moderation": calmlens.JSON{"decision": nil, "history": []any{},
@@ -3123,6 +3159,7 @@ func (m *MockServerClient) createAsset(headers http.Header, body calmlens.JSON, 
 	if open {
 		uploadState["status"] = "uploading"
 		uploadState["partsReceived"] = 1
+		uploadState["expiresAt"] = now + uploadExpiryMs
 		classification["status"] = string(calmlens.ClassificationStatusQueued)
 	}
 	// An open bundle waits until it is completed.
@@ -3154,7 +3191,7 @@ func (m *MockServerClient) createAsset(headers http.Header, body calmlens.JSON, 
 		m.touchAuthor(authorID, now)
 	}
 	if open {
-		m.uploads[id] = &upload{queue: queue, totalSize: total, mime: mime}
+		m.uploads[id] = &upload{queue: queue, totalSize: total, partSize: partSize, totalSHA256: totalSum, checksums: map[int]string{1: sum}, mime: mime}
 		m.DatabaseStorage.Assets[id] = a
 		return withAuthor(a), nil
 	}
@@ -3190,8 +3227,8 @@ const maxBundleSubAssets = 20
 // asBundleSubAsset is an upload joining the open bundle its parentId names, as the API takes one
 // (Bundles.ts, resolveBundleForSubAsset, and privatePostUploadAsset.ts): one of the project's bundles,
 // still open, with room for another sub-asset; the fields the upload sent (sent) may not set its
-// external ID, overwrite, returnExisting, folder or visibility. The sub-asset takes the bundle's
-// folder and visibility, and its author unless it names its own.
+// external ID, overwrite, returnExisting, folder, visibility or policy. The sub-asset takes the
+// bundle's folder, visibility and policy, and its author unless it names its own.
 func (m *MockServerClient) asBundleSubAsset(sent, options calmlens.JSON) (calmlens.JSON, error) {
 	parentID := text(options["parentId"])
 	bundle, err := m.asset(parentID)
@@ -3208,7 +3245,7 @@ func (m *MockServerClient) asBundleSubAsset(sent, options calmlens.JSON) (calmle
 		failure.details = calmlens.JSON{"limit": maxBundleSubAssets}
 		return nil, failure
 	}
-	for _, name := range []string{"externalId", "overwrite", "returnExisting", "folderId", "folder", "visibility"} {
+	for _, name := range []string{"externalId", "overwrite", "returnExisting", "folderId", "folder", "visibility", "policyId"} {
 		if value := sent[name]; value != nil && value != false {
 			failure := fail(calmlens.CodeBundleSubAssetFieldNotAllowed).(*apiError)
 			failure.details = calmlens.JSON{"field": name}
@@ -3216,7 +3253,7 @@ func (m *MockServerClient) asBundleSubAsset(sent, options calmlens.JSON) (calmle
 		}
 	}
 	subAsset := maps.Clone(options)
-	subAsset["folderId"], subAsset["visibility"] = bundle["folderId"], bundle["visibility"]
+	subAsset["folderId"], subAsset["visibility"], subAsset["policyId"] = bundle["folderId"], bundle["visibility"], bundle["policyId"]
 	if subAsset["authorId"] == nil {
 		subAsset["authorId"] = bundle["authorId"]
 	}
@@ -5024,6 +5061,8 @@ func (m *MockServerClient) assetRoute(method, id, suffix string, body calmlens.J
 		return m.rollbackVersion(a, now)
 	case method == "GET" && suffix == "versions":
 		return m.listVersions(a, q)
+	case method == "GET" && suffix == "parts":
+		return m.listParts(a, id)
 	case method == "PATCH" && suffix == "":
 		// Like the API: an externalId stays unique in the project; null clears a field.
 		if other := m.externalIDHolder(text(body["externalId"]), id); other != nil {
@@ -5132,7 +5171,7 @@ func findSimilar(q url.Values) (any, error) {
 }
 
 // uploadPart continues a multipart upload in the API's order: the upload must be open, parts
-// arrive in order, then image totals and the declared total are checked.
+// arrive in order (or in any order for one started with parallelParts), then image totals and the declared total are checked.
 func (m *MockServerClient) uploadPart(a calmlens.JSON, id string, q url.Values, raw []byte, now int64) error {
 	// The query's numbers, read as the API's schema reads them (z.coerce.number()).
 	part := 0
@@ -5158,36 +5197,60 @@ func (m *MockServerClient) uploadPart(a calmlens.JSON, id string, q url.Values, 
 	if state == nil || stored == nil || progress["status"] != "uploading" {
 		return fail(calmlens.CodeUploadNotOpen)
 	}
-	expected := int(number(progress["partsReceived"])) + 1
-	if part != expected || part > maxUploadParts {
+	sum, err := sentSHA256(q, "sha256")
+	if err != nil {
+		return err
+	}
+	final := q.Get("isFinal") == "true"
+	if state.partSize > 0 {
+		repeated, last, err := state.checkParallelPart(stored, part, int64(len(raw)), sum)
+		if err != nil || repeated {
+			return err
+		}
+		final = last
+	} else if expected := int(number(progress["partsReceived"])) + 1; part != expected || part > maxUploadParts {
 		failure := fail(calmlens.CodeUploadPartInvalidNumber).(*apiError)
 		failure.details = calmlens.JSON{"expectedPartNumber": expected, "receivedPartNumber": part}
 		return failure
+	}
+	if err := checkSHA256(sum, "part", raw); err != nil {
+		return err
 	}
 	size := int64(len(raw))
 	for _, value := range stored.Parts {
 		size += int64(len(value))
 	}
-	final := q.Get("isFinal") == "true"
 	if err := uploadSizeError(text(a["type"]), state.mime, size, true); err != nil {
 		return err
 	}
 	if err := totalSizeError(state.totalSize, size, final); err != nil {
 		return err
 	}
-	if err := partSizeError(len(raw), final); err != nil {
-		return err
+	if state.partSize == 0 {
+		if err := partSizeError(len(raw), final); err != nil {
+			return err
+		}
 	}
 	stored.Parts[part] = raw
+	state.checksums[part] = sum
+	if final {
+		if err := checkSHA256(state.totalSHA256, "file", stored.joined()); err != nil {
+			// Like the API, a file that isn't the one declared is removed.
+			delete(m.uploads, id)
+			delete(m.ImageStorage.Content, id)
+			delete(m.DatabaseStorage.Assets, id)
+			return err
+		}
+	}
 	section(a, "content")["sizeInBytes"] = size
 	progress["updatedAt"] = now
 	a["updatedAt"] = now
 	if !final {
-		progress["partsReceived"] = part
+		progress["partsReceived"] = len(stored.Parts)
 		return nil
 	}
 	// Like the API, a completed upload no longer counts parts.
-	progress["partsReceived"] = nil
+	progress["partsReceived"], progress["expiresAt"] = nil, nil
 	// Without wait, the choice saved when the upload started applies.
 	queue := state.queue
 	if override := q.Get("wait"); override != "" {

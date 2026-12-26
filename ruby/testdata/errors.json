@@ -1802,6 +1802,74 @@
     }
   },
   {
+    "code": "upload/checksum-mismatch",
+    "status": 400,
+    "kind": "bad-request",
+    "operation": "assets.retrieve",
+    "args": {
+      "assetId": "asset-1"
+    },
+    "response": {
+      "status": 400,
+      "headers": {
+        "content-type": "application/json",
+        "x-request-id": "req-upload-checksum-mismatch"
+      },
+      "body": {
+        "code": "upload/checksum-mismatch",
+        "message": "The bytes received don't have the SHA-256 checksum sent with them. details.scope is `part` for one part, which can be sent again, or `file` for the whole file; details.expected and details.received are the two checksums.",
+        "traceId": "trace-error",
+        "requestId": "req-upload-checksum-mismatch",
+        "details": {
+          "reason": "upload_checksum_mismatch"
+        }
+      }
+    },
+    "expected": {
+      "code": "upload/checksum-mismatch",
+      "status": 400,
+      "requestId": "req-upload-checksum-mismatch",
+      "retryAfter": null,
+      "details": {
+        "reason": "upload_checksum_mismatch"
+      }
+    }
+  },
+  {
+    "code": "upload-part/conflict",
+    "status": 409,
+    "kind": "conflict",
+    "operation": "assets.retrieve",
+    "args": {
+      "assetId": "asset-1"
+    },
+    "response": {
+      "status": 409,
+      "headers": {
+        "content-type": "application/json",
+        "x-request-id": "req-upload-part-conflict"
+      },
+      "body": {
+        "code": "upload-part/conflict",
+        "message": "A part with this number and different content was already received. Send each part of a file once, or start a new upload for a different file.",
+        "traceId": "trace-error",
+        "requestId": "req-upload-part-conflict",
+        "details": {
+          "reason": "upload_part_conflict"
+        }
+      }
+    },
+    "expected": {
+      "code": "upload-part/conflict",
+      "status": 409,
+      "requestId": "req-upload-part-conflict",
+      "retryAfter": null,
+      "details": {
+        "reason": "upload_part_conflict"
+      }
+    }
+  },
+  {
     "code": "idempotency/invalid-key",
     "status": 400,
     "kind": "bad-request",
@@ -4691,6 +4759,40 @@
       "retryAfter": null,
       "details": {
         "reason": "policy_not_found"
+      }
+    }
+  },
+  {
+    "code": "policy/revision-not-found",
+    "status": 404,
+    "kind": "not-found",
+    "operation": "assets.retrieve",
+    "args": {
+      "assetId": "asset-1"
+    },
+    "response": {
+      "status": 404,
+      "headers": {
+        "content-type": "application/json",
+        "x-request-id": "req-policy-revision-not-found"
+      },
+      "body": {
+        "code": "policy/revision-not-found",
+        "message": "Policy revision not found. List the policy's revisions to see the available ones.",
+        "traceId": "trace-error",
+        "requestId": "req-policy-revision-not-found",
+        "details": {
+          "reason": "policy_revision_not_found"
+        }
+      }
+    },
+    "expected": {
+      "code": "policy/revision-not-found",
+      "status": 404,
+      "requestId": "req-policy-revision-not-found",
+      "retryAfter": null,
+      "details": {
+        "reason": "policy_revision_not_found"
       }
     }
   },

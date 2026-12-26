@@ -19,11 +19,17 @@ final class Values
         'clientTokens.sign' => ['author', 'expiresIn', 'read', 'upload'],
     ];
 
+    /** What a multipart upload's first part takes beside the API's own options. */
+    private const MULTIPART_OPTION_KEYS = ['totalSha256', 'parallelParts'];
+
     /** Fails with `sdk/invalid-argument` for an option `$operation` doesn't take, such as a misspelt key. */
     public static function knownOptions(array $options, string $operation): void
     {
         $allowed = self::LOCAL_OPTION_KEYS[$operation] ?? OptionKeys::KEYS[$operation]
             ?? throw new \LogicException("No option keys for $operation");
+        if ($operation === 'assets.create' || $operation === 'assets.classify') {
+            $allowed = [...$allowed, ...self::MULTIPART_OPTION_KEYS];
+        }
         $unknown = array_diff(array_map('strval', array_keys($options)), $allowed);
         if ($unknown !== []) {
             self::invalid('Unknown option' . (count($unknown) > 1 ? 's' : '') . " for $operation: " . implode(', ', $unknown));

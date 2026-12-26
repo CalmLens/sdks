@@ -1676,6 +1676,7 @@ public final class CalmLensServerClient implements AutoCloseable {
     if (options == null) throw payloadError("Either file content, URL, or multipart part is required");
     JsonObject o = encode(options);
     if (version) o.addProperty("overwrite", true);
+    checkMultipartOptions(o);
     if (options.getType().isPresent()) {
       // An open bundle has no content of its own: its sub-assets are uploaded next, with its ID as parentId.
       if (List.of("content", "part", "url").stream().anyMatch(k -> o.has(k) && !o.get(k).isJsonNull()))
@@ -1730,17 +1731,51 @@ public final class CalmLensServerClient implements AutoCloseable {
       return decode(upload(project("assets"), query, jsonBody, "application/json", null, key, true), Asset.class);
     }
     query.addProperty("contentType", type);
-    if (split) return uploadInParts(fields, query, body, type, key);
+    if (split) {
+      if (isSet(encoded, "sha256")) query.add("totalSha256", encoded.get("sha256"));
+      return uploadInParts(fields, query, body, type, key);
+    }
     if (body.length() >= 0) query.addProperty("sizeInBytes", body.length());
+    if (isSet(encoded, "sha256")) query.add("sha256", encoded.get("sha256"));
     if (multipart) {
       // The API judges the part number: a later part goes to uploadPart.
       if (encoded.has("partNumber") && !encoded.get("partNumber").isJsonNull()) query.add("partNumber", encoded.get("partNumber"));
       else query.addProperty("partNumber", 1);
       query.addProperty("isFinal", flag(encoded, "isFinal"));
       if (o.has("totalSizeInBytes") && !o.get("totalSizeInBytes").isJsonNull()) query.add("totalSizeInBytes", o.get("totalSizeInBytes"));
+      if (isSet(o, "totalSha256")) query.add("totalSha256", o.get("totalSha256"));
+      if (flag(o, "parallelParts")) query.addProperty("parallelParts", true);
     }
     UploadForm.Built form = UploadForm.build(fields, type, body);
     return decode(upload(project("assets"), query, form.body(), form.contentType(), multipart ? "part" : "content", key, false), Asset.class);
+  }
+
+  /** Whole-file checksums and parallel parts belong to {@code part}, and every checksum to bytes. */
+  private static void checkMultipartOptions(JsonObject o) {
+    boolean whole = isSet(o, "totalSha256") || isSet(o, "parallelParts");
+    if (whole && !isSet(o, "part")) throw argument("totalSha256 and parallelParts are only used with part");
+    for (String source : List.of("content", "part"))
+      if (o.get(source) instanceof JsonObject encoded && isSet(encoded, "plainText") && (whole || isSet(encoded, "sha256"))) throw textChecksum();
+  }
+
+  private static CalmLensException textChecksum() {
+    return argument("Checksums and parallelParts need the text as bytes: use Content.bytes instead of Content.text");
+  }
+
+  private static boolean isSet(JsonObject o, String key) { return o.has(key) && !o.get(key).isJsonNull(); }
+
+  /** The SHA-256 checksum of a body that can be read again, in hexadecimal. */
+  private static String sha256(Transport.Body body) {
+    try (InputStream in = body.open()) {
+      java.security.MessageDigest digest = java.security.MessageDigest.getInstance("SHA-256");
+      byte[] buffer = new byte[64 * 1024];
+      for (int read; (read = in.read(buffer)) >= 0; ) digest.update(buffer, 0, read);
+      return java.util.HexFormat.of().formatHex(digest.digest());
+    } catch (IOException failure) {
+      throw CalmLensException.of(ErrorCodes.SDK_INVALID_ARGUMENT, "Content cannot be read", failure);
+    } catch (java.security.NoSuchAlgorithmException impossible) {
+      throw new IllegalStateException(impossible);
+    }
   }
 
   /**
@@ -1749,7 +1784,9 @@ public final class CalmLensServerClient implements AutoCloseable {
    * carries {@code <key>:part-<n>}, so each is retried on its own. When an earlier call on this
    * client with the caller's {@code key} failed or was cancelled after sending part 1, the call
    * first asks which parts that call stored, with the first part's options and an empty file
-   * ({@code Idempotency-Replay-Only}), and sends only the missing parts.
+   * ({@code Idempotency-Replay-Only}), and sends only the missing parts. Part 1 asks for the later
+   * parts in any order, each with its checksum: an API that takes them so says when the upload
+   * expires, and gets several parts at once.
    */
   private Asset uploadInParts(JsonObject fields, JsonObject query, Transport.Body body, String type, @Nullable String key) {
     String base = idempotencyKey(key);
@@ -1776,6 +1813,8 @@ public final class CalmLensServerClient implements AutoCloseable {
     query.addProperty("partNumber", 1);
     query.addProperty("isFinal", false);
     query.addProperty("totalSizeInBytes", total);
+    query.addProperty("sha256", sha256(first));
+    query.addProperty("parallelParts", true);
     Asset existing = resume ? existingUpload(fields, query, type, base) : null;
     if (existing != null && existing.getUpload().getStatus() == UploadStatus.COMPLETED) return existing;
     Asset asset = existing;
@@ -1786,6 +1825,8 @@ public final class CalmLensServerClient implements AutoCloseable {
     String path = "/assets/" + id(asset.getId()) + "/parts";
     // Later parts are uploadPart's requests, as request listeners, logs and the mock name them.
     CalmLensServerClient parts = with(null, "assets.uploadPart", false);
+    if (asset.getUpload().getExpiresAt().isPresent() && asset.getUpload().getStatus() != UploadStatus.COMPLETED)
+      return sendPartsTogether(parts, asset.getId(), body, count, base, existing != null);
     // Part 1 is stored by now: carry on after the last part the API has.
     int received = asset.getUpload().getPartsReceived().orElse(0);
     for (long number = received >= 2 && received < count ? received + 1 : 2; number <= count; ) {
@@ -1816,6 +1857,89 @@ public final class CalmLensServerClient implements AutoCloseable {
     return asset;
   }
 
+  /** How many parts of one upload are sent at once, to an API that takes them in any order. */
+  private static final int PARALLEL_PARTS = 4;
+
+  /**
+   * Sends parts 2 to {@code count} of an upload that takes them in any order, several at once and
+   * each with its checksum, and returns the completed asset. A {@code resumed} upload sends only the
+   * parts the API doesn't have. The first failure stops the parts not sent yet, as does interrupting
+   * the calling thread.
+   */
+  private Asset sendPartsTogether(CalmLensServerClient parts, String assetId, Transport.Body body, long count, String base, boolean resumed) {
+    String path = "/assets/" + id(assetId) + "/parts";
+    // The checksum of each part the API has, null for one sent without.
+    Map<Long, String> stored = new java.util.HashMap<>();
+    if (resumed) {
+      try {
+        JsonElement listed = parts.json("GET", path, null, null, null).json();
+        for (JsonElement each : listed.getAsJsonObject().getAsJsonArray("parts")) {
+          JsonObject part = each.getAsJsonObject();
+          stored.put(part.get("partNumber").getAsLong(), isSet(part, "sha256") ? part.get("sha256").getAsString() : null);
+        }
+      } catch (CalmLensException failure) {
+        return finishedUpload(assetId, failure);
+      }
+    }
+    var next = new java.util.concurrent.atomic.AtomicLong(2);
+    var completed = new java.util.concurrent.atomic.AtomicReference<Asset>();
+    var failed = new java.util.concurrent.atomic.AtomicReference<Throwable>();
+    Runnable work = () -> {
+      for (long number; failed.get() == null && (number = next.getAndIncrement()) <= count; ) {
+        try {
+          long offset = (number - 1) * partSizeBytes;
+          Transport.Body part = body.slice(offset, Math.min(partSizeBytes, body.length() - offset));
+          String checksum = sha256(part);
+          if (stored.containsKey(number) && (stored.get(number) == null || stored.get(number).equals(checksum))) continue;
+          JsonObject query = new JsonObject();
+          query.addProperty("partNumber", number);
+          query.addProperty("isFinal", number == count);
+          query.addProperty("sizeInBytes", part.length());
+          query.addProperty("sha256", checksum);
+          Asset asset = decode(parts.upload(path, query, part, null, "part", base + ":part-" + number, false), Asset.class);
+          if (asset.getUpload().getStatus() == UploadStatus.COMPLETED) completed.set(asset);
+        } catch (RuntimeException | Error failure) {
+          failed.compareAndSet(null, failure);
+        }
+      }
+    };
+    List<Thread> threads = new ArrayList<>();
+    for (int i = 0; i < Math.min(PARALLEL_PARTS, count - 1); i++) {
+      Thread thread = new Thread(work, "calmlens-upload-part");
+      thread.setDaemon(true);
+      thread.start();
+      threads.add(thread);
+    }
+    boolean interrupted = false;
+    for (Thread thread : threads) {
+      while (thread.isAlive()) {
+        try {
+          thread.join();
+        } catch (InterruptedException stopped) {
+          interrupted = true;
+          failed.compareAndSet(null, CalmLensException.of(ErrorCodes.SDK_CANCELLED, "Request interrupted", stopped));
+          threads.forEach(Thread::interrupt);
+        }
+      }
+    }
+    if (interrupted) Thread.currentThread().interrupt();
+    if (completed.get() != null) return completed.get();
+    Throwable failure = failed.get();
+    if (failure instanceof Error error) throw error;
+    if (failure != null) return finishedUpload(assetId, (RuntimeException) failure);
+    // Every part arrived, but the response that completed the upload was lost.
+    return assets.retrieve(assetId);
+  }
+
+  /** The asset of an upload that takes no more parts because it completed; otherwise throws {@code failure}. */
+  private Asset finishedUpload(String assetId, RuntimeException failure) {
+    if (failure instanceof CalmLensException error && ErrorCodes.UPLOAD_NOT_OPEN.equals(error.getCode())) {
+      Asset asset = assets.retrieve(assetId);
+      if (asset.getUpload().getStatus() == UploadStatus.COMPLETED) return asset;
+    }
+    throw failure;
+  }
+
   /**
    * The upload an earlier call started under {@code key}, as it is now, or null (204) when none did:
    * the first part's form and {@code query} with an empty file, which the API never starts an upload
@@ -1838,12 +1962,14 @@ public final class CalmLensServerClient implements AutoCloseable {
     JsonObject part = o.getAsJsonObject("part");
     if (!part.has("partNumber") || part.get("partNumber").isJsonNull())
       throw CalmLensException.of(ErrorCodes.UPLOAD_PART_INVALID_NUMBER, "partNumber is required");
+    if (isSet(part, "plainText") && isSet(part, "sha256")) throw textChecksum();
     Transport.Body body = payload(options.getPart().get(), part, true);
     JsonObject query = new JsonObject();
     if (o.has("wait")) query.add("wait", o.get("wait"));
     query.add("partNumber", part.get("partNumber"));
     query.addProperty("isFinal", flag(part, "isFinal"));
     if (body.length() >= 0) query.addProperty("sizeInBytes", body.length());
+    if (isSet(part, "sha256")) query.add("sha256", part.get("sha256"));
     boolean text = part.has("plainText") && !part.get("plainText").isJsonNull();
     return decode(upload(path, query, body, null, "part", key, text), Asset.class);
   }
@@ -2152,6 +2278,7 @@ public final class CalmLensServerClient implements AutoCloseable {
       if (singleUse) claims.append(",\"n\":").append(jsonString(nonce));
       if (externalId != null) claims.append(",\"x\":").append(jsonString(externalId));
       if (parentId != null) claims.append(",\"p\":").append(jsonString(parentId));
+      uploadAssetClaims(upload).forEach((name, value) -> claims.append(",\"").append(name).append("\":").append(value));
       claims.append('}');
     }
     if (author != null) {
@@ -2178,6 +2305,50 @@ public final class CalmLensServerClient implements AutoCloseable {
     token.addProperty("token", "clct_" + body + "." + keySignature(apiKey, "calmlens-client-token:v1:" + body));
     token.addProperty("expiresAt", expiresAt);
     return Json.GSON.fromJson(token, SignedClientToken.class);
+  }
+
+  /** The claims, by name and as JSON, for what an upload token fixes for its asset and allows within the uploader's limits. */
+  private static Map<String, String> uploadAssetClaims(ClientTokenSignParams.UploadOptions upload) {
+    JsonObject encoded = encode(upload);
+    Map<String, String> claims = new LinkedHashMap<>();
+    String name = upload.getName().orElse(null);
+    if (name != null) {
+      if (name.isBlank() || name.length() > 1024) throw argument("upload.name must be a string of 1 to 1024 characters");
+      claims.put("l", jsonString(name));
+    }
+    if (isSet(encoded, "visibility")) claims.put("v", Json.write(encoded.get("visibility")));
+    if (isSet(encoded, "processingOptions")) claims.put("o", Json.write(encoded.get("processingOptions")));
+    Long largest = upload.getMaxSizeInBytes().orElse(null);
+    if (largest != null) {
+      if (largest < 1) throw argument("upload.maxSizeInBytes must be at least 1");
+      claims.put("s", largest.toString());
+    }
+    List<String> types = upload.getAllowedContentTypes().orElse(null);
+    if (types != null) {
+      String accept = String.join(",", types);
+      if (FileTypes.parseAccept(accept) == null)
+        throw argument("upload.allowedContentTypes must be 1 to 20 file types such as image, video/mp4 or .pdf");
+      claims.put("c", jsonString(accept));
+    }
+    Map<String, @Nullable Object> metadata = upload.getMetadata().orElse(null);
+    if (metadata != null) {
+      String json = Json.write(encoded.get("metadata"));
+      if (metadata.size() > 100 || metadata.keySet().stream().anyMatch(String::isBlank) || json.getBytes(StandardCharsets.UTF_8).length > 8192)
+        throw argument("upload.metadata must have at most 100 named fields and 8192 bytes as JSON");
+      claims.put("m", json);
+    }
+    List<String> tags = upload.getTags().orElse(null);
+    if (tags != null) {
+      if (tags.size() > 100 || tags.stream().anyMatch(tag -> tag.isBlank() || tag.length() > 256))
+        throw argument("upload.tags must be at most 100 tags of 1 to 256 characters");
+      claims.put("g", Json.write(encoded.get("tags")));
+    }
+    String policyId = upload.getPolicyId().orElse(null);
+    if (policyId != null) {
+      if (policyId.isBlank() || policyId.length() > 64) throw argument("upload.policyId must be a string of 1 to 64 characters");
+      claims.put("y", jsonString(policyId));
+    }
+    return claims;
   }
 
   /** The prefix of an API key that client tokens name it by: 13 characters of a {@code clsk_} key, else 8. */
@@ -2603,6 +2774,7 @@ public final class CalmLensServerClient implements AutoCloseable {
           .setFolderId(params.getFolderId().orElse(null))
           .setFolder(params.getFolder().orElse(null))
           .setUploaderId(params.getUploaderId().orElse(null))
+          .setPolicyId(params.getPolicyId().orElse(null))
           .putAllExtraParam(params.getExtraParams());
       if (params.isCleared("folderId")) bundle.clearFolderId();
       Asset created = c.with(null, "assets.create").submit(bundle.build(), false, key == null ? null : key + ":bundle");

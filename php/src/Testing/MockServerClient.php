@@ -149,8 +149,10 @@ final class MockServerClient
     private const MAX_BUNDLE_SUB_ASSETS = 20;
     /** Like the API (BUNDLE_OPEN_MS): how long a bundle stays open, in milliseconds. The mock never expires one. */
     private const BUNDLE_OPEN_MS = 3_600_000;
+    /** How long an unfinished multipart upload takes parts, in milliseconds. The mock reports it, but keeps uploads open. */
+    private const UPLOAD_EXPIRY_MS = 7 * 24 * 3_600_000;
     /** The fields a bundle's sub-asset may not set, in the order the API checks them. */
-    private const BUNDLE_SUB_ASSET_REFUSED_FIELDS = ['externalId', 'overwrite', 'returnExisting', 'folderId', 'folder', 'visibility'];
+    private const BUNDLE_SUB_ASSET_REFUSED_FIELDS = ['externalId', 'overwrite', 'returnExisting', 'folderId', 'folder', 'visibility', 'policyId'];
     /** Like the API (MAX_FOLDER_PATH_DEPTH): an upload's `folder` path has at most this many names. */
     private const MAX_FOLDER_PATH_DEPTH = 10;
     /** An asset ID as the API's schema accepts it: `asset_` and 20 base62 characters. */
@@ -287,7 +289,10 @@ final class MockServerClient
     private array $history = [];
     /** @var array<string, array{0: string, 1: int, 2: string}> Saved responses by idempotency key. */
     private array $idempotent = [];
-    /** @var array<string, array{queue: bool, total: ?int}> Open multipart uploads, as they started. */
+    /**
+     * @var array<string, array{queue: bool, total: ?int, totalSha256: ?string, partSize: ?int, parts: array<int, array{bytes: string, sha256: ?string}>}>
+     *     Open multipart uploads: what their start declared (`partSize` for one started with `parallelParts`), and their parts.
+     */
     private array $uploads = [];
     /** The processing options each asset was uploaded with, which the API keeps but doesn't return. */
     private array $processingOptions = [];
@@ -479,6 +484,9 @@ final class MockServerClient
         // Like the API, the sub-asset of a bundle the server signed into the token.
         if (is_string($uploadClaims['p'] ?? null)) {
             $options['parentId'] = $uploadClaims['p'];
+        }
+        if (is_string($uploadClaims['y'] ?? null)) {
+            $options['policyId'] = $uploadClaims['y'];
         }
         if ($nonce !== null) {
             $this->usedClientTokens[$nonce] = true;
@@ -1887,6 +1895,8 @@ final class MockServerClient
                 return $this->moveWithChildren($asset, $folderId);
             case 'POST parts':
                 return $this->uploadPart($asset, $query, $body);
+            case 'GET parts':
+                return $this->listParts($asset);
         }
         throw new \LogicException("MockServerClient does not emulate $route for an asset; enqueue a response for it");
     }
@@ -2235,6 +2245,8 @@ final class MockServerClient
         $partNumber = self::queryCount($query, 'partNumber');
         $declared = self::queryCount($query, 'sizeInBytes');
         self::queryCount($query, 'totalSizeInBytes');
+        $sha256 = self::querySha256($query, 'sha256');
+        $totalSha256 = self::querySha256($query, 'totalSha256');
         if ($upload === 'part') {
             self::checkFirstPart($partNumber ?? 1);
         }
@@ -2242,8 +2254,33 @@ final class MockServerClient
         if ($declared !== null && $declared !== strlen($form['file'])) {
             self::fail(ErrorCodes::UPLOAD_PAYLOAD_INVALID, null, 'Upload payload is invalid.');
         }
+        self::checkSha256($sha256, 'part', $form['file']);
+        if ($upload === 'part' && self::flag($query['isFinal'] ?? null)) {
+            self::checkSha256($totalSha256, 'file', $form['file']);
+        }
+        $start = ['sha256' => $sha256, 'totalSha256' => $totalSha256, 'parallel' => self::flag($query['parallelParts'] ?? null), 'sized' => $declared !== null];
         return $this->createAsset($options + ['contentType' => $query['contentType'] ?? '', 'isFinal' => $query['isFinal'] ?? null,
-            'totalSizeInBytes' => $query['totalSizeInBytes'] ?? null], $queue, $form['file'], $upload === 'part');
+            'totalSizeInBytes' => $query['totalSizeInBytes'] ?? null], $queue, $form['file'], $upload === 'part', start: $start);
+    }
+
+    /** The checksum the query sends as `$key`, in lower case, or null. */
+    private static function querySha256(array $query, string $key): ?string
+    {
+        if (!array_key_exists($key, $query)) {
+            return null;
+        }
+        if (!is_string($query[$key]) || preg_match('/^[0-9a-f]{64}$/iD', $query[$key]) !== 1) {
+            self::invalid(ErrorCodes::VALIDATION_INVALID_FORMAT, $key, $query[$key]);
+        }
+        return strtolower($query[$key]);
+    }
+
+    /** Refuses bytes that don't have the checksum sent with them, when one was. */
+    private static function checkSha256(?string $expected, string $scope, string $bytes): void
+    {
+        if ($expected !== null && ($received = hash('sha256', $bytes)) !== $expected) {
+            self::fail(ErrorCodes::UPLOAD_CHECKSUM_MISMATCH, details: ['scope' => $scope, 'expected' => $expected, 'received' => $received]);
+        }
     }
 
     /**
@@ -2269,8 +2306,11 @@ final class MockServerClient
      * Stores an uploaded asset from its fields, with `contentType`, `isFinal` and `totalSizeInBytes`
      * for content (`$bytes`); without bytes, it is a URL upload. A URL upload of a served URL
      * (`$fetchedFrom`) has the bytes the URL answered with; `$type` overrides the asset type.
+     * `$start` holds a first part's checksums and whether its later parts come in any order.
+     *
+     * @param array{sha256?: ?string, totalSha256?: ?string, parallel?: bool, sized?: bool} $start
      */
-    private function createAsset(array $options, bool $queue, ?string $bytes, bool $multipart, ?string $fetchedFrom = null, ?string $type = null): array
+    private function createAsset(array $options, bool $queue, ?string $bytes, bool $multipart, ?string $fetchedFrom = null, ?string $type = null, array $start = []): array
     {
         $sent = $options;
         self::checkProcessingOptions($options['processingOptions'] ?? null, 'processingOptions');
@@ -2278,6 +2318,9 @@ final class MockServerClient
         $isBundle = $type === 'bundle';
         unset($options['type']);
         $options = $this->applyUploader($options, $bytes);
+        if (isset($options['policyId']) && !isset($options['parentId'])) {
+            $this->policy($options['policyId']);
+        }
         $existing = $this->existingAsset($options, !$multipart && !$isBundle);
         if ($existing !== null) {
             return $existing;
@@ -2320,6 +2363,11 @@ final class MockServerClient
                 self::fail(ErrorCodes::UPLOAD_PAYLOAD_INVALID, null, 'Parts before the last must be at least 5 MiB');
             }
             self::failIf($final ? null : self::totalSizeError($total, $size, false));
+            if (!$final && ($start['parallel'] ?? false)) {
+                // Like the API, parts in any order need the file's size and the first part's, and more than one part.
+                self::failIf($total === null || !($start['sized'] ?? false) ? ErrorCodes::UPLOAD_PAYLOAD_INVALID : null);
+                self::failIf($total <= $size ? ErrorCodes::UPLOAD_SIZE_MISMATCH : null);
+            }
         } elseif ($bytes !== null && $fetchedFrom === null) {
             self::checkSize($mime, $type, $size, false);
         }
@@ -2339,6 +2387,7 @@ final class MockServerClient
         $asset = [
             'id' => ($this->createId)('asset'), 'projectId' => $this->projectId, 'parentId' => $parentId, 'parentPages' => [],
             'folderId' => $options['folderId'] ?? null, 'uploaderId' => $options['uploaderId'] ?? null,
+            'policyId' => $options['policyId'] ?? null,
             'createdAt' => $now, 'updatedAt' => $now, 'name' => $options['name'] ?? null,
             'externalId' => $externalId,
             'externalUrl' => $url ?? ($multipart ? null : ($options['externalUrl'] ?? null)),
@@ -2358,7 +2407,8 @@ final class MockServerClient
                 'perceptualHash' => null, 'perceptualHashQuality' => null, 'metadata' => null, 'extractedText' => null, 'maskedText' => null,
                 // Like the API, the rendered file and preview come with processing.
                 ...self::NO_RENDERING],
-            'upload' => ['status' => $final ? 'completed' : 'uploading', 'updatedAt' => $now, 'partsReceived' => $final ? null : 1],
+            'upload' => ['status' => $final ? 'completed' : 'uploading', 'updatedAt' => $now, 'partsReceived' => $final ? null : 1,
+                'expiresAt' => $final ? null : $now + self::UPLOAD_EXPIRY_MS],
             'classification' => ['status' => $final ? 'processing' : 'queued', 'failureReason' => null, 'updatedAt' => $now, 'completedAt' => null,
                 // The mock analyses nothing in sections, and never reads test inputs.
                 'progress' => null, 'testInput' => false,
@@ -2386,7 +2436,8 @@ final class MockServerClient
             $this->content[$asset['id']] = ['type' => $mime, 'bytes' => $bytes];
         }
         if (!$final) {
-            $this->uploads[$asset['id']] = ['queue' => $queue, 'total' => $total];
+            $this->uploads[$asset['id']] = ['queue' => $queue, 'total' => $total, 'totalSha256' => $start['totalSha256'] ?? null,
+                'partSize' => ($start['parallel'] ?? false) ? $size : null, 'parts' => [1 => ['bytes' => (string) $bytes, 'sha256' => $start['sha256'] ?? null]]];
             return $withAuthor($asset);
         }
         if ($isBundle) {
@@ -2403,8 +2454,8 @@ final class MockServerClient
      * An upload joining the open bundle `$parentId` names, as the API takes one (Bundles.ts,
      * resolveBundleForSubAsset, and privatePostUploadAsset.ts): one of the project's bundles, not in
      * the trash, still open, with room for another sub-asset; the fields the upload sent (`$sent`) may
-     * not set its external ID, overwrite, returnExisting, folder or visibility. The sub-asset takes the
-     * bundle's folder and visibility, and its author unless it names its own.
+     * not set its external ID, overwrite, returnExisting, folder, visibility or policy. The sub-asset takes the
+     * bundle's folder, visibility and policy, and its author unless it names its own.
      */
     private function asBundleSubAsset(array $sent, array $options, mixed $parentId): array
     {
@@ -2429,7 +2480,7 @@ final class MockServerClient
             }
         }
         return ['folderId' => $bundle['folderId'] ?? null, 'visibility' => $bundle['visibility'],
-            'authorId' => $options['authorId'] ?? $bundle['authorId'] ?? null] + $options;
+            'policyId' => $bundle['policyId'] ?? null, 'authorId' => $options['authorId'] ?? $bundle['authorId'] ?? null] + $options;
     }
 
     /** @return list<array> the sub-assets uploaded into the bundle `$bundleId` */
@@ -3099,6 +3150,43 @@ final class MockServerClient
         return ['key' => 'asset-name', 'value' => $asset['name'], 'url' => 'https://calmlens.com/go/asset/' . $asset['id']];
     }
 
+    /** What an unfinished multipart upload has received. */
+    private function listParts(array $asset): array
+    {
+        $upload = $this->uploads[$asset['id']] ?? self::fail(ErrorCodes::UPLOAD_NOT_OPEN);
+        ksort($upload['parts']);
+        $parts = [];
+        foreach ($upload['parts'] as $number => $part) {
+            $parts[] = ['partNumber' => $number, 'sizeInBytes' => strlen($part['bytes']), 'sha256' => $part['sha256']];
+        }
+        return ['assetId' => $asset['id'], 'parallel' => $upload['partSize'] !== null, 'partSizeInBytes' => $parts[0]['sizeInBytes'],
+            'totalSizeInBytes' => $upload['total'], 'expiresAt' => $asset['upload']['expiresAt'], 'parts' => $parts];
+    }
+
+    /**
+     * Checks a part of an upload started with `parallelParts`, whose parts come in any order: null when
+     * the upload has it already, otherwise whether it is the last one missing.
+     */
+    private static function parallelPart(array $upload, int $number, int $size, ?string $sha256): ?bool
+    {
+        $count = intdiv($upload['total'] + $upload['partSize'] - 1, $upload['partSize']);
+        if ($number > $count) {
+            self::fail(ErrorCodes::UPLOAD_PART_INVALID_NUMBER, details: ['partCount' => $count, 'receivedPartNumber' => $number]);
+        }
+        $expected = $number === $count ? $upload['total'] - ($count - 1) * $upload['partSize'] : $upload['partSize'];
+        if ($size !== $expected) {
+            self::fail(ErrorCodes::UPLOAD_SIZE_MISMATCH, details: ['expectedSizeInBytes' => $expected, 'receivedSizeInBytes' => $size]);
+        }
+        if (!isset($upload['parts'][$number])) {
+            return count($upload['parts']) + 1 === $count;
+        }
+        $stored = $upload['parts'][$number]['sha256'];
+        if ($sha256 !== null && $stored !== null && $sha256 !== $stored) {
+            self::fail(ErrorCodes::UPLOAD_PART_CONFLICT, details: ['partNumber' => $number]);
+        }
+        return null;
+    }
+
     /** Continues a multipart upload, in the API's order of checks. */
     private function uploadPart(array $asset, array $query, string $bytes): array
     {
@@ -3109,28 +3197,47 @@ final class MockServerClient
         if ($asset['upload']['status'] !== 'uploading') {
             self::fail(ErrorCodes::UPLOAD_NOT_OPEN);
         }
-        $expected = ($asset['upload']['partsReceived'] ?? 0) + 1;
-        // Like the API, an upload has at most 10,000 parts.
-        if ($number !== $expected || $number > self::MAX_UPLOAD_PARTS) {
-            self::fail(ErrorCodes::UPLOAD_PART_INVALID_NUMBER, null, "Expected part $expected", ['expectedPartNumber' => $expected, 'receivedPartNumber' => $number]);
+        $sha256 = self::querySha256($query, 'sha256');
+        $final = self::flag($query['isFinal'] ?? null);
+        $upload = $this->uploads[$id] ?? ['queue' => false, 'total' => null, 'totalSha256' => null, 'partSize' => null, 'parts' => []];
+        if ($upload['partSize'] !== null) {
+            $final = self::parallelPart($upload, $number, strlen($bytes), $sha256);
+            if ($final === null) {
+                return $asset;
+            }
+        } else {
+            $expected = ($asset['upload']['partsReceived'] ?? 0) + 1;
+            // Like the API, an upload has at most 10,000 parts.
+            if ($number !== $expected || $number > self::MAX_UPLOAD_PARTS) {
+                self::fail(ErrorCodes::UPLOAD_PART_INVALID_NUMBER, null, "Expected part $expected", ['expectedPartNumber' => $expected, 'receivedPartNumber' => $number]);
+            }
         }
+        self::checkSha256($sha256, 'part', $bytes);
         // Like the API, a declared size the part doesn't have refuses it before anything is stored.
         if ($declared !== null && $declared !== strlen($bytes)) {
             self::fail(ErrorCodes::UPLOAD_PAYLOAD_INVALID, null, 'Upload payload is invalid.');
         }
-        $final = self::flag($query['isFinal'] ?? null);
         $received = ($asset['content']['sizeInBytes'] ?? 0) + strlen($bytes);
-        $upload = $this->uploads[$id] ?? ['queue' => false, 'total' => null];
         self::checkSize((string) $asset['content']['format'], $asset['type'], $received, true);
         self::failIf(self::totalSizeError($upload['total'], $received, $final));
-        if (!$final && strlen($bytes) < 5 * self::MIB) {
+        if (!$final && $upload['partSize'] === null && strlen($bytes) < 5 * self::MIB) {
             self::fail(ErrorCodes::UPLOAD_PAYLOAD_INVALID, null, 'Parts before the last must be at least 5 MiB');
         }
-        $this->content[$id] = ['type' => $this->content[$id]['type'] ?? (string) $asset['content']['format'], 'bytes' => ($this->content[$id]['bytes'] ?? '') . $bytes];
+        $upload['parts'][$number] = ['bytes' => $bytes, 'sha256' => $sha256];
+        ksort($upload['parts']);
+        $joined = implode('', array_column($upload['parts'], 'bytes'));
+        if ($final && $upload['totalSha256'] !== null && hash('sha256', $joined) !== $upload['totalSha256']) {
+            // Like the API, a file that isn't the one declared is removed.
+            unset($this->assets[$id], $this->content[$id], $this->uploads[$id], $this->processingOptions[$id]);
+            self::checkSha256($upload['totalSha256'], 'file', $joined);
+        }
+        $this->uploads[$id] = $upload;
+        $this->content[$id] = ['type' => $this->content[$id]['type'] ?? (string) $asset['content']['format'], 'bytes' => $joined];
         $now = ($this->now)();
         $asset['content']['sizeInBytes'] = $received;
         // Like the API, a completed upload no longer counts parts.
-        $asset['upload'] = ['updatedAt' => $now, 'partsReceived' => $final ? null : $number] + $asset['upload'];
+        $asset['upload'] = ['updatedAt' => $now, 'partsReceived' => $final ? null : count($upload['parts'])]
+            + ($final ? ['expiresAt' => null] : []) + $asset['upload'];
         $asset['updatedAt'] = $now;
         $this->assets[$id] = $asset;
         if (!$final) {

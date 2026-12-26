@@ -26,6 +26,8 @@ import time
 import uuid
 import zlib
 from collections.abc import Iterator, Mapping
+from concurrent.futures import FIRST_COMPLETED, Future, ThreadPoolExecutor
+from concurrent.futures import wait as wait_for_futures
 from dataclasses import dataclass, field
 from decimal import Decimal
 from types import TracebackType
@@ -236,6 +238,19 @@ def _check_cancelled() -> None:
     cancelled = _CANCELLED.get()
     if cancelled is not None and cancelled.is_set():
         raise CalmLensCancelledError(error_codes.SDK_CANCELLED, "The call was cancelled")
+
+
+class _StopSending(threading.Event):
+    """Set once an upload's other parts should stop: on its own, or when its call is cancelled."""
+
+    def __init__(self, cancelled: threading.Event | None) -> None:
+        super().__init__()
+        self._cancelled = cancelled
+
+    def is_set(self) -> bool:
+        return super().is_set() or (self._cancelled is not None and self._cancelled.is_set())
+
+
 _Function = TypeVar("_Function", bound=Callable[..., Any])
 
 
@@ -356,6 +371,8 @@ MIN_PART_SIZE_BYTES = 5 * 1024 * 1024
 MAX_PART_SIZE_BYTES = 64 * 1024 * 1024
 #: The longest ``idempotency_key`` of an upload that is split: each part's key adds ``:part-<n>``.
 _MAX_SPLIT_IDEMPOTENCY_KEY_LENGTH = 240
+#: How many parts of one upload are sent at once, by an API that takes them in any order.
+_PARALLEL_PARTS = 4
 #: How many interrupted split uploads' keys a client remembers, the most recent kept.
 _MAX_INTERRUPTED_UPLOADS = 1000
 
@@ -1160,6 +1177,11 @@ class _Body:
             self.stream.seek(self.start)
         return cast(BinaryIO, _LimitedReader(self.stream, self.size))
 
+    def read(self) -> bytes:
+        """The whole body, in memory (for one part of an upload)."""
+        data = self.open()
+        return data if isinstance(data, bytes) else data.read()
+
 
 class _ConcatReader(io.RawIOBase):
     """Reads several binary sources one after another, so a form's file part is streamed."""
@@ -1815,6 +1837,12 @@ _CLIENT_TOKEN_ACCEPT_MAX_LENGTH = 500
 _CLIENT_TOKEN_ACCEPT_MAX_TYPES = 20
 _CLIENT_TOKEN_MAX_AUTHOR_ID_LENGTH = 256
 _CLIENT_TOKEN_MAX_EMAIL_LENGTH = 320
+_CLIENT_TOKEN_MAX_NAME_LENGTH = 1024
+_CLIENT_TOKEN_MAX_POLICY_ID_LENGTH = 64
+_CLIENT_TOKEN_MAX_METADATA_ITEMS = 100
+_CLIENT_TOKEN_MAX_METADATA_BYTES = 8_192
+_CLIENT_TOKEN_MAX_TAGS = 100
+_CLIENT_TOKEN_MAX_TAG_LENGTH = 256
 
 
 def _parse_client_token_accept(accept: str) -> list[str] | None:
@@ -1856,6 +1884,64 @@ def _optional_text(value: object, name: str) -> str | None:
     if not isinstance(value, str):
         raise _invalid(f"{name} must be a string")
     return value
+
+
+def _is_text(value: object, longest: int) -> bool:
+    """Whether ``value`` is a string with more than whitespace, at most ``longest`` UTF-16 units."""
+    return isinstance(value, str) and bool(value.strip()) and len(value.encode("utf-16-le", "surrogatepass")) // 2 <= longest
+
+
+def _fixed_asset_claims(upload: Mapping[str, Any]) -> dict[str, Any]:
+    """The claims for what an upload token fixes for its asset, whatever the app sends."""
+    claims: dict[str, Any] = {}
+    name = upload.get("name")
+    if name is not None:
+        if not _is_text(name, _CLIENT_TOKEN_MAX_NAME_LENGTH):
+            raise _invalid(f"upload.name must be a string of 1 to {_CLIENT_TOKEN_MAX_NAME_LENGTH} characters")
+        claims["l"] = name
+    visibility = upload.get("visibility")
+    if visibility is not None:
+        if visibility not in ("public", "private"):
+            raise _invalid("upload.visibility must be public or private")
+        claims["v"] = visibility
+    processing_options = upload.get("processingOptions")
+    if processing_options is not None:
+        if not isinstance(processing_options, Mapping):
+            raise _invalid("upload.processing_options must be a mapping")
+        claims["o"] = processing_options
+    max_size = upload.get("maxSizeInBytes")
+    if max_size is not None:
+        if type(max_size) is not int or max_size < 1:
+            raise _invalid("upload.max_size_in_bytes must be a positive integer")
+        claims["s"] = max_size
+    content_types = upload.get("allowedContentTypes")
+    if content_types is not None:
+        if (not isinstance(content_types, (list, tuple)) or not all(isinstance(item, str) for item in content_types)
+                or _parse_client_token_accept(",".join(content_types)) is None):
+            raise _invalid(f"upload.allowed_content_types must be 1 to {_CLIENT_TOKEN_ACCEPT_MAX_TYPES} file types such "
+                           "as image, video/mp4 or .pdf")
+        claims["c"] = ",".join(content_types)
+    metadata = upload.get("metadata")
+    if metadata is not None:
+        if (not isinstance(metadata, Mapping) or len(metadata) > _CLIENT_TOKEN_MAX_METADATA_ITEMS
+                or not all(isinstance(key, str) and key.strip() for key in metadata)
+                or len(_json(metadata).encode("utf-8")) > _CLIENT_TOKEN_MAX_METADATA_BYTES):
+            raise _invalid(f"upload.metadata must be a mapping of at most {_CLIENT_TOKEN_MAX_METADATA_ITEMS} fields and "
+                           f"{_CLIENT_TOKEN_MAX_METADATA_BYTES} bytes as JSON")
+        claims["m"] = metadata
+    tags = upload.get("tags")
+    if tags is not None:
+        if (not isinstance(tags, list) or len(tags) > _CLIENT_TOKEN_MAX_TAGS
+                or not all(_is_text(tag, _CLIENT_TOKEN_MAX_TAG_LENGTH) for tag in tags)):
+            raise _invalid(f"upload.tags must be a list of at most {_CLIENT_TOKEN_MAX_TAGS} tags of 1 to "
+                           f"{_CLIENT_TOKEN_MAX_TAG_LENGTH} characters")
+        claims["g"] = tags
+    policy_id = upload.get("policyId")
+    if policy_id is not None:
+        if not _is_text(policy_id, _CLIENT_TOKEN_MAX_POLICY_ID_LENGTH):
+            raise _invalid(f"upload.policy_id must be a string of 1 to {_CLIENT_TOKEN_MAX_POLICY_ID_LENGTH} characters")
+        claims["y"] = policy_id
+    return claims
 
 
 def _sign_client_token(api_key: str, options: Mapping[str, Any], now: int, nonce: str) -> SignedClientToken:
@@ -1914,6 +2000,7 @@ def _sign_client_token(api_key: str, options: Mapping[str, Any], now: int, nonce
             upload_claims["x"] = external_id
         if parent_id is not None:
             upload_claims["p"] = parent_id
+        upload_claims.update(_fixed_asset_claims(upload))
 
     author_claims: dict[str, Any] | None = None
     author = options.get("author", _UNSET)
@@ -2204,7 +2291,7 @@ def _is_asset_info(data: Any) -> bool:
 #: the API refuses them in the query string.
 _UPLOAD_OPTION_KEYS = ("name", "processingOptions", "visibility", "metadata", "tags", "altText", "authorId",
                        "context", "externalId", "overwrite", "returnExisting", "parentId", "externalUrl",
-                       "folderId", "folder", "uploaderId")
+                       "folderId", "folder", "uploaderId", "policyId")
 
 
 @_resource("assets")
@@ -2450,7 +2537,8 @@ class Assets:
                metadata: MetadataInput | None = _UNSET, tags: List[str] = _UNSET, alt_text: str | None = _UNSET,
                author_id: str = _UNSET, context: ModerationContextParams = _UNSET, external_id: str,
                external_url: str = _UNSET, folder_id: str | None = _UNSET, folder: UploadFolder | None = _UNSET,
-               uploader_id: str = _UNSET, total_size_in_bytes: int = _UNSET, parent_id: str | None = _UNSET,
+               uploader_id: str = _UNSET, policy_id: str = _UNSET, total_size_in_bytes: int = _UNSET, total_sha256: str = _UNSET,
+               parallel_parts: bool = _UNSET, parent_id: str | None = _UNSET,
                options: RequestOptions | None = None) -> Asset:
         """Queue a replacement under an existing external ID."""
         if not external_id:
@@ -2458,7 +2546,9 @@ class Assets:
         return self.create(name=name, content=content, part=part, url=url, type=type, processing_options=processing_options,
                            visibility=visibility, metadata=metadata, tags=tags, alt_text=alt_text, author_id=author_id,
                            context=context, external_id=external_id, external_url=external_url, folder_id=folder_id,
-                           folder=folder, uploader_id=uploader_id, total_size_in_bytes=total_size_in_bytes,
+                           folder=folder, uploader_id=uploader_id, policy_id=policy_id,
+                           total_size_in_bytes=total_size_in_bytes, total_sha256=total_sha256,
+                           parallel_parts=parallel_parts,
                            overwrite=True, parent_id=parent_id, options=options)
 
     def create(self, *, name: str, content: Content = _UNSET,
@@ -2467,7 +2557,8 @@ class Assets:
                metadata: MetadataInput | None = _UNSET, tags: List[str] = _UNSET, alt_text: str | None = _UNSET,
                author_id: str = _UNSET, context: ModerationContextParams = _UNSET, external_id: str = _UNSET,
                external_url: str = _UNSET, folder_id: str | None = _UNSET, folder: UploadFolder | None = _UNSET,
-               uploader_id: str = _UNSET, total_size_in_bytes: int = _UNSET, overwrite: bool = _UNSET,
+               uploader_id: str = _UNSET, policy_id: str = _UNSET, total_size_in_bytes: int = _UNSET, total_sha256: str = _UNSET,
+               parallel_parts: bool = _UNSET, overwrite: bool = _UNSET,
                return_existing: bool = _UNSET, parent_id: str | None = _UNSET,
                options: RequestOptions | None = None) -> Asset:
         """Upload content (or submit a ``url``) and return without waiting for its decision
@@ -2476,6 +2567,12 @@ class Assets:
         Supply exactly one of ``content``, ``part`` (first part of a multipart upload) or
         ``url``. ``options={"idempotency_key": ...}`` makes retries safe; one is generated per call when
         omitted, and reused for the client's own retries.
+
+        ``sha256`` in ``content`` or ``part`` is the SHA-256 checksum of its bytes, in hexadecimal: the
+        API refuses bytes that don't have it (``upload/checksum-mismatch``). With ``part``,
+        ``total_sha256`` is the whole file's, checked once every part has arrived, and
+        ``parallel_parts=True`` takes the later parts in any order and several at once; it needs
+        ``total_size_in_bytes``, and every part but the last the size of the first.
 
         ``content`` larger than the client's ``part_size_bytes`` (bytes, base64 or a seekable
         binary file) is sent as a multipart upload in parts of that size, each retried on its own;
@@ -2491,6 +2588,10 @@ class Assets:
 
         ``project_id`` names the project's project the content came from, so the project's lists include it;
         an upload through an uploader takes the uploader's project.
+
+        ``policy_id`` is one of your organisation's moderation policies to moderate this upload with,
+        instead of the uploader's and the project's. An unknown policy is refused with
+        ``policy/not-found``.
 
         ``folder`` (``{"path": "users/123", "create_if_missing": True}``) is the folder to put the
         asset in, by its path from the project's root, instead of ``folder_id``. With
@@ -2521,8 +2622,9 @@ class Assets:
         merged = _merge("assets.create", name=name, content=content, part=part, url=url, type=type,
                         processing_options=processing_options, visibility=visibility, metadata=metadata, tags=tags,
                         alt_text=alt_text, author_id=author_id, context=context, external_id=external_id,
-                        external_url=external_url, folder_id=folder_id, folder=folder, uploader_id=uploader_id,
-                        total_size_in_bytes=total_size_in_bytes, overwrite=overwrite,
+                        external_url=external_url, folder_id=folder_id, folder=folder, uploader_id=uploader_id, policy_id=policy_id,
+                        total_size_in_bytes=total_size_in_bytes, total_sha256=total_sha256,
+                        parallel_parts=parallel_parts, overwrite=overwrite,
                         return_existing=return_existing, parent_id=parent_id)
         return self._submit(merged, False, _call_options().get("idempotency_key"))
 
@@ -2532,7 +2634,8 @@ class Assets:
                  metadata: MetadataInput | None = _UNSET, tags: List[str] = _UNSET, alt_text: str | None = _UNSET,
                  author_id: str = _UNSET, context: ModerationContextParams = _UNSET, external_id: str = _UNSET,
                  external_url: str = _UNSET, folder_id: str | None = _UNSET, folder: UploadFolder | None = _UNSET,
-                 uploader_id: str = _UNSET, total_size_in_bytes: int = _UNSET, overwrite: bool = _UNSET,
+                 uploader_id: str = _UNSET, policy_id: str = _UNSET, total_size_in_bytes: int = _UNSET, total_sha256: str = _UNSET,
+               parallel_parts: bool = _UNSET, overwrite: bool = _UNSET,
                  return_existing: bool = _UNSET, parent_id: str | None = _UNSET,
                  options: RequestOptions | None = None) -> Asset:
         """Like :meth:`create`, but waits for the decision where supported (audio and video
@@ -2541,8 +2644,9 @@ class Assets:
         merged = _merge("assets.classify", name=name, content=content, part=part, url=url,
                         processing_options=processing_options, visibility=visibility, metadata=metadata, tags=tags,
                         alt_text=alt_text, author_id=author_id, context=context, external_id=external_id,
-                        external_url=external_url, folder_id=folder_id, folder=folder, uploader_id=uploader_id,
-                        total_size_in_bytes=total_size_in_bytes, overwrite=overwrite,
+                        external_url=external_url, folder_id=folder_id, folder=folder, uploader_id=uploader_id, policy_id=policy_id,
+                        total_size_in_bytes=total_size_in_bytes, total_sha256=total_sha256,
+                        parallel_parts=parallel_parts, overwrite=overwrite,
                         return_existing=return_existing, parent_id=parent_id)
         return self._classify(merged, _call_options().get("idempotency_key"))
 
@@ -2589,6 +2693,11 @@ class Assets:
             raise _invalid("total_size_in_bytes belongs with a part", error_codes.UPLOAD_PAYLOAD_INVALID)
         if total is not None and type(total) is not int:
             raise _invalid("total_size_in_bytes must be an integer", error_codes.UPLOAD_PAYLOAD_INVALID)
+        checksum, total_checksum, parallel = payload.get("sha256"), options.get("totalSha256"), options.get("parallelParts")
+        if not multipart and (total_checksum is not None or parallel is not None):
+            raise _invalid("total_sha256 and parallel_parts belong with a part")
+        if "plainText" in payload and (checksum is not None or total_checksum is not None or parallel):
+            raise _invalid("Checksums and parallel_parts need the text as bytes: pass data instead of plain_text")
         body = _payload(payload, multipart)
         fields = {k: options[k] for k in _UPLOAD_OPTION_KEYS if options.get(k) is not None}
         # The query holds only transport values; the asset's fields go in the body.
@@ -2600,7 +2709,7 @@ class Assets:
             if len(key) > _MAX_SPLIT_IDEMPOTENCY_KEY_LENGTH:
                 raise _invalid(f"idempotency_key can have at most {_MAX_SPLIT_IDEMPOTENCY_KEY_LENGTH} characters "
                                "for content uploaded in parts")
-            return self._upload_in_parts(fields, query, mime, body, key, resume=resume)
+            return self._upload_in_parts(fields, {**query, "totalSha256": checksum}, mime, body, key, resume=resume)
         if "plainText" in payload:
             # Text is a JSON body, with only ``wait`` in the query, sent with the API timeout.
             text: dict[str, Any] = {"plainText": payload["plainText"], "type": mime}
@@ -2616,8 +2725,10 @@ class Assets:
                 sent["content"] = text
             return _expect_asset(self._c._request("POST", self._c._project("assets"), query={"wait": wait},
                                                   body=sent, idempotency_key=key))
+        query["sha256"] = checksum
         if multipart:
-            query.update(partNumber=part_number, isFinal=payload.get("isFinal", False), totalSizeInBytes=total)
+            query.update(partNumber=part_number, isFinal=payload.get("isFinal", False), totalSizeInBytes=total,
+                         totalSha256=total_checksum, parallelParts=parallel or None)
         form = _FormBody(fields, mime, body)
         headers = {"Content-Type": form.content_type, "X-CalmLens-Upload": "part" if multipart else "content"}
         if form.size is not None:
@@ -2635,7 +2746,8 @@ class Assets:
         didn't finish first asks which parts that call stored, with the first part's options and an
         empty file (``Idempotency-Replay-Only``), and sends only the missing parts. Any other call
         sends part 1 at once: resent with the same key (from another process, say), it is
-        replayed, not stored twice."""
+        replayed, not stored twice. Each part has its checksum, and the parts after the first go
+        several at once to an API that takes them in any order."""
         total, part_size = cast(int, body.size), self._c.part_size_bytes
         count = -(-total // part_size)
 
@@ -2644,7 +2756,8 @@ class Assets:
             return body.slice(offset, min(part_size, total - offset))
 
         first = piece(1)
-        query = {**query, "sizeInBytes": first.size, "partNumber": 1, "isFinal": False, "totalSizeInBytes": total}
+        query = {**query, "sizeInBytes": first.size, "partNumber": 1, "isFinal": False, "totalSizeInBytes": total,
+                 "sha256": hashlib.sha256(first.read()).hexdigest(), "parallelParts": True}
 
         def send_first(file: _Body, extra: dict[str, str]) -> Any:
             form = _FormBody(fields, mime, file)
@@ -2675,6 +2788,9 @@ class Assets:
         asset_id = asset["id"]
         if existing is not None and asset.upload.status == "completed":
             return asset
+        # An API that takes parts in any order says when the upload expires; another takes them in turn.
+        if asset.upload.expires_at is not None:
+            return self._send_parts_together(asset_id, key, count, piece, resumed=existing is not None)
         received = asset.upload.parts_received
         # Part 1 is stored by now: carry on after the last part the API has.
         number = received + 1 if type(received) is int and 2 <= received < count else 2
@@ -2697,9 +2813,76 @@ class Assets:
             number += 1
         return asset
 
+    def _send_parts_together(self, asset_id: str, key: str, count: int, piece: Callable[[int], _Body],
+                             *, resumed: bool) -> Asset:
+        """Send parts 2 and later of an upload started with ``parallelParts``, up to
+        ``_PARALLEL_PARTS`` at once, and return the completed asset. A resumed upload sends only the
+        parts the API doesn't have. The first failure stops the rest."""
+        stored: dict[int, str | None] = {}
+        if resumed:
+            try:
+                listed = _as_operation("assets.uploadPart", lambda: self._c._request(
+                    "GET", "/assets/" + _id(asset_id, "assetId") + "/parts"))
+            except CalmLensAPIError as error:
+                return self._finished_upload(asset_id, error)
+            stored = {part["partNumber"]: part.get("sha256") for part in listed.get("parts", ())}
+        reading = threading.Lock()
+        stop = _StopSending(_CANCELLED.get())
+
+        def send(number: int) -> tuple[Asset, CalmLensResponse | None] | None:
+            _CANCELLED.set(cast(threading.Event, stop))
+            _check_cancelled()
+            # A file has one position, so parts are read one at a time.
+            with reading:
+                data = piece(number).read()
+            checksum = hashlib.sha256(data).hexdigest()
+            if number in stored and stored[number] in (None, checksum):
+                return None
+            sent = _as_operation("assets.uploadPart", lambda: self._send_part(
+                asset_id, number, number == count, _Body(data, size=len(data)), None, f"{key}:part-{number}", checksum))
+            return sent, _LAST_RESPONSE.get()
+
+        completed: tuple[Asset, CalmLensResponse | None] | None = None
+        failure: BaseException | None = None
+        numbers = iter(range(2, count + 1))
+        with ThreadPoolExecutor(min(_PARALLEL_PARTS, count - 1), "calmlens-upload") as pool:
+            sending: set[Future[tuple[Asset, CalmLensResponse | None] | None]] = set()
+            try:
+                while True:
+                    while failure is None and len(sending) < _PARALLEL_PARTS and (number := next(numbers, 0)):
+                        # Each part has its own copy of the call's options, deadline and cancellation.
+                        sending.add(pool.submit(contextvars.copy_context().run, send, number))
+                    if not sending:
+                        break
+                    done, sending = wait_for_futures(sending, return_when=FIRST_COMPLETED)
+                    for part in done:
+                        stopped = part.exception()
+                        if stopped is not None:
+                            failure = failure or stopped
+                            stop.set()
+                        elif (result := part.result()) is not None and result[0].upload.status == "completed":
+                            completed = result
+            finally:
+                stop.set()
+        if completed is not None:
+            _LAST_RESPONSE.set(completed[1])
+            return completed[0]
+        if failure is not None:
+            return self._finished_upload(asset_id, failure)
+        # Every part arrived, but the response that completed the upload was lost.
+        return _as_operation("assets.retrieve", lambda: self.retrieve(asset_id=asset_id))
+
+    def _finished_upload(self, asset_id: str, error: BaseException) -> Asset:
+        """The asset of an upload that takes no more parts because it completed, or raise ``error``."""
+        if isinstance(error, CalmLensAPIError) and error.code == error_codes.UPLOAD_NOT_OPEN:
+            asset = _as_operation("assets.retrieve", lambda: self.retrieve(asset_id=asset_id))
+            if asset.upload.status == "completed":
+                return asset
+        raise error
+
     def _send_part(self, asset_id: str, number: int, final: bool, body: _Body, wait: bool | None,
-                   idempotency_key: str) -> Asset:
-        query: dict[str, Any] = {"partNumber": number, "isFinal": final, "sizeInBytes": body.size}
+                   idempotency_key: str, checksum: str | None = None) -> Asset:
+        query: dict[str, Any] = {"partNumber": number, "isFinal": final, "sizeInBytes": body.size, "sha256": checksum}
         if wait is not None:
             query["wait"] = wait
         headers = {"X-CalmLens-Upload": "part", "Content-Length": str(body.size)}
@@ -2710,7 +2893,9 @@ class Assets:
     def upload_part(self, *, asset_id: str,
                     part: PartContent = _UNSET, wait: bool = _UNSET, options: RequestOptions | None = None) -> Asset:
         """Send the next part of a multipart upload (``partNumber`` 2, 3, ...; parts are
-        sequential and the API takes all but the final one only when they are at least 5 MiB).
+        sequential, unless the upload was started with ``parallel_parts``, and the API takes all but
+        the final one only when they are at least 5 MiB). ``sha256`` in ``part`` is the checksum of
+        its bytes.
 
         Whether the final part waits for the decision was chosen when the upload started
         (``classify`` waits, ``create`` doesn't); pass ``wait`` only to override it.
@@ -2723,10 +2908,12 @@ class Assets:
             raise _invalid("part must be a dict")
         if type(payload.get("partNumber")) is not int:
             raise CalmLensInvalidArgumentError(error_codes.UPLOAD_PART_INVALID_NUMBER, "partNumber must be an integer")
+        if "plainText" in payload and payload.get("sha256") is not None:
+            raise _invalid("sha256 needs the text as bytes: pass data instead of plain_text")
         body = _payload(payload, True)
         return self._send_part(cast(str, asset), payload["partNumber"], bool(payload.get("isFinal", False)), body,
                                None if merged.get("wait") is None else bool(merged["wait"]),
-                               _call_options().get("idempotency_key") or str(uuid.uuid4()))
+                               _call_options().get("idempotency_key") or str(uuid.uuid4()), payload.get("sha256"))
 
     def move(self, *, asset_id: str, folder_id: str | None = _UNSET, folder: UploadFolder | None = _UNSET,
              options: RequestOptions | None = None) -> Asset:
@@ -2770,7 +2957,7 @@ class Assets:
                       metadata: MetadataInput = _UNSET, tags: List[str] = _UNSET, author_id: str = _UNSET,
                       context: ModerationContextParams = _UNSET, external_id: str = _UNSET, external_url: str = _UNSET,
                       folder_id: str | None = _UNSET, folder: UploadFolder | None = _UNSET,
-                      uploader_id: str = _UNSET, options: RequestOptions | None = None) -> Asset:
+                      uploader_id: str = _UNSET, policy_id: str = _UNSET, options: RequestOptions | None = None) -> Asset:
         """Create a bundle, upload ``sub_assets`` in order and complete it,
         so CalmLens moderates the sub-assets together and gives the bundle one decision. Returns the
         completed bundle, still ``pending``; its sub-assets are its children (:meth:`list_children`).
@@ -2788,7 +2975,7 @@ class Assets:
         merged = _merge("assets.createBundle", name=name, sub_assets=sub_assets, processing_options=processing_options,
                         visibility=visibility, metadata=metadata, tags=tags, author_id=author_id, context=context,
                         external_id=external_id, external_url=external_url, folder_id=folder_id,
-                        folder=folder, uploader_id=uploader_id)
+                        folder=folder, uploader_id=uploader_id, policy_id=policy_id)
         bundle_sub_assets = merged.pop("subAssets", None)
         if not isinstance(bundle_sub_assets, list) or not bundle_sub_assets:
             raise _invalid("sub_assets must list at least one sub-asset")
@@ -4227,16 +4414,16 @@ class Text:
                  metadata: MetadataInput | None = _UNSET, tags: List[str] = _UNSET, alt_text: str | None = _UNSET,
                  author_id: str = _UNSET, context: ModerationContextParams = _UNSET, external_id: str = _UNSET,
                  external_url: str = _UNSET, folder_id: str | None = _UNSET, folder: UploadFolder | None = _UNSET,
-                 uploader_id: str = _UNSET, overwrite: bool = _UNSET, return_existing: bool = _UNSET,
+                 uploader_id: str = _UNSET, policy_id: str = _UNSET, overwrite: bool = _UNSET, return_existing: bool = _UNSET,
                  parent_id: str | None = _UNSET, options: RequestOptions | None = None) -> Asset:
         """Classify UTF-8 text and wait for the decision. The asset's name defaults to its
         ``external_id``, else ``text``.
-        ``author_id``, ``context``, ``uploader_id``, ``project_id``, ``overwrite``, ``return_existing``
+        ``author_id``, ``context``, ``uploader_id``, ``policy_id``, ``project_id``, ``overwrite``, ``return_existing``
         and ``parent_id`` work as in :meth:`Assets.create`; a bundle's sub-asset is queued, to be decided with its bundle."""
         merged = _merge("text.classify", text=text, name=name, processing_options=processing_options,
                         visibility=visibility, metadata=metadata, tags=tags, alt_text=alt_text, author_id=author_id,
                         context=context, external_id=external_id, external_url=external_url, folder_id=folder_id,
-                        folder=folder, uploader_id=uploader_id, overwrite=overwrite,
+                        folder=folder, uploader_id=uploader_id, policy_id=policy_id, overwrite=overwrite,
                         return_existing=return_existing, parent_id=parent_id)
         value = merged.pop("text", None)
         if not isinstance(value, str):

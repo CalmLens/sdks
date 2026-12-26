@@ -8,6 +8,7 @@ public struct Asset: CalmLensResult {
   public var parentId: String?
   public var folderId: String?
   public var uploaderId: String?
+  public var policyId: String?
   public var trashedAt: Int?
   public var versionExternalId: String?
   public var previousAssetId: String?
@@ -38,12 +39,13 @@ public struct Asset: CalmLensResult {
   /// What the API answered to the request that returned this value; it takes no part in comparisons.
   @ResponseMetadata public var lastResponse: LastResponse?
 
-  public init(id: String, projectId: String, parentId: String? = nil, folderId: String? = nil, uploaderId: String? = nil, trashedAt: Int? = nil, versionExternalId: String? = nil, previousAssetId: String? = nil, replacedByAssetId: String? = nil, createdAt: Int, updatedAt: Int? = nil, type: Asset.AssetType, name: String, externalId: String? = nil, externalUrl: String? = nil, authorId: String? = nil, context: Asset.Context? = nil, parentPages: [Int], metadata: [String: JSONValue], tags: [String], autoTags: [String], altText: String? = nil, autoTaggingStatus: Asset.AutoTaggingStatus? = nil, visibility: Asset.Visibility, bundle: Asset.Bundle? = nil, upload: Asset.Upload, classification: Classification, content: Asset.Content, author: Asset.Author? = nil, sequence: Int) {
+  public init(id: String, projectId: String, parentId: String? = nil, folderId: String? = nil, uploaderId: String? = nil, policyId: String? = nil, trashedAt: Int? = nil, versionExternalId: String? = nil, previousAssetId: String? = nil, replacedByAssetId: String? = nil, createdAt: Int, updatedAt: Int? = nil, type: Asset.AssetType, name: String, externalId: String? = nil, externalUrl: String? = nil, authorId: String? = nil, context: Asset.Context? = nil, parentPages: [Int], metadata: [String: JSONValue], tags: [String], autoTags: [String], altText: String? = nil, autoTaggingStatus: Asset.AutoTaggingStatus? = nil, visibility: Asset.Visibility, bundle: Asset.Bundle? = nil, upload: Asset.Upload, classification: Classification, content: Asset.Content, author: Asset.Author? = nil, sequence: Int) {
     self.id = id
     self.projectId = projectId
     self.parentId = parentId
     self.folderId = folderId
     self.uploaderId = uploaderId
+    self.policyId = policyId
     self.trashedAt = trashedAt
     self.versionExternalId = versionExternalId
     self.previousAssetId = previousAssetId
@@ -71,7 +73,7 @@ public struct Asset: CalmLensResult {
     self.sequence = sequence
   }
 
-  public static let knownKeys: Set<String> = ["id", "projectId", "parentId", "folderId", "uploaderId", "trashedAt", "versionExternalId", "previousAssetId", "replacedByAssetId", "createdAt", "updatedAt", "type", "name", "externalId", "externalUrl", "authorId", "context", "parentPages", "metadata", "tags", "autoTags", "altText", "autoTaggingStatus", "visibility", "bundle", "upload", "classification", "content", "author", "sequence"]
+  public static let knownKeys: Set<String> = ["id", "projectId", "parentId", "folderId", "uploaderId", "policyId", "trashedAt", "versionExternalId", "previousAssetId", "replacedByAssetId", "createdAt", "updatedAt", "type", "name", "externalId", "externalUrl", "authorId", "context", "parentPages", "metadata", "tags", "autoTags", "altText", "autoTaggingStatus", "visibility", "bundle", "upload", "classification", "content", "author", "sequence"]
 
   public init(from decoder: any Decoder) throws {
     let container = try decoder.container(keyedBy: JSONKey.self)
@@ -80,6 +82,7 @@ public struct Asset: CalmLensResult {
     self.parentId = try container.decodeIfPresent(String.self, forKey: "parentId")
     self.folderId = try container.decodeIfPresent(String.self, forKey: "folderId")
     self.uploaderId = try container.decodeIfPresent(String.self, forKey: "uploaderId")
+    self.policyId = try container.decodeIfPresent(String.self, forKey: "policyId")
     self.trashedAt = try container.decodeIfPresent(Int.self, forKey: "trashedAt")
     self.versionExternalId = try container.decodeIfPresent(String.self, forKey: "versionExternalId")
     self.previousAssetId = try container.decodeIfPresent(String.self, forKey: "previousAssetId")
@@ -115,6 +118,7 @@ public struct Asset: CalmLensResult {
     try container.encodeIfPresent(self.parentId, forKey: "parentId", sentNull: additionalFields["parentId"] == .null)
     try container.encodeIfPresent(self.folderId, forKey: "folderId", sentNull: additionalFields["folderId"] == .null)
     try container.encodeIfPresent(self.uploaderId, forKey: "uploaderId", sentNull: additionalFields["uploaderId"] == .null)
+    try container.encodeIfPresent(self.policyId, forKey: "policyId", sentNull: additionalFields["policyId"] == .null)
     try container.encodeIfPresent(self.trashedAt, forKey: "trashedAt", sentNull: additionalFields["trashedAt"] == .null)
     try container.encodeIfPresent(self.versionExternalId, forKey: "versionExternalId", sentNull: additionalFields["versionExternalId"] == .null)
     try container.encodeIfPresent(self.previousAssetId, forKey: "previousAssetId", sentNull: additionalFields["previousAssetId"] == .null)
@@ -422,11 +426,12 @@ public struct AssetsCreateOptions: CalmLensModel {
   public var returnExisting: Nullable<Bool>?
   public var parentId: Nullable<String>?
   public var uploaderId: Nullable<String>?
+  public var policyId: Nullable<String>?
   public var processingOptions: Nullable<AssetsCreateOptions.ProcessingOptions>?
   /// Fields this version of the SDK doesn't know, and fields the API sent as null, as the API sent them.
   public var additionalFields: [String: JSONValue] = [:]
 
-  public init(type: AssetsCreateOptions.AssetsCreateOptionsType? = nil, name: String, visibility: Nullable<Asset.Visibility>? = nil, metadata: Nullable<JSONValue>? = nil, tags: Nullable<[String]>? = nil, altText: Nullable<String>? = nil, externalId: Nullable<String>? = nil, externalUrl: Nullable<String>? = nil, folderId: Nullable<String>? = nil, folder: Nullable<AssetsCreateOptions.Folder>? = nil, authorId: Nullable<String>? = nil, context: Nullable<AssetsCreateOptions.Context>? = nil, overwrite: Nullable<Bool>? = nil, returnExisting: Nullable<Bool>? = nil, parentId: Nullable<String>? = nil, uploaderId: Nullable<String>? = nil, processingOptions: Nullable<AssetsCreateOptions.ProcessingOptions>? = nil) {
+  public init(type: AssetsCreateOptions.AssetsCreateOptionsType? = nil, name: String, visibility: Nullable<Asset.Visibility>? = nil, metadata: Nullable<JSONValue>? = nil, tags: Nullable<[String]>? = nil, altText: Nullable<String>? = nil, externalId: Nullable<String>? = nil, externalUrl: Nullable<String>? = nil, folderId: Nullable<String>? = nil, folder: Nullable<AssetsCreateOptions.Folder>? = nil, authorId: Nullable<String>? = nil, context: Nullable<AssetsCreateOptions.Context>? = nil, overwrite: Nullable<Bool>? = nil, returnExisting: Nullable<Bool>? = nil, parentId: Nullable<String>? = nil, uploaderId: Nullable<String>? = nil, policyId: Nullable<String>? = nil, processingOptions: Nullable<AssetsCreateOptions.ProcessingOptions>? = nil) {
     self.type = type
     self.name = name
     self.visibility = visibility
@@ -443,10 +448,11 @@ public struct AssetsCreateOptions: CalmLensModel {
     self.returnExisting = returnExisting
     self.parentId = parentId
     self.uploaderId = uploaderId
+    self.policyId = policyId
     self.processingOptions = processingOptions
   }
 
-  public static let knownKeys: Set<String> = ["type", "name", "visibility", "metadata", "tags", "altText", "externalId", "externalUrl", "folderId", "folder", "authorId", "context", "overwrite", "returnExisting", "parentId", "uploaderId", "processingOptions"]
+  public static let knownKeys: Set<String> = ["type", "name", "visibility", "metadata", "tags", "altText", "externalId", "externalUrl", "folderId", "folder", "authorId", "context", "overwrite", "returnExisting", "parentId", "uploaderId", "policyId", "processingOptions"]
 
   public init(from decoder: any Decoder) throws {
     let container = try decoder.container(keyedBy: JSONKey.self)
@@ -466,6 +472,7 @@ public struct AssetsCreateOptions: CalmLensModel {
     self.returnExisting = try container.decodeNullable(Bool.self, forKey: "returnExisting")
     self.parentId = try container.decodeNullable(String.self, forKey: "parentId")
     self.uploaderId = try container.decodeNullable(String.self, forKey: "uploaderId")
+    self.policyId = try container.decodeNullable(String.self, forKey: "policyId")
     self.processingOptions = try container.decodeNullable(AssetsCreateOptions.ProcessingOptions.self, forKey: "processingOptions")
     self.additionalFields = try container.unknownFields(known: Self.knownKeys)
   }
@@ -488,6 +495,7 @@ public struct AssetsCreateOptions: CalmLensModel {
     try container.encodeNullable(self.returnExisting, forKey: "returnExisting")
     try container.encodeNullable(self.parentId, forKey: "parentId")
     try container.encodeNullable(self.uploaderId, forKey: "uploaderId")
+    try container.encodeNullable(self.policyId, forKey: "policyId")
     try container.encodeNullable(self.processingOptions, forKey: "processingOptions")
     try container.encodeUnknownFields(additionalFields, known: Self.knownKeys)
   }
@@ -5019,11 +5027,12 @@ public struct TextClassifyOptions: CalmLensModel {
   public var returnExisting: Nullable<Bool>?
   public var parentId: Nullable<String>?
   public var uploaderId: Nullable<String>?
+  public var policyId: Nullable<String>?
   public var processingOptions: Nullable<AssetsCreateOptions.ProcessingOptions>?
   /// Fields this version of the SDK doesn't know, and fields the API sent as null, as the API sent them.
   public var additionalFields: [String: JSONValue] = [:]
 
-  public init(type: AssetsCreateOptions.AssetsCreateOptionsType? = nil, name: String? = nil, visibility: Nullable<Asset.Visibility>? = nil, metadata: Nullable<JSONValue>? = nil, tags: Nullable<[String]>? = nil, altText: Nullable<String>? = nil, externalId: Nullable<String>? = nil, externalUrl: Nullable<String>? = nil, folderId: Nullable<String>? = nil, folder: Nullable<AssetsCreateOptions.Folder>? = nil, authorId: Nullable<String>? = nil, context: Nullable<AssetsCreateOptions.Context>? = nil, overwrite: Nullable<Bool>? = nil, returnExisting: Nullable<Bool>? = nil, parentId: Nullable<String>? = nil, uploaderId: Nullable<String>? = nil, processingOptions: Nullable<AssetsCreateOptions.ProcessingOptions>? = nil) {
+  public init(type: AssetsCreateOptions.AssetsCreateOptionsType? = nil, name: String? = nil, visibility: Nullable<Asset.Visibility>? = nil, metadata: Nullable<JSONValue>? = nil, tags: Nullable<[String]>? = nil, altText: Nullable<String>? = nil, externalId: Nullable<String>? = nil, externalUrl: Nullable<String>? = nil, folderId: Nullable<String>? = nil, folder: Nullable<AssetsCreateOptions.Folder>? = nil, authorId: Nullable<String>? = nil, context: Nullable<AssetsCreateOptions.Context>? = nil, overwrite: Nullable<Bool>? = nil, returnExisting: Nullable<Bool>? = nil, parentId: Nullable<String>? = nil, uploaderId: Nullable<String>? = nil, policyId: Nullable<String>? = nil, processingOptions: Nullable<AssetsCreateOptions.ProcessingOptions>? = nil) {
     self.type = type
     self.name = name
     self.visibility = visibility
@@ -5040,10 +5049,11 @@ public struct TextClassifyOptions: CalmLensModel {
     self.returnExisting = returnExisting
     self.parentId = parentId
     self.uploaderId = uploaderId
+    self.policyId = policyId
     self.processingOptions = processingOptions
   }
 
-  public static let knownKeys: Set<String> = ["type", "name", "visibility", "metadata", "tags", "altText", "externalId", "externalUrl", "folderId", "folder", "authorId", "context", "overwrite", "returnExisting", "parentId", "uploaderId", "processingOptions"]
+  public static let knownKeys: Set<String> = ["type", "name", "visibility", "metadata", "tags", "altText", "externalId", "externalUrl", "folderId", "folder", "authorId", "context", "overwrite", "returnExisting", "parentId", "uploaderId", "policyId", "processingOptions"]
 
   public init(from decoder: any Decoder) throws {
     let container = try decoder.container(keyedBy: JSONKey.self)
@@ -5063,6 +5073,7 @@ public struct TextClassifyOptions: CalmLensModel {
     self.returnExisting = try container.decodeNullable(Bool.self, forKey: "returnExisting")
     self.parentId = try container.decodeNullable(String.self, forKey: "parentId")
     self.uploaderId = try container.decodeNullable(String.self, forKey: "uploaderId")
+    self.policyId = try container.decodeNullable(String.self, forKey: "policyId")
     self.processingOptions = try container.decodeNullable(AssetsCreateOptions.ProcessingOptions.self, forKey: "processingOptions")
     self.additionalFields = try container.unknownFields(known: Self.knownKeys)
   }
@@ -5085,6 +5096,7 @@ public struct TextClassifyOptions: CalmLensModel {
     try container.encodeNullable(self.returnExisting, forKey: "returnExisting")
     try container.encodeNullable(self.parentId, forKey: "parentId")
     try container.encodeNullable(self.uploaderId, forKey: "uploaderId")
+    try container.encodeNullable(self.policyId, forKey: "policyId")
     try container.encodeNullable(self.processingOptions, forKey: "processingOptions")
     try container.encodeUnknownFields(additionalFields, known: Self.knownKeys)
   }
@@ -5840,24 +5852,27 @@ extension Asset {
     public var status: Asset.Upload.Status
     public var updatedAt: Int?
     public var partsReceived: Int?
+    public var expiresAt: Int?
     /// Fields this version of the SDK doesn't know, and fields the API sent as null, as the API sent them.
     public var additionalFields: [String: JSONValue] = [:]
     /// What the API answered to the request that returned this value; it takes no part in comparisons.
     @ResponseMetadata public var lastResponse: LastResponse?
 
-    public init(status: Asset.Upload.Status, updatedAt: Int? = nil, partsReceived: Int? = nil) {
+    public init(status: Asset.Upload.Status, updatedAt: Int? = nil, partsReceived: Int? = nil, expiresAt: Int? = nil) {
       self.status = status
       self.updatedAt = updatedAt
       self.partsReceived = partsReceived
+      self.expiresAt = expiresAt
     }
 
-    public static let knownKeys: Set<String> = ["status", "updatedAt", "partsReceived"]
+    public static let knownKeys: Set<String> = ["status", "updatedAt", "partsReceived", "expiresAt"]
 
     public init(from decoder: any Decoder) throws {
       let container = try decoder.container(keyedBy: JSONKey.self)
       self.status = try container.decode(Asset.Upload.Status.self, forKey: "status")
       self.updatedAt = try container.decodeIfPresent(Int.self, forKey: "updatedAt")
       self.partsReceived = try container.decodeIfPresent(Int.self, forKey: "partsReceived")
+      self.expiresAt = try container.decodeIfPresent(Int.self, forKey: "expiresAt")
       self.additionalFields = try container.unknownFields(known: Self.knownKeys)
     }
 
@@ -5866,6 +5881,7 @@ extension Asset {
       try container.encode(self.status, forKey: "status")
       try container.encodeOrNull(self.updatedAt, forKey: "updatedAt")
       try container.encodeOrNull(self.partsReceived, forKey: "partsReceived")
+      try container.encodeOrNull(self.expiresAt, forKey: "expiresAt")
       try container.encodeUnknownFields(additionalFields, known: Self.knownKeys)
     }
   }

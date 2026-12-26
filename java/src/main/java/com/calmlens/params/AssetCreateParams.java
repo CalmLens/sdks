@@ -36,8 +36,11 @@ public final class AssetCreateParams extends ApiParams {
   private final @Nullable Patch<String> folderId;
   private final @Nullable UploadFolderParams folder;
   private final @Nullable String uploaderId;
+  private final @Nullable String policyId;
   private final @Nullable Long sizeInBytes;
   private final @Nullable Long totalSizeInBytes;
+  private final @Nullable String totalSha256;
+  private final @Nullable Boolean parallelParts;
 
   private AssetCreateParams(Builder builder) {
     super(builder);
@@ -61,8 +64,11 @@ public final class AssetCreateParams extends ApiParams {
     this.folderId = builder.folderId;
     this.folder = builder.folder;
     this.uploaderId = builder.uploaderId;
+    this.policyId = builder.policyId;
     this.sizeInBytes = builder.sizeInBytes;
     this.totalSizeInBytes = builder.totalSizeInBytes;
+    this.totalSha256 = builder.totalSha256;
+    this.parallelParts = builder.parallelParts;
   }
 
   /** @return a builder with nothing set */
@@ -128,11 +134,20 @@ public final class AssetCreateParams extends ApiParams {
   /** @return the uploader to apply: its folder, visibility, file types, size limit, moderation policy and processing options; empty when unset */
   public java.util.Optional<String> getUploaderId() { return java.util.Optional.ofNullable(uploaderId); }
 
+  /** @return one of your organisation's moderation policies to moderate this upload with, instead of the uploader's and the project's; empty when unset */
+  public java.util.Optional<String> getPolicyId() { return java.util.Optional.ofNullable(policyId); }
+
   /** @return the content's size; empty when unset */
   public java.util.Optional<Long> getSizeInBytes() { return java.util.Optional.ofNullable(sizeInBytes); }
 
   /** @return the whole file's size, checked when a multipart upload starts; empty when unset */
   public java.util.Optional<Long> getTotalSizeInBytes() { return java.util.Optional.ofNullable(totalSizeInBytes); }
+
+  /** @return the whole file's SHA-256 checksum, checked once every part of a multipart upload has arrived; empty when unset */
+  public java.util.Optional<String> getTotalSha256() { return java.util.Optional.ofNullable(totalSha256); }
+
+  /** @return whether a multipart upload takes its later parts in any order; empty when unset */
+  public java.util.Optional<Boolean> getParallelParts() { return java.util.Optional.ofNullable(parallelParts); }
 
   /**
    * @param name an option's API name
@@ -162,8 +177,11 @@ public final class AssetCreateParams extends ApiParams {
     private @Nullable Patch<String> folderId;
     private @Nullable UploadFolderParams folder;
     private @Nullable String uploaderId;
+    private @Nullable String policyId;
     private @Nullable Long sizeInBytes;
     private @Nullable Long totalSizeInBytes;
+    private @Nullable String totalSha256;
+    private @Nullable Boolean parallelParts;
 
     private Builder() {}
 
@@ -321,6 +339,13 @@ public final class AssetCreateParams extends ApiParams {
     public Builder setUploaderId(@Nullable String value) { this.uploaderId = value; return this; }
 
     /**
+     * @param value one of your organisation's moderation policies to moderate this upload with, instead of the uploader's and the project's. An unknown policy is refused with
+     *     {@code policy/not-found}; null unsets it
+     * @return this builder
+     */
+    public Builder setPolicyId(@Nullable String value) { this.policyId = value; return this; }
+
+    /**
      * @param value the content's size; null unsets it
      * @return this builder
      */
@@ -331,6 +356,20 @@ public final class AssetCreateParams extends ApiParams {
      * @return this builder
      */
     public Builder setTotalSizeInBytes(@Nullable Long value) { this.totalSizeInBytes = value; return this; }
+
+    /**
+     * @param value the whole file's SHA-256 checksum in hexadecimal, for an upload started with {@code part}: checked once
+     *     every part has arrived; null unsets it
+     * @return this builder
+     */
+    public Builder setTotalSha256(@Nullable String value) { this.totalSha256 = value; return this; }
+
+    /**
+     * @param value take the later parts of an upload started with {@code part} in any order and several at once. It needs
+     *     {@code totalSizeInBytes}, and every part but the last the size of the first; null unsets it
+     * @return this builder
+     */
+    public Builder setParallelParts(@Nullable Boolean value) { this.parallelParts = value; return this; }
 
     /**
      * @return the params

@@ -813,6 +813,28 @@ export interface SignClientTokenUploadOptions {
    * bundle with `assets.completeBundle` once the browser has uploaded them.
    */
   parentId?: string;
+  /** The asset's name, whatever name the upload gives. */
+  name?: string;
+  /** The asset's visibility, instead of the uploader's. */
+  visibility?: "public" | "private";
+  /** Processing options that override the uploader's. */
+  processingOptions?: SharedProcessingOptions;
+  /** The largest file the token uploads; the uploader's own limit applies too. */
+  maxSizeInBytes?: number;
+  /**
+   * The file types the token uploads, such as `image` or `image/jpeg`, 1 to 20 of them; the
+   * uploader's own list applies too.
+   */
+  allowedContentTypes?: string[];
+  /**
+   * The asset's metadata by field ID: up to 100 fields and 8,192 bytes as JSON. Whoever holds the
+   * token can read it.
+   */
+  metadata?: Record<string, unknown>;
+  /** The asset's tags, at most 100 of 1 to 256 characters. */
+  tags?: string[];
+  /** The moderation policy for the upload, instead of the uploader's and the project's. */
+  policyId?: string;
 }
 
 export interface SignClientTokenAuthorOptions {
@@ -874,7 +896,10 @@ export interface UploadedAsset {
   name: string;
   uploaderId: string | null;
   createdAt: number;
-  upload: Pick<AssetUpload, "status" | "partsReceived">;
+  upload: Pick<AssetUpload, "status" | "partsReceived"> & {
+    /** When an unfinished multipart upload stops taking parts, in milliseconds since the Unix epoch. */
+    expiresAt?: number | null;
+  };
   classification: {
     /** `queued`, `processing`, then `completed` or `failed`. */
     status: AssetClassificationStatus;
@@ -1440,18 +1465,33 @@ export type AssetContentOptions = (
   | (Exclude<AssetBinaryPayloadInput, { plainText: string }> & { type: string })
 ) & {
   sizeInBytes?: number;
+  /**
+   * The SHA-256 checksum of these bytes, as 64 hexadecimal characters: other bytes are refused with
+   * `upload/checksum-mismatch`. Plain text takes none.
+   */
+  sha256?: string;
 };
 
 /** Content as the client sends it, with its type resolved. */
 export type PreparedAssetContentOptions = AssetBinaryPayloadInput & {
   type: string;
   sizeInBytes?: number;
+  /**
+   * The SHA-256 checksum of these bytes, as 64 hexadecimal characters: other bytes are refused with
+   * `upload/checksum-mismatch`. Plain text takes none.
+   */
+  sha256?: string;
 };
 
 export type MultipartUploadPartOptions = AssetBinaryPayloadInput & {
   partNumber: number;
   isFinal?: boolean;
   sizeInBytes?: number;
+  /**
+   * The SHA-256 checksum of these bytes, as 64 hexadecimal characters: other bytes are refused with
+   * `upload/checksum-mismatch`. Plain text takes none.
+   */
+  sha256?: string;
 };
 
 export interface UploadAssetPartOptions extends IdempotencyOptions {
@@ -1532,6 +1572,11 @@ export interface SubmitAssetCommonOptions extends IdempotencyOptions {
    * processing options apply. `processingOptions` override individual settings. Omitted or null values inherit.
    */
   uploaderId?: string;
+  /**
+   * One of your organisation's moderation policies to moderate this upload with, instead of the
+   * uploader's and the project's. An unknown policy is refused with `policy/not-found`.
+   */
+  policyId?: string;
   isFinal?: never;
 }
 
@@ -1571,7 +1616,22 @@ export type PreparedSubmitAssetOptions =
        * never finish before storing it, and a part that would overshoot the declared size.
        */
       totalSizeInBytes?: number;
-    });
+    } & MultipartStartOptions);
+
+/** How a multipart upload started with `part` takes and checks its later parts. */
+export interface MultipartStartOptions {
+  /**
+   * The SHA-256 checksum of the whole file, as 64 hexadecimal characters. It is checked once every
+   * part has arrived, and a file that doesn't match is removed.
+   */
+  totalSha256?: string;
+  /**
+   * Take the later parts in any order and several at once. It needs `totalSizeInBytes`, and every
+   * part but the last must be the size of the first. The upload completes with whichever part
+   * arrives last.
+   */
+  parallelParts?: boolean;
+}
 
 /**
  * Creates an open bundle with no content of its own: upload its sub-assets with `parentId` set to its
@@ -1606,6 +1666,7 @@ export type BundleSubAssetOptions = Omit<
   | "visibility"
   | "parentId"
   | "uploaderId"
+  | "policyId"
   | "idempotencyKey"
 > & { name?: string } & ({ content: AssetContentInput } | { url: string });
 
@@ -1615,7 +1676,7 @@ export type CreateBundleOptions = Omit<CreateBundleAssetOptions, "type"> & {
   subAssets: BundleSubAssetOptions[];
 };
 
-export interface MultipartUploadOptions extends SubmitAssetCommonOptions {
+export interface MultipartUploadOptions extends SubmitAssetCommonOptions, MultipartStartOptions {
   part: CreateMultipartUploadPartOptions;
   totalSizeInBytes?: number;
 }

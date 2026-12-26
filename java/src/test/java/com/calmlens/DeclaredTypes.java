@@ -83,7 +83,7 @@ final class DeclaredTypes {
   }
 
   /** Inputs that are not options (README "Declared types"): they have language-native forms. */
-  static final Set<String> NOT_OPTIONS = Set.of("projectId", "wait", "content", "part", "url", "sizeInBytes", "totalSizeInBytes", "isFinal");
+  static final Set<String> NOT_OPTIONS = Set.of("projectId", "wait", "content", "part", "url", "sizeInBytes", "totalSizeInBytes", "totalSha256", "parallelParts", "isFinal");
 
   List<String> check(JsonObject op, Method method) {
     operation = op.get("id").getAsString();

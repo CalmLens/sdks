@@ -60,9 +60,29 @@ const SDK_FIELDS: &[(&str, &str, &str)] = &[
         "Upload payload: the total size of a multipart upload.",
     ),
     (
+        "SubmitAsset",
+        "sha256",
+        "Upload payload: the checksum of the bytes in `content` or `part`.",
+    ),
+    (
+        "SubmitAsset",
+        "total_sha256",
+        "Upload payload: the checksum of the whole file of a multipart upload.",
+    ),
+    (
+        "SubmitAsset",
+        "parallel_parts",
+        "Upload payload: whether a multipart upload's later parts come in any order.",
+    ),
+    (
         "UploadPart",
         "part",
         "Upload payload: the part's bytes, sent as the request body.",
+    ),
+    (
+        "UploadPart",
+        "sha256",
+        "Upload payload: the checksum of the part's bytes.",
     ),
 ];
 

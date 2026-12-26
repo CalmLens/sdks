@@ -27,6 +27,12 @@ const (
 	clientTokenAuthorIDMaxLength  = 256
 	clientTokenEmailMaxLength     = 320
 	clientTokenVerifiedMaxThreads = 50
+	clientTokenNameMaxLength      = 1024
+	clientTokenPolicyIDMaxLength  = 64
+	clientTokenMetadataMaxItems   = 100
+	clientTokenMetadataMaxBytes   = 8192
+	clientTokenMaxTags            = 100
+	clientTokenTagMaxLength       = 256
 )
 
 // ClientTokensService signs client tokens locally with the client's API key, with no request to CalmLens.
@@ -53,6 +59,91 @@ type ClientTokenUploadOptions struct {
 	// the bundle on your server with Assets.Create and Type AssetTypeBundle, sign a token for each
 	// sub-asset, and complete the bundle with Assets.CompleteBundle once the browser has uploaded them.
 	ParentID *string
+	// Name is the uploaded asset's name, whatever name the upload gives (1 to 1,024 characters).
+	Name *string
+	// Visibility is the uploaded asset's visibility, instead of the uploader's.
+	Visibility Visibility
+	// ProcessingOptions override the uploader's.
+	ProcessingOptions *ProcessingOptions
+	// MaxSizeInBytes is the largest file the token uploads; the uploader's own limit applies too.
+	MaxSizeInBytes *int64
+	// AllowedContentTypes are the file types the token uploads, such as "image" or "image/jpeg", 1
+	// to 20 of them; the uploader's own list applies too.
+	AllowedContentTypes []string
+	// Metadata is the uploaded asset's metadata by field ID: up to 100 fields and 8,192 bytes as
+	// JSON. Whoever holds the token can read it.
+	Metadata map[string]any
+	// Tags are the uploaded asset's tags, at most 100 of 1 to 256 characters.
+	Tags []string
+	// PolicyID is the moderation policy for the upload, instead of the uploader's and the project's.
+	PolicyID *string
+}
+
+// fixedClaims are the claims for what the token fixes for its asset, encoded to follow the
+// uploader's.
+func (o *ClientTokenUploadOptions) fixedClaims() (string, error) {
+	var claims strings.Builder
+	if o.Name != nil {
+		if strings.TrimSpace(*o.Name) == "" || len(utf16.Encode([]rune(*o.Name))) > clientTokenNameMaxLength {
+			return "", invalid(CodeSDKInvalidArgument, "Upload.Name must be 1 to 1,024 characters")
+		}
+		claims.WriteString(`,"l":` + jsonString(*o.Name))
+	}
+	if o.Visibility != "" {
+		if o.Visibility != VisibilityPublic && o.Visibility != VisibilityPrivate {
+			return "", invalid(CodeSDKInvalidArgument, "Upload.Visibility must be public or private")
+		}
+		claims.WriteString(`,"v":` + jsonString(string(o.Visibility)))
+	}
+	if o.ProcessingOptions != nil {
+		options, err := encodeJSON(o.ProcessingOptions)
+		if err != nil {
+			return "", argumentError("Could not encode Upload.ProcessingOptions", err)
+		}
+		claims.WriteString(`,"o":` + string(options))
+	}
+	if o.MaxSizeInBytes != nil {
+		if *o.MaxSizeInBytes < 1 {
+			return "", invalid(CodeSDKInvalidArgument, "Upload.MaxSizeInBytes must be a positive whole number")
+		}
+		claims.WriteString(`,"s":` + strconv.FormatInt(*o.MaxSizeInBytes, 10))
+	}
+	if o.AllowedContentTypes != nil {
+		types := strings.Join(o.AllowedContentTypes, ",")
+		if !validClientTokenAccept(types) {
+			return "", invalid(CodeSDKInvalidArgument, "Upload.AllowedContentTypes must be 1 to 20 file types such as image, video/mp4 or .pdf")
+		}
+		claims.WriteString(`,"c":` + jsonString(types))
+	}
+	if o.Metadata != nil {
+		metadata, err := encodeJSON(o.Metadata)
+		if err != nil {
+			return "", argumentError("Could not encode Upload.Metadata", err)
+		}
+		if len(o.Metadata) > clientTokenMetadataMaxItems || len(metadata) > clientTokenMetadataMaxBytes {
+			return "", invalid(CodeSDKInvalidArgument, "Upload.Metadata must have at most 100 fields and 8,192 bytes as JSON")
+		}
+		claims.WriteString(`,"m":` + string(metadata))
+	}
+	if o.Tags != nil {
+		if len(o.Tags) > clientTokenMaxTags || slices.ContainsFunc(o.Tags, func(tag string) bool {
+			return strings.TrimSpace(tag) == "" || len(utf16.Encode([]rune(tag))) > clientTokenTagMaxLength
+		}) {
+			return "", invalid(CodeSDKInvalidArgument, "Upload.Tags must be at most 100 tags of 1 to 256 characters")
+		}
+		tags, err := encodeJSON(o.Tags)
+		if err != nil {
+			return "", argumentError("Could not encode Upload.Tags", err)
+		}
+		claims.WriteString(`,"g":` + string(tags))
+	}
+	if o.PolicyID != nil {
+		if strings.TrimSpace(*o.PolicyID) == "" || len(utf16.Encode([]rune(*o.PolicyID))) > clientTokenPolicyIDMaxLength {
+			return "", invalid(CodeSDKInvalidArgument, "Upload.PolicyID must be 1 to 64 characters")
+		}
+		claims.WriteString(`,"y":` + jsonString(*o.PolicyID))
+	}
+	return claims.String(), nil
 }
 
 // ClientTokenAuthorOptions attaches your signed-in user's identity for Discussions SSO and upload authorId attribution.
@@ -144,7 +235,7 @@ func signClientToken(apiKey, projectID string, options SignClientTokenOptions, n
 			return nil, invalid(CodeSDKInvalidArgument, "Read.Accept must be comma-separated file types such as image, video/mp4 or .pdf")
 		}
 	}
-	var uploadNonce string
+	var uploadNonce, fixedClaims string
 	if options.Upload != nil {
 		if options.Upload.UploaderID == "" {
 			return nil, invalid(CodeSDKInvalidArgument, "Uploader ID is required")
@@ -157,6 +248,10 @@ func signClientToken(apiKey, projectID string, options SignClientTokenOptions, n
 		}
 		if options.Upload.ParentID != nil && *options.Upload.ParentID == "" {
 			return nil, invalid(CodeSDKInvalidArgument, "Upload.ParentID must be a non-empty string")
+		}
+		var err error
+		if fixedClaims, err = options.Upload.fixedClaims(); err != nil {
+			return nil, err
 		}
 		if options.Upload.SingleUse == nil || *options.Upload.SingleUse {
 			uploadNonce = nonce
@@ -230,6 +325,7 @@ func signClientToken(apiKey, projectID string, options SignClientTokenOptions, n
 		if options.Upload.ParentID != nil {
 			claims.WriteString(`,"p":` + jsonString(*options.Upload.ParentID))
 		}
+		claims.WriteString(fixedClaims)
 		claims.WriteByte('}')
 	}
 	if options.Author != nil {

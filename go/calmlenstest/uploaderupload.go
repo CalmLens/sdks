@@ -73,7 +73,7 @@ func (m *MockServerClient) ReceiveUploaderUpload(ctx context.Context, upload Upl
 		return nil, mockError(calmlens.CodeUploaderNotFound)
 	}
 	externalID, authorID, nonce := upload.ExternalID, upload.AuthorID, ""
-	var parentID *string
+	var parentID, policyID *string
 	if upload.UploadToken != "" || uploader["access"] == string(calmlens.UploaderAccessToken) {
 		if upload.UploadToken == "" {
 			return nil, mockError(calmlens.CodeClientTokenRequired)
@@ -90,6 +90,9 @@ func (m *MockServerClient) ReceiveUploaderUpload(ctx context.Context, upload Upl
 		}
 		if claims.U.P != "" {
 			parentID = &claims.U.P
+		}
+		if claims.U.Y != "" {
+			policyID = &claims.U.Y
 		}
 		if claims.U.N != nil {
 			nonce = *claims.U.N
@@ -109,7 +112,7 @@ func (m *MockServerClient) ReceiveUploaderUpload(ctx context.Context, upload Upl
 	}
 	options := calmlens.SubmitAssetOptions{
 		Name: upload.Name, Content: &calmlens.Content{Type: upload.ContentType, Bytes: upload.Bytes},
-		UploaderID: &upload.UploaderID, ExternalID: externalID, AuthorID: authorID, ParentID: parentID,
+		UploaderID: &upload.UploaderID, ExternalID: externalID, AuthorID: authorID, ParentID: parentID, PolicyID: policyID,
 	}
 	submit := m.Assets.Classify
 	if upload.Queue {
@@ -138,6 +141,7 @@ type clientTokenUploadClaims struct {
 	N *string `json:"n"`
 	X string  `json:"x"`
 	P string  `json:"p"`
+	Y string  `json:"y"`
 }
 
 type clientTokenAuthorClaims struct {

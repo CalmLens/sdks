@@ -55,6 +55,8 @@ export const API_ERROR_CODES = {
   UPLOAD_PART_INVALID_NUMBER: "upload-part/invalid-number",
   UPLOAD_MISSING: "upload/missing",
   UPLOAD_SIZE_MISMATCH: "upload/size-mismatch",
+  UPLOAD_CHECKSUM_MISMATCH: "upload/checksum-mismatch",
+  UPLOAD_PART_CONFLICT: "upload-part/conflict",
   IDEMPOTENCY_INVALID_KEY: "idempotency/invalid-key",
   IDEMPOTENCY_KEY_REUSED: "idempotency/key-reused",
   IDEMPOTENCY_REQUEST_IN_PROGRESS: "idempotency/request-in-progress",
@@ -140,6 +142,7 @@ export const API_ERROR_CODES = {
   HASH_LIST_ENTRY_QUALITY_TOO_LOW: "hash-list-entry/quality-too-low",
   HASH_LIST_ASSET_NOT_HASHED: "hash-list/asset-not-hashed",
   POLICY_NOT_FOUND: "policy/not-found",
+  POLICY_REVISION_NOT_FOUND: "policy/revision-not-found",
   POLICY_REVISION_CONFLICT: "policy/revision-conflict",
   POLICY_PROJECTS_CHANGED: "policy/projects-changed",
   POLICY_IN_USE: "policy/in-use",
@@ -403,6 +406,14 @@ export const API_ERROR_DEFINITIONS: Record<ApiErrorCode, ApiErrorDefinition> = {
   "upload/size-mismatch": {
     status: 400,
     message: "The uploaded parts do not add up to the totalSizeInBytes declared when the multipart upload started.",
+  },
+  "upload/checksum-mismatch": {
+    status: 400,
+    message: "The bytes received don't have the SHA-256 checksum sent with them. details.scope is `part` for one part, which can be sent again, or `file` for the whole file; details.expected and details.received are the two checksums.",
+  },
+  "upload-part/conflict": {
+    status: 409,
+    message: "A part with this number and different content was already received. Send each part of a file once, or start a new upload for a different file.",
   },
   "idempotency/invalid-key": {
     status: 400,
@@ -743,6 +754,10 @@ export const API_ERROR_DEFINITIONS: Record<ApiErrorCode, ApiErrorDefinition> = {
   "policy/not-found": {
     status: 404,
     message: "Policy not found. Check the policy ID in the portal.",
+  },
+  "policy/revision-not-found": {
+    status: 404,
+    message: "Policy revision not found. List the policy's revisions to see the available ones.",
   },
   "policy/revision-conflict": {
     status: 409,

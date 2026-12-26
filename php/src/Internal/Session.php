@@ -76,6 +76,8 @@ final class Session
     private const PROTECTED_HEADERS = ['x-api-key', 'authorization', 'user-agent', 'idempotency-key', 'content-type', 'content-length',
         'accept', 'host', 'x-calmlens-client', 'x-calmlens-upload'];
     private string $userAgent;
+    /** @var \WeakMap<\Fiber, true> The fibers `together` runs, whose requests are sent at once. */
+    private \WeakMap $together;
 
     public function __construct(
         #[\SensitiveParameter] private string $apiKey,
@@ -88,6 +90,7 @@ final class Session
         private ?LoggerInterface $logger = null,
         private ?\Closure $onAttempt = null,
     ) {
+        $this->together = new \WeakMap();
         $this->userAgent = Version::userAgent() . ($appInfo === null ? '' : " $appInfo");
         $level = strtolower((string) getenv('CALMLENS_LOG'));
         if ($this->logger === null && in_array($level, ['info', 'debug'], true)) {
@@ -398,12 +401,48 @@ final class Session
     private function send(Request $request, ?float $timeout, float $connectTimeout, bool $stream): ResponseInterface
     {
         if ($this->http instanceof \GuzzleHttp\ClientInterface) {
-            return $this->http->send($request, [
+            $options = [
                 'http_errors' => false, 'allow_redirects' => false, 'timeout' => $timeout ?? 0,
                 'connect_timeout' => $connectTimeout, 'read_timeout' => $timeout ?? 0, 'stream' => $stream,
-            ]);
+            ];
+            $fiber = \Fiber::getCurrent();
+            if ($fiber !== null && isset($this->together[$fiber])) {
+                return \Fiber::suspend($this->http->sendAsync($request, $options));
+            }
+            return $this->http->send($request, $options);
         }
         return $this->http->sendRequest($request);
+    }
+
+    /**
+     * Runs `$count` copies of `$work`, whose requests are sent at the same time with Guzzle: while one
+     * waits for its response, the others go on. Another PSR-18 client sends one request at a time, so
+     * its copies run in turn. `$work` must not throw.
+     *
+     * @param \Closure(): void $work
+     */
+    public function together(int $count, \Closure $work): void
+    {
+        /** @var array<int, \GuzzleHttp\Promise\PromiseInterface> $waiting */
+        $waiting = [];
+        $follow = static function (int $id, \Fiber $fiber, mixed $promise) use (&$waiting, &$follow): void {
+            unset($waiting[$id]);
+            if (!$fiber->isTerminated()) {
+                $waiting[$id] = $promise->then(
+                    static fn (ResponseInterface $response) => $follow($id, $fiber, $fiber->resume($response)),
+                    static fn (mixed $reason) => $follow($id, $fiber, $fiber->throw(\GuzzleHttp\Promise\Create::exceptionFor($reason))),
+                );
+            }
+        };
+        for ($id = 0; $id < $count; $id++) {
+            $fiber = new \Fiber($work);
+            $this->together[$fiber] = true;
+            $follow($id, $fiber, $fiber->start());
+        }
+        while ($waiting !== []) {
+            // Waiting for one lets Guzzle move every request on, and follows each as it finishes.
+            $waiting[array_key_first($waiting)]->wait(false);
+        }
     }
 
     /** `$apiKey` false sends the request without the API key, as a browser loading a CDN URL. */

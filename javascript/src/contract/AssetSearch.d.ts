@@ -1,4 +1,4 @@
-import { f as AssetModerationStatus } from "./Asset-gG-xDRqz.js";
+import { f as AssetModerationStatus } from "./Asset-C3O4Pg52.js";
 import * as zod from "zod";
 declare const ASSET_SEARCH_MATCH_FIELD_SCHEMA: zod.ZodEnum<{
   altText: "altText";
@@ -54,6 +54,7 @@ declare const ASSET_SEARCH_RESULT_SCHEMA: zod.ZodObject<{
     parentId: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
     folderId: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
     uploaderId: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
+    policyId: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
     trashedAt: zod.ZodOptional<zod.ZodNullable<zod.ZodNumber>>;
     versionExternalId: zod.ZodOptional<zod.ZodNullable<zod.ZodPipe<zod.ZodString, zod.ZodTransform<string, string>>>>;
     previousAssetId: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
@@ -112,6 +113,7 @@ declare const ASSET_SEARCH_RESULT_SCHEMA: zod.ZodObject<{
       }>;
       updatedAt: zod.ZodNullable<zod.ZodNumber>;
       partsReceived: zod.ZodNullable<zod.ZodNumber>;
+      expiresAt: zod.ZodNullable<zod.ZodNumber>;
     }, zod.core.$strip>;
     classification: zod.ZodObject<{
       status: zod.ZodEnum<{

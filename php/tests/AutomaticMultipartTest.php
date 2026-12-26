@@ -140,11 +140,12 @@ final class AutomaticMultipartTest extends TestCase
         $before = count($mock->requests());
         $finished = $mock->client()->assets->classify($options, ['idempotencyKey' => 'upload-3']);
         self::assertSame('completed', $finished['upload']['status']);
-        // The resume asks what upload-3 stored, with an empty file, then sends parts 2 and 3: part 1
-        // isn't sent again.
+        // The resume asks for upload-3 with an empty file, lists the parts it has, then sends parts 2
+        // and 3: part 1 isn't sent again.
         $resumed = array_slice($mock->requests(), $before);
-        self::assertSame([['true', '1', 200], ['', '2', 200], ['', '3', 200]], array_map(fn (RecordedRequest $request) => [
-            $request->request->getHeaderLine('Idempotency-Replay-Only'), $request->query['partNumber'], $request->status], $resumed));
+        self::assertSame([['true', '1', 200], ['', null, 200], ['', '2', 200], ['', '3', 200]], array_map(fn (RecordedRequest $request) => [
+            $request->request->getHeaderLine('Idempotency-Replay-Only'), $request->query['partNumber'] ?? null, $request->status], $resumed));
+        self::assertSame(['GET', "/assets/{$finished['id']}/parts"], [$resumed[1]->request->getMethod(), $resumed[1]->path]);
         self::assertSame('', $resumed[0]->body()['file']);
         self::assertSame(12 * self::MIB, $finished['content']['sizeInBytes']);
         self::assertSame([$finished['id']], array_column($mock->client()->assets->list()['items'], 'id'));

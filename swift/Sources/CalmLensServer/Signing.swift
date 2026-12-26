@@ -9,7 +9,9 @@ import Foundation
 package enum Signing {
   static func hex(_ bytes: some Sequence<UInt8>) -> String { bytes.map { String(format: "%02x", $0) }.joined() }
 
-  static func sha256Hex(_ text: String) -> String { hex(SHA256.hash(data: Data(text.utf8))) }
+  static func sha256Hex(_ text: String) -> String { sha256Hex(Data(text.utf8)) }
+
+  package static func sha256Hex(_ data: Data) -> String { hex(SHA256.hash(data: data)) }
 
   static func hmac(_ key: String, _ message: Data) -> Data {
     Data(HMAC<SHA256>.authenticationCode(for: message, using: SymmetricKey(data: Data(key.utf8))))
@@ -350,12 +352,88 @@ public struct ClientTokenUploadOptions: Sendable, Hashable {
   public var singleUse: Bool?
   public var externalId: String?
   public var parentId: String?
+  /// The asset's name, whatever the app sends: 1 to 1,024 characters.
+  public var name: String?
+  /// The asset's visibility, instead of the uploader's.
+  public var visibility: Asset.Visibility?
+  /// Processing options that override the uploader's.
+  public var processingOptions: AssetsCreateOptions.ProcessingOptions?
+  /// The largest file the token uploads, in bytes, within the uploader's own limit.
+  public var maxSizeInBytes: Int?
+  /// The file types the token uploads, within the uploader's own: 1 to 20 asset types, MIME types or
+  /// extensions, such as `image` or `image/jpeg`.
+  public var allowedContentTypes: [String]?
+  /// The asset's metadata by field ID, whatever the app sends: at most 100 fields and 8,192 bytes as
+  /// JSON. Whoever holds the token can read it.
+  public var metadata: [String: JSONValue]?
+  /// The asset's tags, whatever the app sends: at most 100, of 1 to 256 characters.
+  public var tags: [String]?
+  /// The moderation policy for the upload, instead of the uploader's and the project's.
+  public var policyId: String?
 
-  public init(uploaderId: String, singleUse: Bool? = nil, externalId: String? = nil, parentId: String? = nil) {
+  public init(
+    uploaderId: String, singleUse: Bool? = nil, externalId: String? = nil, parentId: String? = nil, name: String? = nil,
+    visibility: Asset.Visibility? = nil, processingOptions: AssetsCreateOptions.ProcessingOptions? = nil, maxSizeInBytes: Int? = nil,
+    allowedContentTypes: [String]? = nil, metadata: [String: JSONValue]? = nil, tags: [String]? = nil, policyId: String? = nil
+  ) {
     self.uploaderId = uploaderId
     self.singleUse = singleUse
     self.externalId = externalId
     self.parentId = parentId
+    self.name = name
+    self.visibility = visibility
+    self.processingOptions = processingOptions
+    self.maxSizeInBytes = maxSizeInBytes
+    self.allowedContentTypes = allowedContentTypes
+    self.metadata = metadata
+    self.tags = tags
+    self.policyId = policyId
+  }
+
+  /// The claims for what the token fixes for its asset and allows within the uploader's limits.
+  func assetClaims() throws -> [(String, Signing.OrderedField)] {
+    func isText(_ text: String, _ longest: Int) -> Bool {
+      text.contains { !$0.isWhitespace } && text.utf16.count <= longest
+    }
+    var pairs: [(String, Signing.OrderedField)] = []
+    if let name {
+      guard isText(name, 1024) else { throw CalmLensError.argument("upload.name must be a string of 1 to 1024 characters") }
+      pairs.append(("l", .value(.string(name))))
+    }
+    if let visibility {
+      guard ["public", "private"].contains(visibility.rawValue) else { throw CalmLensError.argument("upload.visibility must be public or private") }
+      pairs.append(("v", .value(.string(visibility.rawValue))))
+    }
+    if let processingOptions { pairs.append(("o", .value(try JSONCoding.value(of: processingOptions)))) }
+    if let maxSizeInBytes {
+      guard maxSizeInBytes > 0 else { throw CalmLensError.argument("upload.maxSizeInBytes must be at least 1") }
+      pairs.append(("s", .value(.number(Double(maxSizeInBytes)))))
+    }
+    if let allowedContentTypes {
+      let accept = allowedContentTypes.joined(separator: ",")
+      guard FileTypes.parseAccept(accept) != nil else {
+        throw CalmLensError.argument("upload.allowedContentTypes must be 1 to 20 file types such as image, video/mp4 or .pdf")
+      }
+      pairs.append(("c", .value(.string(accept))))
+    }
+    if let metadata {
+      let json = JSONValue.object(metadata)
+      guard metadata.count <= 100, metadata.keys.allSatisfy({ isText($0, .max) }), json.jsonData.count <= 8192 else {
+        throw CalmLensError.argument("upload.metadata must have at most 100 named fields and 8192 bytes as JSON")
+      }
+      pairs.append(("m", .value(json)))
+    }
+    if let tags {
+      guard tags.count <= 100, tags.allSatisfy({ isText($0, 256) }) else {
+        throw CalmLensError.argument("upload.tags must be at most 100 tags of 1 to 256 characters")
+      }
+      pairs.append(("g", .value(.array(tags.map(JSONValue.string)))))
+    }
+    if let policyId {
+      guard isText(policyId, 64) else { throw CalmLensError.argument("upload.policyId must be a string of 1 to 64 characters") }
+      pairs.append(("y", .value(.string(policyId))))
+    }
+    return pairs
   }
 }
 
@@ -445,7 +523,7 @@ extension CalmLensServerClient.ClientTokens {
       if upload.singleUse != false { pairs.append(("n", .value(.string(nonce)))) }
       if let externalId = upload.externalId { pairs.append(("x", .value(.string(externalId)))) }
       if let parentId = upload.parentId { pairs.append(("p", .value(.string(parentId)))) }
-      uploadClaims = pairs
+      uploadClaims = pairs + (try upload.assetClaims())
     }
 
     var authorClaims: [(String, Signing.OrderedField)]?

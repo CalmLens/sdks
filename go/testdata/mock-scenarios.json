@@ -11960,6 +11960,256 @@
       ]
     },
     {
+      "name": "an upload keeps the policy chosen for it, which a bundle gives its sub-assets",
+      "mock": {},
+      "steps": [
+        {
+          "operation": "policies.create",
+          "args": {
+            "presetId": "children-platform"
+          },
+          "save": "kids",
+          "expect": {
+            "httpStatus": 201
+          }
+        },
+        {
+          "operation": "uploaders.ensure",
+          "args": {
+            "uploaders": [
+              {
+                "key": "open",
+                "name": "Open"
+              }
+            ]
+          },
+          "save": "presets",
+          "expect": {
+            "httpStatus": 200
+          }
+        },
+        {
+          "operation": "assets.classify",
+          "args": {
+            "name": "photo.png",
+            "content": {
+              "base64": "aGVsbG8=",
+              "type": "image/png"
+            }
+          },
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "policyId": null
+            }
+          }
+        },
+        {
+          "operation": "assets.classify",
+          "args": {
+            "name": "photo.png",
+            "content": {
+              "base64": "aGVsbG8=",
+              "type": "image/png"
+            },
+            "uploaderId": {
+              "$ref": "presets.uploaders.0.id"
+            },
+            "policyId": {
+              "$ref": "kids.id"
+            }
+          },
+          "save": "photo",
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "uploaderId": {
+                "$ref": "presets.uploaders.0.id"
+              },
+              "policyId": {
+                "$ref": "kids.id"
+              }
+            }
+          }
+        },
+        {
+          "operation": "assets.retrieve",
+          "args": {
+            "assetId": {
+              "$ref": "photo.id"
+            }
+          },
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "policyId": {
+                "$ref": "kids.id"
+              }
+            }
+          }
+        },
+        {
+          "operation": "text.classify",
+          "args": {
+            "text": "Hello",
+            "policyId": {
+              "$ref": "kids.id"
+            }
+          },
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "policyId": {
+                "$ref": "kids.id"
+              }
+            }
+          }
+        },
+        {
+          "operation": "assets.create",
+          "args": {
+            "name": "photo.png",
+            "content": {
+              "base64": "aGVsbG8=",
+              "type": "image/png"
+            },
+            "policyId": "pol_00000000000000000000"
+          },
+          "expect": {
+            "error": {
+              "code": "policy/not-found",
+              "status": 404,
+              "kind": "not-found"
+            }
+          }
+        },
+        {
+          "operation": "assets.create",
+          "args": {
+            "type": "bundle",
+            "name": "Post",
+            "policyId": "pol_00000000000000000000"
+          },
+          "expect": {
+            "error": {
+              "code": "policy/not-found",
+              "status": 404,
+              "kind": "not-found"
+            }
+          }
+        },
+        {
+          "operation": "assets.create",
+          "args": {
+            "type": "bundle",
+            "name": "Post",
+            "policyId": {
+              "$ref": "kids.id"
+            }
+          },
+          "save": "bundle",
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "policyId": {
+                "$ref": "kids.id"
+              }
+            }
+          }
+        },
+        {
+          "operation": "assets.create",
+          "args": {
+            "name": "photo.png",
+            "content": {
+              "base64": "aGVsbG8=",
+              "type": "image/png"
+            },
+            "parentId": {
+              "$ref": "bundle.id"
+            },
+            "policyId": {
+              "$ref": "kids.id"
+            }
+          },
+          "expect": {
+            "error": {
+              "code": "bundle/sub-asset-field-not-allowed",
+              "status": 400,
+              "details": {
+                "field": "policyId"
+              },
+              "kind": "bad-request"
+            }
+          }
+        },
+        {
+          "operation": "assets.create",
+          "args": {
+            "name": "photo.png",
+            "content": {
+              "base64": "aGVsbG8=",
+              "type": "image/png"
+            },
+            "parentId": {
+              "$ref": "bundle.id"
+            }
+          },
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "policyId": {
+                "$ref": "kids.id"
+              }
+            }
+          }
+        },
+        {
+          "operation": "assets.createBundle",
+          "args": {
+            "name": "Post",
+            "policyId": {
+              "$ref": "kids.id"
+            },
+            "subAssets": [
+              {
+                "name": "photo.png",
+                "content": {
+                  "base64": "aGVsbG8=",
+                  "type": "image/png"
+                }
+              }
+            ]
+          },
+          "save": "whole",
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "policyId": {
+                "$ref": "kids.id"
+              }
+            }
+          }
+        },
+        {
+          "operation": "assets.listChildren",
+          "args": {
+            "assetId": {
+              "$ref": "whole.id"
+            }
+          },
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "items.0.policyId": {
+                "$ref": "kids.id"
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
       "name": "an uploaded asset has no children, and listing an unknown asset's children is not found",
       "mock": {},
       "steps": [

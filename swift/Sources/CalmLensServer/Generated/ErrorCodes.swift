@@ -202,6 +202,8 @@ public enum ErrorCodes {
   public static let policyProjectsChanged = "policy/projects-changed"
   /// HTTP 409.
   public static let policyRevisionConflict = "policy/revision-conflict"
+  /// HTTP 404.
+  public static let policyRevisionNotFound = "policy/revision-not-found"
   /// HTTP 409.
   public static let policyUsedByAnotherProject = "policy/used-by-another-project"
   /// HTTP 409.
@@ -294,12 +296,16 @@ public enum ErrorCodes {
   public static let turnstileFailed = "turnstile/failed"
   /// HTTP 503.
   public static let turnstileUnavailable = "turnstile/unavailable"
+  /// HTTP 400.
+  public static let uploadChecksumMismatch = "upload/checksum-mismatch"
   /// HTTP 409.
   public static let uploadMissing = "upload/missing"
   /// HTTP 409.
   public static let uploadNotOpen = "upload/not-open"
   /// HTTP 400.
   public static let uploadOptionsInQuery = "upload/options-in-query"
+  /// HTTP 409.
+  public static let uploadPartConflict = "upload-part/conflict"
   /// HTTP 409.
   public static let uploadPartInvalidNumber = "upload-part/invalid-number"
   /// HTTP 400.
@@ -463,6 +469,7 @@ public enum ErrorCodes {
     "policy/preset-version-conflict": 409,
     "policy/projects-changed": 409,
     "policy/revision-conflict": 409,
+    "policy/revision-not-found": 404,
     "policy/used-by-another-project": 409,
     "post/already-reviewed": 409,
     "post-attachments/disabled": 403,
@@ -509,9 +516,11 @@ public enum ErrorCodes {
     "transform/signature-required": 403,
     "turnstile/failed": 403,
     "turnstile/unavailable": 503,
+    "upload/checksum-mismatch": 400,
     "upload/missing": 409,
     "upload/not-open": 409,
     "upload/options-in-query": 400,
+    "upload-part/conflict": 409,
     "upload-part/invalid-number": 409,
     "upload-payload/invalid": 400,
     "upload/rate-limit-reached": 429,

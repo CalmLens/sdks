@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace CalmLens;
 
 use CalmLens\Internal\CallDeadline;
+use CalmLens\Internal\PartStream;
 use CalmLens\Internal\Session;
 use CalmLens\Internal\UploadBody;
 use CalmLens\Internal\UploadForm;
@@ -16,7 +17,6 @@ use CalmLens\Model\AssetSearchResults;
 use CalmLens\Model\DeleteAssetResult;
 use CalmLens\Model\SimilarAssets;
 use CalmLens\Model\TimelineSegment;
-use GuzzleHttp\Psr7\LimitStream;
 use GuzzleHttp\Psr7\Utils;
 use Psr\Http\Message\StreamInterface;
 
@@ -26,7 +26,7 @@ use Psr\Http\Message\StreamInterface;
  *     metadata?: MetadataInput|null, tags?: list<string>|null, altText?: ?string,
  *     externalId?: ?string, overwrite?: bool|string|null, returnExisting?: bool|string|null,
  *     parentId?: ?string, folderId?: ?string, folder?: UploadFolder|null, authorId?: ?string, context?: ?AssetContextParams,
- *     uploaderId?: ?string,
+ *     uploaderId?: ?string, policyId?: ?string,
  *     processingOptions?: array{
  *         retainContent?: bool|string|null, storeSensitiveMetadata?: bool|string|null,
  *         features?: array{
@@ -40,6 +40,7 @@ use Psr\Http\Message\StreamInterface;
  *         }|null,
  *     }|null,
  *     content?: UploadContent, part?: UploadPart, url?: string, sizeInBytes?: int, totalSizeInBytes?: int,
+ *     totalSha256?: string, parallelParts?: bool,
  * }
  * @phpstan-type BundleSubAssetOptions array{
  *     name: string, externalUrl?: ?string, metadata?: MetadataInput|null,
@@ -119,6 +120,8 @@ final class Assets extends Resource
      * more than one request: each part's key adds `:part-<n>`, and each request's `:chunk-<n>`.
      */
     public const MAX_SPLIT_IDEMPOTENCY_KEY_LENGTH = 240;
+    /** How many parts of one upload are sent at once, by an API that takes them in any order. */
+    private const PARALLEL_PARTS = 4;
 
     /**
      * At most `pageSize` matches (1 to 20, 10 by default) for a keyword or natural-language `query`.
@@ -581,7 +584,7 @@ final class Assets extends Resource
      *     name: string, visibility?: 'public'|'private'|null,
      *     metadata?: MetadataInput|null, tags?: list<string>|null, altText?: ?string,
      *     externalId?: ?string, externalUrl?: ?string, folderId?: ?string, folder?: UploadFolder|null,
-     *     authorId?: ?string, context?: ?AssetContextParams, uploaderId?: ?string,
+     *     authorId?: ?string, context?: ?AssetContextParams, uploaderId?: ?string, policyId?: ?string,
      *     processingOptions?: array<string, mixed>|null, subAssets: list<BundleSubAssetOptions>,
      * } $params
      * @param RequestOptions $requestOptions
@@ -623,10 +626,19 @@ final class Assets extends Resource
      * folders that don't exist yet are created, which needs `folders:create`; without it, a missing
      * folder is refused with `folder/not-found`.
      *
+     * `policyId` is one of your organisation's moderation policies to moderate the upload with, instead
+     * of the uploader's and the project's. An unknown policy is refused with `policy/not-found`.
+     *
      * `returnExisting`: when an asset already has this `externalId`, return that asset instead of being
      * refused with `asset/duplicate-external-id`. Nothing is uploaded, moderated or charged for, and the
      * asset isn't changed. Uploads sent at the same moment return the same asset. Needs `externalId`,
      * and `assets:read` in the asset's folder.
+     *
+     * `sha256` in `content` or `part` is the SHA-256 checksum of its bytes, in hexadecimal: the API
+     * refuses bytes that don't have it (`upload/checksum-mismatch`). With `part`, `totalSha256` is the
+     * whole file's, checked once every part has arrived, and `parallelParts` takes the later parts in
+     * any order and several at once; it needs `totalSizeInBytes`, and every part but the last the size
+     * of the first.
      *
      * @param CreateAssetOptions $params
      * @param RequestOptions $requestOptions
@@ -679,7 +691,7 @@ final class Assets extends Resource
                 Values::invalid("type must be 'bundle', which creates an open bundle", ErrorCodes::UPLOAD_PAYLOAD_INVALID);
             }
             // A bundle has no content of its own: its sub-assets are uploaded next, with its ID as parentId.
-            if (array_intersect(['content', 'part', 'url', 'isFinal', 'sizeInBytes', 'totalSizeInBytes'], array_keys($api)) !== []) {
+            if (array_intersect(['content', 'part', 'url', 'isFinal', 'sizeInBytes', 'totalSizeInBytes', 'totalSha256', 'parallelParts'], array_keys($api)) !== []) {
                 Values::invalid('A bundle has no content: upload its sub-assets with its ID as their parentId', ErrorCodes::UPLOAD_PAYLOAD_INVALID);
             }
             return self::asset($this->session->request('POST', $this->session->project('assets'), query: ['wait' => $wait], body: self::withMetadataObject($api), idempotent: true, options: $request));
@@ -719,6 +731,7 @@ final class Assets extends Resource
         if ($split && strlen((string) ($request['idempotencyKey'] ?? '')) > self::MAX_SPLIT_IDEMPOTENCY_KEY_LENGTH) {
             Values::invalid('idempotencyKey can be at most ' . self::MAX_SPLIT_IDEMPOTENCY_KEY_LENGTH . ' characters for an upload sent in parts');
         }
+        self::checkMultipartOptions($api, $content, $multipart);
         // The asset's fields travel in the body, never the URL, which proxies and servers log.
         $fields = self::withMetadataObject(array_filter(array_intersect_key($api, array_flip(UploadForm::FIELDS)), fn ($value) => $value !== null));
         $total = $multipart ? ($api['totalSizeInBytes'] ?? null) : null;
@@ -731,13 +744,33 @@ final class Assets extends Resource
         }
         $query = ['wait' => $wait, 'contentType' => $mime, 'sizeInBytes' => $body->getSize()];
         if ($split) {
-            return $this->submitInParts($fields, $query, $mime, $body, $request);
+            return $this->submitInParts($fields, $query + ['totalSha256' => $content['sha256'] ?? null], $mime, $body, $request);
         }
+        $query['sha256'] = $content['sha256'] ?? null;
         if ($multipart) {
             // The API judges the part number: a later part goes to uploadPart.
-            $query += ['partNumber' => $content['partNumber'] ?? 1, 'isFinal' => $content['isFinal'] ?? false, 'totalSizeInBytes' => $total];
+            $query += ['partNumber' => $content['partNumber'] ?? 1, 'isFinal' => $content['isFinal'] ?? false, 'totalSizeInBytes' => $total,
+                'totalSha256' => $api['totalSha256'] ?? null, 'parallelParts' => ($api['parallelParts'] ?? false) ?: null];
         }
         return $this->sendForm($fields, $query, $mime, $body, $multipart, $request);
+    }
+
+    /** Checksums and `parallelParts` are for bytes, and all but the content's own checksum for `part`. */
+    private static function checkMultipartOptions(array $api, array $content, bool $multipart): void
+    {
+        $whole = isset($api['totalSha256']) || isset($api['parallelParts']);
+        if ($whole && !$multipart) {
+            Values::invalid('totalSha256 and parallelParts are only used with part');
+        }
+        if (array_key_exists('plainText', $content) && ($whole || isset($content['sha256']))) {
+            Values::invalid('Checksums and parallelParts need the text as bytes: pass bytes instead of plainText');
+        }
+        if (isset($content['sha256']) && !is_string($content['sha256']) || isset($api['totalSha256']) && !is_string($api['totalSha256'])) {
+            Values::invalid('A checksum must be a string');
+        }
+        if (isset($api['parallelParts']) && !is_bool($api['parallelParts'])) {
+            Values::invalid('parallelParts must be a boolean');
+        }
     }
 
     /** Plain text's JSON body after its fields: `content`, or a first `part` with its sizes. */
@@ -783,7 +816,8 @@ final class Assets extends Resource
      * first part's options and an empty file (`Idempotency-Replay-Only`), and sends only the
      * missing parts; a first call sends part 1 at once, which the API replays if it already has it.
      * A part the API already has is skipped, and a final part that finds the upload completed
-     * reads the asset back.
+     * reads the asset back. Each part has its checksum, and the parts after the first go several at
+     * once to an API that takes them in any order, when the HTTP client is Guzzle.
      */
     private function submitInParts(array $fields, array $query, string $mime, StreamInterface $body, array $request): array
     {
@@ -793,12 +827,9 @@ final class Assets extends Resource
         $explicit = isset($request['idempotencyKey']);
         $key = $request['idempotencyKey'] ?? Values::uuid();
         // Each part is a window on the source, so a retry rewinds to the part's own start.
-        $piece = static function (int $number) use ($body, $partSize, $total): LimitStream {
-            $offset = ($number - 1) * $partSize;
-            return new LimitStream($body, min($partSize, $total - $offset), $offset);
-        };
+        $piece = static fn (int $number): PartStream => new PartStream($body, ($number - 1) * $partSize, min($partSize, $total - ($number - 1) * $partSize));
         $query['sizeInBytes'] = min($partSize, $total);
-        $query += ['partNumber' => 1, 'isFinal' => false, 'totalSizeInBytes' => $total];
+        $query += ['partNumber' => 1, 'isFinal' => false, 'totalSizeInBytes' => $total, 'sha256' => $piece(1)->sha256(), 'parallelParts' => true];
         try {
             $asset = $this->sendParts($fields, $query, $mime, $piece, $count, $key, $request);
         } catch (\Throwable $error) {
@@ -820,6 +851,10 @@ final class Assets extends Resource
             return $existing;
         }
         $asset = $existing ?? $this->sendForm($fields, $query, $mime, $piece(1), true, ['idempotencyKey' => $key] + $request);
+        // An API that takes parts in any order says when the upload expires; another takes them in turn.
+        if (isset($asset['upload']['expiresAt']) && $asset['upload']['status'] !== 'completed') {
+            return $this->sendPartsTogether($asset['id'], $piece, $count, $key, $request, $existing !== null);
+        }
         $path = '/assets/' . Values::segment($asset['id']) . '/parts';
         // Part 1 is stored by now: carry on after the last part the API has.
         $received = $asset['upload']['partsReceived'] ?? null;
@@ -853,6 +888,73 @@ final class Assets extends Resource
     }
 
     /**
+     * Sends parts 2 to `$count` of an upload started with `parallelParts`, each with its checksum, and
+     * returns the completed asset. A `$resumed` upload sends only the parts the API doesn't have. The
+     * first failure stops the parts not sent yet.
+     *
+     * @param \Closure(int): PartStream $piece
+     */
+    private function sendPartsTogether(string $assetId, \Closure $piece, int $count, string $key, array $request, bool $resumed): array
+    {
+        $path = '/assets/' . Values::segment($assetId) . '/parts';
+        $unkeyed = array_diff_key($request, ['idempotencyKey' => true]);
+        $this->session->operation = 'assets.uploadPart';
+        $stored = [];
+        if ($resumed) {
+            try {
+                $stored = array_column($this->session->request('GET', $path, options: $unkeyed)['parts'] ?? [], null, 'partNumber');
+            } catch (CalmLensException $error) {
+                return $this->finishedUpload($assetId, $unkeyed, $error);
+            }
+        }
+        $completed = null;
+        $failures = [];
+        $next = 2;
+        $this->session->together(min(self::PARALLEL_PARTS, $count - 1), function () use (&$next, &$completed, &$failures, $piece, $count, $path, $key, $request, $stored): void {
+            while ($failures === [] && $next <= $count) {
+                $number = $next++;
+                try {
+                    $part = $piece($number);
+                    $checksum = $part->sha256();
+                    if (isset($stored[$number]) && in_array($stored[$number]['sha256'] ?? null, [null, $checksum], true)) {
+                        continue;
+                    }
+                    $asset = self::asset($this->session->request('POST', $path,
+                        query: ['partNumber' => $number, 'isFinal' => $number === $count, 'sizeInBytes' => $part->getSize(), 'sha256' => $checksum], raw: $part,
+                        headers: ['X-CalmLens-Upload' => 'part'], idempotent: true,
+                        options: ['idempotencyKey' => "$key:part-$number"] + $request, upload: true));
+                    if ($asset['upload']['status'] === 'completed') {
+                        $completed = [$asset, $this->session->lastResponse];
+                    }
+                } catch (\Throwable $error) {
+                    $failures[] = $error;
+                }
+            }
+        });
+        if ($completed !== null) {
+            [$asset, $this->session->lastResponse] = $completed;
+            return $asset;
+        }
+        if ($failures !== []) {
+            return $this->finishedUpload($assetId, $unkeyed, $failures[0]);
+        }
+        // Every part arrived, but the response that completed the upload was lost.
+        return self::asset($this->retrieve(['assetId' => $assetId], $unkeyed)->toArray());
+    }
+
+    /** The asset of an upload that takes no more parts because it completed; otherwise throws `$error`. */
+    private function finishedUpload(string $assetId, array $request, \Throwable $error): array
+    {
+        if ($error instanceof CalmLensException && $error->errorCode === ErrorCodes::UPLOAD_NOT_OPEN) {
+            $asset = self::asset($this->retrieve(['assetId' => $assetId], $request)->toArray());
+            if ($asset['upload']['status'] === 'completed') {
+                return $asset;
+            }
+        }
+        throw $error;
+    }
+
+    /**
      * Uploads the next part of a multipart upload. Whether the final part waits for the decision was
      * chosen when the upload started; pass `wait` (a boolean) to override it.
      *
@@ -868,8 +970,10 @@ final class Assets extends Resource
         if (!is_array($part) || !is_int($part['partNumber'] ?? null)) {
             Values::invalid('partNumber must be an integer', ErrorCodes::UPLOAD_PART_INVALID_NUMBER);
         }
+        self::checkMultipartOptions([], $part, true);
         $body = UploadBody::from($part, true);
-        $query = ['partNumber' => $part['partNumber'], 'isFinal' => $part['isFinal'] ?? false, 'sizeInBytes' => $body->getSize()];
+        $query = ['partNumber' => $part['partNumber'], 'isFinal' => $part['isFinal'] ?? false, 'sizeInBytes' => $body->getSize(),
+            'sha256' => $part['sha256'] ?? null];
         if (array_key_exists('wait', $api)) {
             if (!is_bool($api['wait'])) {
                 Values::invalid('wait must be a boolean');

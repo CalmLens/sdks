@@ -1,7 +1,11 @@
 package com.calmlens.params;
 
+import com.calmlens.internal.Json;
 import com.calmlens.internal.Required;
+import com.calmlens.models.Visibility;
+import com.google.gson.annotations.JsonAdapter;
 import java.util.List;
+import java.util.Map;
 import org.jspecify.annotations.Nullable;
 
 /** Options for {@code clientTokens().sign}. */
@@ -136,6 +140,15 @@ public final class ClientTokenSignParams extends ApiParams {
     private final @Nullable Boolean singleUse;
     private final @Nullable String externalId;
     private final @Nullable String parentId;
+    private final @Nullable String name;
+    private final @Nullable Visibility visibility;
+    private final @Nullable ProcessingOptionsParams processingOptions;
+    private final @Nullable Long maxSizeInBytes;
+    private final @Nullable List<String> allowedContentTypes;
+    @JsonAdapter(value = Json.MetadataMapAdapter.class, nullSafe = false)
+    private final @Nullable Map<String, @Nullable Object> metadata;
+    private final @Nullable List<String> tags;
+    private final @Nullable String policyId;
 
     private UploadOptions(Builder builder) {
       super(builder);
@@ -143,6 +156,14 @@ public final class ClientTokenSignParams extends ApiParams {
       this.singleUse = builder.singleUse;
       this.externalId = builder.externalId;
       this.parentId = builder.parentId;
+      this.name = builder.name;
+      this.visibility = builder.visibility;
+      this.processingOptions = builder.processingOptions;
+      this.maxSizeInBytes = builder.maxSizeInBytes;
+      this.allowedContentTypes = builder.allowedContentTypes == null ? null : List.copyOf(builder.allowedContentTypes);
+      this.metadata = builder.metadata;
+      this.tags = builder.tags == null ? null : List.copyOf(builder.tags);
+      this.policyId = builder.policyId;
     }
 
     /** @return a builder with nothing set */
@@ -160,12 +181,44 @@ public final class ClientTokenSignParams extends ApiParams {
     /** @return an open bundle ID the upload joins as a sub-asset; empty when unset */
     public java.util.Optional<String> getParentId() { return java.util.Optional.ofNullable(parentId); }
 
+    /** @return the asset's name, whatever the app sends; empty when unset */
+    public java.util.Optional<String> getName() { return java.util.Optional.ofNullable(name); }
+
+    /** @return the asset's visibility, instead of the uploader's; empty when unset */
+    public java.util.Optional<Visibility> getVisibility() { return java.util.Optional.ofNullable(visibility); }
+
+    /** @return processing options that override the uploader's; empty when unset */
+    public java.util.Optional<ProcessingOptionsParams> getProcessingOptions() { return java.util.Optional.ofNullable(processingOptions); }
+
+    /** @return the largest file the token uploads, in bytes; empty when unset */
+    public java.util.Optional<Long> getMaxSizeInBytes() { return java.util.Optional.ofNullable(maxSizeInBytes); }
+
+    /** @return the file types the token uploads; empty when unset */
+    public java.util.Optional<List<String>> getAllowedContentTypes() { return java.util.Optional.ofNullable(allowedContentTypes); }
+
+    /** @return the asset's metadata by field ID, whatever the app sends; empty when unset */
+    public java.util.Optional<Map<String, @Nullable Object>> getMetadata() { return java.util.Optional.ofNullable(metadata); }
+
+    /** @return the asset's tags, whatever the app sends; empty when unset */
+    public java.util.Optional<List<String>> getTags() { return java.util.Optional.ofNullable(tags); }
+
+    /** @return the moderation policy for the upload, instead of the uploader's and the project's; empty when unset */
+    public java.util.Optional<String> getPolicyId() { return java.util.Optional.ofNullable(policyId); }
+
     /** Builds {@link UploadOptions}. */
     public static final class Builder extends ApiParams.Builder<Builder> {
       private @Nullable String uploaderId;
       private @Nullable Boolean singleUse;
       private @Nullable String externalId;
       private @Nullable String parentId;
+      private @Nullable String name;
+      private @Nullable Visibility visibility;
+      private @Nullable ProcessingOptionsParams processingOptions;
+      private @Nullable Long maxSizeInBytes;
+      private @Nullable List<String> allowedContentTypes;
+      private @Nullable Map<String, @Nullable Object> metadata;
+      private @Nullable List<String> tags;
+      private @Nullable String policyId;
 
       private Builder() {}
 
@@ -196,6 +249,56 @@ public final class ClientTokenSignParams extends ApiParams {
        * @return this builder
        */
       public Builder setParentId(@Nullable String value) { this.parentId = value; return this; }
+
+      /**
+       * @param value the asset's name, whatever the app sends: 1 to 1,024 characters; null unsets it
+       * @return this builder
+       */
+      public Builder setName(@Nullable String value) { this.name = value; return this; }
+
+      /**
+       * @param value the asset's visibility, instead of the uploader's; null unsets it
+       * @return this builder
+       */
+      public Builder setVisibility(@Nullable Visibility value) { this.visibility = value; return this; }
+
+      /**
+       * @param value processing options that override the uploader's; null unsets them
+       * @return this builder
+       */
+      public Builder setProcessingOptions(@Nullable ProcessingOptionsParams value) { this.processingOptions = value; return this; }
+
+      /**
+       * @param value the largest file the token uploads, in bytes, within the uploader's own limit; null unsets it
+       * @return this builder
+       */
+      public Builder setMaxSizeInBytes(@Nullable Long value) { this.maxSizeInBytes = value; return this; }
+
+      /**
+       * @param value the file types the token uploads, within the uploader's own: 1 to 20 asset types, MIME types or
+       *     extensions, such as {@code image} or {@code image/jpeg}; null unsets them
+       * @return this builder
+       */
+      public Builder setAllowedContentTypes(@Nullable List<String> value) { this.allowedContentTypes = value; return this; }
+
+      /**
+       * @param value the asset's metadata by field ID, whatever the app sends: at most 100 fields and 8,192 bytes as JSON.
+       *     Whoever holds the token can read it; null unsets it
+       * @return this builder
+       */
+      public Builder setMetadata(@Nullable Map<String, @Nullable Object> value) { this.metadata = value == null ? null : java.util.Collections.unmodifiableMap(new java.util.LinkedHashMap<>(value)); return this; }
+
+      /**
+       * @param value the asset's tags, whatever the app sends: at most 100, of 1 to 256 characters; null unsets them
+       * @return this builder
+       */
+      public Builder setTags(@Nullable List<String> value) { this.tags = value; return this; }
+
+      /**
+       * @param value the moderation policy for the upload, instead of the uploader's and the project's; null unsets it
+       * @return this builder
+       */
+      public Builder setPolicyId(@Nullable String value) { this.policyId = value; return this; }
 
       /**
        * @return the upload options

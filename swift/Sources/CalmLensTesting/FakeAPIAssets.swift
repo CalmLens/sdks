@@ -772,7 +772,7 @@ extension FakeAPI {
     // Fields the API returns as null when they are not set.
     let asset = J([
       ("id", J(createId("asset"))), ("projectId", J(projectId)), ("parentId", options["parentId"]), ("parentPages", .array()),
-      ("folderId", folderId), ("uploaderId", options["uploaderId"]),
+      ("folderId", folderId), ("uploaderId", options["uploaderId"]), ("policyId", options["policyId"]),
       ("trashedAt", .null), ("versionExternalId", J(versionExternalId)), ("previousAssetId", .null),
       ("replacedByAssetId", .null), ("createdAt", J(now)), ("updatedAt", J(now)), ("name", options["name"]),
       ("externalId", J(externalId)), ("externalUrl", url.map { J($0) } ?? options["externalUrl"]),
@@ -838,7 +838,8 @@ extension FakeAPI {
     return [
       "content": content,
       // Like the API, only an open upload counts the parts received.
-      "upload": ["status": J(open ? "uploading" : "completed"), "updatedAt": J(now), "partsReceived": open ? J(1) : .null],
+      "upload": ["status": J(open ? "uploading" : "completed"), "updatedAt": J(now), "partsReceived": open ? J(1) : .null,
+        "expiresAt": open ? J(now + FakeAPI.uploadExpiryMs) : .null],
       "classification": [
         "status": J(open ? "queued" : "processing"), "failureReason": .null, "updatedAt": J(now),
         // The mock never reads test inputs.
@@ -910,14 +911,35 @@ extension FakeAPI {
     let (options, bytes) = try formFields(request.body, request.contentType)
     if try checkBundleSubAsset(options) { queue = true }
     let fields = options.merging([("contentType", query["contentType"])])
+    let checksums: J = ["sha256": J(try sentSha256(query, "sha256")), "totalSha256": J(try sentSha256(query, "totalSha256"))]
     if upload == "content" {
       try checkDeclaredSize(query["sizeInBytes"], bytes)
+      try checkSha256(checksums["sha256"].string, "part", bytes)
       return try createWhole(applyUploader(fields, bytes), bytes, queue)
     }
 
     return try startMultipart(
       applyUploader(fields.merging(query.slice(["isFinal", "totalSizeInBytes"])), bytes), bytes, queue,
-      number: query.has("partNumber") ? query["partNumber"] : J(1), declared: query["sizeInBytes"])
+      number: query.has("partNumber") ? query["partNumber"] : J(1), declared: query["sizeInBytes"], checksums: checksums,
+      parallel: query["parallelParts"].bool == true)
+  }
+
+  /// The checksum the query sends as `name`, in lower case.
+  func sentSha256(_ query: J, _ name: String) throws -> String? {
+    if !query.has(name) { return nil }
+    guard let sent = query[name].string, sent.utf8.count == 64, sent.allSatisfy({ $0.isASCII && $0.isHexDigit }) else {
+      try invalid("validation/invalid-format", name, query[name])
+    }
+    return sent.lowercased()
+  }
+
+  /// Refuses bytes (one `part`, or the whole `file`) that don't have the checksum sent with them.
+  func checkSha256(_ expected: String?, _ scope: String, _ data: Data) throws {
+    guard let expected else { return }
+    let received = Signing.sha256Hex(data)
+    if received != expected {
+      try fail(ErrorCodes.uploadChecksumMismatch, details: ["scope": J(scope), "expected": J(expected), "received": J(received)])
+    }
   }
 
   /// `type: "bundle"` as the API creates one (privatePostUploadAsset.ts): an open bundle with no
@@ -934,7 +956,7 @@ extension FakeAPI {
   /// Whether an upload joins a bundle as one of its sub-assets, as the API takes one (Bundles.ts,
   /// `resolveBundleForSubAsset`): the project's bundle `parentId` names, still open, with room for
   /// another sub-asset; the fields the upload sent (`sent`) may not set its external ID, overwrite,
-  /// returnExisting, folder or visibility.
+  /// returnExisting, folder, visibility or policy.
   @discardableResult
   func checkBundleSubAsset(_ sent: J) throws -> Bool {
     let parentId = sent["parentId"]
@@ -956,12 +978,12 @@ extension FakeAPI {
 
   func bundleSubAssets(_ bundle: J) -> [J] { projectAssets().filter { $0["parentId"].string == bundle["id"].string } }
 
-  /// A sub-asset's fields as it is stored: the bundle's folder and visibility, and its author unless the
-  /// sub-asset names its own.
+  /// A sub-asset's fields as it is stored: the bundle's folder, visibility and policy, and its author
+  /// unless the sub-asset names its own.
   func asBundleSubAsset(_ options: J) -> J {
     guard let bundle = ownAsset(options["parentId"].string) else { return options }
     return options.merging([
-      ("folderId", bundle["folderId"]), ("visibility", bundle["visibility"]),
+      ("folderId", bundle["folderId"]), ("visibility", bundle["visibility"]), ("policyId", bundle["policyId"]),
       ("authorId", options["authorId"].isNull ? bundle["authorId"] : options["authorId"]),
     ])
   }
@@ -991,6 +1013,7 @@ extension FakeAPI {
   func applyUploader(_ fields: J, _ data: Data? = nil) throws -> J {
     try checkProcessingOptions(fields["processingOptions"], "processingOptions")
     try checkUploadFolder(fields)
+    if let policyId = fields["policyId"].string, !fields["parentId"].truthy { try findPolicy(policyId) }
     guard fields["uploaderId"].truthy else {
       return fields
     }
@@ -1128,11 +1151,14 @@ extension FakeAPI {
 
   /// In the API's order: a declared total, then a single final part as the whole upload, then the
   /// part itself. Whether to wait and the declared total are saved with an open upload.
-  func startMultipart(_ fields: J, _ data: Data, _ queue: Bool, number: J, declared: J) throws -> J {
+  func startMultipart(_ fields: J, _ data: Data, _ queue: Bool, number: J, declared: J, checksums: J = J.object(),
+    parallel: Bool = false) throws -> J
+  {
     if let existing = try findExistingAsset(fields, whole: false) { return existing }
     try checkUpload(fields)
     if number.double != 1 { try fail(ErrorCodes.uploadUseUploadPart, "Send parts after the first to the upload part route") }
     try checkDeclaredSize(declared, data)
+    try checkSha256(checksums["sha256"].string, "part", data)
     let total = fields["totalSizeInBytes"]
     let mime = fields["contentType"].string ?? ""
     let final = fields["isFinal"].bool == true
@@ -1140,12 +1166,26 @@ extension FakeAPI {
     // A declared total over the limit for parts could never finish.
     if let whole = total.int { try MockUploadLimits.check(mime, whole, inParts: true) }
     if final, let code = totalSizeError(total, size, true) { try fail(code) }
+    if final { try checkSha256(checksums["totalSha256"].string, "file", data) }
+    // Like the API, parts in any order need the file's size and the first part's, and more than one part.
+    let parallel = parallel && !final
+    if parallel {
+      guard let whole = total.int, !declared.isNull else {
+        try fail(ErrorCodes.uploadPayloadInvalid, "parallelParts needs totalSizeInBytes and sizeInBytes")
+      }
+      if whole <= size { try fail(ErrorCodes.uploadSizeMismatch) }
+    }
     try MockUploadLimits.check(mime, size, inParts: true)
-    try checkPartSize(size, final)
+    try checkPartSize(size, final || parallel)
     if !final, let code = totalSizeError(total, size, false) { try fail(code) }
 
     let asset = try createAsset(fields, queue, data: data, open: !final)
-    if !final { state.uploads[asset["id"].string!] = ["queue": J(queue), "total": total] }
+    if !final {
+      state.uploads[asset["id"].string!] = [
+        "queue": J(queue), "total": total, "totalSha256": checksums["totalSha256"], "partSize": parallel ? J(size) : .null,
+        "checksums": ["1": checksums["sha256"]],
+      ]
+    }
     return asset
   }
 
@@ -1846,6 +1886,7 @@ extension FakeAPI {
       }
       if json["folderId"].truthy { try checkFolder(assetsIdText(json["folderId"])) }
       return .json(moveWithChildren(item, json["folderId"].string))
+    case ("GET", "parts"): return .json(try listParts(item))
     case ("POST", "parts"): return .json(try part(item, query, body))
     default: try routeNotFound(method, parts)
     }
@@ -1957,28 +1998,68 @@ extension FakeAPI {
     return try moderateStored(item, "retry")
   }
 
-  /// In the API's order: the upload must be open, parts arrive in order, image totals and the
-  /// declared total are checked, then the part itself (5 MiB unless it is the last).
+  /// What an unfinished multipart upload has received.
+  func listParts(_ item: J) throws -> J {
+    let id = item["id"].string ?? ""
+    let upload = state.uploads[id]
+    guard !upload.isNull, let stored = state.content[id] else { try fail(ErrorCodes.uploadNotOpen) }
+    let parts = stored.parts.sorted { $0.key < $1.key }.map { number, data -> J in
+      ["partNumber": J(number), "sizeInBytes": J(data.count), "sha256": upload["checksums"][String(number)]]
+    }
+    return [
+      "assetId": J(id), "parallel": J(!upload["partSize"].isNull), "partSizeInBytes": parts[0]["sizeInBytes"],
+      "totalSizeInBytes": upload["total"], "expiresAt": item["upload"]["expiresAt"], "parts": J(parts),
+    ]
+  }
+
+  /// Checks a part of an upload started with `parallelParts`, whose parts come in any order: nil when
+  /// the upload has it already, otherwise whether it is the last one missing.
+  func parallelPart(_ upload: J, _ partSize: Int, _ number: Int, _ size: Int, _ checksum: String?) throws -> Bool? {
+    let total = upload["total"].int ?? 0
+    let count = (total + partSize - 1) / partSize
+    if number > count { try fail(ErrorCodes.uploadPartInvalidNumber, details: ["partCount": J(count), "receivedPartNumber": J(number)]) }
+    let expected = number == count ? total - (count - 1) * partSize : partSize
+    if size != expected {
+      try fail(ErrorCodes.uploadSizeMismatch, details: ["expectedSizeInBytes": J(expected), "receivedSizeInBytes": J(size)])
+    }
+    let checksums = upload["checksums"]
+    if !checksums.has(String(number)) { return checksums.keys.count + 1 == count }
+    if let checksum, let stored = checksums[String(number)].string, stored != checksum {
+      try fail(ErrorCodes.uploadPartConflict, details: ["partNumber": J(number)])
+    }
+    return nil
+  }
+
+  /// In the API's order: the upload must be open, parts arrive in order (in any order for one started
+  /// with `parallelParts`), image totals and the declared total are checked, then the part itself
+  /// (5 MiB unless it is the last).
   func part(_ item: J, _ query: J, _ body: Data?) throws -> J {
     try readCounts(query, ["partNumber", "sizeInBytes"])
     if item["upload"]["status"].string != "uploading" { try fail(ErrorCodes.uploadNotOpen) }
     let number = query["partNumber"]
     let expected = (item["upload"]["partsReceived"].int ?? 0) + 1
-    guard let partNumber = number.int, partNumber == expected, partNumber <= FakeAPI.maxParts else {
+    let id = item["id"].string ?? ""
+    let upload = state.uploads[id].isNull ? J.object() : state.uploads[id]
+    let partSize = upload["partSize"].int
+    let checksum = try sentSha256(query, "sha256")
+    let data = body ?? Data()
+    guard let partNumber = number.int, partSize != nil || partNumber == expected, partNumber <= FakeAPI.maxParts else {
       try fail(
         ErrorCodes.uploadPartInvalidNumber, "Expected part \(expected)",
         details: ["expectedPartNumber": J(expected), "receivedPartNumber": number])
     }
-    let final = query["isFinal"].bool == true
+    var final = query["isFinal"].bool == true
+    if let partSize {
+      guard let last = try parallelPart(upload, partSize, partNumber, data.count, checksum) else { return item }
+      final = last
+    }
+    try checkSha256(checksum, "part", data)
     try checkDeclaredSize(query["sizeInBytes"], body)
-    let data = body ?? Data()
     let size = data.count
     let received = (item["content"]["sizeInBytes"].int ?? 0) + size
-    let id = item["id"].string ?? ""
-    let upload = state.uploads[id].isNull ? J.object() : state.uploads[id]
     try MockUploadLimits.check(item["content"]["format"].string, received, inParts: true)
     if let code = totalSizeError(upload["total"], received, final) { try fail(code) }
-    try checkPartSize(size, final)
+    try checkPartSize(size, final || partSize != nil)
 
     let stored: StoredContent
     if let existing = state.content[id] {
@@ -1988,10 +2069,24 @@ extension FakeAPI {
       state.content[id] = stored
     }
     stored.parts[partNumber] = data
+    upload["checksums"][String(partNumber)] = J(checksum)
+    if final, !upload["totalSha256"].isNull {
+      let whole = stored.parts.sorted { $0.key < $1.key }.reduce(into: Data()) { $0.append($1.value) }
+      do {
+        try checkSha256(upload["totalSha256"].string, "file", whole)
+      } catch {
+        // Like the API, a file that isn't the one declared is removed.
+        state.uploads.delete(id)
+        state.content[id] = nil
+        state.assets.delete(id)
+        throw error
+      }
+    }
     let now = now()
     item["content"]["sizeInBytes"] = J(received)
     // Like the API, a completed upload no longer counts parts.
-    item["upload"].merge([("updatedAt", J(now)), ("partsReceived", final ? .null : J(partNumber))])
+    item["upload"].merge([("updatedAt", J(now)), ("partsReceived", final ? .null : J(stored.parts.count))])
+    if final { item["upload"]["expiresAt"] = .null }
     item["updatedAt"] = J(now)
     if !final { return item }
 
@@ -2061,7 +2156,7 @@ private enum FakeAPIAssetsKeys {
   /// The asset fields an upload sends in its body (Ruby `Assets::UPLOAD_OPTION_KEYS`).
   static let uploadOptionKeys = [
     "name", "processingOptions", "visibility", "metadata", "tags", "altText", "authorId", "context", "externalId", "overwrite",
-    "returnExisting", "parentId", "externalUrl", "folderId", "folder", "uploaderId",
+    "returnExisting", "parentId", "externalUrl", "folderId", "folder", "uploaderId", "policyId",
   ]
 
   /// A path segment percent-encoded, as `encodeURIComponent` does.

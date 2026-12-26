@@ -20,6 +20,7 @@ declare const SIMILAR_ASSET_SCHEMA: zod.ZodObject<{
     parentId: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
     folderId: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
     uploaderId: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
+    policyId: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
     trashedAt: zod.ZodOptional<zod.ZodNullable<zod.ZodNumber>>;
     versionExternalId: zod.ZodOptional<zod.ZodNullable<zod.ZodPipe<zod.ZodString, zod.ZodTransform<string, string>>>>;
     previousAssetId: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
@@ -78,6 +79,7 @@ declare const SIMILAR_ASSET_SCHEMA: zod.ZodObject<{
       }>;
       updatedAt: zod.ZodNullable<zod.ZodNumber>;
       partsReceived: zod.ZodNullable<zod.ZodNumber>;
+      expiresAt: zod.ZodNullable<zod.ZodNumber>;
     }, zod.core.$strip>;
     classification: zod.ZodObject<{
       status: zod.ZodEnum<{
@@ -6714,6 +6716,7 @@ declare const GET_SIMILAR_ASSETS_RESPONSE_SCHEMA: zod.ZodObject<{
       parentId: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
       folderId: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
       uploaderId: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
+      policyId: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
       trashedAt: zod.ZodOptional<zod.ZodNullable<zod.ZodNumber>>;
       versionExternalId: zod.ZodOptional<zod.ZodNullable<zod.ZodPipe<zod.ZodString, zod.ZodTransform<string, string>>>>;
       previousAssetId: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
@@ -6772,6 +6775,7 @@ declare const GET_SIMILAR_ASSETS_RESPONSE_SCHEMA: zod.ZodObject<{
         }>;
         updatedAt: zod.ZodNullable<zod.ZodNumber>;
         partsReceived: zod.ZodNullable<zod.ZodNumber>;
+        expiresAt: zod.ZodNullable<zod.ZodNumber>;
       }, zod.core.$strip>;
       classification: zod.ZodObject<{
         status: zod.ZodEnum<{

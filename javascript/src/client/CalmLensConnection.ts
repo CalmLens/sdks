@@ -239,6 +239,7 @@ const UPLOAD_OPTION_KEYS = [
   "folderId",
   "folder",
   "uploaderId",
+  "policyId",
 ] as const;
 
 const setOptionalQueryValue = (params: URLSearchParams, key: string, value: unknown) => {
@@ -342,6 +343,9 @@ export const prepareSubmitAssetOptions = (
   if (!("part" in options) && "isFinal" in options) {
     throw invalidPayload("isFinal is only valid for multipart uploads");
   }
+  if (!("part" in options) && ("totalSha256" in options || "parallelParts" in options)) {
+    throw invalidArgument("totalSha256 and parallelParts are only used with part");
+  }
   if ("content" in options) {
     assertUploadMimeType(options.content.type);
     const inParts = splitsIntoParts(options.content, partSizeBytes);
@@ -359,6 +363,34 @@ export const prepareSubmitAssetOptions = (
 };
 
 export const newIdempotencyKey = (): string => randomUuid();
+
+/** How many parts of one upload are sent at once. */
+const PARALLEL_PARTS = 4;
+
+/** The SHA-256 checksum of a part's bytes, as the API takes it. */
+const sha256OfPart = async (payload: AssetBinaryPayloadInput): Promise<string> => {
+  const data = toUploadData(payload);
+  const bytes = data instanceof Blob ? new Uint8Array(await data.arrayBuffer()) : data;
+  const digest = await crypto.subtle.digest("SHA-256", bytes as Uint8Array<ArrayBuffer>);
+  return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
+};
+
+/** The checksums of the parts an unfinished upload has, by part number. */
+const receivedParts = (data: unknown): Map<number, string | null> => {
+  const parts = (data as { parts?: unknown } | null)?.parts;
+  if (!Array.isArray(parts)) {
+    throw new CalmLensError(SDK_ERROR_CODES.INVALID_RESPONSE, {
+      message: "Expected the parts of an upload",
+      status: 200,
+    });
+  }
+  return new Map(
+    (parts as { partNumber: number; sha256: string | null }[]).map((part) => [
+      part.partNumber,
+      part.sha256,
+    ]),
+  );
+};
 
 /** Text content is small, so it keeps the API deadline; binary files may be arbitrarily large. */
 const isTextPayload = (payload: AssetBinaryPayloadInput) => "plainText" in payload;
@@ -723,7 +755,13 @@ export class CalmLensConnection {
       ...this.call.extraBody,
     };
 
+    const { sha256 } = payload as { sha256?: string };
     if (isTextPayload(payload)) {
+      if (sha256 || multipartOptions.totalSha256 || multipartOptions.parallelParts) {
+        throw invalidArgument(
+          "sha256, totalSha256 and parallelParts can't be used with plainText: send the text's bytes",
+        );
+      }
       const { sizeInBytes: _size, ...text } = payload as AssetBinaryPayloadInput & {
         sizeInBytes?: number;
       };
@@ -753,11 +791,14 @@ export class CalmLensConnection {
       "sizeInBytes",
       payload.sizeInBytes ?? getAssetPayloadByteLength(payload),
     );
+    setOptionalQueryValue(query, "sha256", sha256);
     if (isMultipart) {
       const part = payload as CreateMultipartUploadPartOptions;
       query.set("partNumber", String(part.partNumber ?? 1));
       query.set("isFinal", String(part.isFinal ?? false));
       setOptionalQueryValue(query, "totalSizeInBytes", multipartOptions.totalSizeInBytes);
+      setOptionalQueryValue(query, "totalSha256", multipartOptions.totalSha256);
+      setOptionalQueryValue(query, "parallelParts", multipartOptions.parallelParts);
     }
     const form = await toUploadForm(fields, payload);
     return this.upload(
@@ -787,7 +828,8 @@ export class CalmLensConnection {
    * part's options and an empty file (`Idempotency-Replay-Only`), and sends only the missing parts;
    * otherwise it sends part 1, which the API replays if it has it. A part the API already has is
    * skipped, and a final part that finds the upload already completed reads it back with
-   * `retrieve`.
+   * `retrieve`. With `partsTogether`, parts carry checksums and an API that supports it takes the
+   * later ones several at once (`sendPartsTogether`).
    */
   async submitInParts(
     uploadsPath: string,
@@ -798,6 +840,7 @@ export class CalmLensConnection {
       partPath,
       onStarted,
       resumes = false,
+      partsTogether = false,
       retrieve,
     }: {
       authHeaders?: Record<string, string>;
@@ -808,6 +851,8 @@ export class CalmLensConnection {
        * keys. An uploader upload's keys belong to its new upload token, so none can.
        */
       resumes?: boolean;
+      /** Whether to send parts with their checksums and, when the API can, several at once. */
+      partsTogether?: boolean;
       /** Reads the asset back with `read`, this call's connection for a plain read. */
       retrieve: (assetId: string, read: CalmLensConnection) => Promise<unknown>;
     },
@@ -820,6 +865,8 @@ export class CalmLensConnection {
     const key = explicitKey ?? newIdempotencyKey();
     const part = (partNumber: number) =>
       source.slice((partNumber - 1) * partSize, Math.min(partNumber * partSize, source.size));
+    const { sha256: totalSha256 } = content as { sha256?: string };
+    const firstSha256 = partsTogether ? await sha256OfPart(part(1)) : undefined;
     const sendFirst = (payload: AssetBinaryPayloadInput, headers: Record<string, string>) =>
       this.submitUpload(
         uploadsPath,
@@ -831,8 +878,11 @@ export class CalmLensConnection {
             sizeInBytes: Math.min(partSize, source.size),
             partNumber: 1,
             isFinal: false,
+            sha256: firstSha256,
           },
           totalSizeInBytes: source.size,
+          totalSha256,
+          parallelParts: partsTogether || undefined,
           idempotencyKey: key,
         } as PreparedSubmitAssetOptions as Exclude<PreparedSubmitAssetOptions, { url: string }>,
         wait,
@@ -860,6 +910,30 @@ export class CalmLensConnection {
       // Later parts are uploadPart's requests, as the attempt hook, logs and mock name them. The
       // call's extraBody went with the first part's fields; later parts' bodies are their bytes.
       const laterParts = this.withCall({ operation: "assets.uploadPart", extraBody: undefined });
+      // A read within the upload's call and deadline, without the upload's key or body.
+      const readBack = () =>
+        retrieve(
+          assetId,
+          this.withCall({
+            operation: "assets.retrieve",
+            idempotencyKey: undefined,
+            extraBody: undefined,
+          }),
+        );
+      // An API that takes parts together says when the upload expires; others take them in order.
+      if (partsTogether && typeof uploaded.upload.expiresAt === "number") {
+        const completed = await this.sendPartsTogether(laterParts, {
+          path: partPath(assetId),
+          authHeaders,
+          key,
+          count,
+          part,
+          resumed: existing !== undefined,
+          readBack,
+        });
+        if (tracked) this.interruptedUploads.delete(key);
+        return completed;
+      }
       let result: unknown = first;
       // Part 1 is always stored by now: carry on after the last part the API has.
       const received = uploaded.upload.partsReceived;
@@ -892,13 +966,7 @@ export class CalmLensConnection {
           }
           // The final part already arrived and completed the upload.
           if (isFinal && error.code === API_ERROR_CODES.UPLOAD_NOT_OPEN) {
-            // A read within the upload's call and deadline, without the upload's key or body.
-            const read = this.withCall({
-              operation: "assets.retrieve",
-              idempotencyKey: undefined,
-              extraBody: undefined,
-            });
-            const completed = await retrieve(assetId, read);
+            const completed = await readBack();
             if (tracked) this.interruptedUploads.delete(key);
             return completed;
           }
@@ -913,6 +981,94 @@ export class CalmLensConnection {
       if (tracked) this.interruptedUploads.add(key);
       throw error;
     }
+  }
+
+  /**
+   * Sends parts 2 and later several at once, each with its checksum, and resolves the completed
+   * asset. A resumed upload sends only the parts the API doesn't have. The first failure stops the
+   * rest.
+   */
+  private async sendPartsTogether(
+    laterParts: CalmLensConnection,
+    {
+      path,
+      authHeaders,
+      key,
+      count,
+      part,
+      resumed,
+      readBack,
+    }: {
+      path: string;
+      authHeaders: Record<string, string>;
+      key: string;
+      count: number;
+      part: (partNumber: number) => AssetBinaryPayloadInput;
+      resumed: boolean;
+      readBack: () => Promise<unknown>;
+    },
+  ): Promise<unknown> {
+    const stop = new AbortController();
+    const { signal } = this.call;
+    const sending = laterParts.withCall({
+      signal: signal ? AbortSignal.any([signal, stop.signal]) : stop.signal,
+    });
+    let completed: unknown;
+    let failure: { error: unknown } | undefined;
+    try {
+      const received = resumed
+        ? receivedParts(
+            await laterParts
+              .withCall({ idempotencyKey: undefined })
+              .json("GET", path, { headers: authHeaders }),
+          )
+        : new Map<number, string | null>();
+      let next = 2;
+      const sendParts = async () => {
+        while (next <= count && !failure) {
+          const partNumber = next++;
+          try {
+            const payload = part(partNumber);
+            const sha256 = await sha256OfPart(payload);
+            const stored = received.get(partNumber);
+            if (stored === null || stored === sha256) continue;
+            const result = await sending.uploadPart(
+              path,
+              {
+                part: {
+                  ...payload,
+                  partNumber,
+                  isFinal: partNumber === count,
+                  sha256,
+                } as MultipartUploadPartOptions,
+                idempotencyKey: `${key}:part-${partNumber}`,
+              },
+              authHeaders,
+            );
+            if (expectUploadedAsset(result).upload.status === "completed") completed = result;
+          } catch (error) {
+            failure ??= { error };
+            stop.abort();
+          }
+        }
+      };
+      await Promise.all(Array.from({ length: Math.min(PARALLEL_PARTS, count - 1) }, sendParts));
+    } catch (error) {
+      failure = { error };
+    }
+    if (completed) return completed;
+    // Every part arrived, but the response that completed the upload was lost.
+    if (!failure) return readBack();
+    const { error } = failure;
+    if (error instanceof CalmLensError) {
+      if (error.code === API_ERROR_CODES.UPLOAD_NOT_OPEN) {
+        const asset = await readBack().catch(() => undefined);
+        if (asset && expectUploadedAsset(asset).upload.status === "completed") return asset;
+      }
+      // The whole upload resumes with its own key, not the part's.
+      Object.assign(error, { idempotencyKey: key });
+    }
+    throw error;
   }
 
   /** Uploads the next part of a multipart upload to `partPath` (`.../assets/{id}/part`). */
@@ -935,6 +1091,7 @@ export class CalmLensConnection {
       "sizeInBytes",
       part.sizeInBytes ?? getAssetPayloadByteLength(part as MultipartUploadPartOptions),
     );
+    setOptionalQueryValue(query, "sha256", part.sha256);
     return this.upload(
       this.url(`${partPath}?${query}`),
       toRawUploadBody(part as AssetBinaryPayloadInput),

@@ -65,6 +65,8 @@ final class ErrorCodes
     public const UPLOAD_PART_INVALID_NUMBER = 'upload-part/invalid-number';
     public const UPLOAD_MISSING = 'upload/missing';
     public const UPLOAD_SIZE_MISMATCH = 'upload/size-mismatch';
+    public const UPLOAD_CHECKSUM_MISMATCH = 'upload/checksum-mismatch';
+    public const UPLOAD_PART_CONFLICT = 'upload-part/conflict';
     public const IDEMPOTENCY_INVALID_KEY = 'idempotency/invalid-key';
     public const IDEMPOTENCY_KEY_REUSED = 'idempotency/key-reused';
     public const IDEMPOTENCY_REQUEST_IN_PROGRESS = 'idempotency/request-in-progress';
@@ -150,6 +152,7 @@ final class ErrorCodes
     public const HASH_LIST_ENTRY_QUALITY_TOO_LOW = 'hash-list-entry/quality-too-low';
     public const HASH_LIST_ASSET_NOT_HASHED = 'hash-list/asset-not-hashed';
     public const POLICY_NOT_FOUND = 'policy/not-found';
+    public const POLICY_REVISION_NOT_FOUND = 'policy/revision-not-found';
     public const POLICY_REVISION_CONFLICT = 'policy/revision-conflict';
     public const POLICY_PROJECTS_CHANGED = 'policy/projects-changed';
     public const POLICY_IN_USE = 'policy/in-use';
@@ -247,6 +250,8 @@ final class ErrorCodes
         'upload-part/invalid-number' => 409,
         'upload/missing' => 409,
         'upload/size-mismatch' => 400,
+        'upload/checksum-mismatch' => 400,
+        'upload-part/conflict' => 409,
         'idempotency/invalid-key' => 400,
         'idempotency/key-reused' => 409,
         'idempotency/request-in-progress' => 409,
@@ -332,6 +337,7 @@ final class ErrorCodes
         'hash-list-entry/quality-too-low' => 422,
         'hash-list/asset-not-hashed' => 409,
         'policy/not-found' => 404,
+        'policy/revision-not-found' => 404,
         'policy/revision-conflict' => 409,
         'policy/projects-changed' => 409,
         'policy/in-use' => 409,

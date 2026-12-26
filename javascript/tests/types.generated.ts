@@ -244,6 +244,7 @@ type T_shared_3 = {
   status: "uploading" | "completed";
   updatedAt: number | null;
   partsReceived: number | null;
+  expiresAt: number | null;
 };
 type T_shared_7 = {
   type: "user" | "api-key" | "automated" | "system";
@@ -1620,6 +1621,8 @@ export function checkTypes(): void {
         | "sizeInBytes"
         | "totalSizeInBytes"
         | "isFinal"
+        | "totalSha256"
+        | "parallelParts"
       >,
       {
         type?: "bundle";
@@ -1666,6 +1669,7 @@ export function checkTypes(): void {
         returnExisting?: boolean | string | null;
         parentId?: string | null;
         uploaderId?: string | null;
+        policyId?: string | null;
         processingOptions?: {
           retainContent?: boolean | string | null;
           storeSensitiveMetadata?: boolean | string | null;
@@ -1698,6 +1702,7 @@ export function checkTypes(): void {
         parentId?: string | null;
         folderId?: string | null;
         uploaderId?: string | null;
+        policyId?: string | null;
         trashedAt?: number | null;
         versionExternalId?: string | null;
         previousAssetId?: string | null;
@@ -1746,6 +1751,8 @@ export function checkTypes(): void {
         | "sizeInBytes"
         | "totalSizeInBytes"
         | "isFinal"
+        | "totalSha256"
+        | "parallelParts"
       >,
       { assetId: string },
       "assets.uploadPart options $"
@@ -1760,6 +1767,7 @@ export function checkTypes(): void {
         parentId?: string | null;
         folderId?: string | null;
         uploaderId?: string | null;
+        policyId?: string | null;
         trashedAt?: number | null;
         versionExternalId?: string | null;
         previousAssetId?: string | null;
@@ -1823,6 +1831,7 @@ export function checkTypes(): void {
           parentId?: string | null;
           folderId?: string | null;
           uploaderId?: string | null;
+          policyId?: string | null;
           trashedAt?: number | null;
           versionExternalId?: string | null;
           previousAssetId?: string | null;
@@ -1891,6 +1900,7 @@ export function checkTypes(): void {
             parentId?: string | null;
             folderId?: string | null;
             uploaderId?: string | null;
+            policyId?: string | null;
             trashedAt?: number | null;
             versionExternalId?: string | null;
             previousAssetId?: string | null;
@@ -1965,6 +1975,7 @@ export function checkTypes(): void {
         parentId?: string | null;
         folderId?: string | null;
         uploaderId?: string | null;
+        policyId?: string | null;
         trashedAt?: number | null;
         versionExternalId?: string | null;
         previousAssetId?: string | null;
@@ -2018,6 +2029,7 @@ export function checkTypes(): void {
         parentId?: string | null;
         folderId?: string | null;
         uploaderId?: string | null;
+        policyId?: string | null;
         trashedAt?: number | null;
         versionExternalId?: string | null;
         previousAssetId?: string | null;
@@ -2072,6 +2084,7 @@ export function checkTypes(): void {
           parentId?: string | null;
           folderId?: string | null;
           uploaderId?: string | null;
+          policyId?: string | null;
           trashedAt?: number | null;
           versionExternalId?: string | null;
           previousAssetId?: string | null;
@@ -2131,6 +2144,7 @@ export function checkTypes(): void {
             parentId?: string | null;
             folderId?: string | null;
             uploaderId?: string | null;
+            policyId?: string | null;
             trashedAt?: number | null;
             versionExternalId?: string | null;
             previousAssetId?: string | null;
@@ -2227,6 +2241,7 @@ export function checkTypes(): void {
         parentId?: string | null;
         folderId?: string | null;
         uploaderId?: string | null;
+        policyId?: string | null;
         trashedAt?: number | null;
         versionExternalId?: string | null;
         previousAssetId?: string | null;
@@ -2280,6 +2295,7 @@ export function checkTypes(): void {
         parentId?: string | null;
         folderId?: string | null;
         uploaderId?: string | null;
+        policyId?: string | null;
         trashedAt?: number | null;
         versionExternalId?: string | null;
         previousAssetId?: string | null;
@@ -2334,6 +2350,7 @@ export function checkTypes(): void {
           parentId?: string | null;
           folderId?: string | null;
           uploaderId?: string | null;
+          policyId?: string | null;
           trashedAt?: number | null;
           versionExternalId?: string | null;
           previousAssetId?: string | null;
@@ -2388,6 +2405,7 @@ export function checkTypes(): void {
         parentId?: string | null;
         folderId?: string | null;
         uploaderId?: string | null;
+        policyId?: string | null;
         trashedAt?: number | null;
         versionExternalId?: string | null;
         previousAssetId?: string | null;
@@ -2442,6 +2460,7 @@ export function checkTypes(): void {
           parentId?: string | null;
           folderId?: string | null;
           uploaderId?: string | null;
+          policyId?: string | null;
           trashedAt?: number | null;
           versionExternalId?: string | null;
           previousAssetId?: string | null;
@@ -2498,6 +2517,7 @@ export function checkTypes(): void {
         parentId?: string | null;
         folderId?: string | null;
         uploaderId?: string | null;
+        policyId?: string | null;
         trashedAt?: number | null;
         versionExternalId?: string | null;
         previousAssetId?: string | null;
@@ -2555,6 +2575,7 @@ export function checkTypes(): void {
         parentId?: string | null;
         folderId?: string | null;
         uploaderId?: string | null;
+        policyId?: string | null;
         trashedAt?: number | null;
         versionExternalId?: string | null;
         previousAssetId?: string | null;
@@ -2614,6 +2635,7 @@ export function checkTypes(): void {
         parentId?: string | null;
         folderId?: string | null;
         uploaderId?: string | null;
+        policyId?: string | null;
         trashedAt?: number | null;
         versionExternalId?: string | null;
         previousAssetId?: string | null;
@@ -2667,6 +2689,7 @@ export function checkTypes(): void {
         parentId?: string | null;
         folderId?: string | null;
         uploaderId?: string | null;
+        policyId?: string | null;
         trashedAt?: number | null;
         versionExternalId?: string | null;
         previousAssetId?: string | null;
@@ -2720,6 +2743,7 @@ export function checkTypes(): void {
         parentId?: string | null;
         folderId?: string | null;
         uploaderId?: string | null;
+        policyId?: string | null;
         trashedAt?: number | null;
         versionExternalId?: string | null;
         previousAssetId?: string | null;
@@ -2791,6 +2815,7 @@ export function checkTypes(): void {
         parentId?: string | null;
         folderId?: string | null;
         uploaderId?: string | null;
+        policyId?: string | null;
         trashedAt?: number | null;
         versionExternalId?: string | null;
         previousAssetId?: string | null;

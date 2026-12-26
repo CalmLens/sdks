@@ -19,8 +19,8 @@ module CalmLens
     # beside a request's; Internal::OPTION_KEYS, generated from the API, has the rest.
     LOCAL_OPTION_KEYS = {
       'assets.createBundle' => %w[
-        authorId context externalId externalUrl folder folderId metadata name processingOptions subAssets tags
-        uploaderId visibility
+        authorId context externalId externalUrl folder folderId metadata name policyId processingOptions
+        subAssets tags uploaderId visibility
       ].freeze,
       'assets.waitForDecision' => %w[assetId timeout].freeze,
       'cdn.getAssetUrl' => %w[assetId externalId lens projectId resource transform viewerClaims].freeze,
@@ -28,7 +28,9 @@ module CalmLens
       'cdn.serve' => %w[assetId externalId init lens projectId resource transform viewerClaims].freeze,
       'clientTokens.sign' => %w[author expiresIn read upload].freeze
     }.freeze
-    private_constant :LOCAL_OPTION_KEYS
+    # What a multipart upload's first part takes beside the API's own options.
+    MULTIPART_OPTION_KEYS = %w[totalSha256 parallelParts].freeze
+    private_constant :LOCAL_OPTION_KEYS, :MULTIPART_OPTION_KEYS
 
     # Runs a public method: splits options, and raises every argument problem as {InvalidArgumentError}.
     # `method` names the public method: an option it doesn't take, such as a misspelt one, raises
@@ -92,6 +94,7 @@ module CalmLens
       return unless options.is_a?(Hash)
 
       allowed = LOCAL_OPTION_KEYS.fetch(operation) { Internal::OPTION_KEYS.fetch(operation) }
+      allowed += MULTIPART_OPTION_KEYS if %w[assets.create assets.classify].include?(operation)
       unknown = options.keys.reject do |key|
         key == :request_options || (key.is_a?(Symbol) && Internal.snake(key) == key.to_s && allowed.include?(Internal.camelize(key)))
       end

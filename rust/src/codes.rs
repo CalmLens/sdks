@@ -106,6 +106,10 @@ error_codes! {
     UploadMissing = "upload/missing", 409;
     /// `upload/size-mismatch` (HTTP 400): The uploaded parts do not add up to the totalSizeInBytes declared when the multipart upload started.
     UploadSizeMismatch = "upload/size-mismatch", 400;
+    /// `upload/checksum-mismatch` (HTTP 400): The bytes received don't have the SHA-256 checksum sent with them. details.scope is `part` for one part, which can be sent again, or `file` for the whole file; details.expected and details.received are the two checksums.
+    UploadChecksumMismatch = "upload/checksum-mismatch", 400;
+    /// `upload-part/conflict` (HTTP 409): A part with this number and different content was already received. Send each part of a file once, or start a new upload for a different file.
+    UploadPartConflict = "upload-part/conflict", 409;
     /// `idempotency/invalid-key` (HTTP 400): The Idempotency-Key header must be 1 to 255 printable ASCII characters, such as a UUID.
     IdempotencyInvalidKey = "idempotency/invalid-key", 400;
     /// `idempotency/key-reused` (HTTP 409): This Idempotency-Key was already used for a different request. details.differences names the request fields that differ from the first, such as body.name, query.sizeInBytes or options.name. Use a new key for each distinct request.
@@ -276,6 +280,8 @@ error_codes! {
     HashListAssetNotHashed = "hash-list/asset-not-hashed", 409;
     /// `policy/not-found` (HTTP 404): Policy not found. Check the policy ID in the portal.
     PolicyNotFound = "policy/not-found", 404;
+    /// `policy/revision-not-found` (HTTP 404): Policy revision not found. List the policy's revisions to see the available ones.
+    PolicyRevisionNotFound = "policy/revision-not-found", 404;
     /// `policy/revision-conflict` (HTTP 409): The policy changed. Retrieve them again and retry with their current revision.
     PolicyRevisionConflict = "policy/revision-conflict", 409;
     /// `policy/projects-changed` (HTTP 409): The projects using this policy changed. Retrieve it again and review the affected projects before saving.

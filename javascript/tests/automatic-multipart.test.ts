@@ -349,18 +349,14 @@ describe("automatic multipart uploads", () => {
     const before = client.calls.length;
     const finished = await client.assets.classify(options);
     expect(finished.upload.status).toBe("completed");
-    // The resume asks with an empty file, then sends parts 2 and 3: part 1 isn't sent again.
+    // The resume asks with an empty file, lists the parts the upload has, then sends the missing
+    // ones: part 2, and part 3 unless it arrived beside the part that failed. Part 1 isn't sent again.
     const resumed = client.calls.slice(before);
-    expect(
-      resumed.map(({ headers, query }) => [
-        headers["idempotency-replay-only"] ?? null,
-        query.partNumber,
-      ]),
-    ).toEqual([
-      ["true", "1"],
-      [null, "2"],
-      [null, "3"],
-    ]);
+    expect(resumed[0]!.headers["idempotency-replay-only"]).toBe("true");
+    expect([resumed[1]!.method, resumed[1]!.path]).toEqual(["GET", `/assets/${finished.id}/parts`]);
+    const parts = resumed.slice(2).map(({ query }) => query.partNumber);
+    expect(parts).toContain("2");
+    expect(parts).not.toContain("1");
     expect((resumed[0]!.body as { file: Uint8Array }).file.byteLength).toBe(0);
     expect(resumed[0]!.status).toBe(200);
     expect(finished.content.sizeInBytes).toBe(12 * MiB);

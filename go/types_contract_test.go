@@ -91,6 +91,8 @@ var sdkOnlyFields = map[string]string{
 	"SubmitAssetOptions.Part":              "upload payload: the first part of a multipart upload",
 	"SubmitAssetOptions.URL":               "upload payload: a remote URL the API fetches, sent as url",
 	"SubmitAssetOptions.TotalSizeInBytes":  "upload payload: the full size of a multipart upload started with Part",
+	"SubmitAssetOptions.TotalSHA256":       "upload payload: the checksum of a multipart upload's whole file, sent as a query parameter types.json leaves out",
+	"SubmitAssetOptions.ParallelParts":     "upload payload: whether a multipart upload takes its parts in any order, sent as a query parameter types.json leaves out",
 	"UploadAssetPartOptions.Part":          "upload payload: the part's content",
 	"UploadAssetPartOptions.Wait":          "wait: whether the final part waits for the decision, sent as a query parameter types.json leaves out",
 	"SignAssetURLOptions.ProjectID":        "projectId, which types.json leaves out: another project's ID for the signed URL, defaulting to the client's",

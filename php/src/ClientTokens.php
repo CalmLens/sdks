@@ -11,6 +11,9 @@ use CalmLens\Model\ClientToken;
 /**
  * Signs unified `clct_…` client tokens on your server for browser and native widgets (`read`,
  * `upload`, `author`). Signing happens locally with your API key: it makes no request.
+ *
+ * @phpstan-import-type MetadataValue from Types
+ * @phpstan-import-type ProcessingOptionsParams from Types
  */
 final class ClientTokens
 {
@@ -31,9 +34,19 @@ final class ClientTokens
      * thread, an adult's age-restricted message reaches the other members covered instead of being
      * removed, and only members who are confirmed adults can open it.
      *
+     * An upload token can fix its asset's `name`, `visibility`, `metadata` (by field ID, at most 100
+     * fields and 8,192 bytes as JSON; whoever holds the token can read it) and `tags` (at most 100),
+     * whatever the app sends, and its `processingOptions` override the uploader's. `policyId` is the
+     * moderation policy for the upload, instead of the uploader's and the project's. `maxSizeInBytes` and
+     * `allowedContentTypes` (1 to 20 file types, such as `image` or `image/jpeg`) limit it further than
+     * the uploader does.
+     *
      * @param array{
      *     read?: bool|array{folderId?: ?string, accept?: ?string},
-     *     upload?: array{uploaderId: string, singleUse?: ?bool, externalId?: ?string, parentId?: ?string},
+     *     upload?: array{uploaderId: string, singleUse?: ?bool, externalId?: ?string, parentId?: ?string,
+     *         name?: ?string, visibility?: 'public'|'private'|null, processingOptions?: ProcessingOptionsParams|null,
+     *         maxSizeInBytes?: ?int, allowedContentTypes?: list<string>|null, metadata?: array<string, MetadataValue>|null,
+     *         tags?: list<string>|null, policyId?: ?string},
      *     author?: array{id: string, name?: ?string, avatarUrl?: ?string, email?: ?string, ageConfirmed?: bool},
      *     expiresIn?: int,
      * } $params

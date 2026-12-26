@@ -496,6 +496,7 @@ export default class CalmLensServerClient {
         await connection.submitInParts(uploadsPath, body, wait, {
           partPath: (assetId) => `/assets/${encodeURIComponent(assetId)}/parts`,
           resumes: true,
+          partsTogether: true,
           retrieve: (assetId, read) =>
             read.json("GET", `/assets/${requireId(assetId, "Asset ID")}`),
         }),

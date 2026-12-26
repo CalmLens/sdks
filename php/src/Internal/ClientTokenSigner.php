@@ -14,6 +14,13 @@ final class ClientTokenSigner
     private const ACCEPT_MAX_TYPES = 20;
     private const MAX_AUTHOR_ID_LENGTH = 256;
     private const MAX_EMAIL_LENGTH = 320;
+    private const MAX_NAME_LENGTH = 1024;
+    private const MAX_METADATA_ITEMS = 100;
+    private const MAX_METADATA_BYTES = 8192;
+    private const MAX_TAGS = 100;
+    private const MAX_TAG_LENGTH = 256;
+    private const MAX_POLICY_ID_LENGTH = 64;
+    private const JSON_FLAGS = JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_LINE_TERMINATORS;
 
     /**
      * Signs a client token with a fixed clock (`now`, epoch milliseconds) and `nonce`, as
@@ -71,7 +78,7 @@ final class ClientTokenSigner
 
         // As JSON.stringify writes it: raw UTF-8, with `/`, `<>&` and the line separators unescaped.
         try {
-            $json = json_encode($claims, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_LINE_TERMINATORS);
+            $json = json_encode($claims, self::JSON_FLAGS);
         } catch (\JsonException $error) {
             Values::invalid($error->getMessage());
         }
@@ -103,7 +110,7 @@ final class ClientTokenSigner
         return $claims;
     }
 
-    /** @return array{u: string, n?: string, x?: string, p?: string} */
+    /** @return array<string, mixed> */
     private static function buildUploadClaims(mixed $upload, string $nonce): array
     {
         if (!is_array($upload) || ($upload !== [] && array_is_list($upload))) {
@@ -135,7 +142,70 @@ final class ClientTokenSigner
         if (isset($upload['parentId'])) {
             $claims['p'] = $upload['parentId'];
         }
+        return $claims + self::buildAssetClaims($upload);
+    }
+
+    /**
+     * The claims for what an upload token fixes for its asset, whatever the app sends, and what it
+     * allows within the uploader's own limits.
+     *
+     * @return array<string, mixed>
+     */
+    private static function buildAssetClaims(array $upload): array
+    {
+        $claims = [];
+        if (isset($upload['name'])) {
+            self::isText($upload['name'], self::MAX_NAME_LENGTH) || Values::invalid('upload.name must be a string of 1 to 1024 characters');
+            $claims['l'] = $upload['name'];
+        }
+        if (isset($upload['visibility'])) {
+            in_array($upload['visibility'], ['public', 'private'], true) || Values::invalid('upload.visibility must be public or private');
+            $claims['v'] = $upload['visibility'];
+        }
+        if (isset($upload['processingOptions'])) {
+            self::isMap($upload['processingOptions']) || Values::invalid('upload.processingOptions must be an associative array');
+            $claims['o'] = (object) $upload['processingOptions'];
+        }
+        if (isset($upload['maxSizeInBytes'])) {
+            is_int($upload['maxSizeInBytes']) && $upload['maxSizeInBytes'] > 0 || Values::invalid('upload.maxSizeInBytes must be a positive integer');
+            $claims['s'] = $upload['maxSizeInBytes'];
+        }
+        if (isset($upload['allowedContentTypes'])) {
+            $types = $upload['allowedContentTypes'];
+            is_array($types) && array_filter($types, is_string(...)) === $types && self::validAccept(implode(',', $types))
+                || Values::invalid('upload.allowedContentTypes must be 1 to 20 file types such as image, video/mp4 or .pdf');
+            $claims['c'] = implode(',', $types);
+        }
+        if (isset($upload['metadata'])) {
+            $metadata = $upload['metadata'];
+            self::isMap($metadata) && count($metadata) <= self::MAX_METADATA_ITEMS && !array_filter(array_keys($metadata), static fn ($key) => trim((string) $key) === '')
+                && strlen((string) json_encode((object) $metadata, self::JSON_FLAGS & ~JSON_THROW_ON_ERROR)) <= self::MAX_METADATA_BYTES
+                || Values::invalid('upload.metadata must be an associative array of at most 100 fields and 8192 bytes as JSON');
+            $claims['m'] = (object) $metadata;
+        }
+        if (isset($upload['tags'])) {
+            $tags = $upload['tags'];
+            is_array($tags) && array_is_list($tags) && count($tags) <= self::MAX_TAGS
+                && array_filter($tags, static fn ($tag) => !self::isText($tag, self::MAX_TAG_LENGTH)) === []
+                || Values::invalid('upload.tags must be a list of at most 100 tags of 1 to 256 characters');
+            $claims['g'] = $tags;
+        }
+        if (isset($upload['policyId'])) {
+            self::isText($upload['policyId'], self::MAX_POLICY_ID_LENGTH) || Values::invalid('upload.policyId must be a string of 1 to 64 characters');
+            $claims['y'] = $upload['policyId'];
+        }
         return $claims;
+    }
+
+    private static function isMap(mixed $value): bool
+    {
+        return is_array($value) && ($value === [] || !array_is_list($value));
+    }
+
+    /** Whether `$value` is a string with more than whitespace, at most `$longest` characters. */
+    private static function isText(mixed $value, int $longest): bool
+    {
+        return is_string($value) && trim($value) !== '' && self::utf16Length($value) <= $longest;
     }
 
     /** @return array{u: string, n?: string, a?: string, m?: string, g?: true} */

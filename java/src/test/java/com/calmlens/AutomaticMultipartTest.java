@@ -255,16 +255,19 @@ class AutomaticMultipartTest {
     AssetCreateParams options = AssetCreateParams.builder().setName("report.pdf").setContent(Content.bytes(file, "application/pdf"))
         .setProcessingOptions(ProcessingOptionsParams.builder().setRetainContent(true).build()).build();
     RequestOptions key = key("upload-3");
-    mock.failNextRequest("transport-error", new MockCalmLensServerClient.FailureOptions().operation("assets.uploadPart"));
+    mock.failRequests("transport-error", new MockCalmLensServerClient.FailureOptions().operation("assets.uploadPart"));
     assertEquals(ErrorCodes.SDK_TRANSPORT_ERROR, assertThrows(CalmLensException.class, () -> mock.client().assets().classify(options, key)).getCode());
+    mock.clearFailures();
     int before = mock.requests().size();
     Asset finished = mock.client().assets().classify(options, key);
     assertEquals(AssetClassificationStatus.COMPLETED, finished.getClassification().getStatus());
-    // The resume asks what upload-3 stored, with an empty file, then sends parts 2 and 3: part 1
-    // isn't sent again.
+    // The resume asks for upload-3 with an empty file, lists the parts it has, then sends parts 2
+    // and 3 at once, so either can arrive first: part 1 isn't sent again.
     List<MockCalmLensServerClient.Request> resumed = mock.requests().subList(before, mock.requests().size());
-    assertEquals(List.of(List.of("true", "1", 200), List.of("-", "2", 200), List.of("-", "3", 200)), resumed.stream()
-        .map(r -> List.<Object>of(r.headers().getOrDefault("idempotency-replay-only", "-"), r.query().get("partNumber"), r.status())).toList());
+    assertEquals(List.of(List.of("true", "1", 200), List.of("-", "-", 200)), resumed.subList(0, 2).stream()
+        .map(r -> List.<Object>of(r.headers().getOrDefault("idempotency-replay-only", "-"), r.query().getOrDefault("partNumber", "-"), r.status())).toList());
+    assertEquals(List.of("GET", "/assets/" + finished.getId() + "/parts"), List.of(resumed.get(1).method(), resumed.get(1).path()));
+    assertEquals(List.of("2", "3"), resumed.subList(2, resumed.size()).stream().map(r -> r.query().get("partNumber")).sorted().toList());
     assertEquals(0, UploadForm.read(resumed.get(0).body(), resumed.get(0).header("Content-Type")).file().length);
     assertEquals(List.of(finished.getId()), mock.client().assets().list().getItems().stream().map(Asset::getId).toList());
     assertEquals(List.of(1), moderated);

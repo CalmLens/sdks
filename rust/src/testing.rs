@@ -600,6 +600,9 @@ impl MockServerClient {
         if let Some(parent_id) = claims.parent_id {
             options = options.parent_id(parent_id);
         }
+        if let Some(policy_id) = claims.policy_id {
+            options = options.policy_id(policy_id);
+        }
         let asset = if upload.queue {
             self.client().assets().create(options).await?
         } else {

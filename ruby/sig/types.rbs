@@ -555,7 +555,7 @@ module CalmLens
   # such as `image,video/mp4,.pdf`.
   type sign_client_token_read_options = { ?folder_id: String, ?accept: String }
   # Upload capability for {ClientTokens#sign}.
-  type sign_client_token_upload_options = { uploader_id: String, ?single_use: bool, ?external_id: String, ?parent_id: String }
+  type sign_client_token_upload_options = { uploader_id: String, ?single_use: bool, ?external_id: String, ?parent_id: String, ?name: String, ?visibility: asset_visibility, ?processing_options: processing_options_input, ?max_size_in_bytes: Integer, ?allowed_content_types: Array[String], ?metadata: Hash[String | Symbol, json_input], ?tags: Array[String], ?policy_id: String }
 
   # ---- Hash lists (HashList.ts) ----------------------------------------------------------------
 
@@ -604,14 +604,15 @@ module CalmLens
 
   # Upload content: exactly one of `plain_text`, `base64` (optionally a data URL) or `data` (a
   # binary String or an IO, which streams). `size_in_bytes` is required for an IO of unknown length.
-  # `type` defaults to `text/plain` for `plain_text`; other content needs it.
+  # `type` defaults to `text/plain` for `plain_text`; other content needs it. `sha256` is the SHA-256
+  # checksum of the bytes, in hexadecimal: the API refuses bytes that don't have it.
   type upload_content = { ?type: String, plain_text: String, ?size_in_bytes: Integer }
-                      | { type: String, base64: String, ?size_in_bytes: Integer }
-                      | { type: String, data: String | Transport::_Reader, ?size_in_bytes: Integer }
+                      | { type: String, base64: String, ?size_in_bytes: Integer, ?sha256: String }
+                      | { type: String, data: String | Transport::_Reader, ?size_in_bytes: Integer, ?sha256: String }
   # The first part of a multipart upload.
   type upload_first_part = { type: String, plain_text: String, ?is_final: bool, ?size_in_bytes: Integer }
-                         | { type: String, base64: String, ?is_final: bool, ?size_in_bytes: Integer }
-                         | { type: String, data: String | Transport::_Reader, ?is_final: bool, ?size_in_bytes: Integer }
+                         | { type: String, base64: String, ?is_final: bool, ?size_in_bytes: Integer, ?sha256: String }
+                         | { type: String, data: String | Transport::_Reader, ?is_final: bool, ?size_in_bytes: Integer, ?sha256: String }
   # The folder to put an upload in or move an asset to, by its path from the project's root, instead of its `folder_id`.
   # With `create_if_missing`, the folders that don't exist yet are created, which needs
   # `folders:create`; without it, a missing folder is refused with `folder/not-found`.
@@ -622,8 +623,8 @@ module CalmLens
                    | { name: String, url: String, ?metadata: metadata_input?, ?tags: Array[String]?, ?alt_text: String?, ?author_id: String, ?context: moderation_context_input, ?external_url: String?, ?processing_options: processing_options_input? }
   # A later part of a multipart upload; part numbers start at 2.
   type upload_part = { part_number: Integer, plain_text: String, ?is_final: bool, ?size_in_bytes: Integer }
-                   | { part_number: Integer, base64: String, ?is_final: bool, ?size_in_bytes: Integer }
-                   | { part_number: Integer, data: String | Transport::_Reader, ?is_final: bool, ?size_in_bytes: Integer }
+                   | { part_number: Integer, base64: String, ?is_final: bool, ?size_in_bytes: Integer, ?sha256: String }
+                   | { part_number: Integer, data: String | Transport::_Reader, ?is_final: bool, ?size_in_bytes: Integer, ?sha256: String }
 
   # Options of {MockServerClient.sign_client_token} and {ClientTokens#sign}.
   type sign_client_token_options = {

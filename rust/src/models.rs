@@ -872,7 +872,7 @@ string_enum! {
     feature = "strict-contract",
     macro_rules_attribute::macro_rules_derive(described)
 )]
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 #[non_exhaustive]
 pub struct ProcessingOptions {
@@ -925,7 +925,7 @@ impl ProcessingOptions {
     feature = "strict-contract",
     macro_rules_attribute::macro_rules_derive(described)
 )]
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 #[non_exhaustive]
 pub struct ProcessingFeatures {
@@ -1206,7 +1206,7 @@ impl From<ProcessingFeatures> for ProcessingFeaturesPatch {
     feature = "strict-contract",
     macro_rules_attribute::macro_rules_derive(described)
 )]
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 #[non_exhaustive]
 pub struct FeatureOptions {
@@ -1250,7 +1250,7 @@ impl FeatureOptions {
     feature = "strict-contract",
     macro_rules_attribute::macro_rules_derive(described)
 )]
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 #[non_exhaustive]
 pub struct FaceDetectionOptions {
@@ -1316,7 +1316,7 @@ impl FaceDetectionOptions {
     feature = "strict-contract",
     macro_rules_attribute::macro_rules_derive(described)
 )]
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 #[non_exhaustive]
 pub struct FaceRequirement {
@@ -1405,7 +1405,7 @@ string_enum! {
     feature = "strict-contract",
     macro_rules_attribute::macro_rules_derive(described)
 )]
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 #[non_exhaustive]
 pub struct StreamingOptions {
@@ -1783,10 +1783,26 @@ pub struct SubmitAsset {
     /// policy and processing options. `processing_options`, when set, replace the uploader's.
     #[serde(default)]
     pub uploader_id: Option<String>,
+    /// One of your organisation's moderation policies to moderate this upload with, instead of the
+    /// uploader's and the project's. An unknown policy is refused with `policy/not-found`.
+    #[serde(default)]
+    pub policy_id: Option<String>,
     /// For a multipart upload, the size of the whole file; CalmLens then refuses an upload
     /// that could never finish, and parts that overshoot or fall short.
     #[serde(default)]
     pub total_size_in_bytes: Option<u64>,
+    /// The SHA-256 checksum of the bytes in `content` or `part`, in hexadecimal: CalmLens refuses bytes that don't have it
+    /// (`upload/checksum-mismatch`). Not for plain text.
+    #[serde(default)]
+    pub sha256: Option<String>,
+    /// With `part`, the SHA-256 checksum of the whole file, in hexadecimal, checked once every
+    /// part has arrived.
+    #[serde(default)]
+    pub total_sha256: Option<String>,
+    /// With `part`, take the later parts in any order and several at once. It needs
+    /// `total_size_in_bytes`, and every part but the last the size of the first.
+    #[serde(default)]
+    pub parallel_parts: Option<bool>,
     /// The `Idempotency-Key` for this upload. The SDK generates one when it is `None`.
     #[serde(default)]
     pub idempotency_key: Option<String>,
@@ -1816,7 +1832,11 @@ impl SubmitAsset {
             folder_id: Default::default(),
             folder: Default::default(),
             uploader_id: Default::default(),
+            policy_id: Default::default(),
             total_size_in_bytes: Default::default(),
+            sha256: Default::default(),
+            total_sha256: Default::default(),
+            parallel_parts: Default::default(),
             idempotency_key: Default::default(),
         }
     }
@@ -1938,10 +1958,34 @@ impl SubmitAsset {
         self.uploader_id = Some(value.into());
         self
     }
+    /// One of your organisation's moderation policies to moderate this upload with, instead of the
+    /// uploader's and the project's. An unknown policy is refused with `policy/not-found`.
+    pub fn policy_id(mut self, value: impl Into<String>) -> Self {
+        self.policy_id = Some(value.into());
+        self
+    }
     /// For a multipart upload, the size of the whole file; CalmLens then refuses an upload
     /// that could never finish, and parts that overshoot or fall short.
     pub fn total_size_in_bytes(mut self, value: u64) -> Self {
         self.total_size_in_bytes = Some(value);
+        self
+    }
+    /// The SHA-256 checksum of the bytes in `content` or `part`, in hexadecimal: CalmLens refuses bytes that don't have it
+    /// (`upload/checksum-mismatch`). Not for plain text.
+    pub fn sha256(mut self, value: impl Into<String>) -> Self {
+        self.sha256 = Some(value.into());
+        self
+    }
+    /// With `part`, the SHA-256 checksum of the whole file, in hexadecimal, checked once every
+    /// part has arrived.
+    pub fn total_sha256(mut self, value: impl Into<String>) -> Self {
+        self.total_sha256 = Some(value.into());
+        self
+    }
+    /// With `part`, take the later parts in any order and several at once. It needs
+    /// `total_size_in_bytes`, and every part but the last the size of the first.
+    pub fn parallel_parts(mut self, value: bool) -> Self {
+        self.parallel_parts = Some(value);
         self
     }
     /// The `Idempotency-Key` for this upload. The SDK generates one when it is `None`.
@@ -2042,6 +2086,9 @@ pub struct CreateBundle {
     /// The uploader to apply; see [`SubmitAsset::uploader_id`].
     #[serde(default)]
     pub uploader_id: Option<String>,
+    /// The moderation policy to apply, which the sub-assets take; see [`SubmitAsset::policy_id`].
+    #[serde(default)]
+    pub policy_id: Option<String>,
     /// The base of the `Idempotency-Key` of each request: `<key>:bundle`, `<key>:part-<n>`
     /// (from 1) and `<key>:complete`, so the whole call can be retried safely. Without it, each
     /// request gets a key of its own.
@@ -2069,6 +2116,7 @@ impl CreateBundle {
             folder_id: Patch::Missing,
             folder: None,
             uploader_id: None,
+            policy_id: None,
             idempotency_key: None,
         }
     }
@@ -2136,6 +2184,11 @@ impl CreateBundle {
         self.uploader_id = Some(value.into());
         self
     }
+    /// The moderation policy to apply, which the sub-assets take; see [`SubmitAsset::policy_id`].
+    pub fn policy_id(mut self, value: impl Into<String>) -> Self {
+        self.policy_id = Some(value.into());
+        self
+    }
     /// The base of each request's `Idempotency-Key`; see
     /// [`idempotency_key`](Self::idempotency_key).
     pub fn idempotency_key(mut self, value: impl Into<String>) -> Self {
@@ -2161,6 +2214,7 @@ impl CreateBundle {
             folder_id: self.folder_id.clone(),
             folder: self.folder.clone(),
             uploader_id: self.uploader_id.clone(),
+            policy_id: self.policy_id.clone(),
             ..SubmitAsset::blank()
         }
     }
@@ -2201,6 +2255,10 @@ pub struct BundleSubAsset {
     /// A link to the sub-asset in your system.
     #[serde(default)]
     pub external_url: Option<String>,
+    /// The SHA-256 checksum of `content`'s bytes, in hexadecimal: CalmLens refuses bytes that don't have it
+    /// (`upload/checksum-mismatch`). Not for plain text.
+    #[serde(default)]
+    pub sha256: Option<String>,
 }
 impl BundleSubAsset {
     fn blank(name: String) -> Self {
@@ -2215,7 +2273,14 @@ impl BundleSubAsset {
             author_id: None,
             context: None,
             external_url: None,
+            sha256: None,
         }
+    }
+    /// The SHA-256 checksum of `content`'s bytes, in hexadecimal: CalmLens refuses bytes that don't have it
+    /// (`upload/checksum-mismatch`). Not for plain text.
+    pub fn sha256(mut self, value: impl Into<String>) -> Self {
+        self.sha256 = Some(value.into());
+        self
     }
     /// A sub-asset named `name` with `content`.
     pub fn new(name: impl Into<String>, content: Content) -> Self {
@@ -2284,6 +2349,7 @@ impl BundleSubAsset {
             author_id: self.author_id,
             context: self.context,
             external_url: self.external_url,
+            sha256: self.sha256,
             parent_id: Some(parent_id.to_owned()),
             ..SubmitAsset::blank()
         }
@@ -3719,6 +3785,10 @@ pub struct UploadPart {
     pub asset_id: String,
     /// The part, with `part_number` set.
     pub part: Content,
+    /// The SHA-256 checksum of the part's bytes, in hexadecimal: CalmLens refuses bytes that don't have it
+    /// (`upload/checksum-mismatch`). Not for plain text.
+    #[serde(default)]
+    pub sha256: Option<String>,
     /// Whether the final part waits for the decision (`true`) or returns with the asset
     /// `queued` (`false`), overriding the choice saved when the upload started (`classify`
     /// waits, `create` doesn't).
@@ -3735,6 +3805,7 @@ impl UploadPart {
         Self {
             asset_id: Default::default(),
             part: Default::default(),
+            sha256: Default::default(),
             wait: Default::default(),
             idempotency_key: Default::default(),
         }
@@ -3746,9 +3817,16 @@ impl UploadPart {
         Self {
             asset_id: asset_id.into(),
             part: part.into(),
+            sha256: Default::default(),
             wait: Default::default(),
             idempotency_key: Default::default(),
         }
+    }
+    /// The SHA-256 checksum of the part's bytes, in hexadecimal: CalmLens refuses bytes that don't have it
+    /// (`upload/checksum-mismatch`). Not for plain text.
+    pub fn sha256(mut self, value: impl Into<String>) -> Self {
+        self.sha256 = Some(value.into());
+        self
     }
     /// Whether the final part waits for the decision (`true`) or returns with the asset
     /// `queued` (`false`), overriding the choice saved when the upload started (`classify`
@@ -4579,6 +4657,10 @@ pub struct Asset {
     /// The uploader the asset was uploaded through.
     #[serde(default)]
     pub uploader_id: Option<String>,
+    /// The moderation policy chosen for this upload or in its token; `None` when the uploader's or
+    /// the project's applies.
+    #[serde(default)]
+    pub policy_id: Option<String>,
     /// Milliseconds since the Unix epoch.
     pub created_at: u64,
     /// Milliseconds since the Unix epoch.
@@ -4738,6 +4820,10 @@ pub struct AssetUpload {
     /// Number of multipart parts received; absent for other uploads.
     #[serde(default)]
     pub parts_received: Option<u32>,
+    /// When an unfinished multipart upload stops taking parts, in milliseconds since the Unix
+    /// epoch; absent for other uploads.
+    #[serde(default)]
+    pub expires_at: Option<u64>,
     /// Fields this SDK version does not know.
     #[serde(flatten, deserialize_with = "extra_fields::<AssetUpload, _>")]
     pub extra: HashMap<String, Value>,
@@ -9246,6 +9332,9 @@ pub struct ClassifyText {
     /// The uploader to apply.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub uploader_id: Option<String>,
+    /// The moderation policy to apply; see [`SubmitAsset::policy_id`].
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub policy_id: Option<String>,
     /// The `Idempotency-Key`. The SDK generates one when it is `None`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub idempotency_key: Option<String>,
@@ -9272,6 +9361,7 @@ impl ClassifyText {
             folder_id: Default::default(),
             folder: Default::default(),
             uploader_id: Default::default(),
+            policy_id: Default::default(),
             idempotency_key: Default::default(),
         }
     }
@@ -9379,6 +9469,11 @@ impl ClassifyText {
         self.uploader_id = Some(value.into());
         self
     }
+    /// The moderation policy to apply; see [`SubmitAsset::policy_id`].
+    pub fn policy_id(mut self, value: impl Into<String>) -> Self {
+        self.policy_id = Some(value.into());
+        self
+    }
     /// The `Idempotency-Key`. The SDK generates one when it is `None`.
     pub fn idempotency_key(mut self, value: impl Into<String>) -> Self {
         self.idempotency_key = Some(value.into());
@@ -9453,6 +9548,33 @@ pub struct ClientTokenUpload {
     /// has uploaded them. Must not be empty.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub parent_id: Option<String>,
+    /// The asset's name, whatever the app sends: 1 to 1,024 characters.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
+    /// The asset's visibility, instead of the uploader's.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub visibility: Option<Visibility>,
+    /// Processing options that override the uploader's.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub processing_options: Option<ProcessingOptions>,
+    /// The largest file the token uploads, in bytes, within the uploader's own limit.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub max_size_in_bytes: Option<u64>,
+    /// The file types the token uploads, within the uploader's own: 1 to 20 asset types, MIME
+    /// types or extensions, such as `image` or `image/jpeg`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub allowed_content_types: Option<Vec<String>>,
+    /// The asset's metadata by field ID, whatever the app sends: at most 100 fields and 8,192
+    /// bytes as JSON. Whoever holds the token can read it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub metadata: Option<Map<String, Value>>,
+    /// The asset's tags, whatever the app sends: at most 100, of 1 to 256 characters.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tags: Option<Vec<String>>,
+    /// The moderation policy for the upload, instead of the uploader's and the project's: 1 to 64
+    /// characters.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub policy_id: Option<String>,
 }
 impl ClientTokenUpload {
     /// Upload access through `uploader_id` (single-use by default).
@@ -9462,7 +9584,58 @@ impl ClientTokenUpload {
             single_use: None,
             external_id: None,
             parent_id: None,
+            name: None,
+            visibility: None,
+            processing_options: None,
+            max_size_in_bytes: None,
+            allowed_content_types: None,
+            metadata: None,
+            tags: None,
+            policy_id: None,
         }
+    }
+    /// The asset's name, whatever the app sends: 1 to 1,024 characters.
+    pub fn name(mut self, value: impl Into<String>) -> Self {
+        self.name = Some(value.into());
+        self
+    }
+    /// The asset's visibility, instead of the uploader's.
+    pub fn visibility(mut self, value: impl Into<Visibility>) -> Self {
+        self.visibility = Some(value.into());
+        self
+    }
+    /// Processing options that override the uploader's.
+    pub fn processing_options(mut self, value: impl Into<ProcessingOptions>) -> Self {
+        self.processing_options = Some(value.into());
+        self
+    }
+    /// The largest file the token uploads, in bytes, within the uploader's own limit.
+    pub fn max_size_in_bytes(mut self, value: u64) -> Self {
+        self.max_size_in_bytes = Some(value);
+        self
+    }
+    /// The file types the token uploads, within the uploader's own: 1 to 20 asset types, MIME
+    /// types or extensions, such as `image` or `image/jpeg`.
+    pub fn allowed_content_types(mut self, value: impl Into<Vec<String>>) -> Self {
+        self.allowed_content_types = Some(value.into());
+        self
+    }
+    /// The asset's metadata by field ID, whatever the app sends: at most 100 fields and 8,192
+    /// bytes as JSON. Whoever holds the token can read it.
+    pub fn metadata(mut self, value: impl Into<Map<String, Value>>) -> Self {
+        self.metadata = Some(value.into());
+        self
+    }
+    /// The asset's tags, whatever the app sends: at most 100, of 1 to 256 characters.
+    pub fn tags(mut self, value: impl Into<Vec<String>>) -> Self {
+        self.tags = Some(value.into());
+        self
+    }
+    /// The moderation policy for the upload, instead of the uploader's and the project's: 1 to 64
+    /// characters.
+    pub fn policy_id(mut self, value: impl Into<String>) -> Self {
+        self.policy_id = Some(value.into());
+        self
     }
     /// Whether the token can only upload one asset (`true` by default).
     pub fn single_use(mut self, value: bool) -> Self {

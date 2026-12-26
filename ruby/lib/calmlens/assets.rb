@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require 'digest'
 require 'securerandom'
 
 module CalmLens
@@ -25,6 +26,7 @@ module CalmLens
   # else as not ready.
   class Assets < Resource
     include DecisionPolling
+    include ParallelParts
 
     # The prefix of this resource's operations in Internal::OPTION_KEYS.
     OPERATIONS = 'assets'
@@ -33,7 +35,7 @@ module CalmLens
     # an upload form for files. They never go in the URL, which proxies and servers log, and the
     # API refuses them there.
     UPLOAD_OPTION_KEYS = %w[name processingOptions visibility metadata tags altText authorId context externalId overwrite
-                            returnExisting parentId externalUrl folderId folder uploaderId].freeze
+                            returnExisting parentId externalUrl folderId folder uploaderId policyId].freeze
     # The options of one of {#create_bundle}'s sub-assets: content or a URL, with the fields a sub-asset may
     # have. A sub-asset takes its bundle's folder and visibility and has no external ID of its own.
     BUNDLE_SUB_ASSET_OPTION_KEYS = %w[name content url sizeInBytes metadata tags altText authorId context processingOptions
@@ -406,11 +408,18 @@ module CalmLens
     # `idempotency_key` (at most 240 characters) resumes an interrupted upload. When the upload with
     # that key was interrupted on this client, the call first asks which parts the API has and sends
     # only the rest; otherwise it starts with part 1, which the API replays if it already has it.
-    # Pipes, sockets and text are sent in one request.
+    # Pipes, sockets and text are sent in one request. The parts after the first go several at once,
+    # each with its checksum.
     # @option options [String] :name
     # @option options [Hash] :content
     # @option options [Hash] :part `{type:, data:, is_final:}` for the first multipart part
+    #   With `sha256:` in `content:` or `part:`, the SHA-256 checksum of its bytes in hexadecimal, the
+    #   API refuses bytes that don't have it (`upload/checksum-mismatch`)
     # @option options [Integer] :total_size_in_bytes the whole file's size, for multipart uploads
+    # @option options [String] :total_sha256 the whole file's checksum, for multipart uploads, checked
+    #   once every part has arrived
+    # @option options [Boolean] :parallel_parts `true` to send the parts after the first in any order and
+    #   several at once. Needs `total_size_in_bytes:`, and every part but the last the size of the first
     # @option options [String] :url
     # @option options [Array<String>] :tags tags for the asset, such as `['catalogue', 'backpacks']`
     # @option options [String] :author_id your identifier for who wrote the content; CalmLens only
@@ -427,6 +436,9 @@ module CalmLens
     #   charged for, and the asset isn't changed. Uploads sent at the same moment return the same asset.
     #   Needs `external_id`, and `assets:read` in the asset's folder.
     # @option options [String] :uploader_id an uploader whose rules apply to the upload
+    # @option options [String] :policy_id one of your organisation's moderation policies to moderate the
+    #   upload with, instead of the uploader's and the project's; an unknown one is refused with
+    #   `policy/not-found`
 
     #   include it; an upload through an uploader takes the uploader's project
     # @option options [String] :parent_id an open bundle to add the upload to as one of its sub-assets. A
@@ -502,7 +514,8 @@ module CalmLens
     # Whether the final part waits for the decision was chosen when the upload started; pass `wait:`
     # only to override it.
     # @param asset_id [String]
-    # @option options [Hash] :part `{data:, part_number:, is_final:}`; part numbers start at 2.
+    # @option options [Hash] :part `{data:, part_number:, is_final:}`; part numbers start at 2. With
+    #   `sha256:`, the checksum of its bytes, the API refuses bytes that don't have it.
     # @option options [Boolean] :wait `true` to wait for the decision, `false` to return with the
     #   asset `queued`
     # @return [Asset] `upload.status` stays `uploading`, and `classification.status` `queued`, until
@@ -516,8 +529,10 @@ module CalmLens
         number = part['partNumber']
         raise Internal.invalid('partNumber must be an Integer', ErrorCodes::UPLOAD_PART_INVALID_NUMBER) unless number.is_a?(Integer)
 
+        check_multipart_options({}, part, true)
         body = UploadBody.from(part, multipart: true)
-        send_part(api['assetId'], number, part.fetch('isFinal', false), body, api.fetch('wait', nil), request)
+        send_part(api['assetId'], number, part.fetch('isFinal', false), body, api.fetch('wait', nil), request,
+                  checksum: part['sha256'])
       end
     end
 
@@ -570,6 +585,8 @@ module CalmLens
       content = options.fetch(multipart ? 'part' : 'content')
       raise Internal.invalid('Upload content must be a Hash', ErrorCodes::UPLOAD_PAYLOAD_INVALID) unless content.is_a?(Hash)
 
+      check_multipart_options(options, content, multipart)
+
       # As the API does, `content` text without a type is `text/plain`.
       content = content.merge('type' => 'text/plain') if !multipart && content.key?('plainText') && content['type'].nil?
       check_mime(content['type'])
@@ -583,8 +600,17 @@ module CalmLens
                                                                idempotent: true, request_options: request_options))
       end
 
-      query = { 'wait' => wait, 'contentType' => content['type'], 'sizeInBytes' => body.size }
-      send_form(query.merge(part_query || {}), upload_fields(options), content['type'], body, multipart, request_options)
+      query = { 'wait' => wait, 'contentType' => content['type'], 'sizeInBytes' => body.size, 'sha256' => content['sha256'] }
+      send_form(query.compact.merge(part_query || {}), upload_fields(options), content['type'], body, multipart, request_options)
+    end
+
+    # Checksums and `parallel_parts` are for bytes, and all but the content's own checksum for `part`.
+    def check_multipart_options(options, content, multipart)
+      whole = options.slice('totalSha256', 'parallelParts').compact
+      raise Internal.invalid('total_sha256 and parallel_parts are only used with part') unless multipart || whole.empty?
+      return unless content.key?('plainText') && (content['sha256'] || !whole.empty?)
+
+      raise Internal.invalid('Checksums and parallel_parts need the text as bytes: pass data instead of plain_text')
     end
 
     # One of {#create_bundle}'s sub-assets as upload options, without unset values the API can't take as
@@ -655,12 +681,18 @@ module CalmLens
       piece = ->(number) { body.slice((number - 1) * part_size, [part_size, total - ((number - 1) * part_size)].min) }
       type = options.dig('content', 'type')
       query = { 'wait' => wait, 'contentType' => type, 'sizeInBytes' => [part_size, total].min, 'partNumber' => 1,
-                'isFinal' => false, 'totalSizeInBytes' => total }
+                'isFinal' => false, 'totalSizeInBytes' => total, 'totalSha256' => options.dig('content', 'sha256'),
+                'sha256' => Digest::SHA256.hexdigest(piece.call(1).read_all), 'parallelParts' => true }.compact
       @session.interrupted_uploads.track(key) do |interrupted|
         existing = existing_upload(query, upload_fields(options), type, request_options) if interrupted
         next existing if existing&.upload&.status == 'completed'
 
         asset = existing || send_form(query, upload_fields(options), type, piece.call(1), true, request_options)
+        # An API that takes parts in any order says when the upload expires; another takes them in turn.
+        if asset.upload.expires_at && asset.upload.status != 'completed'
+          next send_parts_together(asset.id, count, piece, key, request_options, resumed: !existing.nil?)
+        end
+
         send_remaining_parts(asset, count, piece, key, request_options)
       end
     end
@@ -695,8 +727,9 @@ module CalmLens
       asset
     end
 
-    def send_part(asset_id, number, final, body, wait, request_options)
+    def send_part(asset_id, number, final, body, wait, request_options, checksum: nil)
       query = { 'partNumber' => number, 'isFinal' => final, 'sizeInBytes' => body.size }
+      query['sha256'] = checksum if checksum
       query['wait'] = wait unless wait.nil?
       headers = { 'Content-Type' => 'application/octet-stream', 'X-CalmLens-Upload' => 'part' }
       expect_asset(request('POST', "/assets/#{Internal.segment(asset_id)}/parts", query: query, raw: body, idempotent: true,
@@ -715,7 +748,8 @@ module CalmLens
       number = content.fetch('partNumber', 1)
       raise Internal.invalid('partNumber must be an Integer', ErrorCodes::UPLOAD_PAYLOAD_INVALID) unless number.is_a?(Integer)
 
-      { 'partNumber' => number, 'isFinal' => content.fetch('isFinal', false), 'totalSizeInBytes' => total }
+      { 'partNumber' => number, 'isFinal' => content.fetch('isFinal', false), 'totalSizeInBytes' => total,
+        'totalSha256' => options['totalSha256'], 'parallelParts' => options['parallelParts'] || nil }.compact
     end
 
     # Like the API's asset responses: an ID, string statuses for the upload and classification, and a

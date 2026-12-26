@@ -111,6 +111,10 @@ const (
 	CodeUploadMissing ErrorCode = "upload/missing"
 	// CodeUploadSizeMismatch is returned with HTTP 400.
 	CodeUploadSizeMismatch ErrorCode = "upload/size-mismatch"
+	// CodeUploadChecksumMismatch is returned with HTTP 400.
+	CodeUploadChecksumMismatch ErrorCode = "upload/checksum-mismatch"
+	// CodeUploadPartConflict is returned with HTTP 409.
+	CodeUploadPartConflict ErrorCode = "upload-part/conflict"
 	// CodeIdempotencyInvalidKey is returned with HTTP 400.
 	CodeIdempotencyInvalidKey ErrorCode = "idempotency/invalid-key"
 	// CodeIdempotencyKeyReused is returned with HTTP 409.
@@ -281,6 +285,8 @@ const (
 	CodeHashListAssetNotHashed ErrorCode = "hash-list/asset-not-hashed"
 	// CodePolicyNotFound is returned with HTTP 404.
 	CodePolicyNotFound ErrorCode = "policy/not-found"
+	// CodePolicyRevisionNotFound is returned with HTTP 404.
+	CodePolicyRevisionNotFound ErrorCode = "policy/revision-not-found"
 	// CodePolicyRevisionConflict is returned with HTTP 409.
 	CodePolicyRevisionConflict ErrorCode = "policy/revision-conflict"
 	// CodePolicyProjectsChanged is returned with HTTP 409.
@@ -419,6 +425,8 @@ var publicErrorStatuses = map[ErrorCode]int{
 	CodeUploadPartInvalidNumber:           409,
 	CodeUploadMissing:                     409,
 	CodeUploadSizeMismatch:                400,
+	CodeUploadChecksumMismatch:            400,
+	CodeUploadPartConflict:                409,
 	CodeIdempotencyInvalidKey:             400,
 	CodeIdempotencyKeyReused:              409,
 	CodeIdempotencyRequestInProgress:      409,
@@ -504,6 +512,7 @@ var publicErrorStatuses = map[ErrorCode]int{
 	CodeHashListEntryQualityTooLow:        422,
 	CodeHashListAssetNotHashed:            409,
 	CodePolicyNotFound:                    404,
+	CodePolicyRevisionNotFound:            404,
 	CodePolicyRevisionConflict:            409,
 	CodePolicyProjectsChanged:             409,
 	CodePolicyInUse:                       409,

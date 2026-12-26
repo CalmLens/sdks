@@ -1,4 +1,4 @@
-import { u as AssetMetadataValue } from "./Asset-gG-xDRqz.js";
+import { u as AssetMetadataValue } from "./Asset-C3O4Pg52.js";
 import * as zod from "zod";
 declare const METADATA_FIELD_DEFINITION_SCHEMA: zod.ZodObject<{
   id: zod.ZodString;

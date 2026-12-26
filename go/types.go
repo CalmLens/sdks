@@ -233,7 +233,10 @@ type Asset struct {
 	ParentPages []int   `json:"parentPages"`
 	FolderID    *string `json:"folderId"`
 	// UploaderID is the uploader the asset was uploaded through, if any.
-	UploaderID  *string `json:"uploaderId"`
+	UploaderID *string `json:"uploaderId"`
+	// PolicyID is the moderation policy chosen for this upload or in its token; nil when the
+	// uploader's or the project's applies.
+	PolicyID    *string `json:"policyId"`
 	CreatedAt   int64   `json:"createdAt"`
 	UpdatedAt   *int64  `json:"updatedAt"`
 	ExternalID  *string `json:"externalId"`
@@ -292,6 +295,9 @@ type AssetUpload struct {
 	Status        UploadStatus `json:"status"`
 	UpdatedAt     *int64       `json:"updatedAt"`
 	PartsReceived *int         `json:"partsReceived"`
+	// ExpiresAt is when an unfinished multipart upload stops taking parts and is removed with what
+	// it stored, in milliseconds since the Unix epoch; nil once it is complete.
+	ExpiresAt *int64 `json:"expiresAt"`
 }
 
 // AssetClassification contains progress and results for each capability.
@@ -1579,6 +1585,9 @@ type Content struct {
 	SizeInBytes *int64
 	PartNumber  int
 	IsFinal     bool
+	// SHA256 is the SHA-256 checksum of these bytes, as 64 hexadecimal characters: the API refuses
+	// other bytes with CodeUploadChecksumMismatch. PlainText takes none.
+	SHA256 string
 }
 
 // SubmitAssetOptions describes an asset to create or classify. Supply exactly one of
@@ -1641,10 +1650,22 @@ type SubmitAssetOptions struct {
 	// moderation policy and processing options apply to the upload. ProcessingOptions, when
 	// set, replace the uploader's.
 	UploaderID *string `json:"uploaderId,omitempty"`
+	// PolicyID is one of your organisation's moderation policies to moderate this upload with,
+	// instead of the uploader's and the project's. An unknown policy is refused with
+	// CodePolicyNotFound.
+	PolicyID *string `json:"policyId,omitempty"`
 	// TotalSizeInBytes declares the size of the whole file when starting a multipart upload
 	// (Part), so CalmLens can reject an upload that could never complete before storing it.
 	TotalSizeInBytes *int64 `json:"totalSizeInBytes,omitempty"`
-	Params           `json:"-"`
+	// TotalSHA256 is the SHA-256 checksum of the whole file, as 64 hexadecimal characters, when
+	// starting a multipart upload (Part). CalmLens checks it once every part has arrived and removes a
+	// file that doesn't match.
+	TotalSHA256 string `json:"-"`
+	// ParallelParts starts a multipart upload (Part) that takes its later parts in any order and
+	// several at once. It needs TotalSizeInBytes, and every part but the last must be the size of
+	// the first. The upload completes with whichever part arrives last.
+	ParallelParts bool `json:"-"`
+	Params        `json:"-"`
 }
 
 // UploadFolder names a folder by its path, such as users/123.
@@ -1675,6 +1696,8 @@ type CreateBundleOptions struct {
 	// Folder is the bundle's folder by its path, instead of FolderID, as in SubmitAssetOptions.
 	Folder     *UploadFolder
 	UploaderID *string
+	// PolicyID works as in SubmitAssetOptions; the sub-assets take it.
+	PolicyID *string
 	// SubAssets are the bundle's sub-assets, uploaded in order: 1 to 20 of them.
 	SubAssets []BundleSubAsset
 	// Params.IdempotencyKey, when set, gives each step a key derived from it.
@@ -2594,7 +2617,9 @@ type ClassifyTextOptions struct {
 	Folder *UploadFolder
 	// ProjectID works as in SubmitAssetOptions.
 	UploaderID *string
-	Params     `json:"-"`
+	// PolicyID works as in SubmitAssetOptions.
+	PolicyID *string
+	Params   `json:"-"`
 }
 
 // SearchMode is how Assets.Search matches.

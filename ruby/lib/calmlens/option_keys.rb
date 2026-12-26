@@ -9,15 +9,15 @@ module CalmLens
       'assets.batch' => %w[assetIds folderId metadata operation tags visibility].freeze,
       'assets.classify' => %w[
         altText authorId content context externalId externalUrl folder folderId isFinal metadata name
-        overwrite parentId part processingOptions returnExisting sizeInBytes tags totalSizeInBytes type
-        uploaderId url visibility
+        overwrite parentId part policyId processingOptions returnExisting sizeInBytes tags totalSizeInBytes
+        type uploaderId url visibility
       ].freeze,
       'assets.classifyFeatures' => %w[assetId features].freeze,
       'assets.completeBundle' => %w[assetId].freeze,
       'assets.create' => %w[
         altText authorId content context externalId externalUrl folder folderId isFinal metadata name
-        overwrite parentId part processingOptions returnExisting sizeInBytes tags totalSizeInBytes type
-        uploaderId url visibility
+        overwrite parentId part policyId processingOptions returnExisting sizeInBytes tags totalSizeInBytes
+        type uploaderId url visibility
       ].freeze,
       'assets.decide' => %w[assetId categories confirmPurge decision note reason].freeze,
       'assets.delete' => %w[assetId permanent].freeze,
@@ -124,7 +124,7 @@ module CalmLens
       ].freeze,
       'text.classify' => %w[
         altText authorId context externalId externalUrl folder folderId metadata name overwrite parentId
-        processingOptions returnExisting tags text uploaderId visibility
+        policyId processingOptions returnExisting tags text uploaderId visibility
       ].freeze,
       'threads.create' => %w[key members namespace premoderation title url visibility].freeze,
       'threads.delete' => %w[threadId].freeze,
@@ -151,12 +151,12 @@ module CalmLens
     NULLABLE_OPTION_KEYS = {
       'assets.batch' => %w[folderId].freeze,
       'assets.classify' => %w[
-        altText authorId context externalId folder folderId metadata overwrite parentId processingOptions
-        returnExisting tags uploaderId visibility
+        altText authorId context externalId folder folderId metadata overwrite parentId policyId
+        processingOptions returnExisting tags uploaderId visibility
       ].freeze,
       'assets.create' => %w[
-        altText authorId context externalId folder folderId metadata overwrite parentId processingOptions
-        returnExisting tags uploaderId visibility
+        altText authorId context externalId folder folderId metadata overwrite parentId policyId
+        processingOptions returnExisting tags uploaderId visibility
       ].freeze,
       'assets.each' => %w[filter folderId].freeze,
       'assets.list' => %w[filter folderId].freeze,
@@ -174,8 +174,8 @@ module CalmLens
       'shareLinks.create' => %w[expiresAt maxDownloads].freeze,
       'shareLinks.update' => %w[expiresAt maxDownloads message password title].freeze,
       'text.classify' => %w[
-        altText authorId context externalId folder folderId metadata overwrite parentId processingOptions
-        returnExisting tags uploaderId visibility
+        altText authorId context externalId folder folderId metadata overwrite parentId policyId
+        processingOptions returnExisting tags uploaderId visibility
       ].freeze,
       'threads.create' => %w[premoderation title url].freeze,
       'threads.update' => %w[premoderation title url].freeze,

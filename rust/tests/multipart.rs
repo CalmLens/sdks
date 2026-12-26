@@ -114,20 +114,28 @@ async fn content_over_the_part_size_is_split_and_joined_in_order() {
         paths,
         ["/projects/project-1/assets", &part_path, &part_path]
     );
+    // Parts 2 and 3 are sent at once, so either can arrive first.
+    let mut requests = sent(&mock);
+    requests.sort_by_key(|request| request.query_param("partNumber").map(str::to_owned));
+    let keys = requests.iter().map(|r| r.header("idempotency-key"));
     assert_eq!(
-        keys(&mock),
-        ["upload-1", "upload-1:part-2", "upload-1:part-3"]
+        keys.collect::<Vec<_>>(),
+        ["upload-1", "upload-1:part-2", "upload-1:part-3"].map(Some)
     );
+    let params = |name: &str| -> Vec<Option<String>> {
+        let values = requests.iter().map(|request| request.query_param(name));
+        values.map(|value| value.map(str::to_owned)).collect()
+    };
     assert_eq!(
-        params(&mock, "sizeInBytes"),
+        params("sizeInBytes"),
         [5 * MIB, 5 * MIB, MIB].map(|size| Some(size.to_string()))
     );
     assert_eq!(
-        params(&mock, "totalSizeInBytes"),
+        params("totalSizeInBytes"),
         [Some((11 * MIB).to_string()), None, None]
     );
     assert_eq!(
-        params(&mock, "isFinal"),
+        params("isFinal"),
         ["false", "false", "true"].map(|value| Some(value.to_owned()))
     );
 }
@@ -173,30 +181,32 @@ async fn a_failed_part_resumes_with_the_same_key() {
             "upload-2",
         )
     };
-    // Part 1 arrives, then part 2's connection fails.
-    mock.fail_next_request(
+    // Part 1 arrives, then the other parts' connections fail.
+    mock.fail_requests(
         MockFailure::TransportError,
         MockFailureOptions::new().operation("assets.uploadPart"),
     )
     .unwrap();
     let error = mock.assets().classify(options()).await.unwrap_err();
     assert_eq!(error.code(), &ErrorCode::TransportError);
-    // The first call checked for nothing: it sent part 1, then failed on part 2.
-    assert_eq!(
-        keys(&mock),
-        ["upload-2", "upload-2:part-2"],
+    // The first call checked for nothing: it sent part 1, then failed on the others.
+    assert_eq!(keys(&mock)[0], "upload-2");
+    assert!(
+        mock.requests()
+            .iter()
+            .all(|request| request.header("idempotency-replay-only").is_none()),
         "the first call sent a check"
     );
+    mock.clear_failures();
     let before = mock.requests().len();
-    assert_eq!(before, 2);
     let finished = mock.assets().classify(options()).await.unwrap();
     assert_eq!(finished.upload.status, "completed");
     assert_eq!(stored(&mock, &finished.id), file);
     let page = mock.assets().list(ListAssets::default()).await.unwrap();
     assert_eq!(page.items.len(), 1);
     assert_eq!(*moderated.lock().unwrap(), [12 * MIB]);
-    // The second call asks what upload-2 stored, with an empty file, then sends parts 2 and 3:
-    // part 1 isn't sent again.
+    // The second call asks for upload-2 with an empty file, lists the parts it has, then sends
+    // parts 2 and 3: part 1 isn't sent again.
     let resumed = &mock.requests()[before..];
     let check = &resumed[0];
     assert_eq!(check.header("idempotency-replay-only"), Some("true"));
@@ -207,11 +217,14 @@ async fn a_failed_part_resumes_with_the_same_key() {
         Vec::<u8>::new(),
         "the check sent first-part bytes"
     );
-    let parts: Vec<_> = resumed[1..]
+    assert_eq!(resumed[1].method, "GET");
+    assert_eq!(resumed[1].path, format!("/assets/{}/parts", finished.id));
+    let mut parts: Vec<_> = resumed[2..]
         .iter()
         .filter(|request| request.method == "POST")
         .map(|request| request.header("idempotency-key").unwrap_or(""))
         .collect();
+    parts.sort_unstable();
     assert_eq!(parts, ["upload-2:part-2", "upload-2:part-3"]);
 }
 

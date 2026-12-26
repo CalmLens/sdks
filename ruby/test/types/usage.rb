@@ -46,8 +46,9 @@ uploaded = client.assets.create(name: 'photo.jpg', content: { type: 'image/jpeg'
                                                                   ocr: { enabled: true }, streaming: { enabled: true } } },
                                 request_options: { idempotency_key: 'upload-1', timeout: 60, headers: { 'X-Trace' => '1' } })
 first = client.assets.classify(name: 'big.png', part: { type: 'image/png', base64: 'AAAA', is_final: false },
-                               total_size_in_bytes: 12_000_000)
-client.assets.upload_part(first.id, part: { part_number: 2, data: 'bytes', is_final: true }, wait: false)
+                               total_size_in_bytes: 12_000_000, total_sha256: 'a' * 64, parallel_parts: true)
+open_until = first.upload.expires_at || 0
+client.assets.upload_part(first.id, part: { part_number: 2, data: 'bytes', is_final: true, sha256: 'b' * 64 }, wait: false)
 client.assets.classify(name: 'page', url: 'https://example.com')
 client.assets.create(name: 'avatar', url: 'https://example.com/avatar.png', folder: { path: 'users/123', create_if_missing: true })
 post = client.text.classify(text: 'Nice photo!', author_id: 'user-1')
@@ -264,7 +265,7 @@ client.metadata_fields.delete('userId', revision: fields.revision)
 client_token = client.client_tokens.sign(
   expires_in: 300,
   read: { folder_id: 'fldr_1', accept: 'image/*' },
-  upload: { uploader_id: 'upl_1', external_id: 'post-42' },
+  upload: { uploader_id: 'upl_1', external_id: 'post-42', policy_id: 'pol_1' },
   author: { id: 'user-42', name: 'Priya', avatar_url: 'https://example.com/42.png' }
 )
 client_token.expires_at
@@ -355,4 +356,5 @@ painted = CalmLens::TestInputs.paint_image('violence', test_input_key).png
  children, matched, expires, available, blurred, lens_width, url, renditions, embed, hls, bytes, webhook_status, webhook_test, earlier,
  author, completed, answered, fetched, signed_code, scored, phrase, painted, automated, decided_by, reviewer_note, regional, batched,
  webhook_actor, segments, lens_names, mode, token, flagged, webhook_facts, sampled_percent, custom_call, from_env, queued_review,
- mock_key_id, tagged, trashed, restored, trash, versions, rolled_back, bundle_state, completed_bundle, created_bundle, sub_asset_token]
+ mock_key_id, tagged, trashed, restored, trash, versions, rolled_back, bundle_state, completed_bundle, created_bundle, sub_asset_token,
+ open_until]

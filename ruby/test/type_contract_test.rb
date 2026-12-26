@@ -232,7 +232,8 @@ class TypeContractTest < Minitest::Test
   # Options types.json leaves out (README "Declared types"): `project_id` (signed URLs name a
   # project), `wait` and the upload payload, which
   # have Ruby-native forms, and the `request_options:` every method takes.
-  PAYLOAD_OPTIONS = %w[projectId wait content part url sizeInBytes totalSizeInBytes isFinal requestOptions].freeze
+  PAYLOAD_OPTIONS = %w[projectId wait content part url sizeInBytes totalSizeInBytes totalSha256 parallelParts isFinal
+                       requestOptions].freeze
 
   # Every mismatch of `operation`'s options and result, as `<operation> <options|result> $.<path>: <problem>`.
   def self.mismatches(operation)

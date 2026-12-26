@@ -10,6 +10,7 @@ use CalmLens\CalmLensObject;
  * @property-read self::STATUS_* $status
  * @property-read null|int $updatedAt
  * @property-read null|int $partsReceived
+ * @property-read null|int $expiresAt
  */
 final class AssetUpload extends CalmLensObject
 {

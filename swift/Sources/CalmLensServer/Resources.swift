@@ -77,6 +77,21 @@ public struct UploadContent: Sendable {
   let source: Source
   /// The MIME type, such as `image/png`; which types are accepted is the API's to say.
   public let type: String
+  /// The SHA-256 checksum of these bytes, in hexadecimal: the API refuses bytes that don't have it
+  /// (`upload/checksum-mismatch`). Not for text.
+  public var sha256: String?
+  /// With ``UploadSource/part(_:partNumber:isFinal:totalSizeInBytes:)``, the SHA-256 checksum of the
+  /// whole file, in hexadecimal, checked once every part has arrived.
+  public var totalSha256: String?
+  /// With ``UploadSource/part(_:partNumber:isFinal:totalSizeInBytes:)``, take the later parts in any
+  /// order and several at once. It needs `totalSizeInBytes`, and every part but the last the size of
+  /// the first.
+  public var parallelParts = false
+
+  init(source: Source, type: String) {
+    self.source = source
+    self.type = type
+  }
 
   /// Text, sent as a JSON body (`text/plain` unless you say otherwise).
   public static func text(_ text: String, type: String = "text/plain") -> UploadContent { .init(source: .text(text), type: type) }
@@ -286,8 +301,9 @@ extension CalmLensServerClient.Assets {
   {
     try await client.call("assets.uploadPart", requestOptions) { requestOptions in
       _ = try PathSegment.encode(assetId)
+      try Self.checkMultipartOptions(part, first: false)
       let bytes = try UploadBytes.of(part, multipart: true).all()
-      return try await sendPart(assetId, partNumber, isFinal, bytes, wait, requestOptions)
+      return try await sendPart(assetId, partNumber, isFinal, bytes, wait, requestOptions, sha256: part.sha256)
     }
   }
 
@@ -479,12 +495,16 @@ extension CalmLensServerClient.Assets {
       fields = fields.filter { $0.value != .null }
       partQuery = [("partNumber", String(partNumber)), ("isFinal", String(isFinal))]
       if let total { partQuery!.append(("totalSizeInBytes", String(total))) }
+      if let whole = first.totalSha256 { partQuery!.append(("totalSha256", whole)) }
+      if first.parallelParts { partQuery!.append(("parallelParts", "true")) }
     }
+    try Self.checkMultipartOptions(content, first: partQuery != nil)
     try checkMime(content.type)
     let multipart = partQuery != nil
     if case .stream(let box, let declared) = content.source {
       var query = [("wait", String(wait)), ("contentType", content.type)]
       if let declared { query.append(("sizeInBytes", String(declared))) }
+      if let checksum = content.sha256 { query.append(("sha256", checksum)) }
       if let partQuery { query += partQuery }
       let type = content.type
       let (head, tail, formType) = Self.formFrame(fields, type)
@@ -511,11 +531,21 @@ extension CalmLensServerClient.Assets {
         client.request("POST", try projectAssets(), query: query, body: .json(.object(body)), requestOptions: requestOptions, idempotent: true))
     }
     if !multipart, bytes.size > client.partSizeBytes {
-      return try await uploadInParts(content.type, fields, bytes, requestOptions: requestOptions, wait: wait)
+      return try await uploadInParts(content.type, fields, bytes, sha256: content.sha256, requestOptions: requestOptions, wait: wait)
     }
     var query = [("wait", String(wait)), ("contentType", content.type), ("sizeInBytes", String(bytes.size))]
+    if let checksum = content.sha256 { query.append(("sha256", checksum)) }
     if let partQuery { query += partQuery }
     return try await sendForm(query, fields, content.type, try bytes.all(), multipart: multipart, requestOptions: requestOptions)
+  }
+
+  /// Whole-file checksums and parallel parts belong to an upload's `first` part, and every checksum to bytes.
+  private static func checkMultipartOptions(_ content: UploadContent, first: Bool) throws {
+    let whole = content.totalSha256 != nil || content.parallelParts
+    if whole && !first { throw CalmLensError.argument("totalSha256 and parallelParts are only used with an upload's first part") }
+    if case .text = content.source, whole || content.sha256 != nil {
+      throw CalmLensError.argument("Checksums and parallelParts need the text as bytes: use .bytes instead of .text")
+    }
   }
 
   /// Sends file content, or a first part, as an upload form: the fields in its `options` part and the bytes in its `file` part.
@@ -549,8 +579,10 @@ extension CalmLensServerClient.Assets {
   }
 
   /// Uploads `bytes` in parts of `partSizeBytes` and returns the final part's asset; see ``create(_:_:requestOptions:)``.
-  private func uploadInParts(_ type: String, _ fields: [String: JSONValue], _ bytes: UploadBytes, requestOptions: RequestOptions, wait: Bool)
-    async throws -> Asset
+  /// The first part asks for the later ones in any order, each with its checksum: an API that takes
+  /// them so says when the upload expires, and gets several parts at once.
+  private func uploadInParts(_ type: String, _ fields: [String: JSONValue], _ bytes: UploadBytes, sha256: String?, requestOptions: RequestOptions,
+    wait: Bool) async throws -> Asset
   {
     let key = requestOptions.idempotencyKey!
     if key.count > Self.maxSplitIdempotencyKeyLength {
@@ -559,20 +591,23 @@ extension CalmLensServerClient.Assets {
     let total = bytes.size
     let partSize = client.partSizeBytes
     let count = (total + partSize - 1) / partSize
-    let piece = { (number: Int) throws -> Data in
+    let piece = { @Sendable (number: Int) throws -> Data in
       let offset = (number - 1) * partSize
       return try bytes.read(offset, min(partSize, total - offset))
     }
-    let query = [
+    let firstPart = try piece(1)
+    var query = [
       ("wait", String(wait)), ("contentType", type), ("sizeInBytes", String(min(partSize, total))), ("partNumber", "1"),
-      ("isFinal", "false"), ("totalSizeInBytes", String(total)),
+      ("isFinal", "false"), ("totalSizeInBytes", String(total)), ("sha256", Signing.sha256Hex(firstPart)), ("parallelParts", "true"),
     ]
+    if let sha256 { query.append(("totalSha256", sha256)) }
+    let sent = query
     return try await client.trackUpload(key) { interrupted in
       var existing: Asset? = nil
       if interrupted {
         let (form, formType) = Self.form(fields, type, Data())
         let found = try await client.request(
-          "POST", try projectAssets(), query: query, body: .bytes(form),
+          "POST", try projectAssets(), query: sent, body: .bytes(form),
           headers: ["Content-Type": formType, "X-CalmLens-Upload": "part", "Idempotency-Replay-Only": "true"], requestOptions: requestOptions,
           idempotent: true, upload: true)
         if found.value != nil { existing = try expectAsset(found) }
@@ -582,7 +617,11 @@ extension CalmLensServerClient.Assets {
       if let existing {
         asset = existing
       } else {
-        asset = try await sendForm(query, fields, type, try piece(1), multipart: true, requestOptions: requestOptions)
+        asset = try await sendForm(sent, fields, type, firstPart, multipart: true, requestOptions: requestOptions)
+      }
+      if asset.upload.expiresAt != nil, asset.upload.status.rawValue != "completed" {
+        return try await sendPartsTogether(
+          asset.id, count: count, piece: piece, key: key, resumed: existing != nil, requestOptions: requestOptions)
       }
       return try await sendRemainingParts(asset, count: count, piece: piece, key: key, requestOptions: requestOptions)
     }
@@ -623,11 +662,78 @@ extension CalmLensServerClient.Assets {
     return asset
   }
 
-  private func sendPart(_ assetId: String, _ number: Int, _ final: Bool, _ data: Data, _ wait: Bool?, _ requestOptions: RequestOptions)
-    async throws -> Asset
+  /// How many parts of one upload are sent at once, to an API that takes them in any order.
+  private static let parallelPartCount = 4
+
+  /// Sends parts 2 to `count` of an upload that takes them in any order, several at once and each with
+  /// its checksum, and returns the completed asset. A `resumed` upload sends only the parts the API
+  /// doesn't have. The first failure stops the parts not sent yet.
+  private func sendPartsTogether(
+    _ id: String, count: Int, piece: @escaping @Sendable (Int) throws -> Data, key: String, resumed: Bool, requestOptions: RequestOptions
+  ) async throws -> Asset {
+    var plain = requestOptions
+    plain.idempotencyKey = nil
+    let retrieve = { [plain] in
+      try await ClientCore.$operation.withValue("assets.retrieve") { try await getAsset(id, requestOptions: plain) }
+    }
+    let progress = PartProgress(count: count)
+    do {
+      let stored = resumed ? try await storedParts(id, requestOptions: plain) : [:]
+      await withTaskGroup(of: Void.self) { group in
+        for _ in 0..<min(Self.parallelPartCount, count - 1) {
+          group.addTask {
+            while let number = progress.next() {
+              do {
+                let data = try piece(number)
+                let checksum = Signing.sha256Hex(data)
+                // A part the API has without its checksum can't be compared.
+                if let known = stored[number], known == nil || known == checksum { continue }
+                var options = requestOptions
+                options.idempotencyKey = "\(key):part-\(number)"
+                progress.sent(
+                  try await ClientCore.$operation.withValue("assets.uploadPart") {
+                    try await sendPart(id, number, number == count, data, nil, options, sha256: checksum)
+                  })
+              } catch {
+                progress.failed(error)
+              }
+            }
+          }
+        }
+      }
+      if let asset = progress.completed {
+        if let last = asset.lastResponse { ClientCore.lastResponseSink?.record(last) }
+        return asset
+      }
+      if let failure = progress.failure { throw failure }
+    } catch let error as CalmLensError where error.code == ErrorCodes.uploadNotOpen {
+      let asset = try await retrieve()
+      if asset.upload.status.rawValue == "completed" { return asset }
+      throw error
+    }
+    // Every part arrived, but the response that completed the upload was lost.
+    return try await retrieve()
+  }
+
+  /// The checksum of each part an unfinished upload has, nil for one sent without.
+  private func storedParts(_ id: String, requestOptions: RequestOptions) async throws -> [Int: String?] {
+    let path = "/assets/\(try PathSegment.encode(id))/parts"
+    let listed = try await ClientCore.$operation.withValue("assets.uploadPart") {
+      try await client.request("GET", path, requestOptions: requestOptions)
+    }
+    var stored: [Int: String?] = [:]
+    for part in listed.value?["parts"]?.array ?? [] {
+      if let number = part["partNumber"]?.int { stored.updateValue(part["sha256"]?.string, forKey: number) }
+    }
+    return stored
+  }
+
+  private func sendPart(_ assetId: String, _ number: Int, _ final: Bool, _ data: Data, _ wait: Bool?, _ requestOptions: RequestOptions,
+    sha256: String? = nil) async throws -> Asset
   {
     var query = [("partNumber", String(number)), ("isFinal", String(final)), ("sizeInBytes", String(data.count))]
     if let wait { query.append(("wait", String(wait))) }
+    if let sha256 { query.append(("sha256", sha256)) }
     return try await expectAsset(
       client.request(
         "POST", "/assets/\(try PathSegment.encode(assetId))/parts", query: query, body: .bytes(data),
@@ -657,6 +763,31 @@ extension CalmLensServerClient.Assets {
     }
     if type.contains(where: { $0 == "\r" || $0 == "\n" }) { throw CalmLensError.argument("Content type cannot contain line breaks") }
   }
+}
+
+/// The parts several tasks of one upload are sending.
+private final class PartProgress: @unchecked Sendable {
+  private let lock = NSLock()
+  private let count: Int
+  private var number = 2
+  private var asset: Asset?
+  private var error: (any Error)?
+
+  init(count: Int) { self.count = count }
+
+  /// The next part to send; nil after the last, or once one has failed.
+  func next() -> Int? {
+    lock.withLock {
+      guard error == nil, number <= count else { return nil }
+      defer { number += 1 }
+      return number
+    }
+  }
+
+  func sent(_ asset: Asset) { lock.withLock { if asset.upload.status.rawValue == "completed" { self.asset = asset } } }
+  func failed(_ error: any Error) { lock.withLock { self.error = self.error ?? error } }
+  var completed: Asset? { lock.withLock { asset } }
+  var failure: (any Error)? { lock.withLock { error } }
 }
 
 extension CalmLensServerClient.Text {

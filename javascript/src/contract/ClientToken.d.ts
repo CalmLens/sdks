@@ -17,11 +17,27 @@ interface ClientTokenUploadClaims {
   x?: string;
   /** Open bundle ID the upload joins as a sub-asset. */
   p?: string;
+  /** Name of the uploaded asset, whatever name the upload gives. */
+  l?: string;
+  /** Visibility of the uploaded asset, instead of its uploader's. */
+  v?: "public" | "private";
+  /** Processing options that override its uploader's. */
+  o?: Record<string, unknown>;
+  /** Largest upload it allows, in bytes; its uploader's limit applies too. */
+  s?: number;
+  /** Comma-separated file types it allows; its uploader's apply too. */
+  c?: string;
+  /** Metadata applied to the uploaded asset, by field ID. */
+  m?: Record<string, unknown>;
+  /** Tags applied to the uploaded asset. */
+  g?: string[];
   /**
    * Comma-separated MIME types or patterns the upload may have as well as its uploader's. Honoured
    * only in tokens CalmLens signs itself: a private thread's attachments may be audio.
    */
   t?: string;
+  /** Moderation policy ID (`pol_…`) overriding the uploader's and project's policy. */
+  y?: string;
 }
 /** Signed-in end-user identity, shared across uploads and Discussions SSO. */
 interface ClientTokenAuthorClaims {

@@ -137,7 +137,7 @@ func unique(_ items: [String]) -> [String] {
 final class FakeAPI: @unchecked Sendable {
   typealias Moderate = @Sendable (MockModerationInput) throws -> MockDecision
 
-  static let jsonQuery: Set<String> = ["wait", "isFinal", "sizeInBytes", "totalSizeInBytes", "partNumber", "pageSize", "since", "waitTimeout"]
+  static let jsonQuery: Set<String> = ["wait", "isFinal", "sizeInBytes", "totalSizeInBytes", "parallelParts", "partNumber", "pageSize", "since", "waitTimeout"]
   /// Keyword search fields, in the order matches are reported, and where each value sits in the
   /// asset; `content.extractedText` follows them, from the asset's retained text.
   static let searchFields: [(String, [String])] = [
@@ -255,8 +255,10 @@ final class FakeAPI: @unchecked Sendable {
   /// Like the API (`BUNDLE_OPEN_MS`): a bundle expires this many milliseconds after it is created
   /// unless it is completed. The mock doesn't expire bundles: they stay open until completed.
   static let bundleOpenMs = 3_600_000
+  /// How long an unfinished multipart upload takes parts. The mock reports it, but keeps uploads open.
+  static let uploadExpiryMs = 7 * 24 * 3_600_000
   /// The fields an upload joining a bundle may not set, checked in this order.
-  static let bundleSubAssetFieldsNotAllowed = ["externalId", "overwrite", "returnExisting", "folderId", "folder", "visibility"]
+  static let bundleSubAssetFieldsNotAllowed = ["externalId", "overwrite", "returnExisting", "folderId", "folder", "visibility", "policyId"]
   /// The ThumbHash the mock gives every processed asset's preview.
   static let thumbhash = "1QcSHQRnh493V4dIh4eXh1h4kJUI"
   static var noRendering: [(String, J)] { [("rendered", .null), ("hls", .null), ("captions", .null), ("preview", .null)] }
@@ -519,10 +521,11 @@ final class FakeAPI: @unchecked Sendable {
     let uploadClaims = claims?["u"]
     if let uploadClaims, uploadClaims.has("x") { fields["externalId"] = uploadClaims["x"] }
     if let claims, claims["a"].has("u") { fields["authorId"] = claims["a"]["u"] }
+    if let uploadClaims, uploadClaims.has("y") { fields["policyId"] = uploadClaims["y"] }
     // Like the API, the token's bundle (`u.p`) takes the upload as one of its sub-assets, queued.
     if let uploadClaims, uploadClaims.has("p") {
       fields["parentId"] = uploadClaims["p"]
-      try checkBundleSubAsset(fields.slice(["parentId", "externalId"]))
+      try checkBundleSubAsset(fields.slice(["parentId", "externalId", "policyId"]))
       queue = true
     }
     let asset = try createWhole(try applyUploader(fields, data), data, queue)

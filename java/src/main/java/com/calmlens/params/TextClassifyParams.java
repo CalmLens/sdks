@@ -29,6 +29,7 @@ public final class TextClassifyParams extends ApiParams {
   private final @Nullable Patch<String> folderId;
   private final @Nullable UploadFolderParams folder;
   private final @Nullable String uploaderId;
+  private final @Nullable String policyId;
 
   private TextClassifyParams(Builder builder) {
     super(builder);
@@ -49,6 +50,7 @@ public final class TextClassifyParams extends ApiParams {
     this.folderId = builder.folderId;
     this.folder = builder.folder;
     this.uploaderId = builder.uploaderId;
+    this.policyId = builder.policyId;
   }
 
   /** @return a builder with nothing set */
@@ -105,6 +107,9 @@ public final class TextClassifyParams extends ApiParams {
   /** @return the uploader to apply: its folder, visibility, file types, size limit, moderation policy and processing options; empty when unset */
   public java.util.Optional<String> getUploaderId() { return java.util.Optional.ofNullable(uploaderId); }
 
+  /** @return one of your organisation's moderation policies to moderate this upload with, instead of the uploader's and the project's; empty when unset */
+  public java.util.Optional<String> getPolicyId() { return java.util.Optional.ofNullable(policyId); }
+
   /**
    * @param name an option's API name
    * @return whether the option is cleared: sent as null
@@ -130,6 +135,7 @@ public final class TextClassifyParams extends ApiParams {
     private @Nullable Patch<String> folderId;
     private @Nullable UploadFolderParams folder;
     private @Nullable String uploaderId;
+    private @Nullable String policyId;
 
     private Builder() {}
 
@@ -257,6 +263,13 @@ public final class TextClassifyParams extends ApiParams {
      * @return this builder
      */
     public Builder setUploaderId(@Nullable String value) { this.uploaderId = value; return this; }
+
+    /**
+     * @param value one of your organisation's moderation policies to moderate this upload with, instead of the uploader's and the project's. An unknown policy is refused with
+     *     {@code policy/not-found}; null unsets it
+     * @return this builder
+     */
+    public Builder setPolicyId(@Nullable String value) { this.policyId = value; return this; }
 
     /**
      * @return the params

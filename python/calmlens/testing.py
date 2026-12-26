@@ -371,11 +371,13 @@ _CONTEXT_USED_ITEMS = 10
 _CONTEXT_USED_CHARACTERS = 8_000
 _CONTEXT_MAX_ITEM_CHARACTERS = 2_000
 _INT_QUERY = {"pageSize", "partNumber", "sizeInBytes", "totalSizeInBytes", "revision", "since", "waitTimeout"}
-_BOOL_QUERY = {"wait", "isFinal", "trashed", "includeTrashed", "permanent"}
+_BOOL_QUERY = {"wait", "isFinal", "parallelParts", "trashed", "includeTrashed", "permanent"}
+#: How long an unfinished multipart upload takes parts. The mock reports it, but keeps uploads open.
+_UPLOAD_EXPIRY_MS = 7 * 24 * 60 * 60 * 1000
 #: The asset fields an upload carries in its body: the API refuses them in the query string.
 _UPLOAD_OPTION_KEYS = ("name", "processingOptions", "visibility", "metadata", "tags", "altText", "authorId",
                        "context", "externalId", "overwrite", "returnExisting", "parentId", "externalUrl",
-                       "folderId", "folder", "uploaderId")
+                       "folderId", "folder", "uploaderId", "policyId")
 _MIB = 1024 * 1024
 #: Like the API (BUNDLE_OPEN_MS): how long a bundle stays open for sub-assets, in milliseconds.
 _BUNDLE_OPEN_MS = 60 * 60 * 1000
@@ -1881,6 +1883,24 @@ def _selector_lists(options: dict[str, Any], selector: str) -> None:
         options[name] = items
 
 
+def _sent_sha256(query: Mapping[str, Any], name: str) -> str | None:
+    """The checksum the query sends as ``name``, in lower case, or ``None``."""
+    value = query.get(name)
+    if value is None:
+        return None
+    if not isinstance(value, str) or re.fullmatch(r"[0-9a-fA-F]{64}", value) is None:
+        raise _invalid_field("validation/invalid-format", name, value)
+    return value.lower()
+
+
+def _check_sha256(expected: str | None, scope: Literal["part", "file"], data: bytes) -> None:
+    """Refuse bytes that don't have the checksum sent with them, when one was."""
+    received = hashlib.sha256(data).hexdigest() if expected is not None else None
+    if received != expected:
+        raise _Failure(error_codes.UPLOAD_CHECKSUM_MISMATCH,
+                       details={"scope": scope, "expected": expected, "received": received})
+
+
 def _bounded_int(value: Any, path: str, maximum: int | None, coerce: bool = False, minimum: int = 1) -> int:
     """A query integer from ``minimum`` to ``maximum`` (no upper limit when None), refused like the
     API's schema: a whole number first, then its range. ``coerce`` for a field the schema converts
@@ -2579,6 +2599,8 @@ class MockCalmLensServerClient(CalmLensServerClient):
         if isinstance(upload_claims, dict) and upload_claims.get("p") is not None:
             # Like the API, the bundle the server signed into the token takes the upload as a sub-asset.
             options["parentId"] = upload_claims["p"]
+        if isinstance(upload_claims, dict) and upload_claims.get("y") is not None:
+            options["policyId"] = upload_claims["y"]
         # The upload form a browser sends: the options part, then the file.
         boundary = f"calmlens-mock-{uuid.uuid4().hex}"
         form = (f'--{boundary}\r\nContent-Disposition: form-data; name="options"\r\n'
@@ -3691,6 +3713,8 @@ class MockCalmLensServerClient(CalmLensServerClient):
             raise _invalid_field("validation/invalid-value", "type", options["type"])
         sent = options
         options = self._apply_uploader(options, total if total is not None or content is None else len(content))
+        if options.get("policyId") and parent_id is None:
+            self._find_policy(options["policyId"])
         existing = self._existing_asset(options, whole=not multipart and not is_bundle)
         if existing is not None:
             return existing
@@ -3733,6 +3757,18 @@ class MockCalmLensServerClient(CalmLensServerClient):
         if content is not None:
             declared = body.get("sizeInBytes") if upload not in ("content", "part") else query.get("sizeInBytes")
             self._check_payload_size(_query_number(declared), len(content), multipart, final)
+        checksum = total_checksum = part_size = None
+        if content is not None and upload in ("content", "part"):
+            checksum, total_checksum = _sent_sha256(query, "sha256"), _sent_sha256(query, "totalSha256")
+            _check_sha256(checksum, "part", content)
+            if multipart and final:
+                _check_sha256(total_checksum, "file", content)
+            elif multipart and query.get("parallelParts") is True:
+                if total is None or query.get("sizeInBytes") is None:
+                    raise _Failure(error_codes.UPLOAD_PAYLOAD_INVALID)
+                if total <= len(content):
+                    raise _Failure(error_codes.UPLOAD_SIZE_MISMATCH)
+                part_size = len(content)
         if options.get("folder") and parent_id is None:
             options = {**options, "folderId": self._folder_at_path(options["folder"], now)}
         elif options.get("folderId"):
@@ -3754,6 +3790,7 @@ class MockCalmLensServerClient(CalmLensServerClient):
         asset: dict[str, Any] = {
             "id": self.create_id("asset"), "projectId": self.project_id, "parentId": parent_id, "parentPages": [],
             "folderId": options.get("folderId"), "uploaderId": options.get("uploaderId"),
+            "policyId": options.get("policyId"),
             "createdAt": now, "updatedAt": now, "name": options.get("name"),
             "externalId": external_id, "externalUrl": options.get("url", options.get("externalUrl")), "type": kind,
             "trashedAt": None, "versionExternalId": version_external_id, "previousAssetId": None,
@@ -3779,7 +3816,8 @@ class MockCalmLensServerClient(CalmLensServerClient):
                         # Like the API, the rendered file and preview come with processing.
                         "extractedText": None, "maskedText": None, **_NO_RENDERING},
             "upload": {"status": "completed" if final else "uploading", "updatedAt": now,
-                       "partsReceived": None if final else 1},
+                       "partsReceived": None if final else 1,
+                       "expiresAt": None if final else now + _UPLOAD_EXPIRY_MS},
             # An open bundle waits until it is completed.
             "classification": {"status": "processing" if final and not is_bundle else "queued",
                                "failureReason": None, "updatedAt": now,
@@ -3808,7 +3846,8 @@ class MockCalmLensServerClient(CalmLensServerClient):
             self._record_uploaded(asset)
             return with_author(asset)
         if not final:
-            self._uploads[asset["id"]] = {"queue": queue, "total": total}
+            self._uploads[asset["id"]] = {"queue": queue, "total": total, "totalSha256": total_checksum,
+                                          "partSize": part_size, "checksums": {1: checksum}}
             self.database_storage.assets[asset["id"]] = asset
             self.image_storage.content[asset["id"]] = {"type": mime, "parts": {1: content or b""}}
             return with_author(asset)
@@ -3830,8 +3869,8 @@ class MockCalmLensServerClient(CalmLensServerClient):
         """An upload joining the open bundle ``parentId`` names, as the API takes one (Bundles.ts,
         resolveBundleForSubAsset, and privatePostUploadAsset.ts): one of the project's bundles, still
         open, with room for another sub-asset; the fields the upload sent (``sent``) may not set its
-        external ID, overwrite, returnExisting, folder or visibility. The sub-asset takes the bundle's folder and
-        visibility, and its author unless it names its own."""
+        external ID, overwrite, returnExisting, folder, visibility or policy. The sub-asset takes the bundle's
+        folder, visibility and policy, and its author unless it names its own."""
         parent_id = options["parentId"]
         bundle = self.database_storage.assets.get(parent_id)
         if bundle is None or bundle["projectId"] != self.project_id or bundle.get("trashedAt"):
@@ -3843,12 +3882,12 @@ class MockCalmLensServerClient(CalmLensServerClient):
             raise _Failure(error_codes.BUNDLE_CLOSED, details={"status": status})
         if sum(1 for asset in self._project_assets() if asset.get("parentId") == bundle["id"]) >= _MAX_BUNDLE_SUB_ASSETS:
             raise _Failure(error_codes.BUNDLE_TOO_MANY_SUB_ASSETS, details={"limit": _MAX_BUNDLE_SUB_ASSETS})
-        for name in ("externalId", "overwrite", "returnExisting", "folderId", "folder", "visibility"):
+        for name in ("externalId", "overwrite", "returnExisting", "folderId", "folder", "visibility", "policyId"):
             value = sent.get(name)
             if value is not None and value is not False:
                 raise _Failure(error_codes.BUNDLE_SUB_ASSET_FIELD_NOT_ALLOWED, details={"field": name})
         return {**options, "folderId": bundle.get("folderId"), "visibility": bundle["visibility"],
-                "authorId": options.get("authorId") or bundle.get("authorId")}
+                "policyId": bundle.get("policyId"), "authorId": options.get("authorId") or bundle.get("authorId")}
 
     def _complete_bundle(self, bundle: dict[str, Any], now: int) -> dict[str, Any]:
         """``POST /assets/:assetId/complete``, as the API completes a bundle (Bundles.ts,
@@ -4431,9 +4470,41 @@ class MockCalmLensServerClient(CalmLensServerClient):
             if entry["type"] in ("decided", "content-removed") or len(history) < _MAX_HISTORY_ENTRIES:
                 history.append(entry)
 
+    @staticmethod
+    def _has_parallel_part(upload: dict[str, Any], parts: dict[int, bytes], number: int, size: int,
+                           checksum: str | None) -> bool:
+        """Check a part of an upload started with ``parallelParts``, whose parts come in any order, and
+        return whether the upload has it already."""
+        total, part_size = upload["total"], upload["partSize"]
+        count = -(-total // part_size)
+        if number > count:
+            raise _Failure(error_codes.UPLOAD_PART_INVALID_NUMBER,
+                           details={"partCount": count, "receivedPartNumber": number})
+        expected = part_size if number < count else total - (count - 1) * part_size
+        if size != expected:
+            raise _Failure(error_codes.UPLOAD_SIZE_MISMATCH,
+                           details={"expectedSizeInBytes": expected, "receivedSizeInBytes": size})
+        if number not in parts:
+            return False
+        if checksum is not None and upload["checksums"][number] not in (None, checksum):
+            raise _Failure(error_codes.UPLOAD_PART_CONFLICT, details={"partNumber": number})
+        return True
+
+    def _list_parts(self, asset: dict[str, Any]) -> dict[str, Any]:
+        """What an unfinished multipart upload has received."""
+        upload = self._uploads.get(asset["id"])
+        if upload is None:
+            raise _Failure(error_codes.UPLOAD_NOT_OPEN)
+        parts = sorted(self.image_storage.content[asset["id"]]["parts"].items())
+        return {"assetId": asset["id"], "parallel": upload["partSize"] is not None, "partSizeInBytes": len(parts[0][1]),
+                "totalSizeInBytes": upload["total"], "expiresAt": asset["upload"]["expiresAt"],
+                "parts": [{"partNumber": number, "sizeInBytes": len(part), "sha256": upload["checksums"][number]}
+                          for number, part in parts]}
+
     def _upload_part(self, asset: dict[str, Any], query: dict[str, Any], raw: bytes | None, now: int) -> None:
-        # In the API's order: the upload must be open, parts arrive in order, image totals and the
-        # declared total are checked, then the part itself.
+        # In the API's order: the upload must be open, parts arrive in order (or in any order for one
+        # started with ``parallelParts``), image totals and the declared total are checked, then the part
+        # itself.
         # Like the API's query schema, the part number and size are whole numbers from 1.
         number = _bounded_int(query.get("partNumber", _ABSENT), "partNumber", None, coerce=True)
         if "sizeInBytes" in query:
@@ -4441,21 +4512,40 @@ class MockCalmLensServerClient(CalmLensServerClient):
         upload = self._uploads.get(asset["id"])
         if upload is None or asset["upload"]["status"] != "uploading":
             raise _Failure(error_codes.UPLOAD_NOT_OPEN)
-        expected = (asset["upload"].get("partsReceived") or 0) + 1
-        if number != expected or number > _MAX_UPLOAD_PARTS:
-            raise _Failure(error_codes.UPLOAD_PART_INVALID_NUMBER, f"Expected part {expected}",
-                           details={"expectedPartNumber": expected, "receivedPartNumber": number})
-        final = bool(query.get("isFinal"))
+        checksum = _sent_sha256(query, "sha256")
+        parts, final = self.image_storage.content[asset["id"]]["parts"], bool(query.get("isFinal"))
+        if upload["partSize"] is not None:
+            if self._has_parallel_part(upload, parts, number, len(raw or b""), checksum):
+                return
+            final = len(parts) + 1 == -(-upload["total"] // upload["partSize"])
+        else:
+            expected = (asset["upload"].get("partsReceived") or 0) + 1
+            if number != expected or number > _MAX_UPLOAD_PARTS:
+                raise _Failure(error_codes.UPLOAD_PART_INVALID_NUMBER, f"Expected part {expected}",
+                               details={"expectedPartNumber": expected, "receivedPartNumber": number})
+        _check_sha256(checksum, "part", raw or b"")
         received = (asset["content"].get("sizeInBytes") or 0) + len(raw or b"")
         failure = (self._image_size_error(asset["type"], received)
                    or self._total_size_error(upload["total"], received, final))
         if failure:
             raise self._size_failure(failure)
-        self._check_payload_size(_query_number(query.get("sizeInBytes")), len(raw or b""), True, final)
-        self.image_storage.content[asset["id"]]["parts"][number] = raw or b""
+        self._check_payload_size(_query_number(query.get("sizeInBytes")), len(raw or b""), True,
+                                 final or upload["partSize"] is not None)
+        parts[number] = raw or b""
+        upload["checksums"][number] = checksum
+        if final:
+            try:
+                _check_sha256(upload["totalSha256"], "file", b"".join(part for _, part in sorted(parts.items())))
+            except _Failure:
+                # Like the API, a file that isn't the one declared is removed.
+                for stored in (self._uploads, self.image_storage.content, self.database_storage.assets):
+                    stored.pop(asset["id"], None)
+                raise
         asset["content"]["sizeInBytes"] = received
         # Like the API, a completed upload no longer counts parts.
-        asset["upload"].update(updatedAt=now, partsReceived=None if final else number)
+        asset["upload"].update(updatedAt=now, partsReceived=None if final else len(parts))
+        if final:
+            asset["upload"]["expiresAt"] = None
         asset["updatedAt"] = now
         if final:
             # ``wait=false`` queues the final part; without ``wait``, the upload's saved choice applies.
@@ -4533,6 +4623,8 @@ class MockCalmLensServerClient(CalmLensServerClient):
                 return self._timeline(asset, query)
             if suffix == "similar":
                 return self._find_similar(query)
+            if suffix == "parts":
+                return self._list_parts(asset)
             return self._wait_for_decision(asset, query)
         if suffix == "complete" and method == "POST":
             return self._complete_bundle(asset, now)

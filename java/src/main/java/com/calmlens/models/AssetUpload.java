@@ -13,6 +13,7 @@ public final class AssetUpload extends CalmLensObject {
   @Required private UploadStatus status;
   @JsonAdapter(EpochMillis.class) private Instant updatedAt;
   private Integer partsReceived;
+  @JsonAdapter(EpochMillis.class) private Instant expiresAt;
 
   private AssetUpload() {}
 
@@ -24,4 +25,7 @@ public final class AssetUpload extends CalmLensObject {
 
   /** @return partsReceived; empty when the API sends none */
   public Optional<Integer> getPartsReceived() { return Optional.ofNullable(partsReceived); }
+
+  /** @return when an unfinished multipart upload stops taking parts; empty when the API sends none */
+  public Optional<Instant> getExpiresAt() { return Optional.ofNullable(expiresAt); }
 }

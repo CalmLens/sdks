@@ -58,7 +58,7 @@ module CalmLens
     # semantic search.
     # @api private
     class FakeAPI
-      JSON_QUERY = %w[wait isFinal sizeInBytes totalSizeInBytes partNumber pageSize since waitTimeout].freeze
+      JSON_QUERY = %w[wait isFinal parallelParts sizeInBytes totalSizeInBytes partNumber pageSize since waitTimeout].freeze
       # Keyword search fields, in the order matches are reported, and where each value sits in the
       # asset; `content.extractedText` follows them, from the asset's retained text.
       SEARCH_FIELDS = { 'name' => %w[name], 'id' => %w[id], 'externalId' => %w[externalId],
@@ -218,8 +218,10 @@ module CalmLens
       # Like the API (BUNDLE_OPEN_MS): a bundle expires this many milliseconds after it is created
       # unless it is completed. The mock doesn't expire bundles: they stay open until completed.
       BUNDLE_OPEN_MS = 3_600_000
+      # How long an unfinished multipart upload takes parts. The mock reports it, but keeps uploads open.
+      UPLOAD_EXPIRY_MS = 7 * 24 * 3_600_000
       # The fields an upload joining a bundle may not set, checked in this order.
-      BUNDLE_SUB_ASSET_FIELDS_NOT_ALLOWED = %w[externalId overwrite returnExisting folderId folder visibility].freeze
+      BUNDLE_SUB_ASSET_FIELDS_NOT_ALLOWED = %w[externalId overwrite returnExisting folderId folder visibility policyId].freeze
       # Like the API (MAX_FOLDER_PATH_DEPTH): an upload's `folder` path has at most this many names.
       MAX_FOLDER_PATH_DEPTH = 10
       # The ThumbHash the mock gives every processed asset's preview, standing in for one computed
@@ -474,10 +476,11 @@ module CalmLens
         author_claims = claims&.dig('a')
         fields['externalId'] = upload_claims['x'] if upload_claims&.key?('x')
         fields['authorId'] = author_claims['u'] if author_claims&.key?('u')
+        fields['policyId'] = upload_claims['y'] if upload_claims&.key?('y')
         # Like the API, the token's bundle (claim `u.p`) takes the upload as one of its sub-assets, queued.
         if upload_claims&.key?('p')
           fields['parentId'] = upload_claims['p']
-          bundle_sub_asset?(fields.slice('parentId', 'externalId'))
+          bundle_sub_asset?(fields.slice('parentId', 'externalId', 'policyId'))
           queue = true
         end
         asset = create_whole(apply_uploader(fields, data), data, queue)
@@ -2375,7 +2378,7 @@ module CalmLens
         context = options['context'].is_a?(Hash) ? select_context(options['context'].fetch('items', [])) : nil
         # Fields the API returns as null when they are not set.
         asset = { 'id' => @create_id.call('asset'), 'projectId' => @project_id, 'parentId' => options['parentId'], 'parentPages' => [],
-                  'folderId' => options['folderId'], 'uploaderId' => options['uploaderId'],
+                  'folderId' => options['folderId'], 'uploaderId' => options['uploaderId'], 'policyId' => options['policyId'],
                   'trashedAt' => nil, 'versionExternalId' => version_external_id, 'previousAssetId' => nil,
                   'replacedByAssetId' => nil, 'createdAt' => now, 'updatedAt' => now, 'name' => options['name'],
                   'externalId' => external_id, 'externalUrl' => url || options['externalUrl'],
@@ -2419,7 +2422,8 @@ module CalmLens
                          'durationSeconds' => nil, 'pageCount' => nil, 'perceptualHash' => nil,
                          'perceptualHashQuality' => nil, 'metadata' => nil, 'extractedText' => nil, 'maskedText' => nil, **NO_RENDERING },
           # Like the API, only an open upload counts the parts received.
-          'upload' => { 'status' => open ? 'uploading' : 'completed', 'updatedAt' => now, 'partsReceived' => open ? 1 : nil },
+          'upload' => { 'status' => open ? 'uploading' : 'completed', 'updatedAt' => now, 'partsReceived' => open ? 1 : nil,
+                        'expiresAt' => open ? now + UPLOAD_EXPIRY_MS : nil },
           'classification' => { 'status' => open ? 'queued' : 'processing', 'failureReason' => nil, 'updatedAt' => now,
                                 # The mock never reads test inputs.
                                 'completedAt' => nil, 'progress' => nil, 'testInput' => false,
@@ -2490,11 +2494,33 @@ module CalmLens
         fields = options.merge('contentType' => query['contentType'])
         if upload == 'content'
           check_declared_size(query['sizeInBytes'], bytes)
+          check_sha256(sent_sha256(query, 'sha256'), 'part', bytes)
           return create_whole(apply_uploader(fields, bytes), bytes, queue)
         end
 
         start_multipart(apply_uploader(fields.merge(query.slice('isFinal', 'totalSizeInBytes')), bytes), bytes, queue,
-                        number: query.fetch('partNumber', 1), declared: query['sizeInBytes'])
+                        number: query.fetch('partNumber', 1), declared: query['sizeInBytes'],
+                        checksum: sent_sha256(query, 'sha256'), total_checksum: sent_sha256(query, 'totalSha256'),
+                        parallel: query['parallelParts'] == true)
+      end
+
+      # The checksum the query sends as `name`, in lower case, or nil.
+      def sent_sha256(query, name)
+        sent = sent_query(name, nil) if query.key?(name)
+        return if sent.nil?
+
+        invalid!('validation/invalid-format', name, sent) unless sent.to_s.match?(/\A[0-9a-fA-F]{64}\z/)
+        sent.downcase
+      end
+
+      # Refuses bytes that don't have the checksum sent with them, when one was. `scope` is `part` or `file`.
+      def check_sha256(expected, scope, bytes)
+        return if expected.nil?
+
+        received = Digest::SHA256.hexdigest(bytes.to_s)
+        return if received == expected
+
+        fail!(ErrorCodes::UPLOAD_CHECKSUM_MISMATCH, details: { 'scope' => scope, 'expected' => expected, 'received' => received })
       end
 
       # `type: "bundle"` as the API creates one (privatePostUploadAsset.ts): an open bundle with no
@@ -2518,7 +2544,8 @@ module CalmLens
       # Whether an upload joins a bundle as one of its sub-assets, raising the API's refusal when the
       # bundle can't take it. As the API takes a sub-asset (Bundles.ts, resolveBundleForSubAsset): the
       # project's bundle `parentId` names, still open, with room for another sub-asset; the fields the
-      # upload sent (`sent`) may not set its external ID, overwrite, returnExisting, folder or visibility.
+      # upload sent (`sent`) may not set its external ID, overwrite, returnExisting, folder, visibility
+      # or policy.
       def bundle_sub_asset?(sent)
         parent_id = sent['parentId']
         return false if parent_id.nil?
@@ -2541,12 +2568,12 @@ module CalmLens
 
       def bundle_sub_assets(bundle) = project_assets.select { |item| item['parentId'] == bundle['id'] }
 
-      # A sub-asset's fields as it is stored: the bundle's folder and visibility, and its author unless the
-      # sub-asset names its own.
+      # A sub-asset's fields as it is stored: the bundle's folder, visibility and policy, and its author
+      # unless the sub-asset names its own.
       def as_bundle_sub_asset(options)
         bundle = own_asset(options['parentId'])
         options.merge('folderId' => bundle['folderId'], 'visibility' => bundle['visibility'],
-                      'authorId' => options['authorId'] || bundle['authorId'])
+                      'policyId' => bundle['policyId'], 'authorId' => options['authorId'] || bundle['authorId'])
       end
 
       # `POST /assets/:assetId/complete`, as the API completes a bundle (Bundles.ts, completeBundle):
@@ -2577,6 +2604,7 @@ module CalmLens
       def apply_uploader(fields, data = nil)
         check_processing_options(fields['processingOptions'])
         check_upload_folder(fields)
+        find_policy(fields['policyId']) if fields['policyId'] && !fields['parentId']
         return fields unless fields['uploaderId']
 
         uploader = @uploaders.values.find { |item| item['id'] == fields['uploaderId'] }
@@ -2694,7 +2722,7 @@ module CalmLens
 
       # In the API's order: a declared total, then a single final part as the whole upload, then the
       # part itself. Whether to wait and the declared total are saved with an open upload.
-      def start_multipart(fields, data, queue, number:, declared:)
+      def start_multipart(fields, data, queue, number:, declared:, checksum: nil, total_checksum: nil, parallel: false)
         existing_asset(fields, whole: false)
         check_upload(fields)
         fail!(ErrorCodes::UPLOAD_USE_UPLOAD_PART, 'Send parts after the first to the upload part route') unless number == 1
@@ -2709,10 +2737,22 @@ module CalmLens
         MockUploadLimits.check(mime, size, in_parts: true)
         check_part_size(size, final)
         fail!(total_size_error(total, size, false)) if !final && total_size_error(total, size, false)
+        check_sha256(checksum, 'part', data)
+        check_sha256(total_checksum, 'file', data) if final
+        check_parallel_start(total, declared, size) if parallel && !final
 
         asset = create_asset(fields, queue, data: data, open: !final)
-        @state.uploads[asset['id']] = { 'queue' => queue, 'total' => total } unless final
+        unless final
+          @state.uploads[asset['id']] = { 'queue' => queue, 'total' => total, 'totalSha256' => total_checksum,
+                                          'partSize' => parallel ? size : nil, 'checksums' => { 1 => checksum } }
+        end
         asset
+      end
+
+      # Like the API, parts in any order need the file's size and the first part's, and more than one part.
+      def check_parallel_start(total, declared, size)
+        fail!(ErrorCodes::UPLOAD_PAYLOAD_INVALID) if total.nil? || declared.nil?
+        fail!(ErrorCodes::UPLOAD_SIZE_MISMATCH) if total <= size
       end
 
       # A completed upload of a processing asset: moderated for the `upload` trigger, with
@@ -3318,6 +3358,7 @@ module CalmLens
         in ['POST', 'review-requests'] then request_review(item, json)
         in ['POST', 'move'] then move_asset(item, json)
         in ['POST', 'parts'] then part(item, query, body)
+        in ['GET', 'parts'] then list_parts(item)
         else route_not_found!(method, parts)
         end
       end
@@ -3433,33 +3474,91 @@ module CalmLens
         moderate_stored(item, 'retry')
       end
 
-      # In the API's order: the upload must be open, parts arrive in order, image totals and the
-      # declared total are checked, then the part itself (5 MiB unless it is the last).
+      # What an unfinished multipart upload has received.
+      def list_parts(item)
+        upload = @state.uploads[item['id']] || fail!(ErrorCodes::UPLOAD_NOT_OPEN)
+        parts = @state.content[item['id']]['parts'].sort
+        { 'assetId' => item['id'], 'parallel' => !upload['partSize'].nil?, 'partSizeInBytes' => parts.first.last.bytesize,
+          'totalSizeInBytes' => upload['total'], 'expiresAt' => item['upload']['expiresAt'],
+          'parts' => parts.map do |number, bytes|
+            { 'partNumber' => number, 'sizeInBytes' => bytes.bytesize, 'sha256' => upload['checksums'][number] }
+          end }
+      end
+
+      # Checks a part of an upload started with `parallelParts`, whose parts come in any order: whether
+      # the upload has it already, and whether it is the last one missing.
+      def parallel_part(upload, parts, number, size, checksum)
+        part_size, total = upload.values_at('partSize', 'total')
+        count = (total + part_size - 1) / part_size
+        fail!(ErrorCodes::UPLOAD_PART_INVALID_NUMBER, details: { 'partCount' => count, 'receivedPartNumber' => number }) if number > count
+        expected = number == count ? total - ((count - 1) * part_size) : part_size
+        unless size == expected
+          fail!(ErrorCodes::UPLOAD_SIZE_MISMATCH, details: { 'expectedSizeInBytes' => expected, 'receivedSizeInBytes' => size })
+        end
+        return parts.size + 1 == count ? :last : :more unless parts.key?(number)
+
+        stored = upload['checksums'][number]
+        fail!(ErrorCodes::UPLOAD_PART_CONFLICT, details: { 'partNumber' => number }) if checksum && stored && checksum != stored
+        :received
+      end
+
+      def check_part_number(item, number)
+        expected = item['upload']['partsReceived'].to_i + 1
+        return if number == expected && number <= MAX_PARTS
+
+        fail!(ErrorCodes::UPLOAD_PART_INVALID_NUMBER, "Expected part #{expected}",
+              details: { 'expectedPartNumber' => expected, 'receivedPartNumber' => number })
+      end
+
+      def check_received(item, upload, received, final)
+        MockUploadLimits.check(item['content']['format'], received, in_parts: true)
+        size_error = total_size_error(upload['total'], received, final)
+        fail!(size_error) if size_error
+      end
+
+      # Whether a part is the upload's last, or nil when the upload has it already.
+      def final_part?(item, upload, parts, query, size, checksum)
+        number = query['partNumber']
+        if upload['partSize']
+          state = parallel_part(upload, parts, number, size, checksum)
+          return state == :received ? nil : state == :last
+        end
+        check_part_number(item, number)
+        query['isFinal'] == true
+      end
+
+      # Like the API, a file that isn't the one declared is removed.
+      def check_whole_file(item, upload, parts)
+        check_sha256(upload['totalSha256'], 'file', parts.sort.map(&:last).join.b)
+      rescue Failure
+        [@state.uploads, @state.content, @state.assets].each { |stored| stored.delete(item['id']) }
+        raise
+      end
+
+      # In the API's order: the upload must be open, parts arrive in order (in any order for an upload
+      # started with `parallelParts`), image totals and the declared total are checked, then the part
+      # itself (5 MiB unless it is the last).
       def part(item, query, body)
         read_counts(query, %w[partNumber sizeInBytes])
         fail!(ErrorCodes::UPLOAD_NOT_OPEN) unless item['upload']['status'] == 'uploading'
         number = query['partNumber']
-        expected = item['upload']['partsReceived'].to_i + 1
-        unless number == expected && number <= MAX_PARTS
-          fail!(ErrorCodes::UPLOAD_PART_INVALID_NUMBER, "Expected part #{expected}",
-                details: { 'expectedPartNumber' => expected, 'receivedPartNumber' => number })
-        end
-        final = query['isFinal'] == true
-        check_declared_size(query['sizeInBytes'], body)
+        checksum = sent_sha256(query, 'sha256')
         size = body.to_s.bytesize
-        received = item['content']['sizeInBytes'].to_i + size
         upload = @state.uploads[item['id']] || {}
-        MockUploadLimits.check(item['content']['format'], received, in_parts: true)
-        fail!(total_size_error(upload['total'], received, final)) if total_size_error(upload['total'], received, final)
-        check_part_size(size, final)
-
         stored = (@state.content[item['id']] ||= { 'type' => item['content']['format'].to_s, 'parts' => {} })
+        final = final_part?(item, upload, stored['parts'], query, size, checksum)
+        return item if final.nil?
+
+        check_sha256(checksum, 'part', body)
+        check_declared_size(query['sizeInBytes'], body)
+        received = item['content']['sizeInBytes'].to_i + size
+        check_received(item, upload, received, final)
+        check_part_size(size, final || !upload['partSize'].nil?)
+
         stored['parts'][number] = body.to_s
-        now = @now.call
-        item['content']['sizeInBytes'] = received
-        # Like the API, a completed upload no longer counts parts.
-        item['upload'].merge!('updatedAt' => now, 'partsReceived' => final ? nil : number)
-        item['updatedAt'] = now
+        (upload['checksums'] ||= {})[number] = checksum
+        check_whole_file(item, upload, stored['parts']) if final
+        record_part(item, received, final ? nil : stored['parts'].size)
         return item unless final
 
         @state.uploads.delete(item['id'])
@@ -3467,6 +3566,15 @@ module CalmLens
         queue = query.key?('wait') ? query['wait'] == false : upload.fetch('queue', false)
         apply_outcome(item, 'pending')
         upload_completed(item, queue)
+      end
+
+      # Like the API, a completed upload (nil `parts`) no longer counts parts or expires.
+      def record_part(item, received, parts)
+        now = @now.call
+        item['content']['sizeInBytes'] = received
+        item['upload'].merge!('updatedAt' => now, 'partsReceived' => parts)
+        item['upload']['expiresAt'] = nil if parts.nil?
+        item['updatedAt'] = now
       end
 
       def folder(method, parts, json)

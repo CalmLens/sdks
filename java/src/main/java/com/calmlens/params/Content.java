@@ -21,12 +21,19 @@ public final class Content {
   private final @Nullable Long sizeInBytes;
   private final @Nullable Integer partNumber;
   private final @Nullable Boolean isFinal;
+  private final @Nullable String sha256;
   private final transient byte @Nullable [] data;
   private final transient @Nullable Path file;
   private final transient @Nullable InputStream stream;
 
   private Content(@Nullable String mimeType, @Nullable String plainText, @Nullable String base64, @Nullable List<Integer> bytes,
       @Nullable Long sizeInBytes, @Nullable Integer partNumber, @Nullable Boolean isFinal, byte @Nullable [] data,
+      @Nullable Path file, @Nullable InputStream stream) {
+    this(mimeType, plainText, base64, bytes, sizeInBytes, partNumber, isFinal, null, data, file, stream);
+  }
+
+  private Content(@Nullable String mimeType, @Nullable String plainText, @Nullable String base64, @Nullable List<Integer> bytes,
+      @Nullable Long sizeInBytes, @Nullable Integer partNumber, @Nullable Boolean isFinal, @Nullable String sha256, byte @Nullable [] data,
       @Nullable Path file, @Nullable InputStream stream) {
     this.mimeType = mimeType;
     this.plainText = plainText;
@@ -35,6 +42,7 @@ public final class Content {
     this.sizeInBytes = sizeInBytes;
     this.partNumber = partNumber;
     this.isFinal = isFinal;
+    this.sha256 = sha256;
     this.data = data;
     this.file = file;
     this.stream = stream;
@@ -105,7 +113,7 @@ public final class Content {
    * @return a copy with this MIME type
    */
   public Content withMimeType(@Nullable String value) {
-    return new Content(value, plainText, base64, bytes, sizeInBytes, partNumber, isFinal, data, file, stream);
+    return new Content(value, plainText, base64, bytes, sizeInBytes, partNumber, isFinal, sha256, data, file, stream);
   }
 
   /**
@@ -113,7 +121,7 @@ public final class Content {
    * @return a copy with these bytes
    */
   public Content withBytes(@Nullable List<Integer> value) {
-    return new Content(mimeType, plainText, base64, value, sizeInBytes, partNumber, isFinal, data, file, stream);
+    return new Content(mimeType, plainText, base64, value, sizeInBytes, partNumber, isFinal, sha256, data, file, stream);
   }
 
   /**
@@ -121,7 +129,7 @@ public final class Content {
    * @return a copy with this size
    */
   public Content withSizeInBytes(@Nullable Long value) {
-    return new Content(mimeType, plainText, base64, bytes, value, partNumber, isFinal, data, file, stream);
+    return new Content(mimeType, plainText, base64, bytes, value, partNumber, isFinal, sha256, data, file, stream);
   }
 
   /**
@@ -129,7 +137,7 @@ public final class Content {
    * @return a copy with this part number
    */
   public Content withPartNumber(@Nullable Integer value) {
-    return new Content(mimeType, plainText, base64, bytes, sizeInBytes, value, isFinal, data, file, stream);
+    return new Content(mimeType, plainText, base64, bytes, sizeInBytes, value, isFinal, sha256, data, file, stream);
   }
 
   /**
@@ -137,7 +145,16 @@ public final class Content {
    * @return a copy marked so
    */
   public Content withIsFinal(@Nullable Boolean value) {
-    return new Content(mimeType, plainText, base64, bytes, sizeInBytes, partNumber, value, data, file, stream);
+    return new Content(mimeType, plainText, base64, bytes, sizeInBytes, partNumber, value, sha256, data, file, stream);
+  }
+
+  /**
+   * @param value the SHA-256 checksum of the bytes, in hexadecimal: the API refuses bytes that don't
+   *     have it ({@code upload/checksum-mismatch}); not for plain text
+   * @return a copy with this checksum
+   */
+  public Content withSha256(@Nullable String value) {
+    return new Content(mimeType, plainText, base64, bytes, sizeInBytes, partNumber, isFinal, value, data, file, stream);
   }
 
   /** @return the MIME type */
@@ -161,6 +178,9 @@ public final class Content {
   /** @return whether this is the last part, when set */
   public Optional<Boolean> getIsFinal() { return Optional.ofNullable(isFinal); }
 
+  /** @return the SHA-256 checksum the bytes must have, when set */
+  public Optional<String> getSha256() { return Optional.ofNullable(sha256); }
+
   /** @return the bytes of byte content; not a copy */
   public Optional<byte[]> getData() { return Optional.ofNullable(data); }
 
@@ -177,6 +197,7 @@ public final class Content {
         + (base64 == null ? "" : ", base64=" + base64.length() + " chars")
         + (sizeInBytes == null ? "" : ", sizeInBytes=" + sizeInBytes)
         + (partNumber == null ? "" : ", partNumber=" + partNumber)
-        + (isFinal == null ? "" : ", isFinal=" + isFinal) + "}";
+        + (isFinal == null ? "" : ", isFinal=" + isFinal)
+        + (sha256 == null ? "" : ", sha256=" + sha256) + "}";
   }
 }

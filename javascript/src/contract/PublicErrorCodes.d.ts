@@ -58,6 +58,8 @@ export declare const PUBLIC_ERROR_CODES: {
   readonly UPLOAD_PART_INVALID_NUMBER: RequestErrorCode;
   readonly UPLOAD_MISSING: RequestErrorCode;
   readonly UPLOAD_SIZE_MISMATCH: RequestErrorCode;
+  readonly UPLOAD_CHECKSUM_MISMATCH: RequestErrorCode;
+  readonly UPLOAD_PART_CONFLICT: RequestErrorCode;
   readonly IDEMPOTENCY_INVALID_KEY: RequestErrorCode;
   readonly IDEMPOTENCY_KEY_REUSED: RequestErrorCode;
   readonly IDEMPOTENCY_REQUEST_IN_PROGRESS: RequestErrorCode;
@@ -143,6 +145,7 @@ export declare const PUBLIC_ERROR_CODES: {
   readonly HASH_LIST_ENTRY_QUALITY_TOO_LOW: RequestErrorCode;
   readonly HASH_LIST_ASSET_NOT_HASHED: RequestErrorCode;
   readonly POLICY_NOT_FOUND: RequestErrorCode;
+  readonly POLICY_REVISION_NOT_FOUND: RequestErrorCode;
   readonly POLICY_REVISION_CONFLICT: RequestErrorCode;
   readonly POLICY_PROJECTS_CHANGED: RequestErrorCode;
   readonly POLICY_IN_USE: RequestErrorCode;

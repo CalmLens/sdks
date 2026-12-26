@@ -141,6 +141,7 @@ module CalmLens
     parent_id: ["parentId", nil],
     folder_id: ["folderId", nil],
     uploader_id: ["uploaderId", nil],
+    policy_id: ["policyId", nil],
     trashed_at: ["trashedAt", nil],
     version_external_id: ["versionExternalId", nil],
     previous_asset_id: ["previousAssetId", nil],
@@ -716,7 +717,8 @@ module CalmLens
   Asset::Upload.declare(
     status: ["status", nil],
     updated_at: ["updatedAt", nil],
-    parts_received: ["partsReceived", nil]
+    parts_received: ["partsReceived", nil],
+    expires_at: ["expiresAt", nil]
   )
 
   AssetSearchResult::Item.declare(

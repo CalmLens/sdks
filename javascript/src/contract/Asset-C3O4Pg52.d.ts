@@ -218,6 +218,7 @@ declare const ASSET_UPLOAD_SCHEMA: zod.ZodObject<{
   }>;
   updatedAt: zod.ZodNullable<zod.ZodNumber>;
   partsReceived: zod.ZodNullable<zod.ZodNumber>;
+  expiresAt: zod.ZodNullable<zod.ZodNumber>;
 }, zod.core.$strip>;
 type AssetUpload = zod.infer<typeof ASSET_UPLOAD_SCHEMA>;
 /** Findings and the policy/reviewer decision for the moderation capability. */
@@ -13143,6 +13144,7 @@ declare const ASSET_SCHEMA: zod.ZodObject<{
   parentId: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
   folderId: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
   uploaderId: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
+  policyId: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
   trashedAt: zod.ZodOptional<zod.ZodNullable<zod.ZodNumber>>;
   versionExternalId: zod.ZodOptional<zod.ZodNullable<zod.ZodPipe<zod.ZodString, zod.ZodTransform<string, string>>>>;
   previousAssetId: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
@@ -13201,6 +13203,7 @@ declare const ASSET_SCHEMA: zod.ZodObject<{
     }>;
     updatedAt: zod.ZodNullable<zod.ZodNumber>;
     partsReceived: zod.ZodNullable<zod.ZodNumber>;
+    expiresAt: zod.ZodNullable<zod.ZodNumber>;
   }, zod.core.$strip>;
   classification: zod.ZodObject<{
     status: zod.ZodEnum<{

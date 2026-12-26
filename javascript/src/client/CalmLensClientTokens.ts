@@ -7,8 +7,15 @@ import {
   signClientToken,
 } from "../contract/ClientToken.js";
 import { invalidArgument } from "./CalmLensError";
-import type { SignClientTokenOptions, SignedClientToken } from "./CalmLensTypes";
+import type {
+  SignClientTokenOptions,
+  SignClientTokenUploadOptions,
+  SignedClientToken,
+} from "./CalmLensTypes";
 import { encodePathSegment } from "./CalmLensUtils";
+
+const isPlainObject = (value: unknown): value is Record<string, unknown> =>
+  !!value && typeof value === "object" && !Array.isArray(value);
 
 const optionalText = (value: unknown, name: string): string | undefined => {
   if (value === undefined || value === null || value === "") return undefined;
@@ -18,6 +25,59 @@ const optionalText = (value: unknown, name: string): string | undefined => {
 
 const isEmailAddress = (value: string): boolean =>
   value.length <= 320 && /^[^\s@]+@[^\s@]+$/u.test(value);
+
+const isText = (value: unknown, maxLength: number): value is string =>
+  typeof value === "string" && value.trim() !== "" && value.length <= maxLength;
+
+/** The claims for what an upload token fixes for its asset, checked as the API checks them. */
+const fixedUploadClaims = (upload: SignClientTokenUploadOptions) => {
+  const { name, visibility, processingOptions, maxSizeInBytes, allowedContentTypes } = upload;
+  const { metadata, tags, policyId } = upload;
+  if (name !== undefined && !isText(name, 1024))
+    throw invalidArgument("upload.name must be 1 to 1,024 characters");
+  if (visibility !== undefined && visibility !== "public" && visibility !== "private")
+    throw invalidArgument("upload.visibility must be public or private");
+  if (processingOptions !== undefined && !isPlainObject(processingOptions))
+    throw invalidArgument("upload.processingOptions must be an object");
+  if (maxSizeInBytes !== undefined && !(Number.isSafeInteger(maxSizeInBytes) && maxSizeInBytes > 0))
+    throw invalidArgument("upload.maxSizeInBytes must be a positive whole number");
+  if (
+    allowedContentTypes !== undefined &&
+    !(Array.isArray(allowedContentTypes) && parseClientTokenAccept(allowedContentTypes.join(",")))
+  ) {
+    throw invalidArgument(
+      "upload.allowedContentTypes must be 1 to 20 file types such as image, video/mp4 or .pdf",
+    );
+  }
+  if (
+    metadata !== undefined &&
+    !(
+      isPlainObject(metadata) &&
+      Object.keys(metadata).length <= 100 &&
+      new TextEncoder().encode(JSON.stringify(metadata)).length <= 8192
+    )
+  ) {
+    throw invalidArgument("upload.metadata must have at most 100 fields and 8,192 bytes as JSON");
+  }
+  if (
+    tags !== undefined &&
+    !(Array.isArray(tags) && tags.length <= 100 && tags.every((tag) => isText(tag, 256)))
+  ) {
+    throw invalidArgument("upload.tags must be at most 100 tags of 1 to 256 characters");
+  }
+  if (policyId !== undefined && !isText(policyId, 64))
+    throw invalidArgument("upload.policyId must be 1 to 64 characters");
+  return {
+    ...(name === undefined ? {} : { l: name }),
+    ...(visibility === undefined ? {} : { v: visibility }),
+    ...(processingOptions === undefined ? {} : { o: processingOptions }),
+    ...(maxSizeInBytes === undefined ? {} : { s: maxSizeInBytes }),
+    ...(allowedContentTypes === undefined ? {} : { c: allowedContentTypes.join(",") }),
+    ...(metadata === undefined ? {} : { m: metadata }),
+    ...(tags === undefined ? {} : { g: tags }),
+    ...(policyId === undefined ? {} : { y: policyId }),
+  };
+};
 
 /**
  * Signs a `clct_…` client token locally with `apiKey` (no network request). Shared by
@@ -87,6 +147,7 @@ export const signClientTokenWithApiKey = async (
       ...(upload.singleUse === false ? {} : { n: nonce }),
       ...(upload.externalId === undefined ? {} : { x: upload.externalId }),
       ...(upload.parentId === undefined ? {} : { p: upload.parentId }),
+      ...fixedUploadClaims(upload),
     };
   }
 

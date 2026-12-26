@@ -22,6 +22,12 @@ module CalmLens
     MIME_PATTERN = Internal::FileTypes::MIME_PATTERN
     MAX_AUTHOR_ID_LENGTH = 256
     MAX_EMAIL_LENGTH = 320
+    MAX_NAME_LENGTH = 1024
+    MAX_METADATA_ITEMS = 100
+    MAX_METADATA_BYTES = 8_192
+    MAX_TAGS = 100
+    MAX_TAG_LENGTH = 256
+    MAX_POLICY_ID_LENGTH = 64
 
     # @api private
     def initialize(session, api_key)
@@ -37,7 +43,13 @@ module CalmLens
     # Signs a client token (`clct_…`) scoped to `read`, `upload`, and/or `author` for this project.
     # @option options [Boolean, Hash] :read grant read/browse access (`true`, or `{folder_id:, accept:}`,
     #   with `accept` comma-separated file types such as `image,video/mp4,.pdf`)
-    # @option options [Hash] :upload grant upload access (`{uploader_id:, single_use:, external_id:, parent_id:}`)
+    # @option options [Hash] :upload grant upload access (`{uploader_id:, single_use:, external_id:, parent_id:}`).
+    #   What the token fixes for its asset, whatever the app sends: `name:`, `visibility:`,
+    #   `processing_options:` (overriding the uploader's), `policy_id:` (the moderation policy, instead of
+    #   the uploader's and the project's), `metadata:` (by field ID, at most 100 fields and
+    #   8,192 bytes as JSON; whoever holds the token can read it) and `tags:` (at most 100). What it
+    #   allows, within the uploader's own limits: `max_size_in_bytes:` and `allowed_content_types:`, 1 to
+    #   20 file types such as `image` or `image/jpeg`
     # @option options [Hash] :author attach signed-in user identity (`{id:, name:, avatar_url:, email:}`)
     # @option options [Integer] :expires_in lifetime in seconds, 1 to 3600 (default 600)
     # @return [SignedClientToken] `token` and `expires_at` (milliseconds since the Unix epoch)
@@ -135,8 +147,62 @@ module CalmLens
       claims['n'] = nonce unless single_use == false
       claims['x'] = external_id if external_id
       claims['p'] = parent_id if parent_id
-      claims
+      claims.merge(build_asset_claims(upload), build_limit_claims(upload), build_policy_claim(upload))
+            .then { |all| CLAIM_ORDER.filter_map { |name| [name, all[name]] if all.key?(name) }.to_h }
     end
+
+    # An upload capability's claims in the order every SDK writes them.
+    CLAIM_ORDER = %w[u n x p l v o s c m g y].freeze
+    private_constant :CLAIM_ORDER
+
+    # What an upload token fixes for its asset.
+    # @api private
+    def self.build_asset_claims(upload)
+      name, visibility, processing, metadata, tags = upload.values_at('name', 'visibility', 'processingOptions', 'metadata', 'tags')
+      raise Internal.invalid('upload.name must be a string of 1 to 1024 characters') unless name.nil? || text?(name, MAX_NAME_LENGTH)
+      raise Internal.invalid('upload.visibility must be public or private') unless [nil, 'public', 'private'].include?(visibility)
+      raise Internal.invalid('upload.processingOptions must be a Hash') unless processing.nil? || processing.is_a?(Hash)
+      unless metadata.nil? || upload_metadata?(metadata)
+        raise Internal.invalid('upload.metadata must be a Hash of at most 100 fields and 8192 bytes as JSON')
+      end
+      unless tags.nil? || (tags.is_a?(Array) && tags.size <= MAX_TAGS && tags.all? { |tag| text?(tag, MAX_TAG_LENGTH) })
+        raise Internal.invalid('upload.tags must be an Array of at most 100 tags of 1 to 256 characters')
+      end
+
+      { 'l' => name, 'v' => visibility, 'o' => processing, 'm' => metadata, 'g' => tags }.compact
+    end
+
+    # What an upload token allows, within its uploader's own limits.
+    # @api private
+    def self.build_limit_claims(upload)
+      size, types = upload.values_at('maxSizeInBytes', 'allowedContentTypes')
+      raise Internal.invalid('upload.maxSizeInBytes must be a positive Integer') unless size.nil? || (size.is_a?(Integer) && size.positive?)
+      unless types.nil? || (types.is_a?(Array) && types.all?(String) && valid_accept?(types.join(',')))
+        raise Internal.invalid('upload.allowedContentTypes must be 1 to 20 file types such as image, video/mp4 or .pdf')
+      end
+
+      { 's' => size, 'c' => types&.join(',') }.compact
+    end
+
+    # The policy an upload token moderates its asset with.
+    # @api private
+    def self.build_policy_claim(upload)
+      policy_id = upload['policyId']
+      return {} if policy_id.nil?
+      raise Internal.invalid('upload.policyId must be a string of 1 to 64 characters') unless text?(policy_id, MAX_POLICY_ID_LENGTH)
+
+      { 'y' => policy_id }
+    end
+
+    # @api private
+    def self.upload_metadata?(metadata)
+      metadata.is_a?(Hash) && metadata.size <= MAX_METADATA_ITEMS && metadata.keys.none? { |key| key.to_s.strip.empty? } &&
+        JSON.generate(metadata).bytesize <= MAX_METADATA_BYTES
+    end
+
+    # Whether a value is a String with more than whitespace, at most `longest` characters.
+    # @api private
+    def self.text?(value, longest) = value.is_a?(String) && !value.strip.empty? && utf16_length(value) <= longest
 
     # @api private
     def self.build_author_claims(author)

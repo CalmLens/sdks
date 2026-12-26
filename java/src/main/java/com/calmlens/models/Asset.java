@@ -31,6 +31,7 @@ public final class Asset extends CalmLensObject {
   private String parentId;
   @Required private List<Integer> parentPages;
   private String uploaderId;
+  private String policyId;
   @Required @JsonAdapter(EpochMillis.class) private Instant createdAt;
   @JsonAdapter(EpochMillis.class) private Instant updatedAt;
   private String externalId;
@@ -81,6 +82,9 @@ public final class Asset extends CalmLensObject {
 
   /** @return uploader the asset was uploaded through, if any; empty when the API sends none */
   public Optional<String> getUploaderId() { return Optional.ofNullable(uploaderId); }
+
+  /** @return moderation policy chosen for this upload or in its token; empty when the uploader's or the project's applies */
+  public Optional<String> getPolicyId() { return Optional.ofNullable(policyId); }
 
   /** @return creation time */
   public Instant getCreatedAt() { return required(createdAt, "createdAt"); }

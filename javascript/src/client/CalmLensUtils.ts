@@ -184,6 +184,8 @@ const LOCAL_OPTION_KEYS: Readonly<Record<string, readonly string[]>> = {
   "cdn.serve": [...CDN_LOCATION_KEYS, "init"],
   "clientTokens.sign": ["author", "expiresIn", "projectId", "read", "upload"],
 };
+/** Options of uploads started with `part` that the SDK sends in the query. */
+const MULTIPART_START_KEYS = ["parallelParts", "totalSha256"];
 /** Uploads also take an `idempotencyKey`, which the SDK sends as a header. */
 const IDEMPOTENT_OPERATIONS = [
   "assets.create",
@@ -208,6 +210,7 @@ export const checkOptionKeys = (
   const unknown = Object.keys(options).filter(
     (key) =>
       !allowed.includes(key) &&
+      !(MULTIPART_START_KEYS.includes(key) && allowed.includes("totalSizeInBytes")) &&
       !(key === "idempotencyKey" && IDEMPOTENT_OPERATIONS.includes(operation)),
   );
   if (unknown.length) {

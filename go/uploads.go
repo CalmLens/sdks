@@ -164,11 +164,15 @@ func (src *source) part(n int, partSize int64) *io.SectionReader {
 	return io.NewSectionReader(src.at, src.base+offset, min(partSize, src.size-offset))
 }
 
-// seekReaderAt reads an io.ReadSeeker at an offset. The SDK sends parts one at a time, so the
-// seeks never interleave.
-type seekReaderAt struct{ io.ReadSeeker }
+// seekReaderAt reads an io.ReadSeeker at an offset, for one part at a time.
+type seekReaderAt struct {
+	io.ReadSeeker
+	mu sync.Mutex
+}
 
-func (r seekReaderAt) ReadAt(p []byte, offset int64) (int, error) {
+func (r *seekReaderAt) ReadAt(p []byte, offset int64) (int, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
 	if _, err := r.Seek(offset, io.SeekStart); err != nil {
 		return 0, err
 	}
@@ -196,7 +200,7 @@ func readAgain(raw io.Reader, size int64) *source {
 		return &source{at: at, base: base, size: size}
 	}
 	if rs, ok := raw.(io.ReadSeeker); ok {
-		return &source{at: seekReaderAt{rs}, base: base, size: size}
+		return &source{at: &seekReaderAt{ReadSeeker: rs}, base: base, size: size}
 	}
 	return nil
 }
@@ -206,7 +210,7 @@ func readAgain(raw io.Reader, size int64) *source {
 //
 // Content larger than Options.PartSizeBytes whose size is known and that the SDK can read
 // again (Bytes, Base64, or Data that is an io.ReaderAt or io.Seeker with SizeInBytes) is
-// uploaded in parts: part n after the first carries the Idempotency-Key "<key>:part-<n>" and is
+// uploaded in parts, several at once and each with its SHA-256 checksum: part n after the first carries the Idempotency-Key "<key>:part-<n>" and is
 // retried on its own, and calling again with the same IdempotencyKey (at most 240 characters)
 // resumes an interrupted upload: when this client saw that upload stop, it first asks the API
 // which parts it has and sends only the missing ones; otherwise (a new process, say) it sends
@@ -278,6 +282,9 @@ func (s *AssetsService) submitOnce(ctx context.Context, options SubmitAssetOptio
 	if options.TotalSizeInBytes != nil && options.Part == nil {
 		return nil, invalid(CodeSDKInvalidArgument, "TotalSizeInBytes is only used with Part")
 	}
+	if (options.TotalSHA256 != "" || options.ParallelParts) && options.Part == nil {
+		return nil, invalid(CodeSDKInvalidArgument, "TotalSHA256 and ParallelParts are only used with Part")
+	}
 	key := idempotencyKey(options.IdempotencyKey)
 	var result Asset
 	if options.URL != "" {
@@ -326,6 +333,9 @@ func (s *AssetsService) submitOnce(ctx context.Context, options SubmitAssetOptio
 	fields := uploadFieldsOf(options)
 	params := url.Values{"wait": {strconv.FormatBool(wait)}}
 	if content.PlainText != nil {
+		if content.SHA256 != "" || options.TotalSHA256 != "" || options.ParallelParts {
+			return nil, invalid(CodeSDKInvalidArgument, "SHA256, TotalSHA256 and ParallelParts are not used with PlainText: send the text as Bytes")
+		}
 		// Text is small: it goes as JSON with the asset's fields and keeps the API timeout.
 		body := textUpload{uploadFields: fields}
 		if multipart {
@@ -342,11 +352,17 @@ func (s *AssetsService) submitOnce(ctx context.Context, options SubmitAssetOptio
 	}
 	params.Set("contentType", content.Type)
 	if split != nil {
+		if content.SHA256 != "" {
+			params.Set("totalSha256", content.SHA256)
+		}
 		return s.submitInParts(ctx, params, fields, content.Type, split, key, options.IdempotencyKey != "")
 	}
 	mode := "content"
 	if size != nil {
 		params.Set("sizeInBytes", strconv.FormatInt(*size, 10))
+	}
+	if content.SHA256 != "" {
+		params.Set("sha256", content.SHA256)
 	}
 	if multipart {
 		mode = "part"
@@ -354,6 +370,12 @@ func (s *AssetsService) submitOnce(ctx context.Context, options SubmitAssetOptio
 		params.Set("isFinal", strconv.FormatBool(content.IsFinal))
 		if options.TotalSizeInBytes != nil {
 			params.Set("totalSizeInBytes", strconv.FormatInt(*options.TotalSizeInBytes, 10))
+		}
+		if options.TotalSHA256 != "" {
+			params.Set("totalSha256", options.TotalSHA256)
+		}
+		if options.ParallelParts {
+			params.Set("parallelParts", "true")
 		}
 	}
 	form, err := newUploadForm(fields, content.Type, raw, size)
@@ -413,10 +435,11 @@ type uploadFields struct {
 	FolderID          *string            `json:"folderId,omitempty"`
 	Folder            *UploadFolder      `json:"folder,omitempty"`
 	UploaderID        *string            `json:"uploaderId,omitempty"`
+	PolicyID          *string            `json:"policyId,omitempty"`
 }
 
 func uploadFieldsOf(o SubmitAssetOptions) uploadFields {
-	return uploadFields{Name: o.Name, ProcessingOptions: o.ProcessingOptions, Visibility: o.Visibility, Metadata: o.Metadata, Tags: o.Tags, AltText: o.AltText, AuthorID: o.AuthorID, Context: o.Context, ExternalID: o.ExternalID, Overwrite: o.Overwrite, ReturnExisting: o.ReturnExisting, ParentID: o.ParentID, ExternalURL: o.ExternalURL, FolderID: o.FolderID, Folder: o.Folder, UploaderID: o.UploaderID}
+	return uploadFields{Name: o.Name, ProcessingOptions: o.ProcessingOptions, Visibility: o.Visibility, Metadata: o.Metadata, Tags: o.Tags, AltText: o.AltText, AuthorID: o.AuthorID, Context: o.Context, ExternalID: o.ExternalID, Overwrite: o.Overwrite, ReturnExisting: o.ReturnExisting, ParentID: o.ParentID, ExternalURL: o.ExternalURL, FolderID: o.FolderID, Folder: o.Folder, UploaderID: o.UploaderID, PolicyID: o.PolicyID}
 }
 
 // textUpload is the JSON body of a plain-text upload: the asset's fields and its text, as the
@@ -544,7 +567,14 @@ func (s *AssetsService) submitInParts(ctx context.Context, params url.Values, fi
 	params.Set("partNumber", "1")
 	params.Set("isFinal", "false")
 	params.Set("totalSizeInBytes", strconv.FormatInt(src.size, 10))
+	firstSum, err := sha256Hex(src.part(1, partSize))
+	if err != nil {
+		return nil, err
+	}
+	params.Set("sha256", firstSum)
+	params.Set("parallelParts", "true")
 	var result Asset
+	resumed := false
 	if explicitKey && s.c.unfinished.has(key) {
 		zero := int64(0)
 		probe, err := newUploadForm(fields, contentType, bytes.NewReader(nil), &zero)
@@ -557,6 +587,7 @@ func (s *AssetsService) submitInParts(ctx context.Context, params url.Values, fi
 		if err := s.c.send(ctx, request, &result); err != nil {
 			return nil, err
 		}
+		resumed = result.ID != ""
 	}
 	if result.ID == "" {
 		form, err := newUploadForm(fields, contentType, first, &firstSize)
@@ -572,6 +603,10 @@ func (s *AssetsService) submitInParts(ctx context.Context, params url.Values, fi
 	}
 	if asset.Upload.Status == "completed" {
 		return asset, nil
+	}
+	// An API that takes parts together says when the upload expires; one that doesn't takes them in order.
+	if asset.Upload.ExpiresAt != nil {
+		return s.sendPartsTogether(ctx, asset.ID, src, key, resumed)
 	}
 	nextPart := 2
 	if received := asset.Upload.PartsReceived; received != nil && *received >= 2 && *received < count {
@@ -620,7 +655,8 @@ func partNumber(value any) (int, bool) {
 	return 0, false
 }
 
-// UploadPart sends part 2 or later of a multipart upload. Send parts sequentially. Whether the
+// UploadPart sends part 2 or later of a multipart upload. Send parts sequentially, unless the
+// upload was started with SubmitAssetOptions.ParallelParts. Whether the
 // final part waits for the decision was chosen when the upload started and is saved by CalmLens;
 // Wait overrides it.
 func (s *AssetsService) UploadPart(ctx context.Context, options UploadAssetPartOptions) (*Asset, error) {
@@ -644,6 +680,9 @@ func (s *AssetsService) uploadPart(ctx context.Context, options UploadAssetPartO
 	params := url.Values{"partNumber": {strconv.Itoa(part.PartNumber)}, "isFinal": {strconv.FormatBool(part.IsFinal)}, "sizeInBytes": {strconv.FormatInt(*size, 10)}}
 	if options.Wait != nil {
 		params.Set("wait", strconv.FormatBool(*options.Wait))
+	}
+	if part.SHA256 != "" {
+		params.Set("sha256", part.SHA256)
 	}
 	var result Asset
 	err = s.c.send(ctx, call{method: "POST", path: path, params: params, raw: raw, size: *size, headers: http.Header{"X-Calmlens-Upload": {"part"}}, idempotencyKey: idempotencyKey(options.IdempotencyKey), binary: true}, &result)

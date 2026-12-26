@@ -109,7 +109,7 @@ func (h *harness) transportQuery(t *testing.T, i int) {
 	t.Helper()
 	for key := range h.calls[i].URL.Query() {
 		switch key {
-		case "wait", "contentType", "sizeInBytes", "partNumber", "isFinal", "totalSizeInBytes":
+		case "wait", "contentType", "sizeInBytes", "partNumber", "isFinal", "totalSizeInBytes", "sha256", "totalSha256", "parallelParts":
 		default:
 			t.Fatalf("request %d sent %s in its URL: %s", i+1, key, h.calls[i].URL)
 		}

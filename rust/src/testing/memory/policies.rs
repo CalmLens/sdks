@@ -199,7 +199,7 @@ impl Backend {
             "updatedAt": policy.updated_at,
         })
     }
-    fn find_policy(&mut self, id: &str) -> Outcome<usize> {
+    pub(super) fn find_policy(&mut self, id: &str) -> Outcome<usize> {
         self.ensure_policies();
         self.policies
             .stored

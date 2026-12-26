@@ -118,6 +118,14 @@ public final class ErrorCodes {
   public static final String UPLOAD_NOT_OPEN = "upload/not-open";
   /** {@code upload-part/invalid-number} (HTTP 409). */
   public static final String UPLOAD_PART_INVALID_NUMBER = "upload-part/invalid-number";
+  /**
+   * {@code upload/checksum-mismatch} (HTTP 400): the bytes received don't have the SHA-256 checksum
+   * sent with them. {@code details.scope} is {@code part} for one part, which can be sent again, or
+   * {@code file} for the whole file.
+   */
+  public static final String UPLOAD_CHECKSUM_MISMATCH = "upload/checksum-mismatch";
+  /** {@code upload-part/conflict} (HTTP 409): the upload already has this part with a different checksum. */
+  public static final String UPLOAD_PART_CONFLICT = "upload-part/conflict";
   /** {@code upload/missing} (HTTP 409). */
   public static final String UPLOAD_MISSING = "upload/missing";
   /** {@code upload/size-mismatch} (HTTP 400). */
@@ -301,6 +309,8 @@ public final class ErrorCodes {
   public static final String HASH_LIST_ASSET_NOT_HASHED = "hash-list/asset-not-hashed";
   /** {@code policy/not-found} (HTTP 404). */
   public static final String POLICY_NOT_FOUND = "policy/not-found";
+  /** {@code policy/revision-not-found} (HTTP 404). */
+  public static final String POLICY_REVISION_NOT_FOUND = "policy/revision-not-found";
   /** {@code policy/revision-conflict} (HTTP 409). */
   public static final String POLICY_REVISION_CONFLICT = "policy/revision-conflict";
   /** {@code policy/projects-changed} (HTTP 409). */
@@ -459,6 +469,8 @@ public final class ErrorCodes {
       Map.entry(UPLOAD_USE_UPLOAD_PART, 409),
       Map.entry(UPLOAD_NOT_OPEN, 409),
       Map.entry(UPLOAD_PART_INVALID_NUMBER, 409),
+      Map.entry(UPLOAD_CHECKSUM_MISMATCH, 400),
+      Map.entry(UPLOAD_PART_CONFLICT, 409),
       Map.entry(UPLOAD_MISSING, 409),
       Map.entry(UPLOAD_SIZE_MISMATCH, 400),
       Map.entry(IDEMPOTENCY_INVALID_KEY, 400),
@@ -546,6 +558,7 @@ public final class ErrorCodes {
       Map.entry(HASH_LIST_ENTRY_QUALITY_TOO_LOW, 422),
       Map.entry(HASH_LIST_ASSET_NOT_HASHED, 409),
       Map.entry(POLICY_NOT_FOUND, 404),
+      Map.entry(POLICY_REVISION_NOT_FOUND, 404),
       Map.entry(POLICY_REVISION_CONFLICT, 409),
       Map.entry(POLICY_PROJECTS_CHANGED, 409),
       Map.entry(POLICY_IN_USE, 409),

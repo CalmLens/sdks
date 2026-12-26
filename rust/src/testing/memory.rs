@@ -1260,6 +1260,47 @@ type Outcome<T> = std::result::Result<T, Failure>;
 struct Upload {
     queue: bool,
     total_size: Option<u64>,
+    total_sha256: Option<String>,
+    /// The first part's size, when the upload takes its later parts in any order.
+    parallel_part_size: Option<u64>,
+    /// The checksum each part was sent with, by part number.
+    checksums: BTreeMap<u32, Option<String>>,
+}
+
+/// How long an unfinished multipart upload takes parts, in milliseconds. The mock reports it, but
+/// keeps uploads open.
+const UPLOAD_EXPIRY_MS: u64 = 7 * 24 * 60 * 60 * 1000;
+
+/// The checksum the query sends as `key`, in lower case.
+fn query_sha256(q: &HashMap<String, String>, key: &str) -> Outcome<Option<String>> {
+    let Some(sent) = q.get(key) else {
+        return Ok(None);
+    };
+    if sent.len() != 64 || !sent.bytes().all(|byte| byte.is_ascii_hexdigit()) {
+        return Err(query_validation(IssueCode::InvalidFormat, key, Some(sent)));
+    }
+    Ok(Some(sent.to_ascii_lowercase()))
+}
+
+/// Refuses `bytes` (one `part`, or the whole `file`) that don't have the checksum sent with them.
+fn check_sha256(expected: Option<&str>, scope: &str, bytes: &[u8]) -> Outcome<()> {
+    use sha2::Digest;
+    let Some(expected) = expected else {
+        return Ok(());
+    };
+    let received: String = sha2::Sha256::digest(bytes)
+        .iter()
+        .map(|byte| format!("{byte:02x}"))
+        .collect();
+    if received == expected {
+        return Ok(());
+    }
+    let mut failure = fail(
+        ErrorCode::UploadChecksumMismatch,
+        "The bytes don't have the checksum sent with them",
+    );
+    failure.details = json!({ "scope": scope, "expected": expected, "received": received });
+    Err(failure)
 }
 
 fn normalize_mime(mime: &str) -> String {
@@ -1484,7 +1525,7 @@ pub(super) fn under<'a>(url: &'a reqwest::Url, base: &str) -> Option<&'a str> {
     (rest.is_empty() || rest.starts_with('/')).then_some(rest)
 }
 /// The asset fields an upload carries in its body: the API refuses them in the query string.
-const UPLOAD_OPTION_KEYS: [&str; 16] = [
+const UPLOAD_OPTION_KEYS: [&str; 17] = [
     "name",
     "altText",
     "processingOptions",
@@ -1501,6 +1542,7 @@ const UPLOAD_OPTION_KEYS: [&str; 16] = [
     "folderId",
     "folder",
     "uploaderId",
+    "policyId",
 ];
 
 /// Refuses a create that names asset fields in its query, like the API.
@@ -5574,6 +5616,7 @@ impl Backend {
         check_no_upload_options_in_query(q)?;
         let mut options = body;
         let (multipart, mime, bytes, part_number, is_final, total);
+        let (mut checksum, mut total_checksum, mut parallel_part_size) = (None, None, None);
         if mode == "content" || mode == "part" {
             let form = read_upload_form(content_type, raw)?;
             let parsed = serde_json::from_str::<Value>(&form.options);
@@ -5599,13 +5642,35 @@ impl Backend {
             let declared_size = query_count(q, "sizeInBytes", false)?;
             part_number = query_count(q, "partNumber", false)?.unwrap_or(1);
             total = query_count(q, "totalSizeInBytes", false)?;
+            checksum = query_sha256(q, "sha256")?;
+            total_checksum = query_sha256(q, "totalSha256")?;
             if declared_size.is_some_and(|size| size != form.file.len() as u64) {
                 return Err(invalid("sizeInBytes does not match the body"));
             }
             multipart = mode == "part";
+            check_sha256(checksum.as_deref(), "part", &form.file)?;
             mime = q.get("contentType").cloned().unwrap_or_default();
             bytes = form.file;
             is_final = q.get("isFinal").is_some_and(|value| value == "true");
+            if multipart && is_final {
+                check_sha256(total_checksum.as_deref(), "file", &bytes)?;
+            }
+            if multipart && !is_final && q.get("parallelParts").is_some_and(|sent| sent == "true") {
+                // Like the API, parts in any order need the file's size and the first part's, and
+                // more than one part.
+                let (Some(size), Some(total)) = (declared_size, total) else {
+                    return Err(invalid(
+                        "parallelParts needs totalSizeInBytes and sizeInBytes",
+                    ));
+                };
+                if total <= size {
+                    return Err(fail(
+                        ErrorCode::UploadSizeMismatch,
+                        "An upload in parallel parts needs more than one part",
+                    ));
+                }
+                parallel_part_size = Some(size);
+            }
         } else {
             // Plain text arrives as `content` or `part` in the JSON body.
             let content = options.remove("content");
@@ -5716,6 +5781,11 @@ impl Backend {
             (!contentless && !mime.is_empty()).then_some(mime),
             (!contentless).then(|| total.unwrap_or(raw.len() as u64)),
         )?;
+        if parent_id.is_none() {
+            if let Some(policy_id) = options.get("policyId").and_then(Value::as_str) {
+                self.find_policy(policy_id)?;
+            }
+        }
         if let Some(existing) = self.find_existing_asset(&options, !multipart && !is_bundle)? {
             return Ok(existing);
         }
@@ -5788,7 +5858,7 @@ impl Backend {
             if let Some(code) = error {
                 return Err(size_failure(code, "The upload's size is not accepted"));
             }
-            check_part_size(size, is_final)?;
+            check_part_size(size, is_final || parallel_part_size.is_some())?;
             if !is_final {
                 if let Some(code) = total_size_error(total, size, false) {
                     return Err(fail(code, "The parts exceed totalSizeInBytes"));
@@ -5847,6 +5917,7 @@ impl Backend {
             "upload": {
                 "status": if open { "uploading" } else { "completed" }, "updatedAt": now,
                 "partsReceived": if open { json!(part_number) } else { Value::Null },
+                "expiresAt": if open { json!(now + UPLOAD_EXPIRY_MS) } else { Value::Null },
             },
             "classification": {
                 "status": if open { "queued" } else { "processing" }, "failureReason": null,
@@ -5879,7 +5950,12 @@ impl Backend {
         if let Some(parent_id) = &parent_id {
             asset["parentId"] = parent_id.as_str().into();
         }
-        for key in ["trashedAt", "previousAssetId", "replacedByAssetId"] {
+        for key in [
+            "policyId",
+            "trashedAt",
+            "previousAssetId",
+            "replacedByAssetId",
+        ] {
             asset[key] = Value::Null;
         }
         // Written when the asset is decided, when it asks for automatic tagging (`with_auto_tags`).
@@ -5897,6 +5973,7 @@ impl Backend {
             "folderId",
             "visibility",
             "uploaderId",
+            "policyId",
         ] {
             if let Some(value) = options.get(key) {
                 asset[key] = value.clone();
@@ -5970,6 +6047,9 @@ impl Backend {
             Upload {
                 queue,
                 total_size: total,
+                total_sha256: total_checksum,
+                parallel_part_size,
+                checksums: BTreeMap::from([(1, checksum)]),
             },
         );
         self.storage.assets.insert(id, asset.clone());
@@ -6035,6 +6115,7 @@ impl Backend {
             "folderId",
             "folder",
             "visibility",
+            "policyId",
         ]
         .into_iter()
         .find(|field| set(field))
@@ -6048,6 +6129,7 @@ impl Backend {
         }
         options.insert("folderId".into(), bundle["folderId"].clone());
         options.insert("visibility".into(), bundle["visibility"].clone());
+        options.insert("policyId".into(), bundle["policyId"].clone());
         if options.get("authorId").is_none_or(Value::is_null) {
             options.insert("authorId".into(), bundle["authorId"].clone());
         }
@@ -6343,22 +6425,42 @@ impl Backend {
                 asset["updatedAt"] = now.into();
             }
             ("DELETE", "content") => return Ok(self.remove_content(asset, now, None)),
+            ("GET", "parts") => return self.list_parts(&asset),
             ("POST", "parts") => {
-                let (received, is_final) = self.check_part(&asset, q, raw)?;
+                let Some((received, is_final)) = self.check_part(&asset, q, raw)? else {
+                    return Ok(asset);
+                };
                 let part: u64 = q["partNumber"].parse().unwrap_or(0);
-                let upload = self.uploads.get(id).expect("open upload");
+                let upload = self.uploads.get_mut(id).expect("open upload");
+                upload
+                    .checksums
+                    .insert(part as u32, query_sha256(q, "sha256")?);
                 // `wait=false` queues the final part; without `wait`, the upload's saved choice
                 // applies.
                 let queue = q.get("wait").map_or(upload.queue, |value| value == "false");
                 let storage = &mut self.storage;
                 let parts = &mut storage.content.get_mut(id).expect("content").parts;
                 parts.insert(part as u32, raw.to_vec());
+                let count = parts.len();
+                if is_final && upload.total_sha256.is_some() {
+                    let whole = storage.content[id].bytes();
+                    let checked = check_sha256(upload.total_sha256.as_deref(), "file", &whole);
+                    if checked.is_err() {
+                        // Like the API, a file that isn't the one declared is removed.
+                        storage.content.remove(id);
+                        storage.assets.remove(id);
+                        self.uploads.remove(id);
+                    }
+                    checked?;
+                }
                 asset["updatedAt"] = now.into();
                 asset["content"]["sizeInBytes"] = received.into();
                 asset["upload"]["updatedAt"] = now.into();
                 // Like the API, a completed upload no longer counts parts.
-                asset["upload"]["partsReceived"] = if is_final { Value::Null } else { part.into() };
+                asset["upload"]["partsReceived"] =
+                    if is_final { Value::Null } else { count.into() };
                 if is_final {
+                    asset["upload"]["expiresAt"] = Value::Null;
                     self.uploads.remove(id);
                     apply_outcome(
                         &mut asset,
@@ -6376,19 +6478,91 @@ impl Backend {
         Ok(asset)
     }
 
-    /// Checks a later part in the API's order: the upload must be open, parts arrive in order,
-    /// image totals and the declared total hold, then the part itself (5 MiB unless it is the
-    /// last). Returns the size received with it and whether it is the last.
+    /// What an unfinished multipart upload has received.
+    fn list_parts(&self, asset: &Value) -> Outcome<Value> {
+        let id = text(&asset["id"]);
+        let (Some(upload), Some(content)) = (self.uploads.get(id), self.storage.content.get(id))
+        else {
+            return Err(fail(ErrorCode::UploadNotOpen, "The upload is not open"));
+        };
+        let parts: Vec<Value> = content
+            .parts
+            .iter()
+            .map(|(number, bytes)| {
+                json!({ "partNumber": number, "sizeInBytes": bytes.len(),
+                        "sha256": upload.checksums.get(number).cloned().flatten() })
+            })
+            .collect();
+        Ok(json!({
+            "assetId": id, "parallel": upload.parallel_part_size.is_some(),
+            "partSizeInBytes": parts.first().map(|part| part["sizeInBytes"].clone()),
+            "totalSizeInBytes": upload.total_size, "expiresAt": asset["upload"]["expiresAt"],
+            "parts": parts,
+        }))
+    }
+
+    /// Checks a part of an upload whose parts come in any order: `None` when the upload has it
+    /// already, otherwise whether it is the last one missing.
+    fn check_parallel_part(
+        &self,
+        id: &str,
+        (number, size): (u64, u64),
+        checksum: Option<&str>,
+    ) -> Outcome<Option<bool>> {
+        let upload = &self.uploads[id];
+        let part_size = upload.parallel_part_size.unwrap_or(1);
+        let total = upload.total_size.unwrap_or(0);
+        let count = total.div_ceil(part_size);
+        if number > count {
+            let mut failure = fail(ErrorCode::UploadPartInvalidNumber, "No such part");
+            failure.details = json!({ "partCount": count, "receivedPartNumber": number });
+            return Err(failure);
+        }
+        let expected = if number == count {
+            total - (count - 1) * part_size
+        } else {
+            part_size
+        };
+        if size != expected {
+            let mut failure = fail(
+                ErrorCode::UploadSizeMismatch,
+                "The part's size is not accepted",
+            );
+            failure.details =
+                json!({ "expectedSizeInBytes": expected, "receivedSizeInBytes": size });
+            return Err(failure);
+        }
+        let Some(stored) = upload.checksums.get(&(number as u32)) else {
+            return Ok(Some(upload.checksums.len() as u64 + 1 == count));
+        };
+        if let (Some(stored), Some(checksum)) = (stored, checksum) {
+            if stored != checksum {
+                let mut failure = fail(
+                    ErrorCode::UploadPartConflict,
+                    "The upload has this part with other bytes",
+                );
+                failure.details = json!({ "partNumber": number });
+                return Err(failure);
+            }
+        }
+        Ok(None)
+    }
+
+    /// Checks a later part in the API's order: the upload must be open, parts arrive in order (in
+    /// any order when it started with `parallelParts`), image totals and the declared total hold,
+    /// then the part itself (5 MiB unless it is the last). Returns the size received with it and
+    /// whether it is the last, or `None` for a part the upload already has.
     fn check_part(
         &self,
         asset: &Value,
         q: &HashMap<String, String>,
         raw: &[u8],
-    ) -> Outcome<(u64, bool)> {
+    ) -> Outcome<Option<(u64, bool)>> {
         // Like the API, the query's schema comes first: a part number from 1 and, when sent, a
         // size above 0, each a whole number.
         query_count(q, "partNumber", true)?;
         query_count(q, "sizeInBytes", false)?;
+        let checksum = query_sha256(q, "sha256")?;
         let id = text(&asset["id"]);
         let upload = self.uploads.get(id);
         if upload.is_none() || asset["upload"]["status"] != "uploading" {
@@ -6401,8 +6575,16 @@ impl Backend {
         }
         let expected = asset["upload"]["partsReceived"].as_u64().unwrap_or(0) + 1;
         let received_number = q.get("partNumber").and_then(|n| n.parse::<u64>().ok());
+        let parallel = upload.is_some_and(|upload| upload.parallel_part_size.is_some());
+        let mut is_final = q.get("isFinal").is_some_and(|value| value == "true");
         // Like the API: an upload has at most 10,000 parts.
-        if received_number != Some(expected) || expected > MAX_UPLOAD_PARTS {
+        if parallel {
+            let part = (received_number.unwrap_or(0), raw.len() as u64);
+            match self.check_parallel_part(id, part, checksum.as_deref())? {
+                Some(last) => is_final = last,
+                None => return Ok(None),
+            }
+        } else if received_number != Some(expected) || expected > MAX_UPLOAD_PARTS {
             let mut failure = fail(
                 ErrorCode::UploadPartInvalidNumber,
                 &format!("Expected part {expected}"),
@@ -6412,7 +6594,7 @@ impl Backend {
             });
             return Err(failure);
         }
-        let is_final = q.get("isFinal").is_some_and(|value| value == "true");
+        check_sha256(checksum.as_deref(), "part", raw)?;
         let received = asset["content"]["sizeInBytes"].as_u64().unwrap_or(0) + raw.len() as u64;
         let total = upload.and_then(|upload| upload.total_size);
         let error = image_size_error(text(&asset["type"]), received, is_final)
@@ -6420,8 +6602,8 @@ impl Backend {
         if let Some(code) = error {
             return Err(size_failure(code, "The parts' size is not accepted"));
         }
-        check_part_size(raw.len() as u64, is_final)?;
-        Ok((received, is_final))
+        check_part_size(raw.len() as u64, is_final || parallel)?;
+        Ok(Some((received, is_final)))
     }
 
     /// Project assets accepted by `include`, filtered, sorted and paged like the API. A cursor
@@ -7268,7 +7450,7 @@ impl Backend {
             ("POST", ["assets", _, "decisions"]) => "assets.decide",
             ("POST", ["assets", _, "review-requests"]) => "assets.requestReview",
             ("POST", ["assets", _, "move"]) => "assets.move",
-            ("POST", ["assets", _, "parts"]) => "assets.uploadPart",
+            ("GET" | "POST", ["assets", _, "parts"]) => "assets.uploadPart",
             ("GET", ["folders", _]) => "folders.retrieve",
             ("PATCH", ["folders", _]) => "folders.update",
             ("DELETE", ["folders", _]) => "folders.delete",

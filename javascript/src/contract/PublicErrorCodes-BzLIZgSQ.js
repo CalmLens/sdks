@@ -550,6 +550,16 @@ const PUBLIC_ERROR_CODES = {
 		defaultMessage: "The uploaded parts do not add up to the totalSizeInBytes declared when the multipart upload started.",
 		status: 400
 	}),
+	UPLOAD_CHECKSUM_MISMATCH: new ErrorCode({
+		id: "upload/checksum-mismatch",
+		defaultMessage: "The bytes received don't have the SHA-256 checksum sent with them. details.scope is `part` for one part, which can be sent again, or `file` for the whole file; details.expected and details.received are the two checksums.",
+		status: 400
+	}),
+	UPLOAD_PART_CONFLICT: new ErrorCode({
+		id: "upload-part/conflict",
+		defaultMessage: "A part with this number and different content was already received. Send each part of a file once, or start a new upload for a different file.",
+		status: 409
+	}),
 	IDEMPOTENCY_INVALID_KEY: new ErrorCode({
 		id: "idempotency/invalid-key",
 		defaultMessage: "The Idempotency-Key header must be 1 to 255 printable ASCII characters, such as a UUID.",
@@ -973,6 +983,11 @@ const PUBLIC_ERROR_CODES = {
 	POLICY_NOT_FOUND: new ErrorCode({
 		id: "policy/not-found",
 		defaultMessage: "Policy not found. Check the policy ID in the portal.",
+		status: 404
+	}),
+	POLICY_REVISION_NOT_FOUND: new ErrorCode({
+		id: "policy/revision-not-found",
+		defaultMessage: "Policy revision not found. List the policy's revisions to see the available ones.",
 		status: 404
 	}),
 	POLICY_REVISION_CONFLICT: new ErrorCode({

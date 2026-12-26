@@ -283,23 +283,28 @@ class Content(TypedDict, total=False):
     ``plainText``, where it defaults to ``text/plain`` (give ``text/html`` to moderate the text as
     a web page). ``data`` is bytes-like or a binary file object, which is streamed;
     ``sizeInBytes`` is computed for bytes and seekable files and is required for other streams.
-    ``partNumber`` and ``isFinal`` apply to multipart parts.
+    ``partNumber`` and ``isFinal`` apply to multipart parts. ``sha256`` is the SHA-256 checksum of
+    the bytes, in hexadecimal: the API refuses an upload that doesn't have it. It isn't used with
+    ``plainText``.
     """
     type: str
     plain_text: str
     base64: str
     data: BinaryData
+    sha256: str
     size_in_bytes: int
     part_number: int
     is_final: bool
 
 
 class PartContent(TypedDict, total=False):
-    """A multipart continuation part (``type`` is taken from the first request)."""
+    """A multipart continuation part (``type`` is taken from the first request). ``sha256`` is the
+    SHA-256 checksum of its bytes, in hexadecimal."""
     type: str
     plain_text: str
     base64: str
     data: BinaryData
+    sha256: str
     size_in_bytes: int
     part_number: int
     is_final: bool
@@ -932,6 +937,8 @@ class AssetUpload(CalmLensObject):
     status: Literal["uploading", "completed"]
     updated_at: Optional[int]
     parts_received: Optional[int]
+    #: When an unfinished multipart upload stops taking parts, in epoch milliseconds, or ``None``.
+    expires_at: Optional[int]
 
 
 class AssetBundle(CalmLensObject):
@@ -1305,6 +1312,9 @@ class Asset(CalmLensObject):
     folder_id: Optional[str]
     #: The uploader the asset was uploaded through, or ``None``.
     uploader_id: Optional[str]
+    #: The moderation policy chosen for this upload or in its token, or ``None`` when the uploader's
+    #: or the project's applies.
+    policy_id: Optional[str]
     updated_at: Optional[int]
     external_id: Optional[str]
     external_url: Optional[str]
@@ -2586,6 +2596,24 @@ class SignClientTokenUploadOptions(_SignClientTokenUploadOptionsRequired, total=
     external_id: str
     #: An open bundle the upload joins as one of its sub-assets.
     parent_id: str
+    #: The uploaded asset's name, whatever name the upload gives (1 to 1,024 characters).
+    name: str
+    #: The uploaded asset's visibility, instead of the uploader's.
+    visibility: Visibility
+    #: Processing options that override the uploader's.
+    processing_options: ProcessingParams
+    #: The largest file the token uploads, in bytes; the uploader's own limit applies too.
+    max_size_in_bytes: int
+    #: The file types the token uploads, such as ``image`` or ``image/jpeg``, 1 to 20 of them; the
+    #: uploader's own list applies too.
+    allowed_content_types: List[str]
+    #: The uploaded asset's metadata by field ID: up to 100 fields and 8,192 bytes as JSON. Whoever
+    #: holds the token can read it.
+    metadata: Mapping[str, Any]
+    #: The uploaded asset's tags: at most 100, of 1 to 256 characters.
+    tags: List[str]
+    #: The moderation policy for the upload, instead of the uploader's and the project's.
+    policy_id: str
 
 
 class _SignClientTokenAuthorOptionsRequired(TypedDict):

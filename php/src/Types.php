@@ -129,13 +129,13 @@ namespace CalmLens;
  *     plainText: string, type?: string, sizeInBytes?: int,
  * }|array{
  *     base64?: string, data?: string|open-resource|\Psr\Http\Message\StreamInterface,
- *     bytes?: string|open-resource|\Psr\Http\Message\StreamInterface, type: string, sizeInBytes?: int,
+ *     bytes?: string|open-resource|\Psr\Http\Message\StreamInterface, type: string, sizeInBytes?: int, sha256?: string,
  * }
  * @phpstan-type UploadFolder array{path: string, createIfMissing?: bool}
  * @phpstan-type UploadPart array{
  *     plainText?: string, base64?: string, data?: string|open-resource|\Psr\Http\Message\StreamInterface,
  *     bytes?: string|open-resource|\Psr\Http\Message\StreamInterface, type?: string, sizeInBytes?: int,
- *     partNumber?: int, isFinal?: bool,
+ *     partNumber?: int, isFinal?: bool, sha256?: string,
  * }
  * @phpstan-type CdnResource 'original'|'rendered'|'preview'|'placeholder'|'hls'|'dash'|'captions'|'embed'|'info'
  * @phpstan-type ViewerClaims array{region?: string, ageConfirmed?: bool}

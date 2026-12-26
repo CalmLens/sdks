@@ -652,6 +652,19 @@
               ]
             }
           },
+          "policyId": {
+            "location": "body",
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
           "processingOptions": {
             "location": "body",
             "schema": {
@@ -898,6 +911,16 @@
             ]
           },
           "uploaderId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "policyId": {
             "anyOf": [
               {
                 "type": "string"
@@ -1183,6 +1206,16 @@
             ]
           },
           "uploaderId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "policyId": {
             "anyOf": [
               {
                 "type": "string"
@@ -1525,6 +1558,16 @@
                   ]
                 },
                 "uploaderId": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "policyId": {
                   "anyOf": [
                     {
                       "type": "string"
@@ -1901,6 +1944,16 @@
                         }
                       ]
                     },
+                    "policyId": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
                     "trashedAt": {
                       "anyOf": [
                         {
@@ -2266,6 +2319,16 @@
               }
             ]
           },
+          "policyId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "trashedAt": {
             "anyOf": [
               {
@@ -2540,6 +2603,16 @@
             ]
           },
           "uploaderId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "policyId": {
             "anyOf": [
               {
                 "type": "string"
@@ -2846,6 +2919,16 @@
                   ]
                 },
                 "uploaderId": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "policyId": {
                   "anyOf": [
                     {
                       "type": "string"
@@ -3178,6 +3261,16 @@
                       ]
                     },
                     "uploaderId": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "policyId": {
                       "anyOf": [
                         {
                           "type": "string"
@@ -3733,6 +3826,16 @@
               }
             ]
           },
+          "policyId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "trashedAt": {
             "anyOf": [
               {
@@ -4007,6 +4110,16 @@
             ]
           },
           "uploaderId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "policyId": {
             "anyOf": [
               {
                 "type": "string"
@@ -4310,6 +4423,16 @@
                       }
                     ]
                   },
+                  "policyId": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
                   "trashedAt": {
                     "anyOf": [
                       {
@@ -4595,6 +4718,16 @@
             ]
           },
           "uploaderId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "policyId": {
             "anyOf": [
               {
                 "type": "string"
@@ -4904,6 +5037,16 @@
                     }
                   ]
                 },
+                "policyId": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
                 "trashedAt": {
                   "anyOf": [
                     {
@@ -5196,6 +5339,16 @@
             ]
           },
           "uploaderId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "policyId": {
             "anyOf": [
               {
                 "type": "string"
@@ -5517,6 +5670,16 @@
             ]
           },
           "uploaderId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "policyId": {
             "anyOf": [
               {
                 "type": "string"
@@ -5860,6 +6023,16 @@
               }
             ]
           },
+          "policyId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "trashedAt": {
             "anyOf": [
               {
@@ -6143,6 +6316,16 @@
               }
             ]
           },
+          "policyId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "trashedAt": {
             "anyOf": [
               {
@@ -6417,6 +6600,16 @@
             ]
           },
           "uploaderId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "policyId": {
             "anyOf": [
               {
                 "type": "string"
@@ -6770,6 +6963,16 @@
             ]
           },
           "uploaderId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "policyId": {
             "anyOf": [
               {
                 "type": "string"
@@ -24712,12 +24915,23 @@
               "type": "null"
             }
           ]
+        },
+        "expiresAt": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ]
         }
       },
       "required": [
         "status",
         "updatedAt",
-        "partsReceived"
+        "partsReceived",
+        "expiresAt"
       ],
       "additionalProperties": false
     },
