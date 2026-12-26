@@ -71,7 +71,10 @@ export const CalmLensImage = /* @__PURE__ */ defineComponent({
       const current = image.value;
       if (!current) return;
       if (current.complete && current.naturalWidth > 0) current.dataset.clLoaded = "";
-      else delete current.dataset.clLoaded;
+      else {
+        delete current.dataset.clLoaded;
+        pending.begin(current, getView());
+      }
       // One that failed before hydration fires no `error`.
       if (hasFailed(current)) pending.failed(current, getView());
     };

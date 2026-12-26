@@ -264,6 +264,9 @@ describe.each(MEDIA_BINDINGS)("CalmLensImage ($name)", (binding) => {
           () =>
             ({
               drawImage: () => {},
+              scale: () => {},
+              translate: () => {},
+              rotate: () => {},
               getImageData: (_x: number, _y: number, w: number, h: number) => ({
                 data: new Uint8ClampedArray(w * h * 4).fill(255),
               }),
@@ -282,8 +285,6 @@ describe.each(MEDIA_BINDINGS)("CalmLensImage ($name)", (binding) => {
       };
 
       it("shows the file, even if the upload finishes after the image is there, then the asset", async () => {
-        const revoked = spyOn(URL, "revokeObjectURL");
-        onTestFinished(() => revoked.mockRestore());
         const { url, upload } = await uploadImage(640, 480);
         const answers: object[] = [pending()];
         answerInfo(answers as never);
@@ -296,16 +297,48 @@ describe.each(MEDIA_BINDINGS)("CalmLensImage ($name)", (binding) => {
         await waitFor(() => expect(image.getAttribute("src")).toStartWith("blob:"), {
           timeout: 500,
         });
-        const file = image.getAttribute("src")!;
-        fireEvent.load(image);
-        expect(image.hasAttribute("data-cl-loaded")).toBe(false);
+        // Nothing shows behind the file, but it isn't the asset
+        expect(image.hasAttribute("data-cl-loaded")).toBe(true);
 
         answers[0] = { moderationPending: false, availability: "available" };
         await waitFor(() => expect(image.getAttribute("src")).toBe(`${url}/rendered/@2xl`), {
           timeout: 4000,
         });
-        expect(revoked).toHaveBeenCalledWith(file);
       }, 10_000);
+
+      it("never asks the CDN for the image before it is ready, nor lets the file go until then", async () => {
+        const decode = spyOn(HTMLImageElement.prototype, "decode");
+        onTestFinished(() => decode.mockRestore());
+        const { url, upload } = await uploadImage(640, 480);
+        const src = `${url}/rendered/@2xl`;
+        // The upload is still ending, then it is moderated, then allowed but not served everywhere yet
+        const asked = answerInfo([
+          { moderationPending: false, availability: "unavailable" },
+          pending(THUMBHASH),
+          { moderationPending: false, availability: "available" },
+        ]);
+        upload();
+        await waitFor(() => expect(decode).toHaveBeenCalled());
+        await new Promise((resolve) => setTimeout(resolve, 20));
+        decode.mockRejectedValueOnce(new Error("Not served yet"));
+
+        mounted = binding.mount("image", { src: url, alt: "A cat" });
+        const image = mounted.container.querySelector("img")!;
+        await waitFor(() => expect(image.getAttribute("src")).toStartWith("blob:"));
+        const shown: string[] = [];
+        const observer = new MutationObserver(() => shown.push(image.getAttribute("src")!));
+        observer.observe(image, { attributes: true, attributeFilter: ["src"] });
+        onTestFinished(() => observer.disconnect());
+        await waitFor(() => expect(image.getAttribute("src")).toBe(src), { timeout: 9000 });
+        expect(asked.length).toBeGreaterThanOrEqual(4);
+        await waitFor(() => expect(shown).toEqual([src]));
+
+        // Shown again, as in a dialog that is opened again, it is there at once
+        mounted.unmount();
+        mounted = binding.mount("image", { src: url, alt: "A cat" });
+        const again = mounted.container.querySelector("img")!;
+        await waitFor(() => expect(again.getAttribute("src")).toStartWith("blob:"));
+      }, 15_000);
 
       it("shows its blur instead where the page refuses the file, or it's huge", async () => {
         answerInfo([pending()]);
@@ -315,6 +348,13 @@ describe.each(MEDIA_BINDINGS)("CalmLensImage ($name)", (binding) => {
         let image = mounted.container.querySelector("img")!;
         fireEvent.error(image);
         await waitFor(() => expect(image.getAttribute("src")).toStartWith("blob:"));
+        // What it showed before can report its failure late
+        let complete = false;
+        Object.defineProperty(image, "complete", { configurable: true, get: () => complete });
+        fireEvent.error(image);
+        await new Promise((resolve) => setTimeout(resolve, 20));
+        expect(image.getAttribute("src")).toStartWith("blob:");
+        complete = true;
         fireEvent.error(image);
         await waitFor(() => expect(image.getAttribute("src")).toStartWith("data:image/png"));
         mounted.unmount();
@@ -328,7 +368,7 @@ describe.each(MEDIA_BINDINGS)("CalmLensImage ($name)", (binding) => {
       }, 10_000);
 
       it("reports it once CalmLens refuses it, rather than trying again and again", async () => {
-        const asked = answerInfo([{ moderationPending: false, availability: "unavailable" }]);
+        const asked = answerInfo([403]);
         const { url, upload } = await uploadImage(640, 480);
         upload();
         await new Promise((resolve) => setTimeout(resolve, 20));
@@ -343,14 +383,29 @@ describe.each(MEDIA_BINDINGS)("CalmLensImage ($name)", (binding) => {
         expect(image.getAttribute("src")).toBe(`${url}/rendered/@2xl`);
       });
 
-      it("doesn't show the file in place of an image a lens changes", async () => {
+      it("shows the file as a transform will leave it, or its blur where that takes CalmLens", async () => {
         answerInfo([pending()]);
+        const drawn = spyOn(HTMLCanvasElement.prototype, "toBlob").mockImplementation((done) =>
+          done(new Blob(["cropped"], { type: "image/webp" })),
+        );
+        onTestFinished(() => drawn.mockRestore());
         const { url, upload } = await uploadImage(640, 480);
         upload();
-        mounted = binding.mount("image", { src: url, alt: "", lens: "avatar" });
-        const image = mounted.container.querySelector("img")!;
-        fireEvent.error(image);
-        await waitFor(() => expect(image.getAttribute("src")).toStartWith("data:image/png"));
+        await new Promise((resolve) => setTimeout(resolve, 20));
+        const show = (options: object) => {
+          mounted?.unmount();
+          mounted = binding.mount("image", { src: url, alt: "", ...options });
+          return mounted.container.querySelector("img")!;
+        };
+        const cropped = show({ transform: "fit=cover,height=200,width=200" });
+        await waitFor(() => expect(cropped.getAttribute("src")).toStartWith("blob:"));
+        expect(drawn).toHaveBeenCalledTimes(1);
+
+        const face = show({ lens: "avatar" });
+        await waitFor(() => expect(face.getAttribute("src")).toStartWith("data:image/png"));
+        await new Promise((resolve) => setTimeout(resolve, 50));
+        expect(face.getAttribute("src")).toStartWith("data:image/png");
+        expect(drawn).toHaveBeenCalledTimes(1);
       });
     });
 

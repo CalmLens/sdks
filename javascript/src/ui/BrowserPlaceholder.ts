@@ -4,6 +4,7 @@
 // that one takes over.
 
 import { keepUploadedImage, type UploadedImage } from "./PlaceholderHash";
+import { standInFor } from "./StandIn";
 import type { UploadFile } from "./UploadController";
 
 /** The longest side a ThumbHash is made from: more pixels only make it slower. */
@@ -135,6 +136,7 @@ const readImage = async (file: Blob): Promise<UploadedImage | undefined> => {
       return {
         hash: encodePlaceholderHash(width, height, data),
         file: canShow ? file : undefined,
+        width: image.width,
       };
     } finally {
       image.close();
@@ -150,6 +152,9 @@ export const readUploadedImage = (file: UploadFile): ((assetId: string) => void)
   const reading = readImage(file);
   return (assetId) =>
     void reading.then((uploaded) => {
-      if (uploaded) keepUploadedImage(assetId, uploaded);
+      if (!uploaded) return;
+      // What most images show
+      standInFor(uploaded, {});
+      keepUploadedImage(assetId, uploaded);
     });
 };

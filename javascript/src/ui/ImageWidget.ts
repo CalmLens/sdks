@@ -19,6 +19,10 @@ export interface MountImageOptions extends ImageOptions {
   onError?: () => void;
 }
 
+/** Whether the `<img>` came with this image in it, as from a server. */
+const hasLoaded = (image: HTMLImageElement, view: { src: string }) =>
+  image.getAttribute("src") === view.src && image.complete && image.naturalWidth > 0;
+
 export interface MountedImage {
   /** Shows another image, or this one with other options. */
   update(options: MountImageOptions): void;
@@ -70,15 +74,20 @@ export const mountImage = (
   image.addEventListener("error", handleError);
   // One that already shows this image may have been refused before anything listened
   const refused = image.getAttribute("src") === view.src && hasFailed(image);
+  if (!hasLoaded(image, view)) pending.begin(image, view);
   render();
   if (refused) pending.failed(image, view);
 
   return {
     update(next) {
       const nextView = getImageView(next);
-      if (nextView.src !== view.src) pending.stop();
+      const isOther = nextView.src !== view.src;
       options = next;
       view = nextView;
+      if (isOther) {
+        pending.stop();
+        pending.begin(image, view);
+      }
       render();
     },
     destroy() {

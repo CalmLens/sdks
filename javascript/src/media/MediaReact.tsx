@@ -9,6 +9,7 @@ import {
   type SyntheticEvent,
   useEffect,
   useImperativeHandle,
+  useLayoutEffect,
   useRef,
   useState,
   type VideoHTMLAttributes,
@@ -25,6 +26,8 @@ import { hasFailed, PendingImage } from "../ui/PendingImage";
 import { useCalmLensContext } from "../ui/ReactContext";
 import { WidgetStyles } from "../ui/ReactStyles";
 import { getVideoView, type VideoOptions } from "../ui/Video";
+
+const useIsomorphicLayoutEffect = typeof window !== "undefined" ? useLayoutEffect : useEffect;
 
 const IMAGE_OPTION_NAMES = /* @__PURE__ */ new Set<string>([
   "src",
@@ -100,11 +103,15 @@ export const CalmLensImage = /* @__PURE__ */ forwardRef<HTMLImageElement, CalmLe
     const viewRef = useRef(view);
     viewRef.current = view;
     // An image that loaded before hydration fires no `load` for React; reset loaded state when src changes.
-    useEffect(() => {
+    useIsomorphicLayoutEffect(() => {
       const current = image.current;
       if (!current) return;
       if (current.complete && current.naturalWidth > 0) current.dataset.clLoaded = "";
-      else delete current.dataset.clLoaded;
+      else {
+        delete current.dataset.clLoaded;
+        // Before the first paint
+        pending.begin(current, viewRef.current);
+      }
       // One that failed before hydration fires no `error` either.
       if (hasFailed(current)) pending.failed(current, viewRef.current);
       return () => pending.stop();

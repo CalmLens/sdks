@@ -5,7 +5,11 @@
 import { appendAssetLocation, assetUrlOf, toUrlViewerClaims } from "../client/CalmLensCdn";
 import type { CdnTransform, ViewerClaims } from "../client/CalmLensTypes";
 import { serializeTransform, transformSelector } from "../client/CalmLensUtils";
+import { BUILT_IN_WIDTH_LENSES } from "./BuiltInWidthLenses";
+import { type LocalTransform, localTransformOf } from "./LocalTransform";
 import { decodePlaceholderHash, uploadedImageOf } from "./PlaceholderHash";
+
+export { BUILT_IN_WIDTH_LENSES };
 
 /** The options every binding's `CalmLensImage` reads. */
 export interface ImageOptions {
@@ -62,8 +66,11 @@ export interface ImageView {
   infoUrl: string;
   /** The asset whose own blur `placeholderUrl` is, unless it's one of yours. */
   blurOf?: string;
-  /** Whether it shows the image as it is, so the file it was uploaded from can stand in for it. */
-  unchanged: boolean;
+  /**
+   * What makes the file the image was uploaded from look like this one, so it can stand in for it.
+   * There is none where that takes CalmLens.
+   */
+  localTransform?: LocalTransform;
   /** Shown behind the image until it loads, as the `--calmlens-placeholder` custom property. */
   placeholderUrl?: string;
 }
@@ -73,16 +80,6 @@ export const IMAGE_PLACEHOLDER_PROPERTY = "--calmlens-placeholder";
 
 /** Built-in lens widths offered for responsive images without signing URLs. */
 export const DEFAULT_IMAGE_WIDTHS = [640, 768, 1024, 1280, 1536] as const;
-
-/** Built-in size lenses keyed by output width in pixels. */
-export const BUILT_IN_WIDTH_LENSES: Record<number, string> = {
-  128: "thumbnail",
-  640: "sm",
-  768: "md",
-  1024: "lg",
-  1280: "xl",
-  1536: "2xl",
-};
 
 export const hasExplicitSize = (transform: CdnTransform | undefined): boolean => {
   if (!transform) return false;
@@ -211,7 +208,7 @@ export const getImageView = (options: ImageOptions): ImageView => {
     decoding: "async",
     fetchPriority: options.fetchPriority,
     infoUrl: appendAssetLocation(base, { resource: "info", viewerClaims: claims }),
-    unchanged: !options.lens && !options.transform,
+    localTransform: localTransformOf(options.lens, options.transform),
     blurOf: placeholder === "blur" ? base : undefined,
     placeholderUrl: placeholderOf(placeholder, base, claims),
   };
