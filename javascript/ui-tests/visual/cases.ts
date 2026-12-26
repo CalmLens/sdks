@@ -2,26 +2,13 @@
 // from these, so nothing here touches the DOM.
 import * as ui from "../../src/ui";
 import { author, comment, PROJECT, page } from "../comment-fixtures";
+import { ENVIRONMENTS, type Environment, NOW } from "./pages";
 
-export const NOW = Date.UTC(2026, 11, 3, 15, 30);
 const HOUR = 3_600_000;
 const asset = (id: string) => `https://cdn.calmlens.com/v1/assets/${PROJECT}/${id}`;
 const picture = (id: string) => `${asset(`image_${id}`)}/rendered`;
 const never = () => new Promise<never>(() => {});
 const nothing = () => {};
-
-/** Paths a browser is given nothing for, so what loads later stays loading. */
-export const HANGS = /\/(?:hls|index\.m3u8)$|document_\w+\/rendered/;
-
-type Environment = keyof typeof ENVIRONMENTS;
-
-/** Each state is drawn in all of these. */
-export const ENVIRONMENTS = {
-  wide: { width: 800 },
-  phone: { width: 320 },
-  dark: { width: 800, dark: true },
-  rtl: { width: 800, dir: "rtl" },
-} as const satisfies Record<string, { width: number; dark?: boolean; dir?: string }>;
 
 export interface VisualCase {
   // Each widget has its own options, which the calls can't tell apart
@@ -101,6 +88,23 @@ const discussion = (initialPage: ReturnType<typeof page>, more: Record<string, u
   fetch: async () => Response.json(initialPage),
   ...more,
 });
+/** The same for a reader your server has signed in: a token for them, and the session it starts. */
+const signedIn = (initialPage: ReturnType<typeof page>) => {
+  const claims = { v: 1, p: PROJECT, k: "key", e: NOW + HOUR, a: { u: "user_1", n: "Mary" } };
+  return discussion(initialPage, {
+    token: `clct_${btoa(JSON.stringify(claims)).replace(/=+$/, "")}.${"0".repeat(64)}`,
+    fetch: async (_url: string, init?: RequestInit) =>
+      Response.json(
+        init?.method === "POST"
+          ? {
+              session: "session",
+              expiresAt: NOW + HOUR,
+              author: { authorId: "user_1", name: "Mary", avatar: null },
+            }
+          : initialPage,
+      ),
+  });
+};
 const post = (id: string, overrides: Parameters<typeof comment>[1] = {}) =>
   comment(id, { createdAt: NOW - 2 * HOUR, ...overrides });
 const replies = [
@@ -384,6 +388,9 @@ export const CASES: Record<string, Record<string, VisualCase>> = {
       ]),
     ),
     closed: discussion(page(comments, null, [{ postCount: 5, status: "closed" }])),
+    "signed-in": signedIn(page(comments, null, [{ postCount: 5 }])),
+    "signed-in-empty": signedIn(page([], null, [{ postCount: 0 }])),
+    "signed-in-closed": signedIn(page(comments, null, [{ postCount: 5, status: "closed" }])),
     "no-sign-in": discussion(
       page(comments, null, settings({ signIn: { sso: false, email: false } })),
     ),
@@ -403,6 +410,7 @@ export const CASES: Record<string, Record<string, VisualCase>> = {
     single: discussion(page(reviews.slice(0, 1), null, reviewed)),
     many: discussion(page(reviews, "next", reviewed)),
     closed: discussion(page(reviews, null, [{ ...reviewed[0], status: "closed" }])),
+    "signed-in": signedIn(page(reviews, null, reviewed)),
     "no-title": discussion(page(reviews, null, reviewed), {
       showTitle: false,
       allowReplies: false,
@@ -540,16 +548,4 @@ export const CASES: Record<string, Record<string, VisualCase>> = {
     sheets: { src: asset("sheet_1"), asset: text(sheets) },
     paged: { src: asset("sheet_1"), asset: text(sheets), pageSize: 1, label: "Orders" },
   }),
-};
-
-/** A page may be darker or longer than the browser says, so each has its own size and language. */
-export const pageHtml = (environment: Environment, body: string, script = "") => {
-  const { width, dir = "ltr" } = { dir: undefined, ...ENVIRONMENTS[environment] };
-  return `<!doctype html><html lang="en" dir="${dir ?? "ltr"}"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width"><link rel="stylesheet" href="/styles.css"><style>
-:root { color-scheme: light dark; }
-body { margin: 0; font: 16px/1.5 Arial, sans-serif; }
-#stage { width: ${width - 32}px; padding: 16px; }
-*, *::before, *::after { animation: none !important; transition: none !important; caret-color: transparent !important; }
-</style>${script}</head><body><div id="stage">${body}</div></body></html>`;
 };

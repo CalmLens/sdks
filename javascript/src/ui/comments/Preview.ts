@@ -26,7 +26,14 @@ export interface CommentsInitialPage {
 /** The options that change how the first page looks. */
 export type CommentsPreviewOptions = Pick<
   Partial<CommentsWidgetOptions>,
-  "thread" | "sort" | "headingLevel" | "icons" | "getToken" | "tokenUrl" | "onSignInRequest"
+  | "thread"
+  | "sort"
+  | "headingLevel"
+  | "icons"
+  | "token"
+  | "getToken"
+  | "tokenUrl"
+  | "onSignInRequest"
 > & {
   /** The page's language, for its dates. */
   lang?: string;

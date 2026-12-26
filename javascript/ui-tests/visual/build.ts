@@ -3,7 +3,8 @@
 import { mkdir } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import * as ui from "../../src/ui";
-import { CASES, NOW } from "./cases";
+import { CASES, type VisualCase } from "./cases";
+import { NOW } from "./pages";
 
 if (typeof document !== "undefined" || typeof window !== "undefined")
   throw Error("Expected a server runtime");
@@ -25,8 +26,11 @@ const widgets = Object.entries(ui)
   .filter(([name, value]) => /^[a-z].*Widget$/.test(name) && typeof value === "object")
   .map(([name]) => name);
 const html: Record<string, string> = {};
+const states: Record<string, Record<string, VisualCase["exceptions"]>> = {};
 for (const [widget, cases] of Object.entries(CASES)) {
-  for (const [name, { widget: token, options }] of Object.entries(cases)) {
+  states[widget] = {};
+  for (const [name, { widget: token, options, exceptions }] of Object.entries(cases)) {
+    states[widget][name] = exceptions ?? {};
     html[`${widget}/${name}`] = ui.renderWidget(token, options as never, { id: "host" });
   }
 }
@@ -39,4 +43,4 @@ const { outputs } = await Bun.build({
 });
 if (!outputs.length) throw Error("The client wasn't built");
 await Bun.write(`${out}/styles.css`, ui.CALMLENS_STYLES);
-await Bun.write(`${out}/server.json`, JSON.stringify({ widgets, html }));
+await Bun.write(`${out}/server.json`, JSON.stringify({ widgets, states, html }));

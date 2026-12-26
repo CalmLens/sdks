@@ -2,7 +2,7 @@
 import { readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import type { Page } from "@playwright/test";
-import { HANGS, NOW } from "./cases";
+import { HANGS, NOW } from "./pages";
 
 export const OUT = `${tmpdir()}/calmlens-visual`;
 export const ORIGIN = "https://visual.test";

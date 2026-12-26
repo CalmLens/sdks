@@ -1679,7 +1679,13 @@ function makeReviews(
     nextCursor = page.nextCursor ?? null;
     loading = false;
   }
-  if (server) return templateHtml(template());
+  if (server) {
+    // A token for this reader signs them in as soon as the widget loads
+    const author = options.token && decodeClientToken(options.token)?.claims.a;
+    if (author)
+      session = { author: { authorId: author.u, name: author.n ?? "" } } as SavedAuthorSession;
+    return templateHtml(template());
+  }
 
   // Nothing is drawn while signing in, so this says there's more to come
   container.setAttribute("aria-busy", "true");
@@ -1744,7 +1750,7 @@ export const createReviewsWidget = (
   onReady?: () => void,
 ): ReviewsWidget => makeReviews(container, options, onReady);
 
-/** A first page of reviews as HTML, as someone who isn't signed in sees it, or that it's loading. */
+/** A first page of reviews as HTML, as its reader sees it, or that it's loading. */
 export const reviewsPreviewHtml = (
   options: ReviewsWidgetOptions,
   page?: ReviewsInitialPage,

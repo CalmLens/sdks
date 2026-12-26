@@ -226,7 +226,7 @@ export const API_ERROR_DEFINITIONS: Record<ApiErrorCode, ApiErrorDefinition> = {
   },
   "signed-url/not-granted": {
     status: 403,
-    message: "This signed asset URL doesn't grant what the request asks for: the original file needs a URL signed for the original resource, a lens grant serves only that lens's rendered and preview images without overlays of its own, and a transform grant serves only its signed resource and transform options. Sign a URL for what you serve.",
+    message: "This signed asset URL doesn't grant what the request asks for: the original file needs a URL signed for the original resource, a lens grant serves only that lens's rendered and preview files and its stream, without overlays of the URL's own, and a transform grant serves only its signed resource and transform options. Sign a URL for what you serve.",
   },
   "validation/invalid-request": {
     status: 400,

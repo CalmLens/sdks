@@ -3,11 +3,13 @@
 import { readFileSync } from "node:fs";
 import { writeFile } from "node:fs/promises";
 import { expect, type Page, type TestInfo, test } from "@playwright/test";
-import { CASES, ENVIRONMENTS, pageHtml } from "./cases";
 import { ORIGIN, OUT, serve } from "./fixtures";
+import { ENVIRONMENTS, type Environment, pageHtml } from "./pages";
 
-const { widgets, html } = JSON.parse(readFileSync(`${OUT}/server.json`, "utf8")) as {
+const { widgets, states, html } = JSON.parse(readFileSync(`${OUT}/server.json`, "utf8")) as {
   widgets: string[];
+  /** By widget and state, what can't match in an environment and why. */
+  states: Record<string, Record<string, Partial<Record<Environment, string>>>>;
   html: Record<string, string>;
 };
 const SCRIPT = '<script type="module" src="/client/client.js"></script>';
@@ -115,19 +117,19 @@ const expectSame = async (
 };
 
 test("covers every widget calmlens/ui exports, in every state it's given", () => {
-  expect(Object.keys(CASES).sort()).toEqual([...widgets].sort());
-  for (const [widget, cases] of Object.entries(CASES)) {
+  expect(Object.keys(states).sort()).toEqual([...widgets].sort());
+  for (const [widget, cases] of Object.entries(states)) {
     expect(Object.keys(cases).length, `${widget} has cases`).toBeGreaterThan(0);
     for (const name of Object.keys(cases)) expect(html[`${widget}/${name}`]).toBeTruthy();
   }
 });
 
-for (const [widget, cases] of Object.entries(CASES)) {
+for (const [widget, cases] of Object.entries(states)) {
   test.describe(widget, () => {
-    for (const [name, { exceptions }] of Object.entries(cases)) {
+    for (const [name, exceptions] of Object.entries(cases)) {
       for (const environment of Object.keys(ENVIRONMENTS) as (keyof typeof ENVIRONMENTS)[]) {
         test(`${name}, ${environment}`, async ({ page }, info) => {
-          test.skip(Boolean(exceptions?.[environment]), exceptions?.[environment]);
+          test.skip(Boolean(exceptions[environment]), exceptions[environment]);
           const { width, ...rest } = ENVIRONMENTS[environment];
           await page.setViewportSize({ width, height: 700 });
           await page.emulateMedia({ colorScheme: "dark" in rest ? "dark" : "light" });

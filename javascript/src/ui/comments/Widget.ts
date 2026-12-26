@@ -467,8 +467,8 @@ class CommentsWidgetView implements CommentsWidget {
   }
 
   /**
-   * The thread as a reader who isn't signed in first sees it, from a page a server read. Without
-   * one, it's loading.
+   * The thread as its reader first sees it, signed in if there is a `token` for them, from a page a
+   * server read. Without one, it's loading.
    */
   static preview(
     options: CommentsWidgetOptions,
@@ -485,9 +485,22 @@ class CommentsWidgetView implements CommentsWidget {
       view.#sort = options.sort ?? view.#thread.settings.sort;
       view.#comments = publicPosts(page.posts);
       view.#nextCursor = page.nextCursor ?? null;
+      // A token for this reader signs them in as soon as the widget loads
+      if (options.token && view.#thread.settings.signIn.sso) {
+        const author = decodeClientToken(options.token)?.claims.a;
+        view.#session = {
+          author: {
+            authorId: author?.u ?? "",
+            name: author?.n ?? "",
+            avatar: author?.a ? { url: author.a } : null,
+          },
+        } as SavedAuthorSession;
+      }
     }
     view.#state = page ? "loaded" : "loading";
-    return `<div data-cl-part="comments-content">${templateHtml(view.#template())}</div>`;
+    // Nothing would keep what is typed before the widget takes over, so its box waits for it
+    const html = templateHtml(view.#template()).replace("<form", '<form inert aria-hidden="true"');
+    return `<div data-cl-part="comments-content">${html}</div>`;
   }
 
   /** The order's control, which the browser makes once and keeps across renders. */
@@ -2662,6 +2675,8 @@ class CommentsWidgetView implements CommentsWidget {
     const signIn = this.#thread?.settings.signIn ?? { sso: true, email: true };
     if (this.#session) {
       const author = this.#session.author;
+      // A server only knows the name its token gives
+      if (!author.name && ServerRoot.is(this.#root)) return {};
       const confirming = this.#confirmingAccountDelete;
       const busy = this.#busy.has("account");
       const open = this.#accountOpen;

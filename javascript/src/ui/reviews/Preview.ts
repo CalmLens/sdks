@@ -35,7 +35,7 @@ export interface ReviewsInitialPage {
 /** The options that change how the first page looks. */
 export type ReviewsPreviewOptions = Pick<
   Partial<ReviewsWidgetOptions>,
-  "sort" | "headingLevel" | "showTitle" | "allowReplies"
+  "sort" | "headingLevel" | "showTitle" | "allowReplies" | "token"
 >;
 
 /** A first page of reviews, or without one, that it's loading. */
