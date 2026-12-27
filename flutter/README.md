@@ -5,6 +5,8 @@ media and more. On iOS they are the [SwiftUI views](https://calmlens.com/docs/sd
 [Jetpack Compose views](https://calmlens.com/docs/sdk/java/android), and on the web the
 [web components](https://calmlens.com/docs/widgets), with the same options and callbacks on each.
 
+The package isn't on pub.dev yet.
+
 The widgets never hold a project API key. Your server signs short-lived client tokens for your signed-in users.
 
 ## Requirements
