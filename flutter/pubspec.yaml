@@ -1,6 +1,6 @@
 name: calmlens
 description: CalmLens comments, uploads, chat and moderated media for Flutter, as native views on iOS and Android and web components on the web.
-version: 0.74.0
+version: 0.75.0
 homepage: https://calmlens.com/docs/sdk/flutter
 repository: https://github.com/CalmLens/sdks/tree/main/flutter
 
