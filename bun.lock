@@ -12,15 +12,15 @@
     },
     "go": {
       "name": "@calmlens/sdk-go",
-      "version": "0.74.0",
+      "version": "0.75.0",
     },
     "java": {
       "name": "@calmlens/sdk-java",
-      "version": "0.74.0",
+      "version": "0.75.0",
     },
     "javascript": {
       "name": "calmlens",
-      "version": "0.74.0",
+      "version": "0.75.0",
       "bin": {
         "calmlens": "bin/calmlens.js",
       },
@@ -47,39 +47,45 @@
         "vue": "3.5.44",
       },
       "peerDependencies": {
+        "@angular/core": ">=19",
+        "@solidjs/web": ">=2",
         "hls.js": "^1.6.0",
         "pdfjs-dist": ">=5",
         "react": ">=18",
+        "solid-js": ">=1.9",
         "svelte": ">=5",
         "vue": ">=3.3",
       },
       "optionalPeers": [
+        "@angular/core",
+        "@solidjs/web",
         "hls.js",
         "pdfjs-dist",
         "react",
+        "solid-js",
         "svelte",
         "vue",
       ],
     },
     "php": {
       "name": "@calmlens/sdk-php",
-      "version": "0.74.0",
+      "version": "0.75.0",
     },
     "python": {
       "name": "@calmlens/sdk-python",
-      "version": "0.74.0",
+      "version": "0.75.0",
     },
     "ruby": {
       "name": "@calmlens/sdk-ruby",
-      "version": "0.74.0",
+      "version": "0.75.0",
     },
     "rust": {
       "name": "@calmlens/sdk-rust",
-      "version": "0.74.0",
+      "version": "0.75.0",
     },
     "swift": {
       "name": "@calmlens/sdk-swift",
-      "version": "0.74.0",
+      "version": "0.75.0",
     },
   },
   "packages": {

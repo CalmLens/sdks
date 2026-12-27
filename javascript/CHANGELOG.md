@@ -1,3 +1,22 @@
+## 0.75.0
+
+### Minor Changes
+
+- d47a33a: Add `CalmLensAudio` (`<calmlens-audio>`, `audioWidget`), which plays an audio asset from its URL with its waveform and captions. `CalmLensTextViewer`, `CalmLensDocumentViewer` and `CalmLensSpreadsheetViewer` are now `CalmLensText`, `CalmLensDocument` and `CalmLensSpreadsheet`, with elements and `attach` widgets to match; the old names are deprecated and still work. `CalmLensAsset` now shows an image as `CalmLensImage` does: the uploaded file at once on the page that uploaded it, and its blur while it is moderated.
+- e1f46c4: Add `calmlens/angular`: every widget as a standalone Angular directive (`<cl-chat>`, `<cl-uploader>` and so on), for Angular 19 and later, with server rendering and hydration. `provideCalmLens` gives widgets shared defaults, and `injectCalmLensUpload` uploads files for an upload UI of your own.
+- c913f47: Add widgets for editing media: `CalmLensWaveform` and `CalmLensFilmstrip` control your own `<audio>` or `<video>` and trim a clip, `CalmLensCropper` crops, turns and mirrors an image without uploading it again (`cropTransform` makes its CDN transform), and `CalmLensPageStrip` reorders and leaves out a PDF's pages. Each has an element and an `attach` widget. The waveform in `CalmLensAudio` is now its player. `icons` works in the audio player and the uploader's crop step, and takes `{ path, viewBox, filled }` as well as a path.
+- da5ce36: `applyMockConfiguration` from `calmlens/testing` gives a mock client the policies, lenses, uploaders, metadata fields and settings in your `calmlens.config.json`.
+- d0863bf: The server SDKs send a large file's parts several at once, each with a checksum, and a retry with the same idempotency key sends only the parts that are missing. Send your own SHA-256 checksum with an upload, or with a whole multipart file, to have the content checked when it arrives, and use the parallel parts option to send parts yourself in any order. `upload.expiresAt` says when an unfinished upload closes. Upload tokens can now set the asset's name, visibility, processing options, moderation policy, metadata and tags, and limit the file's size and types.
+
+  Moderate an upload with a policy of your choice by passing `policyId`, which overrides the uploader's and the project's policy, and read it from the asset's `policyId`.
+- da5ce36: Upload with `returnExisting` to get the asset an `externalId` already has instead of an error, and move an asset to a folder by its path with `folder`.
+- d09c076: Add `calmlens/solid`: every widget as a Solid component, for Solid 1.9 and 2, with server rendering. `CalmLensProvider` gives the widgets inside it shared defaults, and `createCalmLensUpload` uploads files for an upload UI of your own.
+
+### Patch Changes
+
+- f6697bb: Describe `url`, `externalId` and `folder` uploads in the types, with the names other libraries give them.
+- e3d61f3: Show the finished image in place of the file it was uploaded from in React's Strict Mode.
+
 ## 0.74.0
 
 ### Minor Changes

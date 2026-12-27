@@ -1,5 +1,17 @@
 # @calmlens/sdk-java
 
+## 0.75.0
+
+### Minor Changes
+
+- 829d9ac: Upload files in the background from Android apps with `CalmLensBackgroundUploads`, and from React Native apps with `backgroundUploads`: uploads carry on after someone leaves the app, and retries don't create a second asset. In React Native, `uploadFromUri` sends the upload hook's files from disk instead of memory. `CalmLensPhotoEditor` takes `background`, so its photos finish uploading after someone leaves the editor or closes the app. Call `clear` when someone signs out.
+- d47a33a: Add `CalmLensAudio` for SwiftUI, Jetpack Compose and React Native, which plays an audio asset from its URL with its waveform and captions. `CalmLensTextViewer`, `CalmLensSpreadsheetViewer` and `CalmLensDocumentViewer` are now `CalmLensText`, `CalmLensSpreadsheet` and `CalmLensDocument`; the old names are deprecated and still work.
+- c913f47: In SwiftUI, Jetpack Compose and React Native, `CalmLensAudio` is now played and sought along its waveform, and `CalmLensAsset` plays audio the same way when you give it no player or `onOpen`. Add `CalmLensWaveform` and `CalmLensFilmstrip`, which control your own player and can trim a clip. Add `CalmLensCropper`, which chooses what part of an image to keep, with `cropTransform` to deliver it cropped, and `CalmLensPageStrip`, which shows a PDF's pages to pick from, put in order and leave out. Show your own icons with `CalmLensIcons`: `.calmLensIcons(_:)` in SwiftUI, `LocalCalmLensIcons` in Compose and `icons` in React Native.
+- d0863bf: The server SDKs send a large file's parts several at once, each with a checksum, and a retry with the same idempotency key sends only the parts that are missing. Send your own SHA-256 checksum with an upload, or with a whole multipart file, to have the content checked when it arrives, and use the parallel parts option to send parts yourself in any order. `upload.expiresAt` says when an unfinished upload closes. Upload tokens can now set the asset's name, visibility, processing options, moderation policy, metadata and tags, and limit the file's size and types.
+
+  Moderate an upload with a policy of your choice by passing `policyId`, which overrides the uploader's and the project's policy, and read it from the asset's `policyId`.
+- da5ce36: Upload with `returnExisting` to get the asset an `externalId` already has instead of an error, and move an asset to a folder by its path with `folder`.
+
 ## 0.74.0
 
 No changes in this release.
