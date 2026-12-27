@@ -64,8 +64,8 @@ Chromium, pixel for pixel. Install the browser once with `bunx playwright instal
 failure writes both images and their difference to `calmlens-visual/results` in the temporary
 directory.
 
-A widget must exist in every UI SDK before it can be pushed: the web, SwiftUI, Jetpack Compose and
-React Native. `bun run check:widgets` lists what's missing, and installing turns on a Git hook that
+A widget must exist in every UI SDK before it can be pushed: the web, SwiftUI, Jetpack Compose,
+React Native and Flutter. `bun run check:widgets` lists what's missing, and installing turns on a Git hook that
 refuses the push.
 
 Each native SDK has its own checks; run them from its directory. CI runs every one.

@@ -1,0 +1,66 @@
+// The CalmLens views for Flutter on Android: the Jetpack Compose views of
+// com.calmlens:calmlens-android, as platform views.
+buildscript {
+  repositories {
+    google()
+    mavenCentral()
+  }
+  dependencies {
+    // Compose's compiler comes with Kotlin, at the version the app builds with.
+    def kotlinVersion = org.jetbrains.kotlin.gradle.plugin.KotlinPluginWrapperKt.getKotlinPluginVersion(project)
+    classpath("org.jetbrains.kotlin.plugin.compose:org.jetbrains.kotlin.plugin.compose.gradle.plugin:${kotlinVersion}")
+  }
+}
+
+apply plugin: 'com.android.library'
+apply plugin: 'org.jetbrains.kotlin.plugin.compose'
+
+// The same release as this package: the SDKs are versioned together.
+def release = file('../pubspec.yaml').readLines().find { it.startsWith('version:') }.substring('version:'.length()).trim()
+
+group = 'com.calmlens.flutter'
+version = release
+
+rootProject.allprojects {
+  repositories {
+    google()
+    mavenCentral()
+    maven {
+      url = 'https://maven.calmlens.com'
+      content { includeGroup('com.calmlens') }
+    }
+  }
+}
+
+android {
+  namespace = 'com.calmlens.flutter'
+  compileSdk = 36
+
+  defaultConfig {
+    // The CalmLens Java SDK needs java.time.
+    minSdk = 26
+  }
+
+  compileOptions {
+    sourceCompatibility = JavaVersion.VERSION_17
+    targetCompatibility = JavaVersion.VERSION_17
+  }
+
+  sourceSets { main.java.srcDirs += 'src/main/kotlin' }
+
+  buildFeatures { compose = true }
+}
+
+tasks.withType(org.jetbrains.kotlin.gradle.tasks.KotlinJvmCompile).configureEach {
+  compilerOptions.jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17
+}
+
+dependencies {
+  implementation "com.calmlens:calmlens-android:${release}"
+  // The versions com.calmlens:calmlens-android is built with.
+  implementation platform('androidx.compose:compose-bom:2026.06.01')
+  implementation 'androidx.compose.material3:material3'
+  implementation 'androidx.activity:activity-compose:1.13.0'
+  implementation 'com.google.code.gson:gson:2.11.0'
+  implementation 'org.jetbrains.kotlinx:kotlinx-coroutines-android:1.11.0'
+}

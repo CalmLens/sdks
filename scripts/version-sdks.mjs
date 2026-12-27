@@ -171,6 +171,12 @@ export const companions = {
       /^( {2}"version": ")[^"]+(")/m,
       "The React Native package's version disagrees with the Android SDK it uses",
     ],
+    // The Flutter package shows the same views.
+    [
+      "flutter/pubspec.yaml",
+      /^(version: )\S+()$/m,
+      "The Flutter package's version disagrees with the Android SDK it uses",
+    ],
   ],
 };
 /** Every file the version synchronization reads or rewrites, besides each SDK's package.json. */

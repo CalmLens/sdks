@@ -49,6 +49,8 @@ test("version synchronization updates every native SDK without changing dependen
     }
     mkdirSync(join(root, "react-native"), { recursive: true });
     cpSync(join(source, "react-native/package.json"), join(root, "react-native/package.json"));
+    mkdirSync(join(root, "flutter"), { recursive: true });
+    cpSync(join(source, "flutter/pubspec.yaml"), join(root, "flutter/pubspec.yaml"));
     mkdirSync(join(root, "examples/marketplace-listing-java"), { recursive: true });
     cpSync(
       join(source, "examples/marketplace-listing-java/pom.xml"),

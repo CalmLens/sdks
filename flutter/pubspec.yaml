@@ -1,0 +1,34 @@
+name: calmlens
+description: CalmLens comments, uploads, chat and moderated media for Flutter, as native views on iOS and Android and web components on the web.
+version: 0.74.0
+homepage: https://calmlens.com/docs/sdk/flutter
+repository: https://github.com/CalmLens/sdks/tree/main/flutter
+
+environment:
+  sdk: ^3.8.0
+  flutter: ">=3.32.0"
+
+platforms:
+  android:
+  ios:
+  web:
+
+dependencies:
+  flutter:
+    sdk: flutter
+  http: ^1.2.0
+  web: ^1.1.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+
+flutter:
+  plugin:
+    platforms:
+      android:
+        package: com.calmlens.flutter
+        pluginClass: CalmLensPlugin
+      ios:
+        pluginClass: CalmLensPlugin

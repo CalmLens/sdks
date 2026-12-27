@@ -38,3 +38,5 @@ Manager installs it from the root `Package.swift` at the same `v<version>` tags,
 Java SDK's version, since it shows the views of `com.calmlens:calmlens-android` (it isn't a
 workspace, so changesets for it name `@calmlens/sdk-java`), and
 `release-java-sdk.yml` publishes it to npm with provenance after the Android library.
+The Flutter package (`flutter/pubspec.yaml`) takes the same version, and changesets for it name
+`@calmlens/sdk-java` too. No workflow publishes it.

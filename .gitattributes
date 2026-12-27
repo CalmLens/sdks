@@ -15,6 +15,7 @@
 /bun.lock export-ignore
 /dev-pad.config.ts export-ignore
 /examples export-ignore
+/flutter export-ignore
 /go export-ignore
 /integrations export-ignore
 /java export-ignore

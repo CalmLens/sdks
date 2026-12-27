@@ -1,7 +1,7 @@
 // Refuses widgets that exist on the web but not in the native SDKs. The list starts from the
 // components `calmlens/react` exports, so a new web widget fails here until it's in the shared widget
 // contract (packages/sdk-contract/widgetContract.ts in the main repository), whose per-platform tests
-// check its props, and in Solid, Angular, SwiftUI, Compose and React Native, on phones and on the web.
+// check its props, and in Solid, Angular, SwiftUI, Compose, React Native (on phones and on the web) and Flutter.
 //
 // It runs in CI and, through .githooks/pre-push, on every commit pushed:
 //
@@ -50,6 +50,11 @@ const PLATFORMS = [
     name: "React Native for web",
     paths: "react-native/src/index.web.tsx",
     declares: (widget) => new RegExp(`^export (function|const) ${widget}\\b`, "m"),
+  },
+  {
+    name: "Flutter",
+    paths: "flutter/lib/src/*.dart",
+    declares: (widget) => new RegExp(`^class ${widget}\\b`, "m"),
   },
 ];
 

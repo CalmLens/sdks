@@ -1,0 +1,9 @@
+.dart_tool/
+build/
+pubspec.lock
+.flutter-plugins-dependencies
+.idea/
+*.iml
+/ios/calmlens/Sources/calmlens/Vendor/
+/android/.gradle/
+/android/local.properties

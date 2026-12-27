@@ -16,6 +16,7 @@ const COMPLETE = {
     "@Composable\npublic fun CalmLensChat(\n) {}\n",
   "react-native/src/index.tsx": "export function CalmLensChat() {}\n",
   "react-native/src/index.web.tsx": "export function CalmLensChat() {}\n",
+  "flutter/lib/src/community.dart": "class CalmLensChat extends CalmLensWidget {\n}\n",
 };
 
 const repository = (t, files) => {

@@ -185,7 +185,7 @@ jobs:
           (cd ../../react-native && bun install --frozen-lockfile --ignore-scripts)
           bun install --frozen-lockfile --ignore-scripts
           node scripts/sync-sdk.mjs
-          node scripts/android-sdk.mjs
+          node ../../scripts/local-android-sdk.mjs
           CI=1 bunx expo prebuild --platform android --no-install
           cd android && ./gradlew --no-daemon :calmlens-react-native:compileDebugKotlin
         working-directory: examples/native-app-expo
@@ -268,8 +268,47 @@ jobs:
       - uses: actions/checkout@v6
       - name: Vendor Swift sources and typecheck with podspec flags
         run: |
-          node react-native/scripts/vendor-swift.mjs
+          node scripts/vendor-swift.mjs react-native/ios/vendor
           xcrun --sdk iphonesimulator swiftc -typecheck -target arm64-apple-ios16.4-simulator -package-name CalmLensReactNative $(find react-native/ios/vendor -name '*.swift' | sort)
+  # The Flutter package: its Dart code, and the example app built with this checkout's Android library
+  # and Swift sources.
+  flutter:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+          cache: gradle
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.50.1
+      - name: Check and test
+        run: |
+          flutter pub get
+          dart format --line-length 100 --output none --set-exit-if-changed lib test example/lib example/integration_test
+          flutter analyze
+          flutter test
+        working-directory: flutter
+      - name: Build the example for the web and Android
+        run: |
+          node ../../scripts/local-android-sdk.mjs
+          flutter build web
+          flutter build apk --debug
+        working-directory: flutter/example
+  flutter-ios:
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v6
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.50.1
+      - name: Build the example for iOS
+        run: |
+          node ../../scripts/vendor-swift.mjs ../ios/calmlens/Sources/calmlens/Vendor
+          flutter build ios --simulator --debug
+        working-directory: flutter/example
   rust:
     runs-on: ubuntu-latest
     strategy:
