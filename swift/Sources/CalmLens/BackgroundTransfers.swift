@@ -96,11 +96,11 @@
     }
 
     func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: (any Error)?) {
-      let (body, unanswered) = lock.withLock {
+      let (body, sentWithoutAnswer) = lock.withLock {
         (bodies.removeValue(forKey: task.taskIdentifier) ?? Data(), unanswered.remove(task.taskIdentifier) != nil)
       }
       guard let label = task.taskDescription else { return }
-      var result = TransferResult(unanswered: unanswered)
+      var result = TransferResult(unanswered: sentWithoutAnswer)
       if let error {
         result.failure = (error as? URLError)?.code ?? .unknown
         let expected = task.countOfBytesExpectedToSend
