@@ -26,9 +26,22 @@ const row = (panel: Locator, name: string) => panel.getByRole("listitem").filter
 const galleryItem = (panel: Locator, name: string) =>
   panel.getByRole("list").last().getByRole("listitem").filter({ hasText: name });
 
-/** Whether an image has been decoded, so it actually shows. */
-const loaded = (image: Locator) =>
-  image.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0);
+/**
+ * The CDN URL an image shows, once it has loaded. The page that uploaded it shows the picked file, a
+ * `blob:` URL, until then.
+ */
+const deliveredUrl = async (image: Locator) => {
+  await expect
+    .poll(
+      () =>
+        image.evaluate((img: HTMLImageElement) =>
+          img.complete && img.naturalWidth > 0 ? new URL(img.currentSrc).pathname : "",
+        ),
+      { timeout: 15_000 },
+    )
+    .toMatch(/^\/mock-cdn\/v1\/assets\/[^/]+\/[^/]+\/rendered\/@(?:sm|md|lg|xl|2xl)$/);
+  return new URL(await image.evaluate((img: HTMLImageElement) => img.currentSrc));
+};
 
 const sample = (page: Page, name: string) =>
   page.getByRole("button", { name, exact: true }).click();
@@ -50,11 +63,7 @@ for (const tab of TABS) {
 
       const item = galleryItem(panel, "picked-cat.jpg");
       await expect(item.getByText("allowed", { exact: true })).toBeVisible({ timeout: 15_000 });
-      const image = item.getByRole("img", { name: "picked-cat.jpg" });
-      await expect.poll(() => loaded(image)).toBe(true);
-      expect(
-        await image.evaluate((img: HTMLImageElement) => new URL(img.currentSrc).pathname),
-      ).toMatch(/\/mock-cdn\/v1\/assets\/[^/]+\/[^/]+\/rendered\/@(?:sm|md|lg|xl|2xl)$/);
+      await deliveredUrl(item.getByRole("img", { name: "picked-cat.jpg" }));
     });
 
     test("shows the bytes sent while a large photo uploads", async ({ page }) => {
@@ -123,15 +132,8 @@ for (const tab of TABS) {
 
       page.once("dialog", (dialog) => dialog.accept());
       await reveal.click();
-      const image = item.getByRole("img", { name: "sensitive-photo.png" });
-      await expect.poll(() => loaded(image)).toBe(true);
-      expect(
-        JSON.parse(
-          new URL(await image.evaluate((img: HTMLImageElement) => img.currentSrc)).searchParams.get(
-            "viewerClaims",
-          )!,
-        ),
-      ).toEqual({ ageConfirmed: true });
+      const url = await deliveredUrl(item.getByRole("img", { name: "sensitive-photo.png" }));
+      expect(JSON.parse(url.searchParams.get("viewerClaims")!)).toEqual({ ageConfirmed: true });
       await expect(
         page.getByRole("checkbox", { name: "Viewer may see sensitive media" }),
       ).toBeChecked();
@@ -182,7 +184,8 @@ for (const tab of TABS) {
     });
 
     test("says an image is unavailable when the CDN can't serve it", async ({ page }) => {
-      await page.route("**/mock-cdn/v1/assets/*/*/rendered/**", (route) =>
+      // Its `/info` too: while that says it's available, the picked file stays.
+      await page.route("**/mock-cdn/v1/assets/*/*/**", (route) =>
         route.fulfill({ status: 404, json: { code: "asset/not-found" } }),
       );
       const panel = await open(page, tab.hash);

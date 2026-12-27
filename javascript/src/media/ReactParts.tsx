@@ -51,11 +51,17 @@ export const ImageElement = /* @__PURE__ */ forwardRef<HTMLImageElement, ImageEl
     useIsomorphicLayoutEffect(() => {
       const current = image.current;
       if (!current) return;
-      if (current.complete && current.naturalWidth > 0) current.dataset.clLoaded = "";
+      // Effects can run again, as in Strict Mode, with what showed while it waited still there.
+      const isStandIn = current.getAttribute("src") !== viewRef.current.src;
+      if (!isStandIn && current.complete && current.naturalWidth > 0) current.dataset.clLoaded = "";
       else {
         delete current.dataset.clLoaded;
         // Before the first paint
         if (waits) pending.begin(current, viewRef.current);
+        if (isStandIn && !pending.waiting) {
+          if (viewRef.current.srcSet) current.setAttribute("srcset", viewRef.current.srcSet);
+          current.setAttribute("src", viewRef.current.src);
+        }
       }
       // One that failed before hydration fires no `error` either.
       if (waits && hasFailed(current)) pending.failed(current, viewRef.current);

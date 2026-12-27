@@ -2,6 +2,9 @@
 // through its moderation, in every binding.
 import { afterEach, describe, expect, it, mock, onTestFinished } from "bun:test";
 import { fireEvent, waitFor } from "@testing-library/dom";
+import { createElement, StrictMode } from "react";
+import { createRoot } from "react-dom/client";
+import { CalmLensAsset } from "../src/react";
 import { BINDINGS, type Mounted } from "./bindings";
 import { uploadImage } from "./uploaded-image";
 
@@ -120,3 +123,38 @@ describe.each(BINDINGS)("CalmLensAsset's image ($name)", (binding) => {
     await waitFor(() => expect(onAvailabilityChange.mock.calls).toEqual([["unavailable"]]));
   }, 10_000);
 });
+
+// Strict Mode runs effects twice, the second time with the file showing.
+it("shows the asset in place of the file it was uploaded from in React's Strict Mode", async () => {
+  const { url, id } = await uploaded();
+  const answer = answerInfo(pending(id));
+  // As in a browser, where the file is decoded before it shows
+  for (const [property, value] of [
+    ["complete", true],
+    ["naturalWidth", 640],
+  ] as const) {
+    const original = Object.getOwnPropertyDescriptor(HTMLImageElement.prototype, property)!;
+    Object.defineProperty(HTMLImageElement.prototype, property, {
+      configurable: true,
+      get(this: HTMLImageElement) {
+        return this.getAttribute("src")?.startsWith("blob:") ? value : original.get!.call(this);
+      },
+    });
+    onTestFinished(() => {
+      Object.defineProperty(HTMLImageElement.prototype, property, original);
+    });
+  }
+  const container = document.body.appendChild(document.createElement("div"));
+  const reactRoot = createRoot(container);
+  onTestFinished(() => {
+    reactRoot.unmount();
+    container.remove();
+  });
+  reactRoot.render(createElement(StrictMode, null, createElement(CalmLensAsset, { src: url })));
+  const shown = () =>
+    container.querySelector('img[data-cl-part="asset-content"]')?.getAttribute("src");
+  await waitFor(() => expect(shown()).toStartWith("blob:"));
+
+  answer.current = info(id);
+  await waitFor(() => expect(shown()).toStartWith(`${url}/rendered`), { timeout: 4000 });
+}, 10_000);
