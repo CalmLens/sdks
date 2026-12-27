@@ -121,7 +121,8 @@ passed; `release-python-sdk.yml`, `release-ruby-sdk.yml`, `release-rust-sdk.yml`
 `release-java-sdk.yml` publish that tag's code to PyPI, RubyGems and crates.io through trusted
 publishing; Java's signed files, signed with the `maven-central` environment's key, go on the
 tag's GitHub release, from which the CalmLens Maven repository (`https://maven.calmlens.com`)
-copies them. Java releases up to 0.43.0 are on Maven Central.
+copies them. `release-flutter.yml` then publishes the Flutter package of the same version to pub.dev.
+Java releases up to 0.43.0 are on Maven Central.
 
 See [.changeset/README.md](.changeset/README.md) for package identifiers and retry guidance.
 The small native `package.json` files are version records for Changesets, not npm packages.

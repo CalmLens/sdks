@@ -3,7 +3,7 @@ name: Publish Java SDK
 # Publishes java/ to the CalmLens Maven repository (https://maven.calmlens.com) as
 # com.calmlens:calmlens-sdk, and java/android's Compose views as com.calmlens:calmlens-android (an
 # aar) of the same version, each with sources and javadoc jars, GPG signatures and checksums; then
-# @calmlens/react-native to npm. Java SDK versions up to 0.43.0 are on Maven Central, which now
+# @calmlens/react-native to npm, and starts release-flutter.yml for the Flutter package. Java SDK versions up to 0.43.0 are on Maven Central, which now
 # charges to publish an SDK for a commercial service.
 #
 # When a merged release plan includes Java and its commit's SDK Tests and SDK examples runs have
@@ -238,6 +238,22 @@ jobs:
           else
             gh workflow run release-java-sdk.yml --ref "$TAG"
           fi
+      # The Flutter package shows the same views, and pub.dev also trusts only runs on a release tag.
+      # A tag from before that workflow has no package to publish, and a package's first version is
+      # published by hand.
+      - name: Publish the Flutter package from the tag
+        working-directory: .
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          [ -f .github/workflows/release-flutter.yml ] || exit 0
+          status() { curl -s -o /dev/null -w '%{http_code}' "https://pub.dev/api/packages/calmlens$1"; }
+          case "$(status "")/$(status "/versions/$VERSION")" in
+            200/200) echo "calmlens $VERSION is already on pub.dev" ;;
+            200/404) gh workflow run release-flutter.yml --ref "$TAG" ;;
+            404/*) echo "::warning::calmlens isn't on pub.dev; publish its first version by hand (.changeset/README.md)" ;;
+            *) echo "::error::pub.dev didn't answer"; exit 1 ;;
+          esac
 
   # @calmlens/react-native shows the Android library's views, so it releases with it, from a run on
   # the release's tag once the repository serves that version. npm trusted publishing for this

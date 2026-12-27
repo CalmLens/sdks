@@ -39,4 +39,12 @@ Java SDK's version, since it shows the views of `com.calmlens:calmlens-android` 
 workspace, so changesets for it name `@calmlens/sdk-java`), and
 `release-java-sdk.yml` publishes it to npm with provenance after the Android library.
 The Flutter package (`flutter/pubspec.yaml`) takes the same version, and changesets for it name
-`@calmlens/sdk-java` too. No workflow publishes it.
+`@calmlens/sdk-java` too. `release-java-sdk.yml` starts `release-flutter.yml` on the release's tag, which
+publishes it to pub.dev as `calmlens`.
+
+pub.dev only takes automated releases of a package it has, so publish the first version by hand, from a
+`java-sdk/v<version>` tag whose Android library is released: run `node scripts/prepare-flutter-package.mjs`,
+then `flutter pub publish` in `flutter/`. Then, on the package's Admin tab on pub.dev, enable publishing
+from GitHub Actions for `CalmLens/sdks` with the tag pattern `java-sdk/v{{version}}`, turn on
+`workflow_dispatch` events, turn off `push` events and require the `pub-dev` environment. Create that
+environment in this repository's settings, open only to `java-sdk/v*` tags.

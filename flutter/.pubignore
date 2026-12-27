@@ -1,0 +1,11 @@
+# pub uses this file in place of .gitignore: unlike Git, the package includes the copied Swift sources and
+# changelog (scripts/prepare-flutter-package.mjs). The tests read this repository's shared fixtures.
+.dart_tool/
+build/
+pubspec.lock
+.flutter-plugins-dependencies
+.idea/
+*.iml
+/android/.gradle/
+/android/local.properties
+/test/

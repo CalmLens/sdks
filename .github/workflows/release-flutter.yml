@@ -1,0 +1,79 @@
+name: Publish Flutter package
+
+# Publishes flutter/ to pub.dev as `calmlens` through automated publishing (no stored token).
+#
+# The package shows the views of com.calmlens:calmlens-android and takes its version, so
+# release-java-sdk.yml starts this workflow on the release's `java-sdk/v<version>` tag once the CalmLens
+# Maven repository serves that version. It skips a version pub.dev already has. After a failure, run it
+# again on the same tag.
+#
+# pub.dev only takes automated releases of a package that exists, so its first version is published by
+# hand (.changeset/README.md). On the package's Admin tab, its automated publishing then names this
+# repository, the tag pattern `java-sdk/v{{version}}`, `workflow_dispatch` events and the `pub-dev`
+# environment, which accepts only `java-sdk/v*` tags.
+on:
+  workflow_dispatch: {}
+
+concurrency:
+  group: calmlens-flutter-release
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    if: startsWith(github.ref, 'refs/tags/java-sdk/v')
+    runs-on: ubuntu-latest
+    environment:
+      name: pub-dev
+      url: https://pub.dev/packages/calmlens
+    permissions:
+      contents: read
+      id-token: write
+    defaults:
+      run:
+        working-directory: flutter
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      - name: Check the package's version matches the tag
+        id: version
+        run: |
+          VERSION=$(sed -n 's/^version: //p' pubspec.yaml)
+          test "$GITHUB_REF_NAME" = "java-sdk/v$VERSION"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+      - name: Check whether pub.dev has the version
+        id: published
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          status=$(curl -s -o /dev/null -w '%{http_code}' "https://pub.dev/api/packages/calmlens/versions/$VERSION")
+          case "$status" in
+            200) echo "calmlens $VERSION is already on pub.dev"; echo "published=true" >> "$GITHUB_OUTPUT" ;;
+            404) echo "published=false" >> "$GITHUB_OUTPUT" ;;
+            *) echo "::error::pub.dev answered $status"; exit 1 ;;
+          esac
+      - name: Require the Android library on the repository
+        if: steps.published.outputs.published == 'false'
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: curl -fsS -o /dev/null "https://maven.calmlens.com/com/calmlens/calmlens-android/$VERSION/calmlens-android-$VERSION.pom"
+      - uses: subosito/flutter-action@v2
+        if: steps.published.outputs.published == 'false'
+        with:
+          flutter-version: 3.50.1
+      - name: Prepare and check the package
+        if: steps.published.outputs.published == 'false'
+        run: |
+          node ../scripts/prepare-flutter-package.mjs
+          flutter pub get
+          flutter pub publish --dry-run
+      # Signs pub in with a short-lived token for this run, so it comes right before publishing.
+      - uses: dart-lang/setup-dart@v1
+        if: steps.published.outputs.published == 'false'
+      - name: Publish
+        if: steps.published.outputs.published == 'false'
+        run: flutter pub publish --force
