@@ -212,7 +212,8 @@ private final class FakeSystem: BackgroundTransfers, @unchecked Sendable {
   func cancel(_ label: String) async { lock.withLock { stopped.append(label) } }
   func active() async -> Set<String> { lock.withLock { held } }
 
-  func next() async throws -> Transfer {
+  /// Waits on the main actor, which every suite shares: the editor gets a turn between checks, however busy it is.
+  @MainActor func next() async throws -> Transfer {
     for _ in 0..<500 {
       if let transfer = lock.withLock({ started.isEmpty ? nil : started.removeFirst() }) { return transfer }
       try await Task.sleep(nanoseconds: 10_000_000)
