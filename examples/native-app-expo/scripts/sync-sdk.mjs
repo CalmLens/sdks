@@ -10,7 +10,11 @@ import { fileURLToPath } from "node:url";
 const app = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const sdk = resolve(app, "../../react-native");
 const target = resolve(app, "node_modules/@calmlens/react-native");
-execFileSync(process.execPath, [resolve(sdk, "scripts/vendor-swift.mjs")], { stdio: "inherit" });
+execFileSync(
+  process.execPath,
+  [resolve(sdk, "../scripts/vendor-swift.mjs"), resolve(sdk, "ios/vendor")],
+  { stdio: "inherit" },
+);
 rmSync(target, { recursive: true, force: true });
 for (const entry of [
   "package.json",

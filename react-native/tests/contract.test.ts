@@ -19,8 +19,11 @@ interface WidgetContract {
 const contract = JSON.parse(read("../go/testdata/widget-contract.json")) as WidgetContract;
 const nativeEntry = read("src/index.tsx");
 const webEntry = read("src/index.web.tsx");
-const swiftModule = read("ios/CalmLensModule.swift");
-const kotlinModule = read("android/src/main/java/com/calmlens/reactnative/CalmLensModule.kt");
+// Each module, with what it shares with Flutter's plugin in the native library.
+const swiftModule = read("ios/CalmLensModule.swift") + read("../swift/Sources/CalmLensUI/AppBridge.swift");
+const kotlinModule =
+  read("android/src/main/java/com/calmlens/reactnative/CalmLensModule.kt") +
+  read("../java/android/calmlens-android/src/main/kotlin/com/calmlens/android/AppBridge.kt");
 const podspec = read("ios/CalmLensReactNative.podspec");
 
 describe("React Native widget contract", () => {
@@ -143,8 +146,8 @@ describe("React Native widget contract", () => {
     expect(nativeEntry).toMatch(/reactionChoices=\{reactionChoices && JSON\.stringify/);
     expect(swiftModule).toMatch(/CalmLensChatProps[\s\S]*?@Field var reactionChoices: String\?/);
     expect(kotlinModule).toMatch(/CalmLensChatProps[\s\S]*?val reactionChoices: String\?/);
-    expect(swiftModule).toContain('composer.defaultValue = options["defaultValue"]');
-    expect(kotlinModule).toContain('defaultValue = text("defaultValue")');
+    expect(swiftModule).toContain('defaultValue = options["defaultValue"]');
+    expect(kotlinModule).toContain('defaultValue = options.string("defaultValue")');
   });
 
   it("passes the photo editor's background option to both native views, and not to the web's", () => {

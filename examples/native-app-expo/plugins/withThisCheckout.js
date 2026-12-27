@@ -1,6 +1,6 @@
 // Builds the app against this repository's Android library in place of the published
 // com.calmlens:calmlens-android, so the example always runs the SDK beside it: the app's Android
-// build reads the library from the Maven repository folder that scripts/android-sdk.mjs publishes
+// build reads the library from the Maven repository folder that scripts/local-android-sdk.mjs publishes
 // it to, at the Java SDK's version here. An app outside this repository leaves this plugin out.
 const { withProjectBuildGradle } = require("expo/config-plugins");
 

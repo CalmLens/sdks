@@ -127,57 +127,18 @@ private struct JSCallbacks {
     let events = events
     // As long as an app's own request could take, uploads included.
     return try await CallRequests.shared.ask(timeoutSeconds: 600) { request in
-      events(request.merging(["name": name, "payload": Self.plain(payload)]) { $1 })
+      events(request.merging(["name": name, "payload": payload.plain]) { $1 })
     }.get()
   }
 
   /// Has JavaScript run a callback that answers nothing.
   @MainActor func tell(_ name: String, _ payload: JSONValue = .object([:])) {
-    events(["requestId": UUID().uuidString, "name": name, "payload": Self.plain(payload)])
-  }
-
-  private static func plain(_ value: JSONValue) -> Any {
-    switch value {
-    case .null: NSNull()
-    case .bool(let value): value
-    case .number(let value): value
-    case .string(let value): value
-    case .array(let values): values.map(plain)
-    case .object(let values): values.mapValues(plain)
-    }
+    events(["requestId": UUID().uuidString, "name": name, "payload": payload.plain])
   }
 }
 
 /// What JavaScript sent as JSON, such as a view's messages or photos.
 private func parsed(_ json: String?) -> JSONValue { json.flatMap { JSONValue.parse(Data($0.utf8)) } ?? .null }
-
-/// What a composer sent, as JavaScript gets it.
-private func payload(_ submission: ComposerSubmission) -> JSONValue {
-  .object([
-    "text": .string(submission.text),
-    "assetIds": .array(submission.assetIds.map(JSONValue.string)),
-    "files": .array(submission.files.map { .object(["name": .string($0.name), "contentType": .string($0.contentType)]) }),
-  ])
-}
-
-/// Maps MIME accept strings including wildcards (`*/*`, `image/*`, `video/*`, `audio/*`, `text/*`) to UTTypes.
-private func utTypes(for accept: [String]) -> [UTType] {
-  var result: [UTType] = []
-  for raw in accept {
-    let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-    guard !trimmed.isEmpty else { continue }
-    let type: UTType? = switch trimmed {
-    case "*/*", "*": .item
-    case "image/*": .image
-    case "video/*": .movie
-    case "audio/*": .audio
-    case "text/*": .text
-    default: UTType(mimeType: trimmed)
-    }
-    if let type, !result.contains(type) { result.append(type) }
-  }
-  return result.isEmpty ? [.item] : result
-}
 
 /// The sources the asset views handed JavaScript's players, by player.
 @MainActor enum MediaPlayers {
@@ -215,51 +176,14 @@ struct JSFilePicker: CalmLensFilePicker {
   }
 }
 
-/// The JavaScript theme: colours as `#rgb`, `#rrggbb`, `#rrggbbaa`, `rgb()` or `rgba()`, and the radius.
-func style(_ json: String?) -> CalmLensStyle {
-  guard let json, let theme = JSONValue.parse(Data(json.utf8))?.object else { return CalmLensStyle() }
-  func color(_ key: String) -> Color? { theme[key]?.string.flatMap(parseColor) }
-  return CalmLensStyle(accent: color("accent"), accentText: color("accentText"), text: color("text"), muted: color("muted"), border: color("border"),
-    surface: color("surface"), background: color("background"), success: color("success"), warning: color("warning"), danger: color("danger"),
-    radius: theme["radius"]?.double.map { CGFloat($0) })
-}
+/// The JavaScript theme.
+func style(_ json: String?) -> CalmLensStyle { CalmLensStyle(json: parsed(json)) }
 
-private func parseColor(_ value: String) -> Color? {
-  let text = value.trimmingCharacters(in: .whitespaces).lowercased()
-  if text == "transparent" { return .clear }
-  if text.hasPrefix("#") {
-    var hex = String(text.dropFirst())
-    if hex.count == 3 || hex.count == 4 { hex = hex.map { "\($0)\($0)" }.joined() }
-    guard hex.count == 6 || hex.count == 8, let number = UInt64(hex, radix: 16) else { return nil }
-    let alpha = hex.count == 8 ? Double(number & 0xFF) / 255 : 1
-    let rgb = hex.count == 8 ? number >> 8 : number
-    return Color(.sRGB, red: Double((rgb >> 16) & 0xFF) / 255, green: Double((rgb >> 8) & 0xFF) / 255, blue: Double(rgb & 0xFF) / 255, opacity: alpha)
-  }
-  guard text.hasPrefix("rgb"), let open = text.firstIndex(of: "("), let close = text.lastIndex(of: ")") else { return nil }
-  let parts = text[text.index(after: open)..<close].split(whereSeparator: { $0 == "," || $0 == " " || $0 == "/" }).compactMap { Double($0) }
-  guard parts.count >= 3 else { return nil }
-  return Color(.sRGB, red: parts[0] / 255, green: parts[1] / 255, blue: parts[2] / 255, opacity: parts.count > 3 ? parts[3] : 1)
-}
+/// What a view tells the app, as an event's payload.
+private func event(_ payload: JSONValue) -> [String: Any] { payload.plain as? [String: Any] ?? [:] }
 
-/// The app's icons, by the names of SF Symbols or its own images.
-@MainActor func icons(_ json: String?) -> CalmLensIcons {
-  var icons = CalmLensIcons()
-  guard let json, let names = JSONValue.parse(Data(json.utf8))?.object else { return icons }
-  let entries: [(String, WritableKeyPath<CalmLensIcons, Image>)] = [
-    ("play", \.play), ("pause", \.pause), ("star", \.star), ("starFilled", \.starFilled), ("react", \.react), ("report", \.report),
-    ("more", \.more), ("attach", \.attach), ("send", \.send), ("add", \.add), ("remove", \.remove), ("check", \.check),
-    ("success", \.success), ("warning", \.warning), ("error", \.error), ("camera", \.camera), ("folder", \.folder), ("image", \.image),
-    ("video", \.video), ("audio", \.audio), ("document", \.document), ("file", \.file), ("previousPage", \.previousPage),
-    ("nextPage", \.nextPage), ("captions", \.captions), ("captionsOff", \.captionsOff), ("rotate", \.rotate),
-    ("mirror", \.mirror), ("zoomIn", \.zoomIn), ("zoomOut", \.zoomOut), ("grip", \.grip),
-  ]
-  for (key, entry) in entries {
-    guard let name = names[key]?.string else { continue }
-    if UIImage(systemName: name) != nil { icons[keyPath: entry] = Image(systemName: name) }
-    else if UIImage(named: name) != nil { icons[keyPath: entry] = Image(name) }
-  }
-  return icons
-}
+/// The app's icons.
+@MainActor func icons(_ json: String?) -> CalmLensIcons { AppBridge.icons(parsed(json)) }
 
 final class CalmLensCommentsProps: ExpoSwiftUI.ViewProps {
   @Field var projectId: String = ""
@@ -318,17 +242,9 @@ private struct FieldInView: UIViewRepresentable {
     private func show() {
       guard let host = sequence(first: self as UIView, next: \.superview).first(where: { String(describing: type(of: $0)).contains("HostingView") }),
         let scroll = sequence(first: host, next: \.superview).lazy.compactMap({ $0 as? UIScrollView }).first,
-        let field = Self.focused(in: host)
+        let field = host.focusedField
       else { return }
       scroll.scrollRectToVisible(field.convert(field.bounds, to: scroll).insetBy(dx: 0, dy: -24), animated: true)
-    }
-
-    private static func focused(in view: UIView) -> UIView? {
-      if view.isFirstResponder { return view }
-      for child in view.subviews {
-        if let found = focused(in: child) { return found }
-      }
-      return nil
     }
   }
 }
@@ -411,7 +327,7 @@ struct CalmLensCommentsView: ExpoSwiftUI.View, ExpoSwiftUI.WithHostingView {
         baseURL: props.baseUrl,
         cdnBaseURL: props.cdnBaseUrl ?? WebViewHumanCheck.defaultCDNBaseURL, messages: CalmLensMessages.comments.with(props.messages),
         live: props.live,
-        onCommentPosted: { comment in props.onCommentPosted(["id": comment.id, "status": comment.status, "parentId": comment.parentId as Any]) }
+        onCommentPosted: { comment in props.onCommentPosted(event(AppBridge.json(comment: comment))) }
       )
       .id([props.projectId, props.thread, props.namespace ?? "default", props.url ?? "", props.title ?? "", props.baseUrl ?? "", props.cdnBaseUrl ?? "", String(props.live), String(props.requestsTokens)])
       .calmLensStyle(style(props.theme)).calmLensIcons(icons(props.icons))
@@ -466,14 +382,7 @@ struct CalmLensReviewsView: ExpoSwiftUI.View, ExpoSwiftUI.WithHostingView {
         messages: CalmLensMessages.reviews.with(props.messages),
         live: props.live,
         onReviewPosted: { review in
-          props.onReviewPosted([
-            "id": review.id,
-            "status": review.status,
-            "parentId": review.parentId as Any,
-            "rating": review.rating as Any,
-            "title": review.title as Any,
-            "verified": review.verified,
-          ])
+          props.onReviewPosted(event(AppBridge.json(review: review)))
         }
       )
       .id([props.projectId, props.thread, props.namespace, props.url ?? "", props.title ?? "", props.sort ?? "", String(props.showTitle), String(props.allowReplies), props.baseUrl ?? "", props.cdnBaseUrl ?? "", String(props.live), String(props.requestsTokens)])
@@ -510,7 +419,7 @@ struct CalmLensUploaderView: ExpoSwiftUI.View, ExpoSwiftUI.WithHostingView {
   @ObservedObject var props: CalmLensUploaderProps
 
   var body: some View {
-    let types = utTypes(for: props.accept)
+    let types = AppBridge.utTypes(for: props.accept)
     let request = SendableEventDispatcher(dispatch: props.onTokenRequest)
     let pick = SendableEventDispatcher(dispatch: props.onPickRequest)
     VerticalAutoSizing(shadowNodeProxy: props.shadowNodeProxy, onAutoSize: props.onAutoSize, autoSize: props.autoSize) {
@@ -521,17 +430,12 @@ struct CalmLensUploaderView: ExpoSwiftUI.View, ExpoSwiftUI.WithHostingView {
         accept: types, baseURL: props.baseUrl, cdnBaseURL: props.cdnBaseUrl ?? WebViewHumanCheck.defaultCDNBaseURL,
         messages: CalmLensMessages.uploader.with(props.messages),
         filePicker: props.picksFiles ? JSFilePicker(dispatch: { pick($0) }, multiple: props.multiple, accept: props.accept) : nil,
-        onUploaded: { props.onUploaded(Self.payload($0)) }, onRejected: { props.onRejected(Self.payload($0)) },
-        onFailed: { props.onFailed(["errorCode": $0.errorCode as Any, "assetId": $0.assetId as Any, "name": $0.file.name, "contentType": $0.file.contentType]) }
+        onUploaded: { props.onUploaded(event(AppBridge.json($0))) }, onRejected: { props.onRejected(event(AppBridge.json($0))) },
+        onFailed: { props.onFailed(event(AppBridge.json($0))) }
       )
       .id([props.projectId ?? "", props.uploaderId, String(props.requestsTokens), props.baseUrl ?? "", props.cdnBaseUrl ?? ""])
       .calmLensStyle(style(props.theme)).calmLensIcons(icons(props.icons))
     }
-  }
-
-  private static func payload(_ result: UploadResult) -> [String: Any] {
-    ["assetId": result.assetId, "decision": result.decision as Any, "name": result.file.name, "contentType": result.file.contentType,
-      "unmetFaceRequirement": result.unmetFaceRequirement as Any]
   }
 }
 
@@ -651,14 +555,7 @@ struct JSPlayerHost: View {
     Color.clear
       .task(id: source.id) {
         MediaPlayers.sources[playerId] = source
-        var payload: [String: Any] = ["kind": source.kind, "src": source.url.absoluteString, "streaming": source.streaming, "alt": source.alt]
-        if let poster = source.poster { payload["poster"] = poster.absoluteString }
-        if let peaks = source.peaks { payload["peaks"] = peaks }
-        if let captions = source.captions {
-          payload["captions"] = ["src": captions.src, "language": captions.language as Any]
-        }
-        if let resume = source.resumeFrom { payload["resumeFrom"] = ["position": resume.position, "playing": resume.playing] }
-        dispatch(["source": payload])
+        dispatch(["source": AppBridge.json(source).plain])
       }
       .onDisappear {
         MediaPlayers.sources[playerId] = nil
@@ -719,14 +616,8 @@ struct CalmLensMediaPickerView: ExpoSwiftUI.View, ExpoSwiftUI.WithHostingView {
       sources: props.sources.compactMap(CalmLensFileSource.init(rawValue:)), baseURL: props.baseUrl,
       cdnBaseURL: props.cdnBaseUrl ?? WebViewHumanCheck.defaultCDNBaseURL, messages: CalmLensMessages.uploader.with(props.messages),
       filePicker: props.picksFiles ? JSFilePicker(dispatch: { pick($0) }, multiple: props.multiple, accept: accept) : nil,
-      onSelect: { select(["assets": $0.map(Self.payload)]) }, onCancel: props.cancellable ? { cancel() } : nil,
-      onSelectionChange: { change(["assets": $0.map(Self.payload)]) })
-  }
-
-  static func payload(_ asset: PickedAsset) -> [String: Any] {
-    ["id": asset.id, "name": asset.name, "mimeType": asset.mimeType, "kind": asset.kind, "size": asset.size, "width": asset.width as Any,
-      "height": asset.height as Any, "folderId": asset.folderId as Any, "createdAt": asset.createdAt, "url": asset.url,
-      "previewUrl": asset.previewURL as Any, "altText": asset.altText as Any]
+      onSelect: { select(["assets": $0.map { event(AppBridge.json($0)) }]) }, onCancel: props.cancellable ? { cancel() } : nil,
+      onSelectionChange: { change(["assets": $0.map { event(AppBridge.json($0)) }]) })
   }
 }
 
@@ -829,11 +720,6 @@ struct CalmLensAudioView: ExpoSwiftUI.View, ExpoSwiftUI.WithHostingView {
   }
 }
 
-private func timelineRange(_ range: [String: Double]?) -> ClosedRange<TimeInterval>? {
-  guard let range, let start = range["start"], let end = range["end"], start <= end else { return nil }
-  return start...end
-}
-
 final class CalmLensWaveformProps: ExpoSwiftUI.ViewProps {
   @Field var peaks: [Double] = []
   @Field var currentTime: Double = 0
@@ -866,7 +752,7 @@ struct CalmLensWaveformView: ExpoSwiftUI.View, ExpoSwiftUI.WithHostingView {
         currentTime: props.currentTime,
         duration: props.duration,
         playing: props.playing,
-        range: timelineRange(props.range),
+        range: AppBridge.timelineRange(props.range?["start"], props.range?["end"]),
         minRange: props.minRange,
         trackOnly: props.trackOnly,
         label: props.label,
@@ -875,7 +761,7 @@ struct CalmLensWaveformView: ExpoSwiftUI.View, ExpoSwiftUI.WithHostingView {
         onSeek: { props.onSeek(["seconds": $0]) },
         onPlayingChange: { props.onPlayingChange(["playing": $0]) },
         onRangeChange: props.trims
-          ? { props.onRangeChange(["start": $0.lowerBound, "end": $0.upperBound, "moved": $1.rawValue]) } : nil
+          ? { props.onRangeChange(event(AppBridge.json($0, moved: $1))) } : nil
       )
       .calmLensStyle(style(props.theme)).calmLensIcons(icons(props.icons))
     }
@@ -914,7 +800,7 @@ struct CalmLensFilmstripView: ExpoSwiftUI.View, ExpoSwiftUI.WithHostingView {
         currentTime: props.currentTime,
         duration: props.duration,
         playing: props.playing,
-        range: timelineRange(props.range),
+        range: AppBridge.timelineRange(props.range?["start"], props.range?["end"]),
         minRange: props.minRange,
         trackOnly: props.trackOnly,
         label: props.label,
@@ -923,7 +809,7 @@ struct CalmLensFilmstripView: ExpoSwiftUI.View, ExpoSwiftUI.WithHostingView {
         onSeek: { props.onSeek(["seconds": $0]) },
         onPlayingChange: { props.onPlayingChange(["playing": $0]) },
         onRangeChange: props.trims
-          ? { props.onRangeChange(["start": $0.lowerBound, "end": $0.upperBound, "moved": $1.rawValue]) } : nil
+          ? { props.onRangeChange(event(AppBridge.json($0, moved: $1))) } : nil
       )
       .calmLensStyle(style(props.theme)).calmLensIcons(icons(props.icons))
     }
@@ -957,32 +843,17 @@ struct CalmLensCropperView: ExpoSwiftUI.View, ExpoSwiftUI.WithHostingView {
         imageSize: props.imageSize.flatMap { size in
           size["width"].flatMap { width in size["height"].map { CGSize(width: width, height: $0) } }
         },
-        value: imageCrop(props.value),
+        value: CalmLensImageCrop(json: parsed(props.value)),
         aspectRatio: props.aspectRatio.map { CGFloat($0) },
         shapes: props.shapes.compactMap(CalmLensImageCrop.Shape.init(rawValue:)),
         label: props.label,
         disabled: props.disabled,
         messages: CalmLensMessages.uploader.with(props.messages),
-        onChange: { crop in
-          var event: [String: Any] = [
-            "x": crop.x, "y": crop.y, "width": crop.width, "height": crop.height, "rotate": crop.rotate, "shape": crop.shape.rawValue,
-          ]
-          if let flip = crop.flip { event["flip"] = flip.rawValue }
-          props.onChange(event)
-        }
+        onChange: { props.onChange(event(AppBridge.json($0))) }
       )
       .calmLensStyle(style(props.theme)).calmLensIcons(icons(props.icons))
     }
   }
-}
-
-private func imageCrop(_ json: String?) -> CalmLensImageCrop? {
-  guard let json, let crop = JSONValue.parse(Data(json.utf8)), let x = crop["x"]?.double, let y = crop["y"]?.double,
-    let width = crop["width"]?.double, let height = crop["height"]?.double
-  else { return nil }
-  return CalmLensImageCrop(x: x, y: y, width: width, height: height, rotate: crop["rotate"]?.int ?? 0,
-    flip: crop["flip"]?.string.flatMap(CalmLensImageCrop.Flip.init(rawValue:)),
-    shape: crop["shape"]?.string.flatMap(CalmLensImageCrop.Shape.init(rawValue:)) ?? .rectangle)
 }
 
 final class CalmLensPageStripProps: ExpoSwiftUI.ViewProps {
@@ -1080,11 +951,7 @@ struct CalmLensComposerView: ExpoSwiftUI.View, ExpoSwiftUI.WithHostingView {
         onCancel: props.cancellable ? { cancel() } : nil,
         onSubmit: { submission in
           await MainActor.run {
-            submit([
-              "text": submission.text,
-              "assetIds": submission.assetIds,
-              "files": submission.files.map { ["name": $0.name, "contentType": $0.contentType] },
-            ])
+            submit(event(AppBridge.json(submission)))
           }
         }
       )
@@ -1130,7 +997,7 @@ struct CalmLensChatView: ExpoSwiftUI.View, ExpoSwiftUI.WithHostingView {
       composer: composer,
       reactionChoices: props.reactionChoices.map { (parsed($0).array ?? []).compactMap(ChatReactionChoice.init(json:)) } ?? ChatReactionChoice.defaults,
       messages: CalmLensMessages.chat.with(props.messages),
-      onSend: app.has("onSend") ? { try await app.call("onSend", payload($0)) } : nil,
+      onSend: app.has("onSend") ? { try await app.call("onSend", AppBridge.json($0)) } : nil,
       onRetry: app.has("onRetry") ? { try await app.call("onRetry", .object(["id": .string($0.id)])) } : nil,
       onReveal: app.has("onReveal") ? { ChatRevealed(json: try await app.call("onReveal", .object(["id": .string($0.id)]))) } : nil,
       onReport: app.has("onReport") ? { app.tell("onReport", .object(["id": .string($0.id)])) } : nil,
@@ -1144,24 +1011,10 @@ struct CalmLensChatView: ExpoSwiftUI.View, ExpoSwiftUI.WithHostingView {
   }
 
   private var composer: ChatComposerOptions {
-    let options = parsed(props.composer)
     let request = SendableEventDispatcher(dispatch: props.onTokenRequest)
-    var composer = ChatComposerOptions(messages: CalmLensMessages.composer.with(props.composerMessages))
-    composer.defaultValue = options["defaultValue"]?.string ?? composer.defaultValue
-    composer.placeholder = options["placeholder"]?.string
-    composer.maxLength = options["maxLength"]?.int
-    composer.attachments = options["attachments"]?.bool ?? composer.attachments
-    composer.accept = options["accept"]?.array.map { $0.compactMap(\.string).joined(separator: ",") } ?? composer.accept
-    composer.multiple = options["multiple"]?.bool ?? composer.multiple
-    composer.maxFiles = options["maxFiles"]?.int ?? composer.maxFiles
-    composer.uploaderId = options["uploaderId"]?.string
-    composer.projectId = options["projectId"]?.string
-    if props.requestsTokens {
-      composer.getToken = { @Sendable in try await TextRequests.shared.ask { request($0) } }
-    } else {
-      composer.token = options["token"]?.string
-    }
-    return composer
+    return ChatComposerOptions(
+      json: parsed(props.composer), messages: props.composerMessages,
+      getToken: props.requestsTokens ? { @Sendable in try await TextRequests.shared.ask { request($0) } } : nil)
   }
 }
 
@@ -1252,15 +1105,7 @@ struct CalmLensPhotoEditorView: ExpoSwiftUI.View, ExpoSwiftUI.WithHostingView {
         uploaderMessages: CalmLensMessages.uploader.with(props.messages),
         filePicker: props.picksFiles ? JSFilePicker(dispatch: { pick($0) }, multiple: true, accept: accept) : nil,
         background: props.background,
-        onAdd: app.has("onAdd") ? { upload in
-          try await app.call("onAdd", .object([
-            "assetId": .string(upload.assetId),
-            "decision": upload.decision.map(JSONValue.string) ?? .null,
-            "name": .string(upload.file.name),
-            "contentType": .string(upload.file.contentType),
-            "unmetFaceRequirement": .null,
-          ]))
-        } : nil,
+        onAdd: app.has("onAdd") ? { try await app.call("onAdd", AppBridge.json($0)) } : nil,
         onRemove: app.has("onRemove") ? { try await app.call("onRemove", .object(["id": .string($0.id)])) } : nil,
         onReorder: app.has("onReorder") ? { try await app.call("onReorder", .object(["ids": .array($0.map(JSONValue.string))])) } : nil
       )

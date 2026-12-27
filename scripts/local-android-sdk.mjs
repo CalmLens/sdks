@@ -1,8 +1,7 @@
 // Publishes this repository's Android library, and the Java SDK it builds on, into the library's
-// own Maven repository folder (java/android/calmlens-android/build/release), which
-// plugins/withThisCheckout.js adds to the app's Android build. `bun run android` runs it first, so
-// the app always uses the SDK beside this example. An app outside this repository uses the
-// published com.calmlens:calmlens-android and needs none of this.
+// own Maven repository folder (java/android/calmlens-android/build/release), which the React Native
+// and Flutter example apps' builds read, so they always use the SDK beside them. An app outside this
+// repository uses the published com.calmlens:calmlens-android and needs none of this.
 //
 // The library builds with its own Gradle, not the app's: React Native's Gradle plugins and the
 // library each need a Gradle version the other can't build with, so one build can't include both.
@@ -11,8 +10,7 @@ import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const app = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-const library = resolve(app, "../../java/android");
+const library = resolve(dirname(fileURLToPath(import.meta.url)), "../java/android");
 const { version } = JSON.parse(readFileSync(resolve(library, "../package.json"), "utf8"));
 
 execFileSync(

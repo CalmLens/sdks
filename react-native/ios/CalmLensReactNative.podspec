@@ -3,7 +3,7 @@ require 'json'
 package = JSON.parse(File.read(File.join(__dir__, '..', 'package.json')))
 
 # The CalmLens Swift package's sources (CalmLens and CalmLensUI) are copied into vendor/ when the
-# package is packed (scripts/vendor-swift.mjs), so the app builds them with this pod.
+# package is packed (`bun run vendor`), so the app builds them with this pod.
 Pod::Spec.new do |s|
   s.name           = 'CalmLensReactNative'
   s.version        = package['version']

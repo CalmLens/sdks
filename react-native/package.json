@@ -52,8 +52,8 @@
   "scripts": {
     "build": "tsc",
     "check": "bun check",
-    "vendor": "node scripts/vendor-swift.mjs",
-    "prepack": "node scripts/vendor-swift.mjs && tsc"
+    "vendor": "node ../scripts/vendor-swift.mjs ios/vendor",
+    "prepack": "node ../scripts/vendor-swift.mjs ios/vendor && tsc"
   },
   "peerDependencies": {
     "calmlens": ">=0.65.0",

@@ -10,7 +10,7 @@
     "sync-sdk": "node scripts/sync-sdk.mjs",
     "start": "expo start",
     "ios": "expo run:ios",
-    "android": "node scripts/android-sdk.mjs && expo run:android",
+    "android": "node ../../scripts/local-android-sdk.mjs && expo run:android",
     "check": "bun check"
   },
   "dependencies": {
