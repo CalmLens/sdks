@@ -1,5 +1,12 @@
 # @calmlens/sdk-swift
 
+## 0.77.0
+
+### Minor Changes
+
+- 3ee87df: Metadata fields can have the type `select`, which takes only the values you list in `allowedValues`. Set the list when you create a field, or replace it with an update; `calmlens apply` and the offline mocks follow it too.
+- 6156722: Sign client tokens with `skipHumanCheck` in your automated tests, and uploads with the token and posts by the author it signs in skip the project's human check, which stays on for everyone else. Never set it on tokens for real visitors.
+
 ## 0.76.0
 
 ### Minor Changes
