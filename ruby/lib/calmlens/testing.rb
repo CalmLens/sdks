@@ -94,7 +94,7 @@ module CalmLens
                    projects: %i[retrieve_settings retrieve_usage replace_settings update_settings],
                    discussions: %i[import],
                    domains: %i[list create retrieve update delete],
-                   share_links: %i[list create retrieve update delete],
+                   shared_pages: %i[list create retrieve update delete],
                    threads: %i[list retrieve create update delete],
                    posts: %i[list retrieve update decide],
                    hash_lists: %i[list retrieve create update delete list_entries add_entry remove_entry],

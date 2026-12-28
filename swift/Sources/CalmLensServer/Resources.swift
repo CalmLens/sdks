@@ -44,8 +44,8 @@ extension CalmLensServerClient {
   public struct Projects: Sendable { let client: ClientCore }
   /// Custom domains that serve the project's content.
   public struct Domains: Sendable { let client: ClientCore }
-  /// Pages that show a folder, or chosen assets, to anyone with the link.
-  public struct ShareLinks: Sendable { let client: ClientCore }
+  /// Pages that show files, collect them, or both, without an account.
+  public struct SharedPages: Sendable { let client: ClientCore }
   /// Discussion threads.
   public struct Threads: Sendable { let client: ClientCore }
   /// Discussion posts.

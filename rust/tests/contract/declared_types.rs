@@ -4,7 +4,8 @@
 //!
 //! Rust conventions the walk applies:
 //! - Options: outside a PATCH an option may be non-nullable where the API allows `null`, which
-//!   means the same as leaving it out; a PATCH's options must match nullability exactly. A field is
+//!   means the same as leaving it out; a PATCH's options must match nullability exactly, except in a list's items,
+//!   which are replaced whole. A field is
 //!   optional when it is `Option<T>` or `Patch<T>`, or is left out of the
 //!   request by `skip_serializing_if`; it can send `null` when it is `Patch<T>`, or an `Option<T>`
 //!   always serialized. Options types without a serde `Serialize` derive build their request by
@@ -195,11 +196,11 @@ fn declared(client: &ServerClient, name: &str) -> Option<Declared> {
         "domains().retrieve" => op(|o| async move { c.domains().retrieve(o).await }),
         "domains().update" => op(|o| async move { c.domains().update(o).await }),
         "domains().delete" => op(|o| async move { c.domains().delete(o).await }),
-        "share_links().list" => op(|o| async move { c.share_links().list(o).await }),
-        "share_links().create" => op(|o| async move { c.share_links().create(o).await }),
-        "share_links().retrieve" => op(|o| async move { c.share_links().retrieve(o).await }),
-        "share_links().update" => op(|o| async move { c.share_links().update(o).await }),
-        "share_links().delete" => op(|o| async move { c.share_links().delete(o).await }),
+        "shared_pages().list" => op(|o| async move { c.shared_pages().list(o).await }),
+        "shared_pages().create" => op(|o| async move { c.shared_pages().create(o).await }),
+        "shared_pages().retrieve" => op(|o| async move { c.shared_pages().retrieve(o).await }),
+        "shared_pages().update" => op(|o| async move { c.shared_pages().update(o).await }),
+        "shared_pages().delete" => op(|o| async move { c.shared_pages().delete(o).await }),
         "threads().list" => op(|o| async move { c.threads().list(o).await }),
         "threads().create" => op(|o| async move { c.threads().create(o).await }),
         "threads().retrieve" => op(|o| async move { c.threads().retrieve(o).await }),
@@ -957,9 +958,9 @@ impl Walk<'_> {
                 }
                 // Outside a PATCH, null means the same as leaving the option out, so an option
                 // may be non-nullable where the API allows null. A query or path parameter has
-                // no `null` on the wire.
+                // no `null` on the wire. A list is replaced whole, so the same goes for its items.
                 let in_url = matches!(location, Some("query" | "params"));
-                if nullable && !can_be_null && !in_url && self.patch {
+                if nullable && !can_be_null && !in_url && self.patch && !path.contains("[]") {
                     self.problem(
                         &at,
                         format!(

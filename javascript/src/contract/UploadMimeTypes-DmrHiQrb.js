@@ -1,4 +1,4 @@
-import { a as REJECTED_UPLOAD_MIME_TYPES, c as normalizeUploadMimeType } from "./SharedConstants-CC_zgK5X.js";
+import { a as REJECTED_UPLOAD_MIME_TYPES, c as normalizeUploadMimeType } from "./SharedConstants-hUYQnA2G.js";
 // packages/shared/src/DocumentMimeTypes.ts
 /** Spreadsheets: their sheets' text and embedded images are moderated, without page renders. */
 const SPREADSHEET_MIME_TYPES = [

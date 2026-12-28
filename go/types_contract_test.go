@@ -103,10 +103,13 @@ var sdkOnlyFields = map[string]string{
 // "<operation> <options|result> $.<path>", with the reason.
 var typeExceptions = map[string]string{
 	"assets.classifyFeatures options $.features.faceDetection.require": "shares FaceDetectionFeatureOptions with uploads; a separate type would break the existing field's type",
-	"lenses.ensure result $":           "the lens helper returns the lenses it ensured, not a response model (types.ts UNTYPED_RESULTS)",
-	"assets.create options $.metadata": "Go declares map[string]any; the deprecated legacy [{id, value}] array branch is omitted to avoid a breaking type change",
-	"assets.update options $.metadata": "Go declares Patch[map[string]any]; the deprecated legacy [{id, value}] array branch is omitted to avoid a breaking type change",
-	"assets.batch options $.metadata":  "Go declares map[string]any; the deprecated legacy [{id, value}] array branch is omitted to avoid a breaking type change",
+	"lenses.ensure result $":                           "the lens helper returns the lenses it ensured, not a response model (types.ts UNTYPED_RESULTS)",
+	"assets.create options $.metadata":                 "Go declares map[string]any; the deprecated legacy [{id, value}] array branch is omitted to avoid a breaking type change",
+	"assets.update options $.metadata":                 "Go declares Patch[map[string]any]; the deprecated legacy [{id, value}] array branch is omitted to avoid a breaking type change",
+	"assets.batch options $.metadata":                  "Go declares map[string]any; the deprecated legacy [{id, value}] array branch is omitted to avoid a breaking type change",
+	"sharedPages.update options $.sections[].title":    "sections are replaced whole, so leaving a member out means the same as null",
+	"sharedPages.update options $.sections[].folderId": "sections are replaced whole, so leaving a member out means the same as null",
+	"sharedPages.update options $.sections[].assetIds": "sections are replaced whole, so leaving a member out means the same as null",
 }
 
 type typeSchema struct {

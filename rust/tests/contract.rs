@@ -15,7 +15,7 @@ use calmlens::testing::{
 use calmlens::{
     AssetsClient, AuthorsClient, CdnClient, ClientTokensClient, DiscussionsClient, DomainsClient,
     ErrorCode, EventsClient, FoldersClient, HashListsClient, LensesClient, MetadataFieldsClient,
-    PoliciesClient, PostsClient, ProjectsClient, ServerClient, ShareLinksClient, TextClient,
+    PoliciesClient, PostsClient, ProjectsClient, ServerClient, SharedPagesClient, TextClient,
     ThreadsClient, UploadersClient,
 };
 use common::{compare_typed, fixture, input, invoke, iterator, typed, whole_numbers};
@@ -2030,12 +2030,12 @@ fn references() -> BTreeSet<&'static str> {
         "domains().retrieve" => ServerClient::domains, DomainsClient::retrieve;
         "domains().update" => ServerClient::domains, DomainsClient::update;
         "domains().delete" => ServerClient::domains, DomainsClient::delete;
-        "share_links().list" => ServerClient::share_links, ShareLinksClient::list;
-        "share_links().iterate" => ServerClient::share_links, ShareLinksClient::iterate;
-        "share_links().create" => ServerClient::share_links, ShareLinksClient::create;
-        "share_links().retrieve" => ServerClient::share_links, ShareLinksClient::retrieve;
-        "share_links().update" => ServerClient::share_links, ShareLinksClient::update;
-        "share_links().delete" => ServerClient::share_links, ShareLinksClient::delete;
+        "shared_pages().list" => ServerClient::shared_pages, SharedPagesClient::list;
+        "shared_pages().iterate" => ServerClient::shared_pages, SharedPagesClient::iterate;
+        "shared_pages().create" => ServerClient::shared_pages, SharedPagesClient::create;
+        "shared_pages().retrieve" => ServerClient::shared_pages, SharedPagesClient::retrieve;
+        "shared_pages().update" => ServerClient::shared_pages, SharedPagesClient::update;
+        "shared_pages().delete" => ServerClient::shared_pages, SharedPagesClient::delete;
         "threads().list" => ServerClient::threads, ThreadsClient::list;
         "threads().iterate" => ServerClient::threads, ThreadsClient::iterate;
         "threads().create" => ServerClient::threads, ThreadsClient::create;

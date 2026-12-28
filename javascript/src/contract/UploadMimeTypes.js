@@ -1,1 +1,1 @@
-export { t as getAssetTypeFromMimeType } from "./UploadMimeTypes-Csv8Mnmb.js";
+export { t as getAssetTypeFromMimeType } from "./UploadMimeTypes-DmrHiQrb.js";

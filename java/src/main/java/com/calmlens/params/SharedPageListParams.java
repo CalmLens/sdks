@@ -2,13 +2,13 @@ package com.calmlens.params;
 
 import org.jspecify.annotations.Nullable;
 
-/** Options for {@code shareLinks().list} and {@code shareLinks().iterate}: a page of the project's share links, newest first. */
-public final class ShareLinkListParams extends ApiParams {
+/** Options for {@code sharedPages().list} and {@code sharedPages().iterate}: a page of the project's shared pages, newest first. */
+public final class SharedPageListParams extends ApiParams {
   private final @Nullable String cursor;
   private final @Nullable Integer pageSize;
   private final @Nullable String folderId;
 
-  private ShareLinkListParams(Builder builder) {
+  private SharedPageListParams(Builder builder) {
     super(builder);
     this.cursor = builder.cursor;
     this.pageSize = builder.pageSize;
@@ -24,10 +24,10 @@ public final class ShareLinkListParams extends ApiParams {
   /** @return items per page, 1 to 100 (default 50); empty when unset */
   public java.util.Optional<Integer> getPageSize() { return java.util.Optional.ofNullable(pageSize); }
 
-  /** @return only links to this folder; empty when unset */
+  /** @return only pages that show this folder; empty when unset */
   public java.util.Optional<String> getFolderId() { return java.util.Optional.ofNullable(folderId); }
 
-  /** Builds {@link ShareLinkListParams}. */
+  /** Builds {@link SharedPageListParams}. */
   public static final class Builder extends ApiParams.Builder<Builder> {
     private @Nullable String cursor;
     private @Nullable Integer pageSize;
@@ -48,7 +48,7 @@ public final class ShareLinkListParams extends ApiParams {
     public Builder setPageSize(@Nullable Integer value) { this.pageSize = value; return this; }
 
     /**
-     * @param value only links to this folder; null unsets it
+     * @param value only pages that show this folder; null unsets it
      * @return this builder
      */
     public Builder setFolderId(@Nullable String value) { this.folderId = value; return this; }
@@ -57,6 +57,6 @@ public final class ShareLinkListParams extends ApiParams {
      * @return the params
      * @throws com.calmlens.exception.InvalidArgumentException when a required option is unset
      */
-    public ShareLinkListParams build() { return checkRequired(new ShareLinkListParams(this)); }
+    public SharedPageListParams build() { return checkRequired(new SharedPageListParams(this)); }
   }
 }

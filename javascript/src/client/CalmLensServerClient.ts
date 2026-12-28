@@ -64,7 +64,7 @@ import type {
   CreateLensOptions,
   CreateMetadataFieldOptions,
   CreatePolicyOptions,
-  CreateShareLinkOptions,
+  CreateSharedPageOptions,
   CreateUploaderOptions,
   CustomDomain,
   CustomDomainIdOptions,
@@ -116,7 +116,7 @@ import type {
   ListHashListsOptions,
   ListLensesOptions,
   ListPoliciesOptions,
-  ListShareLinksOptions,
+  ListSharedPagesOptions,
   ListUploadersOptions,
   MetadataField,
   MetadataFieldIdOptions,
@@ -140,9 +140,9 @@ import type {
   RetryAssetOptions,
   RollbackAssetOptions,
   SetPolicyAutomaticUpdatesOptions,
-  ShareLink,
-  ShareLinkIdOptions,
-  ShareLinkPage,
+  SharedPage,
+  SharedPageIdOptions,
+  SharedPagePage,
   SignAssetUrlOptions,
   SignClientTokenOptions,
   SignedAssetUrl,
@@ -161,7 +161,7 @@ import type {
   UpdateMetadataFieldOptions,
   UpdatePolicyOptions,
   UpdateProjectSettingsOptions,
-  UpdateShareLinkOptions,
+  UpdateSharedPageOptions,
   UpdateUploaderOptions,
   UpgradePolicyOptions,
   UploadAssetPartOptions,
@@ -1537,67 +1537,73 @@ export default class CalmLensServerClient {
   }
 
   /**
-   * Share links are pages that show a folder, or chosen assets, to anyone with the link. They show
-   * only content that passed moderation. Send the returned `url` to people, and delete the link to
-   * stop sharing.
+   * Shared pages show folders and chosen assets to people without an account, collect files from
+   * them, or both. They show only content that passed moderation. Send the returned `url` to people,
+   * and delete the page to take it down.
    */
-  get shareLinks() {
-    const linkPath = (shareLinkId: unknown) =>
-      `/share-links/${requireId(shareLinkId, "Share link ID")}`;
+  get sharedPages() {
+    const pagePath = (sharedPageId: unknown) =>
+      `/shared-pages/${requireId(sharedPageId, "Shared page ID")}`;
     return {
-      /** Lists the project's share links, newest first. */
+      /** Lists the project's shared pages, newest first. */
       list: (
-        options: ListShareLinksOptions = {},
+        options: ListSharedPagesOptions = {},
         requestOptions?: RequestOptions,
-      ): ListPromise<ShareLinkPage> =>
-        this.#paginate("shareLinks.list", options, requestOptions, (query) =>
-          this.#send("shareLinks.list", requestOptions, "GET", `${this.#projectPath}/share-links`, {
-            query,
-          }),
+      ): ListPromise<SharedPagePage> =>
+        this.#paginate("sharedPages.list", options, requestOptions, (query) =>
+          this.#send(
+            "sharedPages.list",
+            requestOptions,
+            "GET",
+            `${this.#projectPath}/shared-pages`,
+            {
+              query,
+            },
+          ),
         ),
 
-      /** Shares a folder or chosen assets. The link opens for seven days unless `expiresAt` is set. */
+      /** Creates a page with `sections`, `collect` or both. It opens for seven days unless `expiresAt` is set. */
       create: async (
-        options: CreateShareLinkOptions,
+        options: CreateSharedPageOptions,
         requestOptions?: RequestOptions,
-      ): Promise<CalmLensResponse<ShareLink>> =>
+      ): Promise<CalmLensResponse<SharedPage>> =>
         this.#send(
-          "shareLinks.create",
+          "sharedPages.create",
           requestOptions,
           "POST",
-          `${this.#projectPath}/share-links`,
+          `${this.#projectPath}/shared-pages`,
           {
-            body: checked("shareLinks.create", options),
+            body: checked("sharedPages.create", options),
           },
         ),
 
-      /** Gets a share link with its current status. */
+      /** Gets a shared page with its current status. */
       retrieve: async (
-        options: ShareLinkIdOptions,
+        options: SharedPageIdOptions,
         requestOptions?: RequestOptions,
-      ): Promise<CalmLensResponse<ShareLink>> => {
-        const { shareLinkId } = checked("shareLinks.retrieve", options);
-        return this.#send("shareLinks.retrieve", requestOptions, "GET", linkPath(shareLinkId));
+      ): Promise<CalmLensResponse<SharedPage>> => {
+        const { sharedPageId } = checked("sharedPages.retrieve", options);
+        return this.#send("sharedPages.retrieve", requestOptions, "GET", pagePath(sharedPageId));
       },
 
-      /** Changes a link's text, downloads, password or expiry. Its URL stays the same. */
+      /** Changes only what the options hold. The page's URL stays the same unless its `slug` changes. */
       update: async (
-        options: UpdateShareLinkOptions,
+        options: UpdateSharedPageOptions,
         requestOptions?: RequestOptions,
-      ): Promise<CalmLensResponse<ShareLink>> => {
-        const { shareLinkId, ...body } = checked("shareLinks.update", options);
-        return this.#send("shareLinks.update", requestOptions, "PATCH", linkPath(shareLinkId), {
+      ): Promise<CalmLensResponse<SharedPage>> => {
+        const { sharedPageId, ...body } = checked("sharedPages.update", options);
+        return this.#send("sharedPages.update", requestOptions, "PATCH", pagePath(sharedPageId), {
           body,
         });
       },
 
-      /** Stops sharing: the page and its files no longer open. The assets stay. */
+      /** Takes a page down: it and its files no longer open. The assets stay. */
       delete: async (
-        options: ShareLinkIdOptions,
+        options: SharedPageIdOptions,
         requestOptions?: RequestOptions,
       ): Promise<void> => {
-        const { shareLinkId } = checked("shareLinks.delete", options);
-        await this.#send("shareLinks.delete", requestOptions, "DELETE", linkPath(shareLinkId));
+        const { sharedPageId } = checked("sharedPages.delete", options);
+        await this.#send("sharedPages.delete", requestOptions, "DELETE", pagePath(sharedPageId));
       },
     };
   }

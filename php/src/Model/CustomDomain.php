@@ -7,7 +7,7 @@ namespace CalmLens\Model;
 use CalmLens\CalmLensObject;
 
 /**
- * A hostname of your own that serves the project's assets.
+ * A hostname of your own that serves the project's assets, or its shared pages with `sharedPages`.
  * Add its `verificationRecord` (TXT) and `dnsRecord` (CNAME) at your DNS provider; `status`
  * becomes `active` once both are found and its certificate is issued, and `problems` says what
  * stops it until then. A domain whose ownership isn't proven within three days is removed.
@@ -20,6 +20,7 @@ use CalmLens\CalmLensObject;
  * @property-read CustomDomainDnsRecord $dnsRecord
  * @property-read list<string> $problems
  * @property-read bool $cloudinaryPaths
+ * @property-read bool $sharedPages
  * @property-read null|int $checkedAt
  * @property-read int $createdAt
  * @property-read null|int $updatedAt

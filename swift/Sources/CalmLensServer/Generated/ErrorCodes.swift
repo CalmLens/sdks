@@ -259,11 +259,15 @@ public enum ErrorCodes {
   /// HTTP 401.
   public static let sessionTokenInvalid = "session-token/invalid"
   /// HTTP 400.
-  public static let shareLinkExpiryInvalid = "share-link/expiry-invalid"
+  public static let sharedPageEmpty = "shared-page/empty"
+  /// HTTP 400.
+  public static let sharedPageExpiryInvalid = "shared-page/expiry-invalid"
   /// HTTP 409.
-  public static let shareLinkLimitReached = "share-link/limit-reached"
+  public static let sharedPageLimitReached = "shared-page/limit-reached"
   /// HTTP 404.
-  public static let shareLinkNotFound = "share-link/not-found"
+  public static let sharedPageNotFound = "shared-page/not-found"
+  /// HTTP 409.
+  public static let sharedPageSlugTaken = "shared-page/slug-taken"
   /// HTTP 403.
   public static let signedUrlExpired = "signed-url/expired"
   /// HTTP 403.
@@ -497,9 +501,11 @@ public enum ErrorCodes {
     "server/internal-error": 500,
     "session-token/expired": 401,
     "session-token/invalid": 401,
-    "share-link/expiry-invalid": 400,
-    "share-link/limit-reached": 409,
-    "share-link/not-found": 404,
+    "shared-page/empty": 400,
+    "shared-page/expiry-invalid": 400,
+    "shared-page/limit-reached": 409,
+    "shared-page/not-found": 404,
+    "shared-page/slug-taken": 409,
     "signed-url/expired": 403,
     "signed-url/invalid": 403,
     "signed-url/not-granted": 403,

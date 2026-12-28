@@ -51,8 +51,8 @@ module CalmLens
   class ProjectSettingsResource < Model; end
   class ProjectUsage < Model; end
   class QualifierResult < Model; end
-  class ShareLink < Model; end
-  class ShareLinkPage < Page; end
+  class SharedPage < Model; end
+  class SharedPagePage < Page; end
   class SignedAssetUrl < Model; end
   class SimilarAsset < Model; end
   class SimilarAssets < ItemList; end
@@ -95,6 +95,8 @@ module CalmLens
   class ProjectSettingsResource::Settings < Model; end
   class ProjectUsage::Meter < Model; end
   class ProjectUsage::Period < Model; end
+  class SharedPage::Collect < Model; end
+  class SharedPage::Section < Model; end
   class Uploader::ProcessingOptions < Model; end
   class Uploader::TypeSettings < Model; end
   class Asset::Content::Captions < Model; end
@@ -329,6 +331,7 @@ module CalmLens
     verification_record: ["verificationRecord", [:model, "CalmLens::CustomDomain::DnsRecord"]],
     problems: ["problems", [:array, nil]],
     cloudinary_paths: ["cloudinaryPaths", nil],
+    shared_pages: ["sharedPages", nil],
     checked_at: ["checkedAt", nil],
     created_at: ["createdAt", nil],
     updated_at: ["updatedAt", nil]
@@ -596,31 +599,34 @@ module CalmLens
     reason: ["reason", nil]
   )
 
-  ShareLink.declare(
+  SharedPage.declare(
     id: ["id", nil],
     project_id: ["projectId", nil],
     url: ["url", nil],
+    slug: ["slug", nil],
     status: ["status", nil],
     title: ["title", nil],
     message: ["message", nil],
-    folder_id: ["folderId", nil],
-    include_subfolders: ["includeSubfolders", nil],
-    asset_ids: ["assetIds", [:array, nil]],
+    cover_asset_id: ["coverAssetId", nil],
+    sections: ["sections", [:array, [:model, "CalmLens::SharedPage::Section"]]],
+    collect: ["collect", [:model, "CalmLens::SharedPage::Collect"]],
     allow_download: ["allowDownload", nil],
     max_downloads: ["maxDownloads", nil],
     notify_creator: ["notifyCreator", nil],
     exclude_ai_safety_flagged: ["excludeAiSafetyFlagged", nil],
+    allowed_emails: ["allowedEmails", [:array, nil]],
+    allow_access_requests: ["allowAccessRequests", nil],
+    password_protected: ["passwordProtected", nil],
     view_count: ["viewCount", nil],
     download_count: ["downloadCount", nil],
     last_viewed_at: ["lastViewedAt", nil],
-    password_protected: ["passwordProtected", nil],
     expires_at: ["expiresAt", nil],
     created_at: ["createdAt", nil],
     updated_at: ["updatedAt", nil]
   )
 
-  ShareLinkPage.declare(
-    items: ["items", [:array, [:model, "CalmLens::ShareLink"]]],
+  SharedPagePage.declare(
+    items: ["items", [:array, [:model, "CalmLens::SharedPage"]]],
     next_cursor: ["nextCursor", nil],
     has_more: ["hasMore", nil]
   )
@@ -951,6 +957,19 @@ module CalmLens
     kind: ["kind", nil],
     start: ["start", nil],
     end: ["end", nil]
+  )
+
+  SharedPage::Collect.declare(
+    folder_id: ["folderId", nil],
+    file_count: ["fileCount", nil],
+    last_file_at: ["lastFileAt", nil]
+  )
+
+  SharedPage::Section.declare(
+    title: ["title", nil],
+    folder_id: ["folderId", nil],
+    include_subfolders: ["includeSubfolders", nil],
+    asset_ids: ["assetIds", [:array, nil]]
   )
 
   Uploader::ProcessingOptions.declare(

@@ -44,12 +44,12 @@ module CalmLens
     # @!attribute hash_lists [Hash{String => Hash}] hash lists by ID.
     # @!attribute hash_list_entries [Hash{String => Hash}] hash list entries by ID.
     # @!attribute domains [Hash{String => Hash}] custom domains by ID.
-    # @!attribute share_links [Hash{String => Hash}] share links by ID, without their `status`.
+    # @!attribute shared_pages [Hash{String => Hash}] shared pages by ID, without their `status` and `url`.
     # @!attribute threads [Hash{String => Hash}] discussion threads by ID, without their counts.
     # @!attribute posts [Hash{String => Hash}] discussion posts by ID, with their `authorId` and the
     #   source `importId` of an imported one.
     State = Struct.new(:assets, :folders, :content, :events, :lenses, :uploads, :idempotency, :authors, :hash_lists,
-                       :hash_list_entries, :domains, :share_links, :threads, :posts, keyword_init: true)
+                       :hash_list_entries, :domains, :shared_pages, :threads, :posts, keyword_init: true)
 
     # A stateful stand-in for the CalmLens API and CDN. It stores assets and folders, applies
     # filters and sorting, serves stored bytes, and answers errors with the API's codes, statuses,
@@ -109,18 +109,30 @@ module CalmLens
       # create and update bodies take, and its hostname: a subdomain ending in an alphabetic top-level
       # domain, of up to 253 characters (CustomDomain.ts).
       CUSTOM_DOMAINS_MAX_PER_PROJECT = 10
-      DOMAIN_CREATE_KEYS = %w[hostname cloudinaryPaths].freeze
-      DOMAIN_UPDATE_KEYS = %w[cloudinaryPaths].freeze
+      DOMAIN_CREATE_KEYS = %w[hostname cloudinaryPaths sharedPages].freeze
+      DOMAIN_UPDATE_KEYS = %w[cloudinaryPaths sharedPages].freeze
       DOMAIN_HOSTNAME_PATTERN = /\A(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.){2,}[a-z]{2,63}\z/
       DOMAIN_HOSTNAME_MAX_LENGTH = 253
-      # A share link's limits (ShareLink.ts), and the fields its create and update bodies take.
-      SHARE_LINKS_MAX_PER_PROJECT = 1000
-      SHARE_LINK_MAX_ASSETS = 100
-      SHARE_LINK_DEFAULT_LIFETIME_MS = 7 * 24 * 60 * 60_000
-      SHARE_LINK_MAX_DOWNLOAD_LIMIT = 1_000_000
-      SHARE_LINK_UPDATE_KEYS = %w[title message allowDownload maxDownloads notifyCreator excludeAiSafetyFlagged password
-                                  expiresAt].freeze
-      SHARE_LINK_CREATE_KEYS = (%w[folderId includeSubfolders assetIds] + SHARE_LINK_UPDATE_KEYS).freeze
+      # A shared page's limits (SharedPage.ts), and the fields its bodies and their sections take.
+      SHARED_PAGES_MAX_PER_PROJECT = 1000
+      SHARED_PAGE_MAX_SECTIONS = 12
+      SHARED_PAGE_SECTION_MAX_ASSETS = 100
+      SHARED_PAGE_MAX_ALLOWED_EMAILS = 500
+      SHARED_PAGE_DEFAULT_LIFETIME_MS = 7 * 24 * 60 * 60_000
+      SHARED_PAGE_MAX_DOWNLOAD_LIMIT = 1_000_000
+      SHARED_PAGE_KEYS = %w[sections collect title message slug coverAssetId allowDownload maxDownloads notifyCreator
+                            excludeAiSafetyFlagged allowedEmails allowAccessRequests password expiresAt].freeze
+      SHARED_PAGE_SECTION_KEYS = %w[title folderId includeSubfolders assetIds].freeze
+      # What takes null, and what only an update does, to clear it.
+      SHARED_PAGE_NULLABLE_KEYS = %w[collect maxDownloads allowedEmails expiresAt].freeze
+      SHARED_PAGE_CLEARABLE_KEYS = %w[title message slug coverAssetId password].freeze
+      # A page's readable address: words joined by hyphens, never one that could be a page's random
+      # address or a path its host uses for something else.
+      SHARED_PAGE_SLUG_PATTERN = /\A(?![0-9a-z]{22}\z)[a-z0-9]+(?:-[a-z0-9]+)*\z/
+      SHARED_PAGE_RESERVED_SLUGS = %w[share-assets favicon robots sitemap well-known].freeze
+      # Who may open a page: an address, or `@example.com` for everyone at a domain.
+      SHARED_PAGE_ALLOWED_EMAIL_PATTERN =
+        /\A[^\s@,;<>"]*@(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}\z/
       # What every domain's CNAME record points to (customDomainCnameTarget).
       DOMAIN_CNAME_TARGET = 'domains.calmlens.com'
       # The longest project origin, page URL, thread title, thread key, import source ID, author
@@ -316,7 +328,7 @@ module CalmLens
         @moderate = moderate
         @grants = grants
         @state = State.new(assets: {}, folders: {}, content: {}, events: [], lenses: {}, uploads: {}, idempotency: {},
-                           authors: {}, hash_lists: {}, hash_list_entries: {}, domains: {}, share_links: {}, threads: {},
+                           authors: {}, hash_lists: {}, hash_list_entries: {}, domains: {}, shared_pages: {}, threads: {},
                            posts: {})
         # Stored policies (the API's shape without `projectIds` and `preset.latestVersion`, plus their
         # reset `baseline`) and the one the project moderates with.
@@ -1170,7 +1182,7 @@ module CalmLens
                when 'folders' then folder(method, parts, json)
                when 'hash-lists' then hash_list(method, parts, query, json)
                when 'domains' then domain(method, parts, json)
-               when 'share-links' then share_link(method, parts, json)
+               when 'shared-pages' then shared_page(method, parts, json)
                when 'threads' then discussion_thread(method, parts, json)
                when 'posts' then discussion_post(method, parts, json)
                when 'policies' then policies(method, parts, query, json)
@@ -1193,7 +1205,7 @@ module CalmLens
         in ['POST', ['lenses']] then create_lens(json)
         in ['GET', ['folders']] then folder_page(query)
         in ['POST', ['folders']] then create_folder(json)
-        in [_, ['authors', *] | ['domains' | 'share-links' | 'discussion-imports' | 'threads' | 'posts']]
+        in [_, ['authors', *] | ['domains' | 'shared-pages' | 'discussion-imports' | 'threads' | 'posts']]
           project_people(method, parts, query, json)
         in ['GET', ['hash-lists']] then page(project_hash_lists, query, JSON.generate([@project_id]))
         in ['POST', ['hash-lists']] then create_hash_list(json)
@@ -1208,7 +1220,7 @@ module CalmLens
         end
       end
 
-      # Comments, authors, domains and share links.
+      # Comments, authors, domains and shared pages.
       def project_people(method, parts, query, json)
         case [method, parts[2..]]
         in ['POST', ['discussion-imports']] then import_discussions(@project_id, json)
@@ -1226,8 +1238,8 @@ module CalmLens
         in ['DELETE', ['authors', String => author_id, 'sessions']] then find_author(author_id) && {}
         in ['GET', ['domains']] then list_domains(query)
         in ['POST', ['domains']] then create_domain(json)
-        in ['GET', ['share-links']] then list_share_links(query)
-        in ['POST', ['share-links']] then create_share_link(json)
+        in ['GET', ['shared-pages']] then list_shared_pages(query)
+        in ['POST', ['shared-pages']] then create_shared_page(json)
         else route_not_found!(method, parts)
         end
       end
@@ -4087,6 +4099,11 @@ module CalmLens
 
       def boolean?(value) = [true, false].include?(value)
 
+      def check_boolean(value, path)
+        invalid!('validation/invalid-type', path, value) unless boolean?(value)
+        value
+      end
+
       # Whether readers can see a post with this status, so it counts.
       def visible_post?(post) = %w[published limited].include?(post['status'])
 
@@ -4119,6 +4136,13 @@ module CalmLens
         invalid!('validation/too-small', path, trimmed) if js_length(trimmed) < min
         invalid!('validation/too-big', path, trimmed) if js_length(trimmed) > max
         trimmed
+      end
+
+      # The ID of an asset or folder: `prefix` and 20 base62 characters.
+      def check_id(value, prefix, path)
+        invalid!('validation/invalid-type', path, value) unless value.is_a?(String)
+        invalid!('validation/invalid-format', path, value) unless value.match?(/\A#{prefix}_[0-9A-Za-z]{20}\z/)
+        value
       end
 
       def check_integer(value, path, min, max)
@@ -4280,10 +4304,10 @@ module CalmLens
         normalized
       end
 
-      def check_domain_cloudinary_paths(json)
-        value = json['cloudinaryPaths']
-        invalid!('validation/invalid-type', 'cloudinaryPaths', value) if json.key?('cloudinaryPaths') && !boolean?(value)
-        value
+      # What a domain serves, of the options the body holds.
+      def check_domain_options(json)
+        options = json.slice('cloudinaryPaths', 'sharedPages')
+        options.each { |key, value| check_boolean(value, key) }
       end
 
       # `GET /projects/:projectId/domains`: newest first.
@@ -4301,7 +4325,7 @@ module CalmLens
         invalid!('validation/invalid-type', '', json) unless json.is_a?(Hash)
         reject_unknown_keys(json, '', DOMAIN_CREATE_KEYS)
         hostname = check_domain_hostname(MockValidation.at(json, 'hostname'))
-        cloudinary_paths = check_domain_cloudinary_paths(json)
+        options = check_domain_options(json)
         if @state.domains.values.count { |domain| domain['projectId'] == @project_id } >= CUSTOM_DOMAINS_MAX_PER_PROJECT
           fail!(ErrorCodes::CUSTOM_DOMAIN_LIMIT_REACHED, details: { 'limit' => CUSTOM_DOMAINS_MAX_PER_PROJECT })
         end
@@ -4315,8 +4339,8 @@ module CalmLens
                    'verificationRecord' => { 'type' => 'TXT', 'name' => "_calmlens-verification.#{hostname}",
                                              'value' => "calmlens-verification=#{domain_id}" },
                    'dnsRecord' => { 'type' => 'CNAME', 'name' => hostname, 'value' => DOMAIN_CNAME_TARGET },
-                   'problems' => [], 'cloudinaryPaths' => cloudinary_paths || false, 'checkedAt' => nil, 'createdAt' => now,
-                   'updatedAt' => now }
+                   'problems' => [], 'cloudinaryPaths' => false, 'sharedPages' => false, 'checkedAt' => nil,
+                   'createdAt' => now, 'updatedAt' => now, **options }
         @state.domains[domain['id']] = domain
         respond(201, deep_copy(domain))
       end
@@ -4331,15 +4355,13 @@ module CalmLens
         end
       end
 
-      # `PATCH /domains/:domainId`: changes only what the body holds; `projectId: null` clears it.
+      # `PATCH /domains/:domainId`: changes only what the body holds.
       def update_domain(domain_id, json)
         invalid!('validation/invalid-type', '', json) unless json.is_a?(Hash)
         reject_unknown_keys(json, '', DOMAIN_UPDATE_KEYS)
-        cloudinary_paths = check_domain_cloudinary_paths(json)
+        options = check_domain_options(json)
         domain = find_domain(domain_id)
-        domain['cloudinaryPaths'] = cloudinary_paths if json.key?('cloudinaryPaths')
-        domain['updatedAt'] = @now.call
-        domain
+        domain.merge!(options, 'updatedAt' => @now.call)
       end
 
       # `DELETE /domains/:domainId`: the domain stops serving; its assets stay.
@@ -4349,141 +4371,207 @@ module CalmLens
         {}
       end
 
-      # Share links, like ShareLinks.ts. They live in memory; the mock serves no share pages, so
-      # `url` is a link of the API's shape that opens nothing.
+      # Shared pages, like SharedPages.ts. They live in memory; the mock serves none of them, so `url` is
+      # a link of the API's shape that opens nothing, and no files arrive through it.
 
-      def find_share_link(id) = @state.share_links[id] || fail!(ErrorCodes::SHARE_LINK_NOT_FOUND)
+      def find_shared_page(id) = @state.shared_pages[id] || fail!(ErrorCodes::SHARED_PAGE_NOT_FOUND)
 
-      def show_share_link(link)
-        expired = link['expiresAt'] && link['expiresAt'] <= @now.call
-        link.merge('status' => expired ? 'expired' : 'active')
+      def show_shared_page(page)
+        expired = page['expiresAt'] && page['expiresAt'] <= @now.call
+        page.merge('url' => "https://mock.calmlens.page/#{page['slug'] || page['id'].delete_prefix('shr_')}",
+                   'status' => expired ? 'expired' : 'active')
       end
 
-      # The settings a new link and an update share. Only an update takes null for the text and password.
-      def check_share_link_settings(json, nullable:)
-        settings = {}
-        { 'title' => 120, 'message' => 1000 }.each do |field, max|
-          next unless json.key?(field)
-
-          settings[field] = nullable && json[field].nil? ? nil : check_text(json[field], field, 1, max)
+      # The settings a body holds, as a page keeps them. Only an update takes null for what it can remove.
+      def check_shared_page_body(json, update:)
+        invalid!('validation/invalid-type', '', json) unless json.is_a?(Hash)
+        reject_unknown_keys(json, '', SHARED_PAGE_KEYS)
+        clearable = SHARED_PAGE_NULLABLE_KEYS + (update ? SHARED_PAGE_CLEARABLE_KEYS : [])
+        settings = json.to_h do |field, value|
+          [field, value.nil? && clearable.include?(field) ? nil : check_shared_page_field(field, value)]
         end
-        if json.key?('allowDownload')
-          settings['allowDownload'] = json['allowDownload']
-          invalid!('validation/invalid-type', 'allowDownload', json['allowDownload']) unless boolean?(json['allowDownload'])
-        end
-        check_share_link_downloads(json, settings)
-        if json.key?('password')
-          check_share_link_password(json['password']) unless nullable && json['password'].nil?
-          settings['passwordProtected'] = !json['password'].nil?
-        end
-        settings['expiresAt'] = json['expiresAt'] && check_integer(json['expiresAt'], 'expiresAt', 1, (2**53) - 1) if json.key?('expiresAt')
-        settings
+        settings['passwordProtected'] = !settings.delete('password').nil? if settings.key?('password')
+        # Checked but not kept: an API key has nobody to email.
+        settings.except('notifyCreator')
       end
 
-      # The download limit, null for none, and what the page leaves out. `notifyCreator` is checked but not
-      # kept: an API key has nobody to email.
-      def check_share_link_downloads(json, settings)
-        if json.key?('maxDownloads')
-          limit = json['maxDownloads']
-          settings['maxDownloads'] = limit.nil? ? nil : check_integer(limit, 'maxDownloads', 1, SHARE_LINK_MAX_DOWNLOAD_LIMIT)
+      def check_shared_page_field(field, value)
+        case field
+        when 'sections' then check_shared_page_sections(value)
+        when 'collect' then check_shared_page_collection(value)
+        when 'title' then check_text(value, field, 1, 120)
+        when 'message' then check_text(value, field, 1, 1000)
+        when 'slug' then check_shared_page_slug(value)
+        when 'coverAssetId' then check_id(value, 'asset', field)
+        when 'maxDownloads' then check_integer(value, field, 1, SHARED_PAGE_MAX_DOWNLOAD_LIMIT)
+        when 'allowedEmails' then check_shared_page_emails(value)
+        when 'password' then check_shared_page_password(value)
+        when 'expiresAt' then check_integer(value, field, 1, (2**53) - 1)
+        else check_boolean(value, field)
         end
-        %w[notifyCreator excludeAiSafetyFlagged].each do |key|
-          invalid!('validation/invalid-type', key, json[key]) if json.key?(key) && !boolean?(json[key])
-        end
-        settings['excludeAiSafetyFlagged'] = json['excludeAiSafetyFlagged'] if json.key?('excludeAiSafetyFlagged')
       end
 
-      def check_share_link_password(password)
+      def check_shared_page_sections(sections)
+        invalid!('validation/invalid-type', 'sections', sections) unless sections.is_a?(Array)
+        invalid!('validation/too-big', 'sections', sections) if sections.length > SHARED_PAGE_MAX_SECTIONS
+        sections.each_with_index.map { |section, index| check_shared_page_section(section, "sections.#{index}") }
+      end
+
+      # A section shows a folder or assets, never both or neither.
+      def check_shared_page_section(section, path)
+        check_object(section, path)
+        title, folder_id, include_subfolders, asset_ids = section.values_at(*SHARED_PAGE_SECTION_KEYS)
+        title = check_text(title, "#{path}.title", 1, 120) unless title.nil?
+        check_id(folder_id, 'fldr', "#{path}.folderId") unless folder_id.nil?
+        check_boolean(include_subfolders, "#{path}.includeSubfolders") if section.key?('includeSubfolders')
+        check_shared_page_assets(asset_ids, "#{path}.assetIds") unless asset_ids.nil?
+        reject_unknown_keys(section, path, SHARED_PAGE_SECTION_KEYS)
+        invalid!('validation/invalid-value', path, section) if folder_id.nil? == asset_ids.nil?
+        { 'title' => title, 'folderId' => folder_id,
+          'includeSubfolders' => !folder_id.nil? && include_subfolders != false, 'assetIds' => asset_ids&.uniq }
+      end
+
+      def check_shared_page_assets(asset_ids, path)
+        invalid!('validation/invalid-type', path, asset_ids) unless asset_ids.is_a?(Array)
+        invalid!('validation/too-small', path, asset_ids) if asset_ids.empty?
+        invalid!('validation/too-big', path, asset_ids) if asset_ids.length > SHARED_PAGE_SECTION_MAX_ASSETS
+        asset_ids.each_with_index { |id, index| check_id(id, 'asset', "#{path}.#{index}") }
+      end
+
+      def check_shared_page_collection(collect)
+        check_object(collect, 'collect')
+        check_id(collect['folderId'], 'fldr', 'collect.folderId') unless collect['folderId'].nil?
+        reject_unknown_keys(collect, 'collect', %w[folderId])
+        { 'folderId' => collect['folderId'] }
+      end
+
+      def check_shared_page_slug(value)
+        invalid!('validation/invalid-type', 'slug', value) unless value.is_a?(String)
+        slug = value.strip.downcase
+        valid = slug.length.between?(3, 60) && slug.match?(SHARED_PAGE_SLUG_PATTERN) && !SHARED_PAGE_RESERVED_SLUGS.include?(slug)
+        invalid!('validation/invalid-value', 'slug', slug) unless valid
+        slug
+      end
+
+      def check_shared_page_emails(emails)
+        invalid!('validation/invalid-type', 'allowedEmails', emails) unless emails.is_a?(Array)
+        invalid!('validation/too-big', 'allowedEmails', emails) if emails.length > SHARED_PAGE_MAX_ALLOWED_EMAILS
+        emails.each_with_index.map do |email, index|
+          path = "allowedEmails.#{index}"
+          invalid!('validation/invalid-type', path, email) unless email.is_a?(String)
+          entry = email.strip.downcase
+          valid = js_length(entry) <= 254 && entry.match?(SHARED_PAGE_ALLOWED_EMAIL_PATTERN)
+          invalid!('validation/invalid-value', path, entry) unless valid
+          entry
+        end.uniq
+      end
+
+      def check_shared_page_password(password)
         invalid!('validation/invalid-type', 'password', password) unless password.is_a?(String)
         invalid!('validation/too-small', 'password', password) if js_length(password) < 6
         invalid!('validation/too-big', 'password', password) if js_length(password) > 128
+        password
       end
 
-      def require_future_expiry(settings)
-        expires_at = settings['expiresAt']
-        fail!(ErrorCodes::SHARE_LINK_EXPIRY_INVALID) if expires_at && expires_at <= @now.call
-      end
-
-      # `GET /projects/:projectId/share-links`: newest first, or only a folder's with `folderId`.
-      def list_share_links(query)
-        check_list_query(query, %w[folderId])
-        folder_id = check_project_folder_id(query['folderId'], 'folderId')
-        links = @state.share_links.values.select { |link| folder_id.nil? || link['folderId'] == folder_id }
-        page(links.map { |link| show_share_link(link) }, query, "share-links:#{@project_id}:#{folder_id}")
-      end
-
-      # `POST /projects/:projectId/share-links`: shares one of the project's folders, or up to 100 of
-      # its assets, for seven days unless `expiresAt` says otherwise.
-      def create_share_link(json)
-        invalid!('validation/invalid-type', '', json) unless json.is_a?(Hash)
-        reject_unknown_keys(json, '', SHARE_LINK_CREATE_KEYS)
-        target = share_link_target(json)
-        settings = check_share_link_settings(json, nullable: false)
-        invalid!('validation/invalid-value', '', json) if json.key?('folderId') == json.key?('assetIds')
-        check_share_link_content(target)
-        require_future_expiry(settings)
-        if @state.share_links.size >= SHARE_LINKS_MAX_PER_PROJECT
-          fail!(ErrorCodes::SHARE_LINK_LIMIT_REACHED, details: { 'limit' => SHARE_LINKS_MAX_PER_PROJECT })
-        end
-        now = @now.call
-        id = @create_id.call('shr')
-        link = { 'id' => id, 'projectId' => @project_id, 'url' => "https://mock.calmlens.page/#{id.delete_prefix('shr_')}",
-                 'title' => nil, 'message' => nil, **target, 'allowDownload' => true, 'maxDownloads' => nil,
-                 'notifyCreator' => false, 'excludeAiSafetyFlagged' => false, 'viewCount' => 0, 'downloadCount' => 0,
-                 'lastViewedAt' => nil, 'passwordProtected' => false,
-                 'expiresAt' => now + SHARE_LINK_DEFAULT_LIFETIME_MS, 'createdAt' => now, 'updatedAt' => now, **settings }
-        @state.share_links[id] = link
-        respond(201, deep_copy(show_share_link(link)))
-      end
-
-      # What a new link shares, checked as the API's schema checks it.
-      def share_link_target(json)
-        folder_id, include_subfolders, asset_ids = json.values_at('folderId', 'includeSubfolders', 'assetIds')
-        if json.key?('folderId')
-          invalid!('validation/invalid-type', 'folderId', folder_id) unless folder_id.is_a?(String)
-          invalid!('validation/invalid-format', 'folderId', folder_id) unless folder_id.match?(/\Afldr_[0-9A-Za-z]{20}\z/)
-        end
-        if json.key?('includeSubfolders') && !boolean?(include_subfolders)
-          invalid!('validation/invalid-type', 'includeSubfolders', include_subfolders)
-        end
-        check_batch_ids(asset_ids, SHARE_LINK_MAX_ASSETS) if json.key?('assetIds')
-        { 'folderId' => folder_id, 'includeSubfolders' => !folder_id.nil? && include_subfolders != false,
-          'assetIds' => asset_ids&.uniq }
-      end
-
-      # The shared folder, or every shared asset, must exist outside the trash; a child is shared with its parent.
-      def check_share_link_content(target)
-        return check_folder(target['folderId']) if target['folderId']
-
-        found = project_assets.reject { |item| item['trashedAt'] || item['parentId'] }.map { |item| item['id'] }
-        missing = target['assetIds'] - found
+      # The folders and assets of new sections must exist, unless `kept` showed them already.
+      def check_shared_page_content(sections, kept)
+        (sections.filter_map { |section| section['folderId'] } - kept.map { |section| section['folderId'] })
+          .each { |id| check_folder(id) }
+        named = sections.flat_map { |section| section['assetIds'] || [] }.uniq
+        missing = (named - kept.flat_map { |section| section['assetIds'] || [] }).reject { |id| shared_asset(id) }
         fail!(ErrorCodes::ASSET_NOT_FOUND, details: { 'assetIds' => missing }) if missing.any?
       end
 
-      def share_link(method, parts, json)
+      # One of the project's assets that a page can show: not a child asset, nor in the trash.
+      def shared_asset(id)
+        project_assets.find { |item| item['id'] == id && !item['trashedAt'] && !item['parentId'] }
+      end
+
+      def check_shared_page_cover(id)
+        return if id.nil? || shared_asset(id)&.fetch('type', nil) == 'image'
+
+        fail!(ErrorCodes::ASSET_NOT_FOUND, details: { 'assetIds' => [id] })
+      end
+
+      # Keeps `page` with `settings`, in the order the API checks them.
+      def put_shared_page(page, settings)
+        id = page['id']
+        check_shared_page_content(settings['sections'] || [], page['sections'])
+        check_shared_page_cover(settings['coverAssetId']) unless settings['coverAssetId'] == page['coverAssetId']
+        fail!(ErrorCodes::SHARED_PAGE_EXPIRY_INVALID) if settings['expiresAt'] && settings['expiresAt'] <= @now.call
+        updated = page.merge(settings)
+        fail!(ErrorCodes::SHARED_PAGE_EMPTY) if updated['sections'].empty? && updated['collect'].nil?
+        check_shared_page_limit unless @state.shared_pages.key?(id)
+        check_shared_page_slug_free(settings['slug'], id)
+        if settings['collect']
+          updated['collect'] = { 'fileCount' => 0, 'lastFileAt' => nil, **(page['collect'] || {}), **settings['collect'] }
+          check_shared_page_collect_folder(settings['collect']['folderId'])
+        end
+        show_shared_page(@state.shared_pages[id] = updated)
+      end
+
+      def check_shared_page_limit
+        return if @state.shared_pages.size < SHARED_PAGES_MAX_PER_PROJECT
+
+        fail!(ErrorCodes::SHARED_PAGE_LIMIT_REACHED, details: { 'limit' => SHARED_PAGES_MAX_PER_PROJECT })
+      end
+
+      def check_shared_page_slug_free(slug, id)
+        return if slug.nil? || @state.shared_pages.values.none? { |page| page['slug'] == slug && page['id'] != id }
+
+        fail!(ErrorCodes::SHARED_PAGE_SLUG_TAKEN, details: { 'slug' => slug })
+      end
+
+      # Files come through an uploader, which refuses a folder the project doesn't have.
+      def check_shared_page_collect_folder(folder_id)
+        return if folder_id.nil? || @state.folders[folder_id]&.fetch('projectId') == @project_id
+
+        fail!(ErrorCodes::UPLOADER_INVALID_FOLDER)
+      end
+
+      # `GET /projects/:projectId/shared-pages`: newest first, or only those showing `folderId`.
+      def list_shared_pages(query)
+        check_list_query(query, %w[folderId])
+        folder_id = check_project_folder_id(query['folderId'], 'folderId')
+        pages = @state.shared_pages.values.select do |page|
+          folder_id.nil? || page['sections'].any? { |section| section['folderId'] == folder_id }
+        end
+        page(pages.map { |page| show_shared_page(page) }, query, "shared-pages:#{@project_id}:#{folder_id}")
+      end
+
+      # `POST /projects/:projectId/shared-pages`: a page that shows folders and assets, collects files,
+      # or both, for seven days unless `expiresAt` says otherwise.
+      def create_shared_page(json)
+        settings = check_shared_page_body(json, update: false)
+        now = @now.call
+        page = { 'id' => @create_id.call('shr'), 'projectId' => @project_id, 'slug' => nil, 'title' => nil,
+                 'message' => nil, 'coverAssetId' => nil, 'sections' => [], 'collect' => nil, 'allowDownload' => true,
+                 'maxDownloads' => nil, 'notifyCreator' => false, 'excludeAiSafetyFlagged' => false,
+                 'allowedEmails' => nil, 'allowAccessRequests' => false, 'viewCount' => 0, 'downloadCount' => 0,
+                 'lastViewedAt' => nil, 'passwordProtected' => false,
+                 'expiresAt' => now + SHARED_PAGE_DEFAULT_LIFETIME_MS, 'createdAt' => now, 'updatedAt' => now }
+        respond(201, deep_copy(put_shared_page(page, settings)))
+      end
+
+      def shared_page(method, parts, json)
         case [method, parts[2..]]
-        in ['GET', []] then show_share_link(find_share_link(parts[1]))
-        in ['PATCH', []] then update_share_link(parts[1], json)
-        in ['DELETE', []] then delete_share_link(parts[1])
+        in ['GET', []] then show_shared_page(find_shared_page(parts[1]))
+        in ['PATCH', []] then update_shared_page(parts[1], json)
+        in ['DELETE', []] then delete_shared_page(parts[1])
         else route_not_found!(method, parts)
         end
       end
 
-      # `PATCH /share-links/:shareLinkId`: changes only what the body holds.
-      def update_share_link(id, json)
-        invalid!('validation/invalid-type', '', json) unless json.is_a?(Hash)
-        reject_unknown_keys(json, '', SHARE_LINK_UPDATE_KEYS)
-        settings = check_share_link_settings(json, nullable: true)
-        link = find_share_link(id)
-        require_future_expiry(settings)
-        link.merge!(settings, 'updatedAt' => @now.call)
-        show_share_link(link)
+      # `PATCH /shared-pages/:sharedPageId`: changes only what the body holds.
+      def update_shared_page(id, json)
+        settings = check_shared_page_body(json, update: true)
+        put_shared_page(find_shared_page(id).merge('updatedAt' => @now.call), settings)
       end
 
-      # `DELETE /share-links/:shareLinkId`: the page stops opening; its assets stay.
-      def delete_share_link(id)
-        find_share_link(id)
-        @state.share_links.delete(id)
+      # `DELETE /shared-pages/:sharedPageId`: the page stops opening; its assets stay.
+      def delete_shared_page(id)
+        find_shared_page(id)
+        @state.shared_pages.delete(id)
         {}
       end
 

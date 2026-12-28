@@ -1668,6 +1668,7 @@ public struct CustomDomain: CalmLensResult {
   public var verificationRecord: CustomDomain.DnsRecord
   public var problems: [String]
   public var cloudinaryPaths: Bool
+  public var sharedPages: Bool
   public var checkedAt: Int?
   public var createdAt: Int
   public var updatedAt: Int?
@@ -1676,7 +1677,7 @@ public struct CustomDomain: CalmLensResult {
   /// What the API answered to the request that returned this value; it takes no part in comparisons.
   @ResponseMetadata public var lastResponse: LastResponse?
 
-  public init(id: String, projectId: String, hostname: String, status: CustomDomain.Status, dnsRecord: CustomDomain.DnsRecord, verificationRecord: CustomDomain.DnsRecord, problems: [String], cloudinaryPaths: Bool, checkedAt: Int? = nil, createdAt: Int, updatedAt: Int? = nil) {
+  public init(id: String, projectId: String, hostname: String, status: CustomDomain.Status, dnsRecord: CustomDomain.DnsRecord, verificationRecord: CustomDomain.DnsRecord, problems: [String], cloudinaryPaths: Bool, sharedPages: Bool, checkedAt: Int? = nil, createdAt: Int, updatedAt: Int? = nil) {
     self.id = id
     self.projectId = projectId
     self.hostname = hostname
@@ -1685,12 +1686,13 @@ public struct CustomDomain: CalmLensResult {
     self.verificationRecord = verificationRecord
     self.problems = problems
     self.cloudinaryPaths = cloudinaryPaths
+    self.sharedPages = sharedPages
     self.checkedAt = checkedAt
     self.createdAt = createdAt
     self.updatedAt = updatedAt
   }
 
-  public static let knownKeys: Set<String> = ["id", "projectId", "hostname", "status", "dnsRecord", "verificationRecord", "problems", "cloudinaryPaths", "checkedAt", "createdAt", "updatedAt"]
+  public static let knownKeys: Set<String> = ["id", "projectId", "hostname", "status", "dnsRecord", "verificationRecord", "problems", "cloudinaryPaths", "sharedPages", "checkedAt", "createdAt", "updatedAt"]
 
   public init(from decoder: any Decoder) throws {
     let container = try decoder.container(keyedBy: JSONKey.self)
@@ -1702,6 +1704,7 @@ public struct CustomDomain: CalmLensResult {
     self.verificationRecord = try container.decode(CustomDomain.DnsRecord.self, forKey: "verificationRecord")
     self.problems = try container.decode([String].self, forKey: "problems")
     self.cloudinaryPaths = try container.decode(Bool.self, forKey: "cloudinaryPaths")
+    self.sharedPages = try container.decode(Bool.self, forKey: "sharedPages")
     self.checkedAt = try container.decodeIfPresent(Int.self, forKey: "checkedAt")
     self.createdAt = try container.decode(Int.self, forKey: "createdAt")
     self.updatedAt = try container.decodeIfPresent(Int.self, forKey: "updatedAt")
@@ -1718,6 +1721,7 @@ public struct CustomDomain: CalmLensResult {
     try container.encode(self.verificationRecord, forKey: "verificationRecord")
     try container.encode(self.problems, forKey: "problems")
     try container.encode(self.cloudinaryPaths, forKey: "cloudinaryPaths")
+    try container.encode(self.sharedPages, forKey: "sharedPages")
     try container.encodeOrNull(self.checkedAt, forKey: "checkedAt")
     try container.encode(self.createdAt, forKey: "createdAt")
     try container.encodeIfPresent(self.updatedAt, forKey: "updatedAt", sentNull: additionalFields["updatedAt"] == .null)
@@ -2128,20 +2132,23 @@ public struct DiscussionsImportOptions: CalmLensModel {
 public struct DomainsCreateOptions: CalmLensModel {
   public var hostname: String
   public var cloudinaryPaths: Bool?
+  public var sharedPages: Bool?
   /// Fields this version of the SDK doesn't know, and fields the API sent as null, as the API sent them.
   public var additionalFields: [String: JSONValue] = [:]
 
-  public init(hostname: String, cloudinaryPaths: Bool? = nil) {
+  public init(hostname: String, cloudinaryPaths: Bool? = nil, sharedPages: Bool? = nil) {
     self.hostname = hostname
     self.cloudinaryPaths = cloudinaryPaths
+    self.sharedPages = sharedPages
   }
 
-  public static let knownKeys: Set<String> = ["hostname", "cloudinaryPaths"]
+  public static let knownKeys: Set<String> = ["hostname", "cloudinaryPaths", "sharedPages"]
 
   public init(from decoder: any Decoder) throws {
     let container = try decoder.container(keyedBy: JSONKey.self)
     self.hostname = try container.decode(String.self, forKey: "hostname")
     self.cloudinaryPaths = try container.decodeIfPresent(Bool.self, forKey: "cloudinaryPaths")
+    self.sharedPages = try container.decodeIfPresent(Bool.self, forKey: "sharedPages")
     self.additionalFields = try container.unknownFields(known: Self.knownKeys)
   }
 
@@ -2149,6 +2156,7 @@ public struct DomainsCreateOptions: CalmLensModel {
     var container = encoder.container(keyedBy: JSONKey.self)
     try container.encode(self.hostname, forKey: "hostname")
     try container.encodeIfPresent(self.cloudinaryPaths, forKey: "cloudinaryPaths")
+    try container.encodeIfPresent(self.sharedPages, forKey: "sharedPages")
     try container.encodeUnknownFields(additionalFields, known: Self.knownKeys)
   }
 }
@@ -2185,24 +2193,28 @@ public struct DomainsListOptions: CalmLensModel {
 /// The options of `domains.update`.
 public struct DomainsUpdateOptions: CalmLensModel {
   public var cloudinaryPaths: Bool?
+  public var sharedPages: Bool?
   /// Fields this version of the SDK doesn't know, and fields the API sent as null, as the API sent them.
   public var additionalFields: [String: JSONValue] = [:]
 
-  public init(cloudinaryPaths: Bool? = nil) {
+  public init(cloudinaryPaths: Bool? = nil, sharedPages: Bool? = nil) {
     self.cloudinaryPaths = cloudinaryPaths
+    self.sharedPages = sharedPages
   }
 
-  public static let knownKeys: Set<String> = ["cloudinaryPaths"]
+  public static let knownKeys: Set<String> = ["cloudinaryPaths", "sharedPages"]
 
   public init(from decoder: any Decoder) throws {
     let container = try decoder.container(keyedBy: JSONKey.self)
     self.cloudinaryPaths = try container.decodeIfPresent(Bool.self, forKey: "cloudinaryPaths")
+    self.sharedPages = try container.decodeIfPresent(Bool.self, forKey: "sharedPages")
     self.additionalFields = try container.unknownFields(known: Self.knownKeys)
   }
 
   public func encode(to encoder: any Encoder) throws {
     var container = encoder.container(keyedBy: JSONKey.self)
     try container.encodeIfPresent(self.cloudinaryPaths, forKey: "cloudinaryPaths")
+    try container.encodeIfPresent(self.sharedPages, forKey: "sharedPages")
     try container.encodeUnknownFields(additionalFields, known: Self.knownKeys)
   }
 }
@@ -4624,24 +4636,27 @@ public struct QualifierResult: CalmLensResult {
   }
 }
 
-public struct ShareLink: CalmLensResult {
+public struct SharedPage: CalmLensResult {
   public var id: String
   public var projectId: String
   public var url: String
-  public var status: ShareLink.Status
+  public var slug: String?
+  public var status: SharedPage.Status
   public var title: String?
   public var message: String?
-  public var folderId: String?
-  public var includeSubfolders: Bool
-  public var assetIds: [String]?
+  public var coverAssetId: String?
+  public var sections: [SharedPage.Section]
+  public var collect: SharedPage.Collect?
   public var allowDownload: Bool
   public var maxDownloads: Int?
   public var notifyCreator: Bool
   public var excludeAiSafetyFlagged: Bool
+  public var allowedEmails: [String]?
+  public var allowAccessRequests: Bool
+  public var passwordProtected: Bool
   public var viewCount: Int
   public var downloadCount: Int
   public var lastViewedAt: Int?
-  public var passwordProtected: Bool
   public var expiresAt: Int?
   public var createdAt: Int
   public var updatedAt: Int?
@@ -4650,50 +4665,56 @@ public struct ShareLink: CalmLensResult {
   /// What the API answered to the request that returned this value; it takes no part in comparisons.
   @ResponseMetadata public var lastResponse: LastResponse?
 
-  public init(id: String, projectId: String, url: String, status: ShareLink.Status, title: String? = nil, message: String? = nil, folderId: String? = nil, includeSubfolders: Bool, assetIds: [String]? = nil, allowDownload: Bool, maxDownloads: Int? = nil, notifyCreator: Bool, excludeAiSafetyFlagged: Bool, viewCount: Int, downloadCount: Int, lastViewedAt: Int? = nil, passwordProtected: Bool, expiresAt: Int? = nil, createdAt: Int, updatedAt: Int? = nil) {
+  public init(id: String, projectId: String, url: String, slug: String? = nil, status: SharedPage.Status, title: String? = nil, message: String? = nil, coverAssetId: String? = nil, sections: [SharedPage.Section], collect: SharedPage.Collect? = nil, allowDownload: Bool, maxDownloads: Int? = nil, notifyCreator: Bool, excludeAiSafetyFlagged: Bool, allowedEmails: [String]? = nil, allowAccessRequests: Bool, passwordProtected: Bool, viewCount: Int, downloadCount: Int, lastViewedAt: Int? = nil, expiresAt: Int? = nil, createdAt: Int, updatedAt: Int? = nil) {
     self.id = id
     self.projectId = projectId
     self.url = url
+    self.slug = slug
     self.status = status
     self.title = title
     self.message = message
-    self.folderId = folderId
-    self.includeSubfolders = includeSubfolders
-    self.assetIds = assetIds
+    self.coverAssetId = coverAssetId
+    self.sections = sections
+    self.collect = collect
     self.allowDownload = allowDownload
     self.maxDownloads = maxDownloads
     self.notifyCreator = notifyCreator
     self.excludeAiSafetyFlagged = excludeAiSafetyFlagged
+    self.allowedEmails = allowedEmails
+    self.allowAccessRequests = allowAccessRequests
+    self.passwordProtected = passwordProtected
     self.viewCount = viewCount
     self.downloadCount = downloadCount
     self.lastViewedAt = lastViewedAt
-    self.passwordProtected = passwordProtected
     self.expiresAt = expiresAt
     self.createdAt = createdAt
     self.updatedAt = updatedAt
   }
 
-  public static let knownKeys: Set<String> = ["id", "projectId", "url", "status", "title", "message", "folderId", "includeSubfolders", "assetIds", "allowDownload", "maxDownloads", "notifyCreator", "excludeAiSafetyFlagged", "viewCount", "downloadCount", "lastViewedAt", "passwordProtected", "expiresAt", "createdAt", "updatedAt"]
+  public static let knownKeys: Set<String> = ["id", "projectId", "url", "slug", "status", "title", "message", "coverAssetId", "sections", "collect", "allowDownload", "maxDownloads", "notifyCreator", "excludeAiSafetyFlagged", "allowedEmails", "allowAccessRequests", "passwordProtected", "viewCount", "downloadCount", "lastViewedAt", "expiresAt", "createdAt", "updatedAt"]
 
   public init(from decoder: any Decoder) throws {
     let container = try decoder.container(keyedBy: JSONKey.self)
     self.id = try container.decode(String.self, forKey: "id")
     self.projectId = try container.decode(String.self, forKey: "projectId")
     self.url = try container.decode(String.self, forKey: "url")
-    self.status = try container.decode(ShareLink.Status.self, forKey: "status")
+    self.slug = try container.decodeIfPresent(String.self, forKey: "slug")
+    self.status = try container.decode(SharedPage.Status.self, forKey: "status")
     self.title = try container.decodeIfPresent(String.self, forKey: "title")
     self.message = try container.decodeIfPresent(String.self, forKey: "message")
-    self.folderId = try container.decodeIfPresent(String.self, forKey: "folderId")
-    self.includeSubfolders = try container.decode(Bool.self, forKey: "includeSubfolders")
-    self.assetIds = try container.decodeIfPresent([String].self, forKey: "assetIds")
+    self.coverAssetId = try container.decodeIfPresent(String.self, forKey: "coverAssetId")
+    self.sections = try container.decode([SharedPage.Section].self, forKey: "sections")
+    self.collect = try container.decodeIfPresent(SharedPage.Collect.self, forKey: "collect")
     self.allowDownload = try container.decode(Bool.self, forKey: "allowDownload")
     self.maxDownloads = try container.decodeIfPresent(Int.self, forKey: "maxDownloads")
     self.notifyCreator = try container.decode(Bool.self, forKey: "notifyCreator")
     self.excludeAiSafetyFlagged = try container.decode(Bool.self, forKey: "excludeAiSafetyFlagged")
+    self.allowedEmails = try container.decodeIfPresent([String].self, forKey: "allowedEmails")
+    self.allowAccessRequests = try container.decode(Bool.self, forKey: "allowAccessRequests")
+    self.passwordProtected = try container.decode(Bool.self, forKey: "passwordProtected")
     self.viewCount = try container.decode(Int.self, forKey: "viewCount")
     self.downloadCount = try container.decode(Int.self, forKey: "downloadCount")
     self.lastViewedAt = try container.decodeIfPresent(Int.self, forKey: "lastViewedAt")
-    self.passwordProtected = try container.decode(Bool.self, forKey: "passwordProtected")
     self.expiresAt = try container.decodeIfPresent(Int.self, forKey: "expiresAt")
     self.createdAt = try container.decode(Int.self, forKey: "createdAt")
     self.updatedAt = try container.decodeIfPresent(Int.self, forKey: "updatedAt")
@@ -4705,20 +4726,23 @@ public struct ShareLink: CalmLensResult {
     try container.encode(self.id, forKey: "id")
     try container.encode(self.projectId, forKey: "projectId")
     try container.encode(self.url, forKey: "url")
+    try container.encodeOrNull(self.slug, forKey: "slug")
     try container.encode(self.status, forKey: "status")
     try container.encodeOrNull(self.title, forKey: "title")
     try container.encodeOrNull(self.message, forKey: "message")
-    try container.encodeOrNull(self.folderId, forKey: "folderId")
-    try container.encode(self.includeSubfolders, forKey: "includeSubfolders")
-    try container.encodeOrNull(self.assetIds, forKey: "assetIds")
+    try container.encodeOrNull(self.coverAssetId, forKey: "coverAssetId")
+    try container.encode(self.sections, forKey: "sections")
+    try container.encodeOrNull(self.collect, forKey: "collect")
     try container.encode(self.allowDownload, forKey: "allowDownload")
     try container.encodeOrNull(self.maxDownloads, forKey: "maxDownloads")
     try container.encode(self.notifyCreator, forKey: "notifyCreator")
     try container.encode(self.excludeAiSafetyFlagged, forKey: "excludeAiSafetyFlagged")
+    try container.encodeOrNull(self.allowedEmails, forKey: "allowedEmails")
+    try container.encode(self.allowAccessRequests, forKey: "allowAccessRequests")
+    try container.encode(self.passwordProtected, forKey: "passwordProtected")
     try container.encode(self.viewCount, forKey: "viewCount")
     try container.encode(self.downloadCount, forKey: "downloadCount")
     try container.encodeOrNull(self.lastViewedAt, forKey: "lastViewedAt")
-    try container.encode(self.passwordProtected, forKey: "passwordProtected")
     try container.encodeOrNull(self.expiresAt, forKey: "expiresAt")
     try container.encode(self.createdAt, forKey: "createdAt")
     try container.encodeIfPresent(self.updatedAt, forKey: "updatedAt", sentNull: additionalFields["updatedAt"] == .null)
@@ -4726,8 +4750,8 @@ public struct ShareLink: CalmLensResult {
   }
 }
 
-public struct ShareLinkPage: CalmLensResult {
-  public var items: [ShareLink]
+public struct SharedPagePage: CalmLensResult {
+  public var items: [SharedPage]
   public var nextCursor: String?
   public var hasMore: Bool
   /// Fields this version of the SDK doesn't know, and fields the API sent as null, as the API sent them.
@@ -4735,7 +4759,7 @@ public struct ShareLinkPage: CalmLensResult {
   /// What the API answered to the request that returned this value; it takes no part in comparisons.
   @ResponseMetadata public var lastResponse: LastResponse?
 
-  public init(items: [ShareLink], nextCursor: String? = nil, hasMore: Bool) {
+  public init(items: [SharedPage], nextCursor: String? = nil, hasMore: Bool) {
     self.items = items
     self.nextCursor = nextCursor
     self.hasMore = hasMore
@@ -4745,7 +4769,7 @@ public struct ShareLinkPage: CalmLensResult {
 
   public init(from decoder: any Decoder) throws {
     let container = try decoder.container(keyedBy: JSONKey.self)
-    self.items = try container.decode([ShareLink].self, forKey: "items")
+    self.items = try container.decode([SharedPage].self, forKey: "items")
     self.nextCursor = try container.decodeIfPresent(String.self, forKey: "nextCursor")
     self.hasMore = try container.decode(Bool.self, forKey: "hasMore")
     self.additionalFields = try container.unknownFields(known: Self.knownKeys)
@@ -4760,49 +4784,58 @@ public struct ShareLinkPage: CalmLensResult {
   }
 }
 
-/// The options of `shareLinks.create`.
-public struct ShareLinksCreateOptions: CalmLensModel {
-  public var folderId: String?
-  public var includeSubfolders: Bool?
-  public var assetIds: [String]?
+/// The options of `sharedPages.create`.
+public struct SharedPagesCreateOptions: CalmLensModel {
+  public var sections: [SharedPagesCreateOptions.Section]?
+  public var collect: Nullable<SharedPagesCreateOptions.Collect>?
   public var title: String?
   public var message: String?
+  public var slug: String?
+  public var coverAssetId: String?
   public var allowDownload: Bool?
   public var maxDownloads: Nullable<Int>?
   public var notifyCreator: Bool?
   public var excludeAiSafetyFlagged: Bool?
+  public var allowedEmails: Nullable<[String]>?
+  public var allowAccessRequests: Bool?
   public var password: String?
   public var expiresAt: Nullable<Int>?
   /// Fields this version of the SDK doesn't know, and fields the API sent as null, as the API sent them.
   public var additionalFields: [String: JSONValue] = [:]
 
-  public init(folderId: String? = nil, includeSubfolders: Bool? = nil, assetIds: [String]? = nil, title: String? = nil, message: String? = nil, allowDownload: Bool? = nil, maxDownloads: Nullable<Int>? = nil, notifyCreator: Bool? = nil, excludeAiSafetyFlagged: Bool? = nil, password: String? = nil, expiresAt: Nullable<Int>? = nil) {
-    self.folderId = folderId
-    self.includeSubfolders = includeSubfolders
-    self.assetIds = assetIds
+  public init(sections: [SharedPagesCreateOptions.Section]? = nil, collect: Nullable<SharedPagesCreateOptions.Collect>? = nil, title: String? = nil, message: String? = nil, slug: String? = nil, coverAssetId: String? = nil, allowDownload: Bool? = nil, maxDownloads: Nullable<Int>? = nil, notifyCreator: Bool? = nil, excludeAiSafetyFlagged: Bool? = nil, allowedEmails: Nullable<[String]>? = nil, allowAccessRequests: Bool? = nil, password: String? = nil, expiresAt: Nullable<Int>? = nil) {
+    self.sections = sections
+    self.collect = collect
     self.title = title
     self.message = message
+    self.slug = slug
+    self.coverAssetId = coverAssetId
     self.allowDownload = allowDownload
     self.maxDownloads = maxDownloads
     self.notifyCreator = notifyCreator
     self.excludeAiSafetyFlagged = excludeAiSafetyFlagged
+    self.allowedEmails = allowedEmails
+    self.allowAccessRequests = allowAccessRequests
     self.password = password
     self.expiresAt = expiresAt
   }
 
-  public static let knownKeys: Set<String> = ["folderId", "includeSubfolders", "assetIds", "title", "message", "allowDownload", "maxDownloads", "notifyCreator", "excludeAiSafetyFlagged", "password", "expiresAt"]
+  public static let knownKeys: Set<String> = ["sections", "collect", "title", "message", "slug", "coverAssetId", "allowDownload", "maxDownloads", "notifyCreator", "excludeAiSafetyFlagged", "allowedEmails", "allowAccessRequests", "password", "expiresAt"]
 
   public init(from decoder: any Decoder) throws {
     let container = try decoder.container(keyedBy: JSONKey.self)
-    self.folderId = try container.decodeIfPresent(String.self, forKey: "folderId")
-    self.includeSubfolders = try container.decodeIfPresent(Bool.self, forKey: "includeSubfolders")
-    self.assetIds = try container.decodeIfPresent([String].self, forKey: "assetIds")
+    self.sections = try container.decodeIfPresent([SharedPagesCreateOptions.Section].self, forKey: "sections")
+    self.collect = try container.decodeNullable(SharedPagesCreateOptions.Collect.self, forKey: "collect")
     self.title = try container.decodeIfPresent(String.self, forKey: "title")
     self.message = try container.decodeIfPresent(String.self, forKey: "message")
+    self.slug = try container.decodeIfPresent(String.self, forKey: "slug")
+    self.coverAssetId = try container.decodeIfPresent(String.self, forKey: "coverAssetId")
     self.allowDownload = try container.decodeIfPresent(Bool.self, forKey: "allowDownload")
     self.maxDownloads = try container.decodeNullable(Int.self, forKey: "maxDownloads")
     self.notifyCreator = try container.decodeIfPresent(Bool.self, forKey: "notifyCreator")
     self.excludeAiSafetyFlagged = try container.decodeIfPresent(Bool.self, forKey: "excludeAiSafetyFlagged")
+    self.allowedEmails = try container.decodeNullable([String].self, forKey: "allowedEmails")
+    self.allowAccessRequests = try container.decodeIfPresent(Bool.self, forKey: "allowAccessRequests")
     self.password = try container.decodeIfPresent(String.self, forKey: "password")
     self.expiresAt = try container.decodeNullable(Int.self, forKey: "expiresAt")
     self.additionalFields = try container.unknownFields(known: Self.knownKeys)
@@ -4810,23 +4843,26 @@ public struct ShareLinksCreateOptions: CalmLensModel {
 
   public func encode(to encoder: any Encoder) throws {
     var container = encoder.container(keyedBy: JSONKey.self)
-    try container.encodeIfPresent(self.folderId, forKey: "folderId")
-    try container.encodeIfPresent(self.includeSubfolders, forKey: "includeSubfolders")
-    try container.encodeIfPresent(self.assetIds, forKey: "assetIds")
+    try container.encodeIfPresent(self.sections, forKey: "sections")
+    try container.encodeNullable(self.collect, forKey: "collect")
     try container.encodeIfPresent(self.title, forKey: "title")
     try container.encodeIfPresent(self.message, forKey: "message")
+    try container.encodeIfPresent(self.slug, forKey: "slug")
+    try container.encodeIfPresent(self.coverAssetId, forKey: "coverAssetId")
     try container.encodeIfPresent(self.allowDownload, forKey: "allowDownload")
     try container.encodeNullable(self.maxDownloads, forKey: "maxDownloads")
     try container.encodeIfPresent(self.notifyCreator, forKey: "notifyCreator")
     try container.encodeIfPresent(self.excludeAiSafetyFlagged, forKey: "excludeAiSafetyFlagged")
+    try container.encodeNullable(self.allowedEmails, forKey: "allowedEmails")
+    try container.encodeIfPresent(self.allowAccessRequests, forKey: "allowAccessRequests")
     try container.encodeIfPresent(self.password, forKey: "password")
     try container.encodeNullable(self.expiresAt, forKey: "expiresAt")
     try container.encodeUnknownFields(additionalFields, known: Self.knownKeys)
   }
 }
 
-/// The options of `shareLinks.list`.
-public struct ShareLinksListOptions: CalmLensModel {
+/// The options of `sharedPages.list`.
+public struct SharedPagesListOptions: CalmLensModel {
   public var cursor: String?
   public var pageSize: Int?
   public var folderId: String?
@@ -4858,40 +4894,58 @@ public struct ShareLinksListOptions: CalmLensModel {
   }
 }
 
-/// The options of `shareLinks.update`.
-public struct ShareLinksUpdateOptions: CalmLensModel {
+/// The options of `sharedPages.update`.
+public struct SharedPagesUpdateOptions: CalmLensModel {
+  public var sections: [SharedPagesCreateOptions.Section]?
+  public var collect: Nullable<SharedPagesCreateOptions.Collect>?
   public var title: Nullable<String>?
   public var message: Nullable<String>?
+  public var slug: Nullable<String>?
+  public var coverAssetId: Nullable<String>?
   public var allowDownload: Bool?
   public var maxDownloads: Nullable<Int>?
   public var notifyCreator: Bool?
   public var excludeAiSafetyFlagged: Bool?
+  public var allowedEmails: Nullable<[String]>?
+  public var allowAccessRequests: Bool?
   public var password: Nullable<String>?
   public var expiresAt: Nullable<Int>?
   /// Fields this version of the SDK doesn't know, and fields the API sent as null, as the API sent them.
   public var additionalFields: [String: JSONValue] = [:]
 
-  public init(title: Nullable<String>? = nil, message: Nullable<String>? = nil, allowDownload: Bool? = nil, maxDownloads: Nullable<Int>? = nil, notifyCreator: Bool? = nil, excludeAiSafetyFlagged: Bool? = nil, password: Nullable<String>? = nil, expiresAt: Nullable<Int>? = nil) {
+  public init(sections: [SharedPagesCreateOptions.Section]? = nil, collect: Nullable<SharedPagesCreateOptions.Collect>? = nil, title: Nullable<String>? = nil, message: Nullable<String>? = nil, slug: Nullable<String>? = nil, coverAssetId: Nullable<String>? = nil, allowDownload: Bool? = nil, maxDownloads: Nullable<Int>? = nil, notifyCreator: Bool? = nil, excludeAiSafetyFlagged: Bool? = nil, allowedEmails: Nullable<[String]>? = nil, allowAccessRequests: Bool? = nil, password: Nullable<String>? = nil, expiresAt: Nullable<Int>? = nil) {
+    self.sections = sections
+    self.collect = collect
     self.title = title
     self.message = message
+    self.slug = slug
+    self.coverAssetId = coverAssetId
     self.allowDownload = allowDownload
     self.maxDownloads = maxDownloads
     self.notifyCreator = notifyCreator
     self.excludeAiSafetyFlagged = excludeAiSafetyFlagged
+    self.allowedEmails = allowedEmails
+    self.allowAccessRequests = allowAccessRequests
     self.password = password
     self.expiresAt = expiresAt
   }
 
-  public static let knownKeys: Set<String> = ["title", "message", "allowDownload", "maxDownloads", "notifyCreator", "excludeAiSafetyFlagged", "password", "expiresAt"]
+  public static let knownKeys: Set<String> = ["sections", "collect", "title", "message", "slug", "coverAssetId", "allowDownload", "maxDownloads", "notifyCreator", "excludeAiSafetyFlagged", "allowedEmails", "allowAccessRequests", "password", "expiresAt"]
 
   public init(from decoder: any Decoder) throws {
     let container = try decoder.container(keyedBy: JSONKey.self)
+    self.sections = try container.decodeIfPresent([SharedPagesCreateOptions.Section].self, forKey: "sections")
+    self.collect = try container.decodeNullable(SharedPagesCreateOptions.Collect.self, forKey: "collect")
     self.title = try container.decodeNullable(String.self, forKey: "title")
     self.message = try container.decodeNullable(String.self, forKey: "message")
+    self.slug = try container.decodeNullable(String.self, forKey: "slug")
+    self.coverAssetId = try container.decodeNullable(String.self, forKey: "coverAssetId")
     self.allowDownload = try container.decodeIfPresent(Bool.self, forKey: "allowDownload")
     self.maxDownloads = try container.decodeNullable(Int.self, forKey: "maxDownloads")
     self.notifyCreator = try container.decodeIfPresent(Bool.self, forKey: "notifyCreator")
     self.excludeAiSafetyFlagged = try container.decodeIfPresent(Bool.self, forKey: "excludeAiSafetyFlagged")
+    self.allowedEmails = try container.decodeNullable([String].self, forKey: "allowedEmails")
+    self.allowAccessRequests = try container.decodeIfPresent(Bool.self, forKey: "allowAccessRequests")
     self.password = try container.decodeNullable(String.self, forKey: "password")
     self.expiresAt = try container.decodeNullable(Int.self, forKey: "expiresAt")
     self.additionalFields = try container.unknownFields(known: Self.knownKeys)
@@ -4899,12 +4953,18 @@ public struct ShareLinksUpdateOptions: CalmLensModel {
 
   public func encode(to encoder: any Encoder) throws {
     var container = encoder.container(keyedBy: JSONKey.self)
+    try container.encodeIfPresent(self.sections, forKey: "sections")
+    try container.encodeNullable(self.collect, forKey: "collect")
     try container.encodeNullable(self.title, forKey: "title")
     try container.encodeNullable(self.message, forKey: "message")
+    try container.encodeNullable(self.slug, forKey: "slug")
+    try container.encodeNullable(self.coverAssetId, forKey: "coverAssetId")
     try container.encodeIfPresent(self.allowDownload, forKey: "allowDownload")
     try container.encodeNullable(self.maxDownloads, forKey: "maxDownloads")
     try container.encodeIfPresent(self.notifyCreator, forKey: "notifyCreator")
     try container.encodeIfPresent(self.excludeAiSafetyFlagged, forKey: "excludeAiSafetyFlagged")
+    try container.encodeNullable(self.allowedEmails, forKey: "allowedEmails")
+    try container.encodeIfPresent(self.allowAccessRequests, forKey: "allowAccessRequests")
     try container.encodeNullable(self.password, forKey: "password")
     try container.encodeNullable(self.expiresAt, forKey: "expiresAt")
     try container.encodeUnknownFields(additionalFields, known: Self.knownKeys)
@@ -7933,7 +7993,79 @@ extension QualifierResult {
   }
 }
 
-extension ShareLink {
+extension SharedPage {
+  public struct Collect: CalmLensResult {
+    public var folderId: String?
+    public var fileCount: Int
+    public var lastFileAt: Int?
+    /// Fields this version of the SDK doesn't know, and fields the API sent as null, as the API sent them.
+    public var additionalFields: [String: JSONValue] = [:]
+    /// What the API answered to the request that returned this value; it takes no part in comparisons.
+    @ResponseMetadata public var lastResponse: LastResponse?
+
+    public init(folderId: String? = nil, fileCount: Int, lastFileAt: Int? = nil) {
+      self.folderId = folderId
+      self.fileCount = fileCount
+      self.lastFileAt = lastFileAt
+    }
+
+    public static let knownKeys: Set<String> = ["folderId", "fileCount", "lastFileAt"]
+
+    public init(from decoder: any Decoder) throws {
+      let container = try decoder.container(keyedBy: JSONKey.self)
+      self.folderId = try container.decodeIfPresent(String.self, forKey: "folderId")
+      self.fileCount = try container.decode(Int.self, forKey: "fileCount")
+      self.lastFileAt = try container.decodeIfPresent(Int.self, forKey: "lastFileAt")
+      self.additionalFields = try container.unknownFields(known: Self.knownKeys)
+    }
+
+    public func encode(to encoder: any Encoder) throws {
+      var container = encoder.container(keyedBy: JSONKey.self)
+      try container.encodeOrNull(self.folderId, forKey: "folderId")
+      try container.encode(self.fileCount, forKey: "fileCount")
+      try container.encodeOrNull(self.lastFileAt, forKey: "lastFileAt")
+      try container.encodeUnknownFields(additionalFields, known: Self.knownKeys)
+    }
+  }
+
+  public struct Section: CalmLensResult {
+    public var title: String?
+    public var folderId: String?
+    public var includeSubfolders: Bool
+    public var assetIds: [String]?
+    /// Fields this version of the SDK doesn't know, and fields the API sent as null, as the API sent them.
+    public var additionalFields: [String: JSONValue] = [:]
+    /// What the API answered to the request that returned this value; it takes no part in comparisons.
+    @ResponseMetadata public var lastResponse: LastResponse?
+
+    public init(title: String? = nil, folderId: String? = nil, includeSubfolders: Bool, assetIds: [String]? = nil) {
+      self.title = title
+      self.folderId = folderId
+      self.includeSubfolders = includeSubfolders
+      self.assetIds = assetIds
+    }
+
+    public static let knownKeys: Set<String> = ["title", "folderId", "includeSubfolders", "assetIds"]
+
+    public init(from decoder: any Decoder) throws {
+      let container = try decoder.container(keyedBy: JSONKey.self)
+      self.title = try container.decodeIfPresent(String.self, forKey: "title")
+      self.folderId = try container.decodeIfPresent(String.self, forKey: "folderId")
+      self.includeSubfolders = try container.decode(Bool.self, forKey: "includeSubfolders")
+      self.assetIds = try container.decodeIfPresent([String].self, forKey: "assetIds")
+      self.additionalFields = try container.unknownFields(known: Self.knownKeys)
+    }
+
+    public func encode(to encoder: any Encoder) throws {
+      var container = encoder.container(keyedBy: JSONKey.self)
+      try container.encodeOrNull(self.title, forKey: "title")
+      try container.encodeOrNull(self.folderId, forKey: "folderId")
+      try container.encode(self.includeSubfolders, forKey: "includeSubfolders")
+      try container.encodeOrNull(self.assetIds, forKey: "assetIds")
+      try container.encodeUnknownFields(additionalFields, known: Self.knownKeys)
+    }
+  }
+
   /// One of the values below, or a value this version of the SDK doesn't know.
   public struct Status: CalmLensOpenEnum {
     public let rawValue: String
@@ -7942,6 +8074,68 @@ extension ShareLink {
     public static let expired: Self = "expired"
     /// Every value the API documents.
     public static let allCases: [Self] = [.active, .expired]
+  }
+}
+
+extension SharedPagesCreateOptions {
+  public struct Collect: CalmLensModel {
+    public var folderId: Nullable<String>?
+    /// Fields this version of the SDK doesn't know, and fields the API sent as null, as the API sent them.
+    public var additionalFields: [String: JSONValue] = [:]
+
+    public init(folderId: Nullable<String>? = nil) {
+      self.folderId = folderId
+    }
+
+    public static let knownKeys: Set<String> = ["folderId"]
+
+    public init(from decoder: any Decoder) throws {
+      let container = try decoder.container(keyedBy: JSONKey.self)
+      self.folderId = try container.decodeNullable(String.self, forKey: "folderId")
+      self.additionalFields = try container.unknownFields(known: Self.knownKeys)
+    }
+
+    public func encode(to encoder: any Encoder) throws {
+      var container = encoder.container(keyedBy: JSONKey.self)
+      try container.encodeNullable(self.folderId, forKey: "folderId")
+      try container.encodeUnknownFields(additionalFields, known: Self.knownKeys)
+    }
+  }
+
+  public struct Section: CalmLensModel {
+    public var title: Nullable<String>?
+    public var folderId: Nullable<String>?
+    public var includeSubfolders: Bool?
+    public var assetIds: Nullable<[String]>?
+    /// Fields this version of the SDK doesn't know, and fields the API sent as null, as the API sent them.
+    public var additionalFields: [String: JSONValue] = [:]
+
+    public init(title: Nullable<String>? = nil, folderId: Nullable<String>? = nil, includeSubfolders: Bool? = nil, assetIds: Nullable<[String]>? = nil) {
+      self.title = title
+      self.folderId = folderId
+      self.includeSubfolders = includeSubfolders
+      self.assetIds = assetIds
+    }
+
+    public static let knownKeys: Set<String> = ["title", "folderId", "includeSubfolders", "assetIds"]
+
+    public init(from decoder: any Decoder) throws {
+      let container = try decoder.container(keyedBy: JSONKey.self)
+      self.title = try container.decodeNullable(String.self, forKey: "title")
+      self.folderId = try container.decodeNullable(String.self, forKey: "folderId")
+      self.includeSubfolders = try container.decodeIfPresent(Bool.self, forKey: "includeSubfolders")
+      self.assetIds = try container.decodeNullable([String].self, forKey: "assetIds")
+      self.additionalFields = try container.unknownFields(known: Self.knownKeys)
+    }
+
+    public func encode(to encoder: any Encoder) throws {
+      var container = encoder.container(keyedBy: JSONKey.self)
+      try container.encodeNullable(self.title, forKey: "title")
+      try container.encodeNullable(self.folderId, forKey: "folderId")
+      try container.encodeIfPresent(self.includeSubfolders, forKey: "includeSubfolders")
+      try container.encodeNullable(self.assetIds, forKey: "assetIds")
+      try container.encodeUnknownFields(additionalFields, known: Self.knownKeys)
+    }
   }
 }
 

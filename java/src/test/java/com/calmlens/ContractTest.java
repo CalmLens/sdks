@@ -1475,6 +1475,8 @@ class ContractTest {
   private static final String REQUIRED_AFTER_MERGE = "The merge patch's schema takes null for any member, but the API refuses"
       + " patched settings without this one, so the params offer no clear for it";
   private static final Map<String, String> TYPE_DIFFERENCES = Map.of(
+      "sharedPages.update options $.sections[].",
+      "Sections are replaced whole, so leaving a member out means the same as null",
       "* result facts[].value: optional, but",
       "A fact's value is untyped JSON, which an Object field can't tell from a missing one, so getValue() returns it or null rather than failing; getRawJsonObject() keeps both",
       "assets.classifyFeatures options $.features.faceDetection.require: declared, but",

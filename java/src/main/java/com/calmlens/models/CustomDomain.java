@@ -21,6 +21,7 @@ public final class CustomDomain extends CalmLensObject {
   @Required private CustomDomainDnsRecord dnsRecord;
   @Required private List<String> problems;
   @Required private Boolean cloudinaryPaths;
+  @Required private Boolean sharedPages;
   @JsonAdapter(EpochMillis.class) private Instant checkedAt;
   @Required @JsonAdapter(EpochMillis.class) private Instant createdAt;
   @JsonAdapter(EpochMillis.class) private Instant updatedAt;
@@ -53,6 +54,9 @@ public final class CustomDomain extends CalmLensObject {
 
   /** @return whether the domain also serves Cloudinary-style delivery paths */
   public boolean getCloudinaryPaths() { return required(cloudinaryPaths, "cloudinaryPaths"); }
+
+  /** @return whether the domain serves the project's shared pages instead of its assets */
+  public boolean getSharedPages() { return required(sharedPages, "sharedPages"); }
 
   /** @return when the domain's DNS record and certificate were last checked; empty before the first check */
   public Optional<Instant> getCheckedAt() { return Optional.ofNullable(checkedAt); }

@@ -202,7 +202,7 @@ public final class CalmLensServerClient implements AutoCloseable {
   private final ProjectService projects = new ProjectService();
   private final DiscussionService discussions = new DiscussionService();
   private final CustomDomainService domains = new CustomDomainService();
-  private final ShareLinkService shareLinks = new ShareLinkService();
+  private final SharedPageService sharedPages = new SharedPageService();
   private final ThreadService threads = new ThreadService();
   private final PostService posts = new PostService();
   private final ClientTokenService clientTokens = new ClientTokenService();
@@ -228,8 +228,8 @@ public final class CalmLensServerClient implements AutoCloseable {
   public DiscussionService discussions() { return discussions; }
   /** @return the project's custom domains: hostnames of your own that serve its assets */
   public CustomDomainService domains() { return domains; }
-  /** @return the project's share links: pages that show a folder or chosen assets to anyone with the link */
-  public ShareLinkService shareLinks() { return shareLinks; }
+  /** @return the project's shared pages: pages that show a folder or chosen assets to anyone with the link */
+  public SharedPageService sharedPages() { return sharedPages; }
   /** @return a project's discussion threads */
   public ThreadService threads() { return threads; }
   /** @return a project's discussion posts, in any status, for moderators */
@@ -3774,100 +3774,100 @@ public final class CalmLensServerClient implements AutoCloseable {
   }
 
   /**
-   * Share links: pages that show a folder, or chosen assets, to anyone with the link. A page shows only content that passed
-   * moderation. Reached through {@link CalmLensServerClient#shareLinks()}.
+   * Shared pages: pages that show files to people without an account, collect files from them, or both. A page shows only
+   * content that passed moderation. Reached through {@link CalmLensServerClient#sharedPages()}.
    */
-  public final class ShareLinkService {
-    private ShareLinkService() {}
+  public final class SharedPageService {
+    private SharedPageService() {}
 
-    /** @return the first page of the project's share links, newest first */
-    public ShareLinkPage list() { return list(null, null); }
+    /** @return the first page of the project's shared pages, newest first */
+    public SharedPagePage list() { return list(null, null); }
 
-    /** @param params cursor, page size and folder, or null @return one page of the project's share links, newest first */
-    public ShareLinkPage list(@Nullable ShareLinkListParams params) { return list(params, null); }
+    /** @param params cursor, page size and folder, or null @return one page of the project's shared pages, newest first */
+    public SharedPagePage list(@Nullable SharedPageListParams params) { return list(params, null); }
 
     /**
      * @param params cursor, page size and folder, or null
      * @param requestOptions deadlines, retries, headers and an idempotency key for this call
-     * @return one page of the project's share links, newest first
+     * @return one page of the project's shared pages, newest first
      */
-    public ShareLinkPage list(@Nullable ShareLinkListParams params, @Nullable RequestOptions requestOptions) {
-      CalmLensServerClient c = with(requestOptions, "shareLinks.list");
-      return c.decode(c.json("GET", project("share-links"), encode(params), null), ShareLinkPage.class);
+    public SharedPagePage list(@Nullable SharedPageListParams params, @Nullable RequestOptions requestOptions) {
+      CalmLensServerClient c = with(requestOptions, "sharedPages.list");
+      return c.decode(c.json("GET", project("shared-pages"), encode(params), null), SharedPagePage.class);
     }
 
-    /** @param params page size and folder, or null @return a lazy iterable over every share link of the project */
-    public AutoPager<ShareLink> iterate(@Nullable ShareLinkListParams params) { return iterate(params, null); }
+    /** @param params page size and folder, or null @return a lazy iterable over every shared page of the project */
+    public AutoPager<SharedPage> iterate(@Nullable SharedPageListParams params) { return iterate(params, null); }
 
     /**
      * @param params page size and folder, or null
      * @param requestOptions deadlines, retries, headers and an idempotency key for each page's request
-     * @return a lazy iterable over every share link of the project
+     * @return a lazy iterable over every shared page of the project
      */
-    public AutoPager<ShareLink> iterate(@Nullable ShareLinkListParams params, @Nullable RequestOptions requestOptions) {
-      CalmLensServerClient c = with(requestOptions, "shareLinks.iterate");
+    public AutoPager<SharedPage> iterate(@Nullable SharedPageListParams params, @Nullable RequestOptions requestOptions) {
+      CalmLensServerClient c = with(requestOptions, "sharedPages.iterate");
       JsonObject o = encode(params);
-      String path = project("share-links");
-      return pages(o, cursor -> c.page(path, o, cursor, ShareLinkPage.class));
+      String path = project("shared-pages");
+      return pages(o, cursor -> c.page(path, o, cursor, SharedPagePage.class));
     }
 
-    /** @param shareLinkId the share link @return the link, with its current status */
-    public ShareLink retrieve(String shareLinkId) { return retrieve(shareLinkId, null); }
+    /** @param sharedPageId the shared page @return the page, with its current status */
+    public SharedPage retrieve(String sharedPageId) { return retrieve(sharedPageId, null); }
 
     /**
-     * @param shareLinkId the share link
+     * @param sharedPageId the shared page
      * @param requestOptions deadlines, retries, headers and an idempotency key for this call
-     * @return the link, with its current status
+     * @return the page, with its current status
      */
-    public ShareLink retrieve(String shareLinkId, @Nullable RequestOptions requestOptions) {
-      CalmLensServerClient c = with(requestOptions, "shareLinks.retrieve");
-      return c.decode(c.json("GET", "/share-links/" + id(shareLinkId), null, null), ShareLink.class);
+    public SharedPage retrieve(String sharedPageId, @Nullable RequestOptions requestOptions) {
+      CalmLensServerClient c = with(requestOptions, "sharedPages.retrieve");
+      return c.decode(c.json("GET", "/shared-pages/" + id(sharedPageId), null, null), SharedPage.class);
     }
 
-    /** @param params the folder or assets to share, and how @return the new link, whose URL you send to people */
-    public ShareLink create(ShareLinkCreateParams params) { return create(params, null); }
+    /** @param params what the page shows or collects, and who can open it @return the new page, whose URL you send to people */
+    public SharedPage create(SharedPageCreateParams params) { return create(params, null); }
 
     /**
-     * Shares a folder or chosen assets, for seven days unless the params say otherwise. A project has at most 1,000 share
-     * links ({@code share-link/limit-reached}).
+     * Creates a page that shows files, collects them or both, for seven days unless the params say otherwise. A project has at
+     * most 1,000 shared pages ({@code shared-page/limit-reached}).
      *
-     * @param params the folder or assets to share, and how
+     * @param params what the page shows or collects, and who can open it
      * @param requestOptions deadlines, retries, headers and an idempotency key for this call
-     * @return the new link, whose URL you send to people
+     * @return the new page, whose URL you send to people
      */
-    public ShareLink create(ShareLinkCreateParams params, @Nullable RequestOptions requestOptions) {
-      CalmLensServerClient c = with(requestOptions, "shareLinks.create");
-      return c.decode(c.json("POST", project("share-links"), null, encode(required(params))), ShareLink.class);
+    public SharedPage create(SharedPageCreateParams params, @Nullable RequestOptions requestOptions) {
+      CalmLensServerClient c = with(requestOptions, "sharedPages.create");
+      return c.decode(c.json("POST", project("shared-pages"), null, encode(required(params))), SharedPage.class);
     }
 
-    /** @param shareLinkId the share link @param params the settings to change @return the link */
-    public ShareLink update(String shareLinkId, ShareLinkUpdateParams params) { return update(shareLinkId, params, null); }
+    /** @param sharedPageId the shared page @param params the settings to change @return the page */
+    public SharedPage update(String sharedPageId, SharedPageUpdateParams params) { return update(sharedPageId, params, null); }
 
     /**
-     * Changes a share link's text, downloads, password or expiry. Its URL stays the same.
+     * Changes only what the params hold. The page's URL stays the same unless its slug changes.
      *
-     * @param shareLinkId the share link
+     * @param sharedPageId the shared page
      * @param params the settings to change
      * @param requestOptions deadlines, retries, headers and an idempotency key for this call
-     * @return the link
+     * @return the page
      */
-    public ShareLink update(String shareLinkId, ShareLinkUpdateParams params, @Nullable RequestOptions requestOptions) {
-      CalmLensServerClient c = with(requestOptions, "shareLinks.update");
-      return c.decode(c.json("PATCH", "/share-links/" + id(shareLinkId), null, encode(required(params))), ShareLink.class);
+    public SharedPage update(String sharedPageId, SharedPageUpdateParams params, @Nullable RequestOptions requestOptions) {
+      CalmLensServerClient c = with(requestOptions, "sharedPages.update");
+      return c.decode(c.json("PATCH", "/shared-pages/" + id(sharedPageId), null, encode(required(params))), SharedPage.class);
     }
 
-    /** Stops sharing: the page and its files no longer open. The assets stay. @param shareLinkId the share link */
-    public void delete(String shareLinkId) { delete(shareLinkId, null); }
+    /** Takes a page down: it and its files no longer open. The assets stay. @param sharedPageId the shared page */
+    public void delete(String sharedPageId) { delete(sharedPageId, null); }
 
     /**
-     * Stops sharing: the page and its files no longer open. The assets stay.
+     * Takes a page down: it and its files no longer open. The assets stay.
      *
-     * @param shareLinkId the share link
+     * @param sharedPageId the shared page
      * @param requestOptions deadlines, retries, headers and an idempotency key for this call
      */
-    public void delete(String shareLinkId, @Nullable RequestOptions requestOptions) {
-      CalmLensServerClient c = with(requestOptions, "shareLinks.delete");
-      success(c.json("DELETE", "/share-links/" + id(shareLinkId), null, null));
+    public void delete(String sharedPageId, @Nullable RequestOptions requestOptions) {
+      CalmLensServerClient c = with(requestOptions, "sharedPages.delete");
+      success(c.json("DELETE", "/shared-pages/" + id(sharedPageId), null, null));
     }
   }
 

@@ -270,6 +270,6 @@ const getRejectedUploadMimeTypeError = (mimeType) => `${normalizeUploadMimeType(
 const DOMAIN = "calmlens.com";
 /** Serves customers' files (`cdn.calmlens.media`), beside `cdn.calmlens.com`: the same paths and signatures. */
 const CONTENT_DOMAIN = "calmlens.media";
-/** Serves share pages and the files opened from them (ShareLink.ts), and nothing else. */
+/** Serves share pages and the files opened from them (SharedPage.ts), and nothing else. */
 const SHARE_PAGE_DOMAIN = "calmlens.page";
 export { REJECTED_UPLOAD_MIME_TYPES as a, normalizeUploadMimeType as c, MIN_MULTIPART_UPLOAD_PART_BYTES as i, DOMAIN as n, SHARE_PAGE_DOMAIN as o, MAX_IMAGE_UPLOAD_BYTES as r, getRejectedUploadMimeTypeError as s, CONTENT_DOMAIN as t };

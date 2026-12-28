@@ -181,6 +181,7 @@ module CalmLens
     def verification_record: () -> CustomDomain::DnsRecord
     def problems: () -> Array[String]
     def cloudinary_paths: () -> bool
+    def shared_pages: () -> bool
     def checked_at: () -> Integer?
     def created_at: () -> Integer
     def updated_at: () -> Integer?
@@ -417,30 +418,33 @@ module CalmLens
     def likelihood: () -> likelihood?
     def reason: () -> not_evaluated_reason?
   end
-  class ShareLink < Model
+  class SharedPage < Model
     def id: () -> String
     def project_id: () -> String
     def url: () -> String
+    def slug: () -> String?
     def status: () -> ("active" | "expired")
     def title: () -> String?
     def message: () -> String?
-    def folder_id: () -> String?
-    def include_subfolders: () -> bool
-    def asset_ids: () -> Array[String]?
+    def cover_asset_id: () -> String?
+    def sections: () -> Array[SharedPage::Section]
+    def collect: () -> SharedPage::Collect?
     def allow_download: () -> bool
     def max_downloads: () -> Integer?
     def notify_creator: () -> bool
     def exclude_ai_safety_flagged: () -> bool
+    def allowed_emails: () -> Array[String]?
+    def allow_access_requests: () -> bool
+    def password_protected: () -> bool
     def view_count: () -> Integer
     def download_count: () -> Integer
     def last_viewed_at: () -> Integer?
-    def password_protected: () -> bool
     def expires_at: () -> Integer?
     def created_at: () -> Integer
     def updated_at: () -> Integer?
   end
-  class ShareLinkPage < Page[ShareLink]
-    def items: () -> Array[ShareLink]
+  class SharedPagePage < Page[SharedPage]
+    def items: () -> Array[SharedPage]
     def next_cursor: () -> String?
     def has_more: () -> bool
   end
@@ -729,6 +733,17 @@ module CalmLens
     def kind: () -> usage_period
     def start: () -> number
     def end: () -> number
+  end
+  class SharedPage::Collect < Model
+    def folder_id: () -> String?
+    def file_count: () -> Integer
+    def last_file_at: () -> Integer?
+  end
+  class SharedPage::Section < Model
+    def title: () -> String?
+    def folder_id: () -> String?
+    def include_subfolders: () -> bool
+    def asset_ids: () -> Array[String]?
   end
   class Uploader::ProcessingOptions < Model
     def retain_content: () -> bool?

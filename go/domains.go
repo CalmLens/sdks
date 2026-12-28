@@ -63,6 +63,8 @@ type CustomDomain struct {
 	// CloudinaryPaths is whether the domain also serves Cloudinary-style delivery paths
 	// (/image/upload/w_400/folder/name.jpg), finding each asset by its external ID.
 	CloudinaryPaths bool `json:"cloudinaryPaths"`
+	// SharedPages is whether the domain serves the project's shared pages instead of its assets.
+	SharedPages bool `json:"sharedPages"`
 	// CheckedAt is when the domain's status was last checked, in unix milliseconds.
 	CheckedAt *int64 `json:"checkedAt"`
 	CreatedAt int64  `json:"createdAt"`
@@ -90,11 +92,12 @@ type ListDomainsOptions struct {
 
 // CreateDomainOptions adds a custom domain. Hostname is a subdomain such as
 // "images.example.com"; apex domains can't have the CNAME record it needs.
-// CloudinaryPaths also serves
-// Cloudinary-style delivery paths (false when nil).
+// CloudinaryPaths also serves Cloudinary-style delivery paths, and SharedPages serves the project's
+// shared pages instead of its assets (both false when nil).
 type CreateDomainOptions struct {
 	Hostname        string `json:"hostname"`
 	CloudinaryPaths *bool  `json:"cloudinaryPaths,omitempty"`
+	SharedPages     *bool  `json:"sharedPages,omitempty"`
 	Params          `json:"-"`
 }
 
@@ -108,6 +111,7 @@ type DomainIDOptions struct {
 type UpdateDomainOptions struct {
 	DomainID        string `json:"domainId"`
 	CloudinaryPaths *bool  `json:"cloudinaryPaths"`
+	SharedPages     *bool  `json:"sharedPages"`
 	Params          `json:"-"`
 }
 
@@ -116,6 +120,9 @@ func (o UpdateDomainOptions) MarshalJSON() ([]byte, error) {
 	body := map[string]any{}
 	if o.CloudinaryPaths != nil {
 		body["cloudinaryPaths"] = *o.CloudinaryPaths
+	}
+	if o.SharedPages != nil {
+		body["sharedPages"] = *o.SharedPages
 	}
 	return json.Marshal(body)
 }

@@ -341,10 +341,10 @@ func (s *DomainsService) ListAll(options ListDomainsOptions) *Iterator[CustomDom
 	})
 }
 
-// ListAll iterates over every share link of the project, or of options.FolderID, starting at
+// ListAll iterates over every shared page of the project, or of options.FolderID, starting at
 // options.Cursor.
-func (s *ShareLinksService) ListAll(options ListShareLinksOptions) *Iterator[ShareLink] {
-	return newIterator(options.Cursor, func(ctx context.Context, cursor string) ([]ShareLink, string, bool, error) {
+func (s *SharedPagesService) ListAll(options ListSharedPagesOptions) *Iterator[SharedPage] {
+	return newIterator(options.Cursor, func(ctx context.Context, cursor string) ([]SharedPage, string, bool, error) {
 		options.Cursor = cursor
 		page, err := s.List(ctx, options)
 		if err != nil {

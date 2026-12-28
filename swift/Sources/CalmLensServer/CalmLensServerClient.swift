@@ -44,7 +44,7 @@ public final class CalmLensServerClient: Sendable {
   public let authors: Authors
   public let projects: Projects
   public let domains: Domains
-  public let shareLinks: ShareLinks
+  public let sharedPages: SharedPages
   public let threads: Threads
   public let posts: Posts
   public let hashLists: HashLists
@@ -133,7 +133,7 @@ public final class CalmLensServerClient: Sendable {
     authors = Authors(client: core)
     projects = Projects(client: core)
     domains = Domains(client: core)
-    shareLinks = ShareLinks(client: core)
+    sharedPages = SharedPages(client: core)
     threads = Threads(client: core)
     posts = Posts(client: core)
     hashLists = HashLists(client: core)

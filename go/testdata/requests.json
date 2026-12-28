@@ -6265,6 +6265,7 @@
             "The hostname's CNAME record doesn't point at CalmLens yet."
           ],
           "cloudinaryPaths": true,
+          "sharedPages": false,
           "checkedAt": 1760000400000,
           "createdAt": 1760000000000,
           "updatedAt": 1760000500000
@@ -6310,6 +6311,7 @@
             "The hostname's CNAME record doesn't point at CalmLens yet."
           ],
           "cloudinaryPaths": true,
+          "sharedPages": false,
           "checkedAt": 1760000400000,
           "createdAt": 1760000000000,
           "updatedAt": 1760000500000
@@ -6351,6 +6353,7 @@
         "The hostname's CNAME record doesn't point at CalmLens yet."
       ],
       "cloudinaryPaths": true,
+      "sharedPages": false,
       "checkedAt": 1760000400000,
       "createdAt": 1760000000000,
       "updatedAt": 1760000500000
@@ -6390,6 +6393,47 @@
         "The hostname's CNAME record doesn't point at CalmLens yet."
       ],
       "cloudinaryPaths": true,
+      "sharedPages": false,
+      "checkedAt": 1760000400000,
+      "createdAt": 1760000000000,
+      "updatedAt": 1760000500000
+    }
+  },
+  {
+    "operation": "domains.create",
+    "options": {
+      "hostname": "files.dailybugle.example",
+      "sharedPages": true
+    },
+    "request": {
+      "method": "POST",
+      "path": "/v1/projects/project-1/domains",
+      "query": {},
+      "body": {
+        "hostname": "files.dailybugle.example",
+        "sharedPages": true
+      }
+    },
+    "response": {
+      "id": "dom-1",
+      "projectId": "proj-1",
+      "hostname": "images.dailybugle.example",
+      "status": "pending-dns",
+      "dnsRecord": {
+        "type": "CNAME",
+        "name": "images.dailybugle.example",
+        "value": "domains.calmlens.com"
+      },
+      "verificationRecord": {
+        "type": "TXT",
+        "name": "_calmlens-verification.images.dailybugle.example",
+        "value": "calmlens-verification=0123456789abcdef0123456789abcdef"
+      },
+      "problems": [
+        "The hostname's CNAME record doesn't point at CalmLens yet."
+      ],
+      "cloudinaryPaths": true,
+      "sharedPages": false,
       "checkedAt": 1760000400000,
       "createdAt": 1760000000000,
       "updatedAt": 1760000500000
@@ -6425,6 +6469,7 @@
         "The hostname's CNAME record doesn't point at CalmLens yet."
       ],
       "cloudinaryPaths": true,
+      "sharedPages": false,
       "checkedAt": 1760000400000,
       "createdAt": 1760000000000,
       "updatedAt": 1760000500000
@@ -6463,6 +6508,46 @@
         "The hostname's CNAME record doesn't point at CalmLens yet."
       ],
       "cloudinaryPaths": false,
+      "sharedPages": false,
+      "checkedAt": 1760000400000,
+      "createdAt": 1760000000000,
+      "updatedAt": 1760000500000
+    }
+  },
+  {
+    "operation": "domains.update",
+    "options": {
+      "domainId": "dom-1",
+      "sharedPages": true
+    },
+    "request": {
+      "method": "PATCH",
+      "path": "/v1/domains/dom-1",
+      "query": {},
+      "body": {
+        "sharedPages": true
+      }
+    },
+    "response": {
+      "id": "dom-1",
+      "projectId": "proj-1",
+      "hostname": "images.dailybugle.example",
+      "status": "pending-dns",
+      "dnsRecord": {
+        "type": "CNAME",
+        "name": "images.dailybugle.example",
+        "value": "domains.calmlens.com"
+      },
+      "verificationRecord": {
+        "type": "TXT",
+        "name": "_calmlens-verification.images.dailybugle.example",
+        "value": "calmlens-verification=0123456789abcdef0123456789abcdef"
+      },
+      "problems": [
+        "The hostname's CNAME record doesn't point at CalmLens yet."
+      ],
+      "cloudinaryPaths": false,
+      "sharedPages": false,
       "checkedAt": 1760000400000,
       "createdAt": 1760000000000,
       "updatedAt": 1760000500000
@@ -6482,11 +6567,11 @@
     "response": {}
   },
   {
-    "operation": "shareLinks.list",
+    "operation": "sharedPages.list",
     "options": {},
     "request": {
       "method": "GET",
-      "path": "/v1/projects/project-1/share-links",
+      "path": "/v1/projects/project-1/shared-pages",
       "query": {},
       "body": null
     },
@@ -6495,24 +6580,50 @@
         {
           "id": "shr-1",
           "projectId": "proj-1",
-          "url": "https://daily-bugle-0abc123.calmlens.page/4fGh7Jk2LmN9pQrS5tUv8W",
+          "url": "https://daily-bugle-0abc123.calmlens.page/sports-day",
+          "slug": "sports-day",
           "status": "active",
           "title": "Sports day",
           "message": "Photos from the afternoon.",
-          "folderId": "folder-1",
-          "includeSubfolders": true,
-          "assetIds": null,
+          "coverAssetId": "asset-3",
+          "sections": [
+            {
+              "title": "Relay",
+              "folderId": "folder-1",
+              "includeSubfolders": true,
+              "assetIds": null
+            },
+            {
+              "title": null,
+              "folderId": null,
+              "includeSubfolders": false,
+              "assetIds": [
+                "asset-1",
+                "asset-2"
+              ]
+            }
+          ],
+          "collect": {
+            "folderId": "folder-2",
+            "fileCount": 4,
+            "lastFileAt": 1760000300000
+          },
           "allowDownload": true,
           "maxDownloads": 25,
           "notifyCreator": true,
+          "excludeAiSafetyFlagged": false,
+          "allowedEmails": [
+            "robbie@dailybugle.example",
+            "@dailybugle.example"
+          ],
+          "allowAccessRequests": true,
           "viewCount": 12,
           "downloadCount": 3,
           "lastViewedAt": 1760000400000,
           "passwordProtected": true,
           "expiresAt": 1790000000000,
           "createdAt": 1760000000000,
-          "updatedAt": 1760000500000,
-          "excludeAiSafetyFlagged": false
+          "updatedAt": 1760000500000
         }
       ],
       "hasMore": false,
@@ -6520,7 +6631,7 @@
     }
   },
   {
-    "operation": "shareLinks.list",
+    "operation": "sharedPages.list",
     "options": {
       "cursor": "opaque+/cursor=",
       "pageSize": 20,
@@ -6528,7 +6639,7 @@
     },
     "request": {
       "method": "GET",
-      "path": "/v1/projects/project-1/share-links",
+      "path": "/v1/projects/project-1/shared-pages",
       "query": {
         "cursor": "opaque+/cursor=",
         "pageSize": "20",
@@ -6541,24 +6652,50 @@
         {
           "id": "shr-1",
           "projectId": "proj-1",
-          "url": "https://daily-bugle-0abc123.calmlens.page/4fGh7Jk2LmN9pQrS5tUv8W",
+          "url": "https://daily-bugle-0abc123.calmlens.page/sports-day",
+          "slug": "sports-day",
           "status": "active",
           "title": "Sports day",
           "message": "Photos from the afternoon.",
-          "folderId": "folder-1",
-          "includeSubfolders": true,
-          "assetIds": null,
+          "coverAssetId": "asset-3",
+          "sections": [
+            {
+              "title": "Relay",
+              "folderId": "folder-1",
+              "includeSubfolders": true,
+              "assetIds": null
+            },
+            {
+              "title": null,
+              "folderId": null,
+              "includeSubfolders": false,
+              "assetIds": [
+                "asset-1",
+                "asset-2"
+              ]
+            }
+          ],
+          "collect": {
+            "folderId": "folder-2",
+            "fileCount": 4,
+            "lastFileAt": 1760000300000
+          },
           "allowDownload": true,
           "maxDownloads": 25,
           "notifyCreator": true,
+          "excludeAiSafetyFlagged": false,
+          "allowedEmails": [
+            "robbie@dailybugle.example",
+            "@dailybugle.example"
+          ],
+          "allowAccessRequests": true,
           "viewCount": 12,
           "downloadCount": 3,
           "lastViewedAt": 1760000400000,
           "passwordProtected": true,
           "expiresAt": 1790000000000,
           "createdAt": 1760000000000,
-          "updatedAt": 1760000500000,
-          "excludeAiSafetyFlagged": false
+          "updatedAt": 1760000500000
         }
       ],
       "hasMore": false,
@@ -6566,61 +6703,123 @@
     }
   },
   {
-    "operation": "shareLinks.create",
+    "operation": "sharedPages.create",
     "options": {
-      "folderId": "folder-1"
+      "sections": [
+        {
+          "folderId": "folder-1"
+        }
+      ]
     },
     "request": {
       "method": "POST",
-      "path": "/v1/projects/project-1/share-links",
+      "path": "/v1/projects/project-1/shared-pages",
       "query": {},
       "body": {
-        "folderId": "folder-1"
+        "sections": [
+          {
+            "folderId": "folder-1"
+          }
+        ]
       }
     },
     "response": {
       "id": "shr-1",
       "projectId": "proj-1",
-      "url": "https://daily-bugle-0abc123.calmlens.page/4fGh7Jk2LmN9pQrS5tUv8W",
+      "url": "https://daily-bugle-0abc123.calmlens.page/sports-day",
+      "slug": "sports-day",
       "status": "active",
       "title": "Sports day",
       "message": "Photos from the afternoon.",
-      "folderId": "folder-1",
-      "includeSubfolders": true,
-      "assetIds": null,
+      "coverAssetId": "asset-3",
+      "sections": [
+        {
+          "title": "Relay",
+          "folderId": "folder-1",
+          "includeSubfolders": true,
+          "assetIds": null
+        },
+        {
+          "title": null,
+          "folderId": null,
+          "includeSubfolders": false,
+          "assetIds": [
+            "asset-1",
+            "asset-2"
+          ]
+        }
+      ],
+      "collect": {
+        "folderId": "folder-2",
+        "fileCount": 4,
+        "lastFileAt": 1760000300000
+      },
       "allowDownload": true,
       "maxDownloads": 25,
       "notifyCreator": true,
+      "excludeAiSafetyFlagged": false,
+      "allowedEmails": [
+        "robbie@dailybugle.example",
+        "@dailybugle.example"
+      ],
+      "allowAccessRequests": true,
       "viewCount": 12,
       "downloadCount": 3,
       "lastViewedAt": 1760000400000,
       "passwordProtected": true,
       "expiresAt": 1790000000000,
       "createdAt": 1760000000000,
-      "updatedAt": 1760000500000,
-      "excludeAiSafetyFlagged": false
+      "updatedAt": 1760000500000
     }
   },
   {
-    "operation": "shareLinks.create",
+    "operation": "sharedPages.create",
     "options": {
-      "folderId": "folder-1",
-      "includeSubfolders": false,
       "title": "Sports day",
       "message": "Photos from the afternoon.",
+      "slug": "sports-day",
+      "coverAssetId": "asset-3",
+      "sections": [
+        {
+          "title": "Relay",
+          "folderId": "folder-1",
+          "includeSubfolders": false
+        },
+        {
+          "title": "Winners",
+          "assetIds": [
+            "asset-1",
+            "asset-2"
+          ]
+        }
+      ],
       "allowDownload": false,
       "password": "relay-1932",
       "expiresAt": null
     },
     "request": {
       "method": "POST",
-      "path": "/v1/projects/project-1/share-links",
+      "path": "/v1/projects/project-1/shared-pages",
       "query": {},
       "body": {
-        "folderId": "folder-1",
-        "includeSubfolders": false,
         "title": "Sports day",
         "message": "Photos from the afternoon.",
+        "slug": "sports-day",
+        "coverAssetId": "asset-3",
+        "sections": [
+          {
+            "title": "Relay",
+            "folderId": "folder-1",
+            "includeSubfolders": false
+          },
+          {
+            "title": "Winners",
+            "assetIds": [
+              "asset-1",
+              "asset-2"
+            ]
+          }
+        ],
         "allowDownload": false,
         "password": "relay-1932",
         "expiresAt": null
@@ -6629,39 +6828,291 @@
     "response": {
       "id": "shr-1",
       "projectId": "proj-1",
-      "url": "https://daily-bugle-0abc123.calmlens.page/4fGh7Jk2LmN9pQrS5tUv8W",
+      "url": "https://daily-bugle-0abc123.calmlens.page/sports-day",
+      "slug": "sports-day",
       "status": "active",
       "title": "Sports day",
       "message": "Photos from the afternoon.",
-      "folderId": "folder-1",
-      "includeSubfolders": true,
-      "assetIds": null,
+      "coverAssetId": "asset-3",
+      "sections": [
+        {
+          "title": "Relay",
+          "folderId": "folder-1",
+          "includeSubfolders": true,
+          "assetIds": null
+        },
+        {
+          "title": null,
+          "folderId": null,
+          "includeSubfolders": false,
+          "assetIds": [
+            "asset-1",
+            "asset-2"
+          ]
+        }
+      ],
+      "collect": {
+        "folderId": "folder-2",
+        "fileCount": 4,
+        "lastFileAt": 1760000300000
+      },
       "allowDownload": true,
       "maxDownloads": 25,
       "notifyCreator": true,
+      "excludeAiSafetyFlagged": false,
+      "allowedEmails": [
+        "robbie@dailybugle.example",
+        "@dailybugle.example"
+      ],
+      "allowAccessRequests": true,
       "viewCount": 12,
       "downloadCount": 3,
       "lastViewedAt": 1760000400000,
       "passwordProtected": true,
       "expiresAt": 1790000000000,
       "createdAt": 1760000000000,
-      "updatedAt": 1760000500000,
-      "excludeAiSafetyFlagged": false
+      "updatedAt": 1760000500000
     }
   },
   {
-    "operation": "shareLinks.create",
+    "operation": "sharedPages.create",
     "options": {
-      "folderId": "folder-1",
+      "title": "Your photos",
+      "collect": {
+        "folderId": "folder-1"
+      }
+    },
+    "request": {
+      "method": "POST",
+      "path": "/v1/projects/project-1/shared-pages",
+      "query": {},
+      "body": {
+        "title": "Your photos",
+        "collect": {
+          "folderId": "folder-1"
+        }
+      }
+    },
+    "response": {
+      "id": "shr-1",
+      "projectId": "proj-1",
+      "url": "https://daily-bugle-0abc123.calmlens.page/sports-day",
+      "slug": "sports-day",
+      "status": "active",
+      "title": "Sports day",
+      "message": "Photos from the afternoon.",
+      "coverAssetId": "asset-3",
+      "sections": [
+        {
+          "title": "Relay",
+          "folderId": "folder-1",
+          "includeSubfolders": true,
+          "assetIds": null
+        },
+        {
+          "title": null,
+          "folderId": null,
+          "includeSubfolders": false,
+          "assetIds": [
+            "asset-1",
+            "asset-2"
+          ]
+        }
+      ],
+      "collect": {
+        "folderId": "folder-2",
+        "fileCount": 4,
+        "lastFileAt": 1760000300000
+      },
+      "allowDownload": true,
+      "maxDownloads": 25,
+      "notifyCreator": true,
+      "excludeAiSafetyFlagged": false,
+      "allowedEmails": [
+        "robbie@dailybugle.example",
+        "@dailybugle.example"
+      ],
+      "allowAccessRequests": true,
+      "viewCount": 12,
+      "downloadCount": 3,
+      "lastViewedAt": 1760000400000,
+      "passwordProtected": true,
+      "expiresAt": 1790000000000,
+      "createdAt": 1760000000000,
+      "updatedAt": 1760000500000
+    }
+  },
+  {
+    "operation": "sharedPages.create",
+    "options": {
+      "title": "Your photos",
+      "collect": {}
+    },
+    "request": {
+      "method": "POST",
+      "path": "/v1/projects/project-1/shared-pages",
+      "query": {},
+      "body": {
+        "title": "Your photos",
+        "collect": {}
+      }
+    },
+    "response": {
+      "id": "shr-1",
+      "projectId": "proj-1",
+      "url": "https://daily-bugle-0abc123.calmlens.page/sports-day",
+      "slug": "sports-day",
+      "status": "active",
+      "title": "Sports day",
+      "message": "Photos from the afternoon.",
+      "coverAssetId": "asset-3",
+      "sections": [
+        {
+          "title": "Relay",
+          "folderId": "folder-1",
+          "includeSubfolders": true,
+          "assetIds": null
+        },
+        {
+          "title": null,
+          "folderId": null,
+          "includeSubfolders": false,
+          "assetIds": [
+            "asset-1",
+            "asset-2"
+          ]
+        }
+      ],
+      "collect": {
+        "folderId": "folder-2",
+        "fileCount": 4,
+        "lastFileAt": 1760000300000
+      },
+      "allowDownload": true,
+      "maxDownloads": 25,
+      "notifyCreator": true,
+      "excludeAiSafetyFlagged": false,
+      "allowedEmails": [
+        "robbie@dailybugle.example",
+        "@dailybugle.example"
+      ],
+      "allowAccessRequests": true,
+      "viewCount": 12,
+      "downloadCount": 3,
+      "lastViewedAt": 1760000400000,
+      "passwordProtected": true,
+      "expiresAt": 1790000000000,
+      "createdAt": 1760000000000,
+      "updatedAt": 1760000500000
+    }
+  },
+  {
+    "operation": "sharedPages.create",
+    "options": {
+      "sections": [
+        {
+          "assetIds": [
+            "asset-1"
+          ]
+        }
+      ],
+      "allowedEmails": [
+        "robbie@dailybugle.example",
+        "@dailybugle.example"
+      ],
+      "allowAccessRequests": true,
+      "expiresAt": 1790000000000
+    },
+    "request": {
+      "method": "POST",
+      "path": "/v1/projects/project-1/shared-pages",
+      "query": {},
+      "body": {
+        "sections": [
+          {
+            "assetIds": [
+              "asset-1"
+            ]
+          }
+        ],
+        "allowedEmails": [
+          "robbie@dailybugle.example",
+          "@dailybugle.example"
+        ],
+        "allowAccessRequests": true,
+        "expiresAt": 1790000000000
+      }
+    },
+    "response": {
+      "id": "shr-1",
+      "projectId": "proj-1",
+      "url": "https://daily-bugle-0abc123.calmlens.page/sports-day",
+      "slug": "sports-day",
+      "status": "active",
+      "title": "Sports day",
+      "message": "Photos from the afternoon.",
+      "coverAssetId": "asset-3",
+      "sections": [
+        {
+          "title": "Relay",
+          "folderId": "folder-1",
+          "includeSubfolders": true,
+          "assetIds": null
+        },
+        {
+          "title": null,
+          "folderId": null,
+          "includeSubfolders": false,
+          "assetIds": [
+            "asset-1",
+            "asset-2"
+          ]
+        }
+      ],
+      "collect": {
+        "folderId": "folder-2",
+        "fileCount": 4,
+        "lastFileAt": 1760000300000
+      },
+      "allowDownload": true,
+      "maxDownloads": 25,
+      "notifyCreator": true,
+      "excludeAiSafetyFlagged": false,
+      "allowedEmails": [
+        "robbie@dailybugle.example",
+        "@dailybugle.example"
+      ],
+      "allowAccessRequests": true,
+      "viewCount": 12,
+      "downloadCount": 3,
+      "lastViewedAt": 1760000400000,
+      "passwordProtected": true,
+      "expiresAt": 1790000000000,
+      "createdAt": 1760000000000,
+      "updatedAt": 1760000500000
+    }
+  },
+  {
+    "operation": "sharedPages.create",
+    "options": {
+      "sections": [
+        {
+          "folderId": "folder-1"
+        }
+      ],
       "maxDownloads": 25,
       "notifyCreator": true
     },
     "request": {
       "method": "POST",
-      "path": "/v1/projects/project-1/share-links",
+      "path": "/v1/projects/project-1/shared-pages",
       "query": {},
       "body": {
-        "folderId": "folder-1",
+        "sections": [
+          {
+            "folderId": "folder-1"
+          }
+        ],
         "maxDownloads": 25,
         "notifyCreator": true
       }
@@ -6669,39 +7120,73 @@
     "response": {
       "id": "shr-1",
       "projectId": "proj-1",
-      "url": "https://daily-bugle-0abc123.calmlens.page/4fGh7Jk2LmN9pQrS5tUv8W",
+      "url": "https://daily-bugle-0abc123.calmlens.page/sports-day",
+      "slug": "sports-day",
       "status": "active",
       "title": "Sports day",
       "message": "Photos from the afternoon.",
-      "folderId": "folder-1",
-      "includeSubfolders": true,
-      "assetIds": null,
+      "coverAssetId": "asset-3",
+      "sections": [
+        {
+          "title": "Relay",
+          "folderId": "folder-1",
+          "includeSubfolders": true,
+          "assetIds": null
+        },
+        {
+          "title": null,
+          "folderId": null,
+          "includeSubfolders": false,
+          "assetIds": [
+            "asset-1",
+            "asset-2"
+          ]
+        }
+      ],
+      "collect": {
+        "folderId": "folder-2",
+        "fileCount": 4,
+        "lastFileAt": 1760000300000
+      },
       "allowDownload": true,
       "maxDownloads": 25,
       "notifyCreator": true,
+      "excludeAiSafetyFlagged": false,
+      "allowedEmails": [
+        "robbie@dailybugle.example",
+        "@dailybugle.example"
+      ],
+      "allowAccessRequests": true,
       "viewCount": 12,
       "downloadCount": 3,
       "lastViewedAt": 1760000400000,
       "passwordProtected": true,
       "expiresAt": 1790000000000,
       "createdAt": 1760000000000,
-      "updatedAt": 1760000500000,
-      "excludeAiSafetyFlagged": false
+      "updatedAt": 1760000500000
     }
   },
   {
-    "operation": "shareLinks.create",
+    "operation": "sharedPages.create",
     "options": {
-      "folderId": "folder-1",
+      "sections": [
+        {
+          "folderId": "folder-1"
+        }
+      ],
       "maxDownloads": null,
       "notifyCreator": false
     },
     "request": {
       "method": "POST",
-      "path": "/v1/projects/project-1/share-links",
+      "path": "/v1/projects/project-1/shared-pages",
       "query": {},
       "body": {
-        "folderId": "folder-1",
+        "sections": [
+          {
+            "folderId": "folder-1"
+          }
+        ],
         "maxDownloads": null,
         "notifyCreator": false
       }
@@ -6709,116 +7194,102 @@
     "response": {
       "id": "shr-1",
       "projectId": "proj-1",
-      "url": "https://daily-bugle-0abc123.calmlens.page/4fGh7Jk2LmN9pQrS5tUv8W",
+      "url": "https://daily-bugle-0abc123.calmlens.page/sports-day",
+      "slug": "sports-day",
       "status": "active",
       "title": "Sports day",
       "message": "Photos from the afternoon.",
-      "folderId": "folder-1",
-      "includeSubfolders": true,
-      "assetIds": null,
-      "allowDownload": true,
-      "maxDownloads": 25,
-      "notifyCreator": true,
-      "viewCount": 12,
-      "downloadCount": 3,
-      "lastViewedAt": 1760000400000,
-      "passwordProtected": true,
-      "expiresAt": 1790000000000,
-      "createdAt": 1760000000000,
-      "updatedAt": 1760000500000,
-      "excludeAiSafetyFlagged": false
-    }
-  },
-  {
-    "operation": "shareLinks.create",
-    "options": {
-      "assetIds": [
-        "asset-1",
-        "asset-2"
+      "coverAssetId": "asset-3",
+      "sections": [
+        {
+          "title": "Relay",
+          "folderId": "folder-1",
+          "includeSubfolders": true,
+          "assetIds": null
+        },
+        {
+          "title": null,
+          "folderId": null,
+          "includeSubfolders": false,
+          "assetIds": [
+            "asset-1",
+            "asset-2"
+          ]
+        }
       ],
-      "expiresAt": 1790000000000
-    },
-    "request": {
-      "method": "POST",
-      "path": "/v1/projects/project-1/share-links",
-      "query": {},
-      "body": {
-        "assetIds": [
-          "asset-1",
-          "asset-2"
-        ],
-        "expiresAt": 1790000000000
-      }
-    },
-    "response": {
-      "id": "shr-1",
-      "projectId": "proj-1",
-      "url": "https://daily-bugle-0abc123.calmlens.page/4fGh7Jk2LmN9pQrS5tUv8W",
-      "status": "active",
-      "title": "Sports day",
-      "message": "Photos from the afternoon.",
-      "folderId": "folder-1",
-      "includeSubfolders": true,
-      "assetIds": null,
+      "collect": {
+        "folderId": "folder-2",
+        "fileCount": 4,
+        "lastFileAt": 1760000300000
+      },
       "allowDownload": true,
       "maxDownloads": 25,
       "notifyCreator": true,
+      "excludeAiSafetyFlagged": false,
+      "allowedEmails": [
+        "robbie@dailybugle.example",
+        "@dailybugle.example"
+      ],
+      "allowAccessRequests": true,
       "viewCount": 12,
       "downloadCount": 3,
       "lastViewedAt": 1760000400000,
       "passwordProtected": true,
       "expiresAt": 1790000000000,
       "createdAt": 1760000000000,
-      "updatedAt": 1760000500000,
-      "excludeAiSafetyFlagged": false
+      "updatedAt": 1760000500000
     }
   },
   {
-    "operation": "shareLinks.retrieve",
+    "operation": "sharedPages.retrieve",
     "options": {
-      "shareLinkId": "shr/1 é"
+      "sharedPageId": "shr/1 é"
     },
     "request": {
       "method": "GET",
-      "path": "/v1/share-links/shr%2F1%20%C3%A9",
+      "path": "/v1/shared-pages/shr%2F1%20%C3%A9",
       "query": {},
       "body": null
     },
     "response": {
       "id": "shr-1",
       "projectId": "proj-1",
-      "url": "https://daily-bugle-0abc123.calmlens.page/4fGh7Jk2LmN9pQrS5tUv8W",
+      "url": "https://daily-bugle-0abc123.calmlens.page/sports-day",
+      "slug": null,
       "status": "expired",
       "title": null,
       "message": null,
-      "folderId": null,
-      "includeSubfolders": false,
-      "assetIds": [
-        "asset-1",
-        "asset-2"
-      ],
+      "coverAssetId": null,
+      "sections": [],
+      "collect": {
+        "folderId": null,
+        "fileCount": 0,
+        "lastFileAt": null
+      },
       "allowDownload": true,
       "maxDownloads": null,
       "notifyCreator": false,
+      "excludeAiSafetyFlagged": false,
+      "allowedEmails": null,
+      "allowAccessRequests": false,
       "viewCount": 0,
       "downloadCount": 0,
       "lastViewedAt": null,
       "passwordProtected": false,
       "expiresAt": 1790000000000,
       "createdAt": 1760000000000,
-      "updatedAt": 1760000500000,
-      "excludeAiSafetyFlagged": false
+      "updatedAt": 1760000500000
     }
   },
   {
-    "operation": "shareLinks.update",
+    "operation": "sharedPages.update",
     "options": {
-      "shareLinkId": "shr-1",
+      "sharedPageId": "shr-1",
       "allowDownload": false
     },
     "request": {
       "method": "PATCH",
-      "path": "/v1/share-links/shr-1",
+      "path": "/v1/shared-pages/shr-1",
       "query": {},
       "body": {
         "allowDownload": false
@@ -6827,36 +7298,58 @@
     "response": {
       "id": "shr-1",
       "projectId": "proj-1",
-      "url": "https://daily-bugle-0abc123.calmlens.page/4fGh7Jk2LmN9pQrS5tUv8W",
+      "url": "https://daily-bugle-0abc123.calmlens.page/sports-day",
+      "slug": "sports-day",
       "status": "active",
       "title": "Sports day",
       "message": "Photos from the afternoon.",
-      "folderId": "folder-1",
-      "includeSubfolders": true,
-      "assetIds": null,
+      "coverAssetId": "asset-3",
+      "sections": [
+        {
+          "title": "Relay",
+          "folderId": "folder-1",
+          "includeSubfolders": true,
+          "assetIds": null
+        },
+        {
+          "title": null,
+          "folderId": null,
+          "includeSubfolders": false,
+          "assetIds": [
+            "asset-1",
+            "asset-2"
+          ]
+        }
+      ],
+      "collect": null,
       "allowDownload": false,
       "maxDownloads": 25,
       "notifyCreator": true,
+      "excludeAiSafetyFlagged": false,
+      "allowedEmails": [
+        "robbie@dailybugle.example",
+        "@dailybugle.example"
+      ],
+      "allowAccessRequests": true,
       "viewCount": 12,
       "downloadCount": 3,
       "lastViewedAt": 1760000400000,
       "passwordProtected": true,
       "expiresAt": null,
       "createdAt": 1760000000000,
-      "updatedAt": 1760000500000,
-      "excludeAiSafetyFlagged": false
+      "updatedAt": 1760000500000
     }
   },
   {
-    "operation": "shareLinks.update",
+    "operation": "sharedPages.update",
     "options": {
-      "shareLinkId": "shr-1",
+      "sharedPageId": "shr-1",
       "maxDownloads": 25,
       "notifyCreator": true
     },
     "request": {
       "method": "PATCH",
-      "path": "/v1/share-links/shr-1",
+      "path": "/v1/shared-pages/shr-1",
       "query": {},
       "body": {
         "maxDownloads": 25,
@@ -6866,36 +7359,58 @@
     "response": {
       "id": "shr-1",
       "projectId": "proj-1",
-      "url": "https://daily-bugle-0abc123.calmlens.page/4fGh7Jk2LmN9pQrS5tUv8W",
+      "url": "https://daily-bugle-0abc123.calmlens.page/sports-day",
+      "slug": "sports-day",
       "status": "active",
       "title": "Sports day",
       "message": "Photos from the afternoon.",
-      "folderId": "folder-1",
-      "includeSubfolders": true,
-      "assetIds": null,
+      "coverAssetId": "asset-3",
+      "sections": [
+        {
+          "title": "Relay",
+          "folderId": "folder-1",
+          "includeSubfolders": true,
+          "assetIds": null
+        },
+        {
+          "title": null,
+          "folderId": null,
+          "includeSubfolders": false,
+          "assetIds": [
+            "asset-1",
+            "asset-2"
+          ]
+        }
+      ],
+      "collect": null,
       "allowDownload": false,
       "maxDownloads": 25,
       "notifyCreator": true,
+      "excludeAiSafetyFlagged": false,
+      "allowedEmails": [
+        "robbie@dailybugle.example",
+        "@dailybugle.example"
+      ],
+      "allowAccessRequests": true,
       "viewCount": 12,
       "downloadCount": 3,
       "lastViewedAt": 1760000400000,
       "passwordProtected": true,
       "expiresAt": null,
       "createdAt": 1760000000000,
-      "updatedAt": 1760000500000,
-      "excludeAiSafetyFlagged": false
+      "updatedAt": 1760000500000
     }
   },
   {
-    "operation": "shareLinks.update",
+    "operation": "sharedPages.update",
     "options": {
-      "shareLinkId": "shr-1",
+      "sharedPageId": "shr-1",
       "maxDownloads": null,
       "notifyCreator": false
     },
     "request": {
       "method": "PATCH",
-      "path": "/v1/share-links/shr-1",
+      "path": "/v1/shared-pages/shr-1",
       "query": {},
       "body": {
         "maxDownloads": null,
@@ -6905,42 +7420,72 @@
     "response": {
       "id": "shr-1",
       "projectId": "proj-1",
-      "url": "https://daily-bugle-0abc123.calmlens.page/4fGh7Jk2LmN9pQrS5tUv8W",
+      "url": "https://daily-bugle-0abc123.calmlens.page/sports-day",
+      "slug": "sports-day",
       "status": "active",
       "title": "Sports day",
       "message": "Photos from the afternoon.",
-      "folderId": "folder-1",
-      "includeSubfolders": true,
-      "assetIds": null,
+      "coverAssetId": "asset-3",
+      "sections": [
+        {
+          "title": "Relay",
+          "folderId": "folder-1",
+          "includeSubfolders": true,
+          "assetIds": null
+        },
+        {
+          "title": null,
+          "folderId": null,
+          "includeSubfolders": false,
+          "assetIds": [
+            "asset-1",
+            "asset-2"
+          ]
+        }
+      ],
+      "collect": null,
       "allowDownload": false,
       "maxDownloads": 25,
       "notifyCreator": true,
+      "excludeAiSafetyFlagged": false,
+      "allowedEmails": [
+        "robbie@dailybugle.example",
+        "@dailybugle.example"
+      ],
+      "allowAccessRequests": true,
       "viewCount": 12,
       "downloadCount": 3,
       "lastViewedAt": 1760000400000,
       "passwordProtected": true,
       "expiresAt": null,
       "createdAt": 1760000000000,
-      "updatedAt": 1760000500000,
-      "excludeAiSafetyFlagged": false
+      "updatedAt": 1760000500000
     }
   },
   {
-    "operation": "shareLinks.update",
+    "operation": "sharedPages.update",
     "options": {
-      "shareLinkId": "shr-1",
+      "sharedPageId": "shr-1",
       "title": null,
       "message": null,
+      "slug": null,
+      "coverAssetId": null,
+      "collect": null,
+      "allowedEmails": null,
       "password": null,
       "expiresAt": null
     },
     "request": {
       "method": "PATCH",
-      "path": "/v1/share-links/shr-1",
+      "path": "/v1/shared-pages/shr-1",
       "query": {},
       "body": {
         "title": null,
         "message": null,
+        "slug": null,
+        "coverAssetId": null,
+        "collect": null,
+        "allowedEmails": null,
         "password": null,
         "expiresAt": null
       }
@@ -6948,42 +7493,96 @@
     "response": {
       "id": "shr-1",
       "projectId": "proj-1",
-      "url": "https://daily-bugle-0abc123.calmlens.page/4fGh7Jk2LmN9pQrS5tUv8W",
+      "url": "https://daily-bugle-0abc123.calmlens.page/sports-day",
+      "slug": "sports-day",
       "status": "active",
       "title": "Sports day",
       "message": "Photos from the afternoon.",
-      "folderId": "folder-1",
-      "includeSubfolders": true,
-      "assetIds": null,
+      "coverAssetId": "asset-3",
+      "sections": [
+        {
+          "title": "Relay",
+          "folderId": "folder-1",
+          "includeSubfolders": true,
+          "assetIds": null
+        },
+        {
+          "title": null,
+          "folderId": null,
+          "includeSubfolders": false,
+          "assetIds": [
+            "asset-1",
+            "asset-2"
+          ]
+        }
+      ],
+      "collect": null,
       "allowDownload": false,
       "maxDownloads": 25,
       "notifyCreator": true,
+      "excludeAiSafetyFlagged": false,
+      "allowedEmails": [
+        "robbie@dailybugle.example",
+        "@dailybugle.example"
+      ],
+      "allowAccessRequests": true,
       "viewCount": 12,
       "downloadCount": 3,
       "lastViewedAt": 1760000400000,
       "passwordProtected": true,
       "expiresAt": null,
       "createdAt": 1760000000000,
-      "updatedAt": 1760000500000,
-      "excludeAiSafetyFlagged": false
+      "updatedAt": 1760000500000
     }
   },
   {
-    "operation": "shareLinks.update",
+    "operation": "sharedPages.update",
     "options": {
-      "shareLinkId": "shr-1",
+      "sharedPageId": "shr-1",
       "title": "Sports day",
       "message": "New photos added.",
+      "sections": [
+        {
+          "folderId": "folder-1"
+        },
+        {
+          "assetIds": [
+            "asset-1"
+          ]
+        }
+      ],
+      "collect": {
+        "folderId": null
+      },
+      "allowedEmails": [
+        "@dailybugle.example"
+      ],
       "password": "relay-1933",
       "expiresAt": 1790000000000
     },
     "request": {
       "method": "PATCH",
-      "path": "/v1/share-links/shr-1",
+      "path": "/v1/shared-pages/shr-1",
       "query": {},
       "body": {
         "title": "Sports day",
         "message": "New photos added.",
+        "sections": [
+          {
+            "folderId": "folder-1"
+          },
+          {
+            "assetIds": [
+              "asset-1"
+            ]
+          }
+        ],
+        "collect": {
+          "folderId": null
+        },
+        "allowedEmails": [
+          "@dailybugle.example"
+        ],
         "password": "relay-1933",
         "expiresAt": 1790000000000
       }
@@ -6991,34 +7590,56 @@
     "response": {
       "id": "shr-1",
       "projectId": "proj-1",
-      "url": "https://daily-bugle-0abc123.calmlens.page/4fGh7Jk2LmN9pQrS5tUv8W",
+      "url": "https://daily-bugle-0abc123.calmlens.page/sports-day",
+      "slug": "sports-day",
       "status": "active",
       "title": "Sports day",
       "message": "Photos from the afternoon.",
-      "folderId": "folder-1",
-      "includeSubfolders": true,
-      "assetIds": null,
+      "coverAssetId": "asset-3",
+      "sections": [
+        {
+          "title": "Relay",
+          "folderId": "folder-1",
+          "includeSubfolders": true,
+          "assetIds": null
+        },
+        {
+          "title": null,
+          "folderId": null,
+          "includeSubfolders": false,
+          "assetIds": [
+            "asset-1",
+            "asset-2"
+          ]
+        }
+      ],
+      "collect": null,
       "allowDownload": false,
       "maxDownloads": 25,
       "notifyCreator": true,
+      "excludeAiSafetyFlagged": false,
+      "allowedEmails": [
+        "robbie@dailybugle.example",
+        "@dailybugle.example"
+      ],
+      "allowAccessRequests": true,
       "viewCount": 12,
       "downloadCount": 3,
       "lastViewedAt": 1760000400000,
       "passwordProtected": true,
       "expiresAt": null,
       "createdAt": 1760000000000,
-      "updatedAt": 1760000500000,
-      "excludeAiSafetyFlagged": false
+      "updatedAt": 1760000500000
     }
   },
   {
-    "operation": "shareLinks.delete",
+    "operation": "sharedPages.delete",
     "options": {
-      "shareLinkId": "shr-1"
+      "sharedPageId": "shr-1"
     },
     "request": {
       "method": "DELETE",
-      "path": "/v1/share-links/shr-1",
+      "path": "/v1/shared-pages/shr-1",
       "query": {},
       "body": null
     },
@@ -160368,6 +160989,7 @@
             "example"
           ],
           "cloudinaryPaths": true,
+          "sharedPages": true,
           "checkedAt": 1,
           "createdAt": 1767225600000,
           "updatedAt": 1767225900000
@@ -160408,6 +161030,7 @@
             "example"
           ],
           "cloudinaryPaths": true,
+          "sharedPages": true,
           "checkedAt": 1,
           "createdAt": 1767225600000,
           "updatedAt": 1767225900000
@@ -160448,6 +161071,7 @@
             "example"
           ],
           "cloudinaryPaths": true,
+          "sharedPages": true,
           "checkedAt": 1,
           "createdAt": 1767225600000,
           "updatedAt": 1767225900000
@@ -160488,6 +161112,7 @@
             "example"
           ],
           "cloudinaryPaths": true,
+          "sharedPages": true,
           "checkedAt": 1,
           "createdAt": 1767225600000,
           "updatedAt": 1767225900000
@@ -160530,6 +161155,7 @@
         "example"
       ],
       "cloudinaryPaths": true,
+      "sharedPages": true,
       "checkedAt": 1,
       "createdAt": 1767225600000,
       "updatedAt": 1767225900000
@@ -160568,6 +161194,7 @@
         "example"
       ],
       "cloudinaryPaths": true,
+      "sharedPages": true,
       "checkedAt": 1,
       "createdAt": 1767225600000,
       "updatedAt": 1767225900000
@@ -160606,6 +161233,7 @@
         "example"
       ],
       "cloudinaryPaths": true,
+      "sharedPages": true,
       "checkedAt": 1,
       "createdAt": 1767225600000,
       "updatedAt": 1767225900000
@@ -160644,6 +161272,7 @@
         "example"
       ],
       "cloudinaryPaths": true,
+      "sharedPages": true,
       "checkedAt": 1,
       "createdAt": 1767225600000,
       "updatedAt": 1767225900000
@@ -160680,6 +161309,7 @@
         "example"
       ],
       "cloudinaryPaths": true,
+      "sharedPages": true,
       "checkedAt": 1,
       "createdAt": 1767225600000,
       "updatedAt": 1767225900000
@@ -160716,6 +161346,7 @@
         "example"
       ],
       "cloudinaryPaths": true,
+      "sharedPages": true,
       "checkedAt": 1,
       "createdAt": 1767225600000,
       "updatedAt": 1767225900000
@@ -160752,6 +161383,7 @@
         "example"
       ],
       "cloudinaryPaths": true,
+      "sharedPages": true,
       "checkedAt": 1,
       "createdAt": 1767225600000,
       "updatedAt": 1767225900000
@@ -160788,6 +161420,7 @@
         "example"
       ],
       "cloudinaryPaths": true,
+      "sharedPages": true,
       "checkedAt": 1,
       "createdAt": 1767225600000,
       "updatedAt": 1767225900000
@@ -160827,6 +161460,7 @@
         "example"
       ],
       "cloudinaryPaths": true,
+      "sharedPages": true,
       "checkedAt": 1,
       "createdAt": 1767225600000,
       "updatedAt": 1767225900000
@@ -160866,6 +161500,7 @@
         "example"
       ],
       "cloudinaryPaths": true,
+      "sharedPages": true,
       "checkedAt": 1,
       "createdAt": 1767225600000,
       "updatedAt": 1767225900000
@@ -160905,6 +161540,7 @@
         "example"
       ],
       "cloudinaryPaths": true,
+      "sharedPages": true,
       "checkedAt": 1,
       "createdAt": 1767225600000,
       "updatedAt": 1767225900000
@@ -160944,6 +161580,7 @@
         "example"
       ],
       "cloudinaryPaths": true,
+      "sharedPages": true,
       "checkedAt": 1,
       "createdAt": 1767225600000,
       "updatedAt": 1767225900000
@@ -160951,11 +161588,11 @@
     "fullModel": true
   },
   {
-    "operation": "shareLinks.list",
+    "operation": "sharedPages.list",
     "options": {},
     "request": {
       "method": "GET",
-      "path": "/v1/projects/project-1/share-links",
+      "path": "/v1/projects/project-1/shared-pages",
       "query": {},
       "body": null
     },
@@ -160965,22 +161602,38 @@
           "id": "shr_4Kp9Xm2Rt7Lq3Wb8Nv6C",
           "projectId": "proj_8fK2mQx7Lp4NvB3tRz9Y",
           "url": "example",
+          "slug": "example",
           "status": "active",
           "title": "example",
           "message": "example",
-          "folderId": "fldr_7Nc4Wq2Lm8Xt5Rk9Bv3P",
-          "includeSubfolders": true,
-          "assetIds": [
-            "asset_e5Gm2Rk8XqT3wLp9VbN4"
+          "coverAssetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
+          "sections": [
+            {
+              "title": "example",
+              "folderId": "fldr_7Nc4Wq2Lm8Xt5Rk9Bv3P",
+              "includeSubfolders": true,
+              "assetIds": [
+                "asset_e5Gm2Rk8XqT3wLp9VbN4"
+              ]
+            }
           ],
+          "collect": {
+            "folderId": "fldr_7Nc4Wq2Lm8Xt5Rk9Bv3P",
+            "fileCount": 1,
+            "lastFileAt": 1
+          },
           "allowDownload": true,
           "maxDownloads": 1,
           "notifyCreator": true,
           "excludeAiSafetyFlagged": true,
+          "allowedEmails": [
+            "example"
+          ],
+          "allowAccessRequests": true,
+          "passwordProtected": true,
           "viewCount": 1,
           "downloadCount": 1,
           "lastViewedAt": 1,
-          "passwordProtected": true,
           "expiresAt": 1,
           "createdAt": 1767225600000,
           "updatedAt": 1767225900000
@@ -160992,11 +161645,11 @@
     "fullModel": true
   },
   {
-    "operation": "shareLinks.list",
+    "operation": "sharedPages.list",
     "options": {},
     "request": {
       "method": "GET",
-      "path": "/v1/projects/project-1/share-links",
+      "path": "/v1/projects/project-1/shared-pages",
       "query": {},
       "body": null
     },
@@ -161006,22 +161659,38 @@
           "id": "shr_4Kp9Xm2Rt7Lq3Wb8Nv6C",
           "projectId": "proj_8fK2mQx7Lp4NvB3tRz9Y",
           "url": "example",
+          "slug": "example",
           "status": "expired",
           "title": "example",
           "message": "example",
-          "folderId": "fldr_7Nc4Wq2Lm8Xt5Rk9Bv3P",
-          "includeSubfolders": true,
-          "assetIds": [
-            "asset_e5Gm2Rk8XqT3wLp9VbN4"
+          "coverAssetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
+          "sections": [
+            {
+              "title": "example",
+              "folderId": "fldr_7Nc4Wq2Lm8Xt5Rk9Bv3P",
+              "includeSubfolders": true,
+              "assetIds": [
+                "asset_e5Gm2Rk8XqT3wLp9VbN4"
+              ]
+            }
           ],
+          "collect": {
+            "folderId": "fldr_7Nc4Wq2Lm8Xt5Rk9Bv3P",
+            "fileCount": 1,
+            "lastFileAt": 1
+          },
           "allowDownload": true,
           "maxDownloads": 1,
           "notifyCreator": true,
           "excludeAiSafetyFlagged": true,
+          "allowedEmails": [
+            "example"
+          ],
+          "allowAccessRequests": true,
+          "passwordProtected": true,
           "viewCount": 1,
           "downloadCount": 1,
           "lastViewedAt": 1,
-          "passwordProtected": true,
           "expiresAt": 1,
           "createdAt": 1767225600000,
           "updatedAt": 1767225900000
@@ -161033,38 +161702,62 @@
     "fullModel": true
   },
   {
-    "operation": "shareLinks.create",
+    "operation": "sharedPages.create",
     "options": {
-      "folderId": "folder-1"
+      "sections": [
+        {
+          "folderId": "folder-1"
+        }
+      ]
     },
     "request": {
       "method": "POST",
-      "path": "/v1/projects/project-1/share-links",
+      "path": "/v1/projects/project-1/shared-pages",
       "query": {},
       "body": {
-        "folderId": "folder-1"
+        "sections": [
+          {
+            "folderId": "folder-1"
+          }
+        ]
       }
     },
     "response": {
       "id": "shr_4Kp9Xm2Rt7Lq3Wb8Nv6C",
       "projectId": "proj_8fK2mQx7Lp4NvB3tRz9Y",
       "url": "example",
+      "slug": "example",
       "status": "active",
       "title": "example",
       "message": "example",
-      "folderId": "fldr_7Nc4Wq2Lm8Xt5Rk9Bv3P",
-      "includeSubfolders": true,
-      "assetIds": [
-        "asset_e5Gm2Rk8XqT3wLp9VbN4"
+      "coverAssetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
+      "sections": [
+        {
+          "title": "example",
+          "folderId": "fldr_7Nc4Wq2Lm8Xt5Rk9Bv3P",
+          "includeSubfolders": true,
+          "assetIds": [
+            "asset_e5Gm2Rk8XqT3wLp9VbN4"
+          ]
+        }
       ],
+      "collect": {
+        "folderId": "fldr_7Nc4Wq2Lm8Xt5Rk9Bv3P",
+        "fileCount": 1,
+        "lastFileAt": 1
+      },
       "allowDownload": true,
       "maxDownloads": 1,
       "notifyCreator": true,
       "excludeAiSafetyFlagged": true,
+      "allowedEmails": [
+        "example"
+      ],
+      "allowAccessRequests": true,
+      "passwordProtected": true,
       "viewCount": 1,
       "downloadCount": 1,
       "lastViewedAt": 1,
-      "passwordProtected": true,
       "expiresAt": 1,
       "createdAt": 1767225600000,
       "updatedAt": 1767225900000
@@ -161072,38 +161765,62 @@
     "fullModel": true
   },
   {
-    "operation": "shareLinks.create",
+    "operation": "sharedPages.create",
     "options": {
-      "folderId": "folder-1"
+      "sections": [
+        {
+          "folderId": "folder-1"
+        }
+      ]
     },
     "request": {
       "method": "POST",
-      "path": "/v1/projects/project-1/share-links",
+      "path": "/v1/projects/project-1/shared-pages",
       "query": {},
       "body": {
-        "folderId": "folder-1"
+        "sections": [
+          {
+            "folderId": "folder-1"
+          }
+        ]
       }
     },
     "response": {
       "id": "shr_4Kp9Xm2Rt7Lq3Wb8Nv6C",
       "projectId": "proj_8fK2mQx7Lp4NvB3tRz9Y",
       "url": "example",
+      "slug": "example",
       "status": "expired",
       "title": "example",
       "message": "example",
-      "folderId": "fldr_7Nc4Wq2Lm8Xt5Rk9Bv3P",
-      "includeSubfolders": true,
-      "assetIds": [
-        "asset_e5Gm2Rk8XqT3wLp9VbN4"
+      "coverAssetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
+      "sections": [
+        {
+          "title": "example",
+          "folderId": "fldr_7Nc4Wq2Lm8Xt5Rk9Bv3P",
+          "includeSubfolders": true,
+          "assetIds": [
+            "asset_e5Gm2Rk8XqT3wLp9VbN4"
+          ]
+        }
       ],
+      "collect": {
+        "folderId": "fldr_7Nc4Wq2Lm8Xt5Rk9Bv3P",
+        "fileCount": 1,
+        "lastFileAt": 1
+      },
       "allowDownload": true,
       "maxDownloads": 1,
       "notifyCreator": true,
       "excludeAiSafetyFlagged": true,
+      "allowedEmails": [
+        "example"
+      ],
+      "allowAccessRequests": true,
+      "passwordProtected": true,
       "viewCount": 1,
       "downloadCount": 1,
       "lastViewedAt": 1,
-      "passwordProtected": true,
       "expiresAt": 1,
       "createdAt": 1767225600000,
       "updatedAt": 1767225900000
@@ -161111,13 +161828,13 @@
     "fullModel": true
   },
   {
-    "operation": "shareLinks.retrieve",
+    "operation": "sharedPages.retrieve",
     "options": {
-      "shareLinkId": "shr/1 é"
+      "sharedPageId": "shr/1 é"
     },
     "request": {
       "method": "GET",
-      "path": "/v1/share-links/shr%2F1%20%C3%A9",
+      "path": "/v1/shared-pages/shr%2F1%20%C3%A9",
       "query": {},
       "body": null
     },
@@ -161125,22 +161842,38 @@
       "id": "shr_4Kp9Xm2Rt7Lq3Wb8Nv6C",
       "projectId": "proj_8fK2mQx7Lp4NvB3tRz9Y",
       "url": "example",
+      "slug": "example",
       "status": "active",
       "title": "example",
       "message": "example",
-      "folderId": "fldr_7Nc4Wq2Lm8Xt5Rk9Bv3P",
-      "includeSubfolders": true,
-      "assetIds": [
-        "asset_e5Gm2Rk8XqT3wLp9VbN4"
+      "coverAssetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
+      "sections": [
+        {
+          "title": "example",
+          "folderId": "fldr_7Nc4Wq2Lm8Xt5Rk9Bv3P",
+          "includeSubfolders": true,
+          "assetIds": [
+            "asset_e5Gm2Rk8XqT3wLp9VbN4"
+          ]
+        }
       ],
+      "collect": {
+        "folderId": "fldr_7Nc4Wq2Lm8Xt5Rk9Bv3P",
+        "fileCount": 1,
+        "lastFileAt": 1
+      },
       "allowDownload": true,
       "maxDownloads": 1,
       "notifyCreator": true,
       "excludeAiSafetyFlagged": true,
+      "allowedEmails": [
+        "example"
+      ],
+      "allowAccessRequests": true,
+      "passwordProtected": true,
       "viewCount": 1,
       "downloadCount": 1,
       "lastViewedAt": 1,
-      "passwordProtected": true,
       "expiresAt": 1,
       "createdAt": 1767225600000,
       "updatedAt": 1767225900000
@@ -161148,13 +161881,13 @@
     "fullModel": true
   },
   {
-    "operation": "shareLinks.retrieve",
+    "operation": "sharedPages.retrieve",
     "options": {
-      "shareLinkId": "shr/1 é"
+      "sharedPageId": "shr/1 é"
     },
     "request": {
       "method": "GET",
-      "path": "/v1/share-links/shr%2F1%20%C3%A9",
+      "path": "/v1/shared-pages/shr%2F1%20%C3%A9",
       "query": {},
       "body": null
     },
@@ -161162,22 +161895,38 @@
       "id": "shr_4Kp9Xm2Rt7Lq3Wb8Nv6C",
       "projectId": "proj_8fK2mQx7Lp4NvB3tRz9Y",
       "url": "example",
+      "slug": "example",
       "status": "expired",
       "title": "example",
       "message": "example",
-      "folderId": "fldr_7Nc4Wq2Lm8Xt5Rk9Bv3P",
-      "includeSubfolders": true,
-      "assetIds": [
-        "asset_e5Gm2Rk8XqT3wLp9VbN4"
+      "coverAssetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
+      "sections": [
+        {
+          "title": "example",
+          "folderId": "fldr_7Nc4Wq2Lm8Xt5Rk9Bv3P",
+          "includeSubfolders": true,
+          "assetIds": [
+            "asset_e5Gm2Rk8XqT3wLp9VbN4"
+          ]
+        }
       ],
+      "collect": {
+        "folderId": "fldr_7Nc4Wq2Lm8Xt5Rk9Bv3P",
+        "fileCount": 1,
+        "lastFileAt": 1
+      },
       "allowDownload": true,
       "maxDownloads": 1,
       "notifyCreator": true,
       "excludeAiSafetyFlagged": true,
+      "allowedEmails": [
+        "example"
+      ],
+      "allowAccessRequests": true,
+      "passwordProtected": true,
       "viewCount": 1,
       "downloadCount": 1,
       "lastViewedAt": 1,
-      "passwordProtected": true,
       "expiresAt": 1,
       "createdAt": 1767225600000,
       "updatedAt": 1767225900000
@@ -161185,14 +161934,14 @@
     "fullModel": true
   },
   {
-    "operation": "shareLinks.update",
+    "operation": "sharedPages.update",
     "options": {
-      "shareLinkId": "shr-1",
+      "sharedPageId": "shr-1",
       "allowDownload": false
     },
     "request": {
       "method": "PATCH",
-      "path": "/v1/share-links/shr-1",
+      "path": "/v1/shared-pages/shr-1",
       "query": {},
       "body": {
         "allowDownload": false
@@ -161202,22 +161951,38 @@
       "id": "shr_4Kp9Xm2Rt7Lq3Wb8Nv6C",
       "projectId": "proj_8fK2mQx7Lp4NvB3tRz9Y",
       "url": "example",
+      "slug": "example",
       "status": "active",
       "title": "example",
       "message": "example",
-      "folderId": "fldr_7Nc4Wq2Lm8Xt5Rk9Bv3P",
-      "includeSubfolders": true,
-      "assetIds": [
-        "asset_e5Gm2Rk8XqT3wLp9VbN4"
+      "coverAssetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
+      "sections": [
+        {
+          "title": "example",
+          "folderId": "fldr_7Nc4Wq2Lm8Xt5Rk9Bv3P",
+          "includeSubfolders": true,
+          "assetIds": [
+            "asset_e5Gm2Rk8XqT3wLp9VbN4"
+          ]
+        }
       ],
+      "collect": {
+        "folderId": "fldr_7Nc4Wq2Lm8Xt5Rk9Bv3P",
+        "fileCount": 1,
+        "lastFileAt": 1
+      },
       "allowDownload": true,
       "maxDownloads": 1,
       "notifyCreator": true,
       "excludeAiSafetyFlagged": true,
+      "allowedEmails": [
+        "example"
+      ],
+      "allowAccessRequests": true,
+      "passwordProtected": true,
       "viewCount": 1,
       "downloadCount": 1,
       "lastViewedAt": 1,
-      "passwordProtected": true,
       "expiresAt": 1,
       "createdAt": 1767225600000,
       "updatedAt": 1767225900000
@@ -161225,14 +161990,14 @@
     "fullModel": true
   },
   {
-    "operation": "shareLinks.update",
+    "operation": "sharedPages.update",
     "options": {
-      "shareLinkId": "shr-1",
+      "sharedPageId": "shr-1",
       "allowDownload": false
     },
     "request": {
       "method": "PATCH",
-      "path": "/v1/share-links/shr-1",
+      "path": "/v1/shared-pages/shr-1",
       "query": {},
       "body": {
         "allowDownload": false
@@ -161242,22 +162007,38 @@
       "id": "shr_4Kp9Xm2Rt7Lq3Wb8Nv6C",
       "projectId": "proj_8fK2mQx7Lp4NvB3tRz9Y",
       "url": "example",
+      "slug": "example",
       "status": "expired",
       "title": "example",
       "message": "example",
-      "folderId": "fldr_7Nc4Wq2Lm8Xt5Rk9Bv3P",
-      "includeSubfolders": true,
-      "assetIds": [
-        "asset_e5Gm2Rk8XqT3wLp9VbN4"
+      "coverAssetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
+      "sections": [
+        {
+          "title": "example",
+          "folderId": "fldr_7Nc4Wq2Lm8Xt5Rk9Bv3P",
+          "includeSubfolders": true,
+          "assetIds": [
+            "asset_e5Gm2Rk8XqT3wLp9VbN4"
+          ]
+        }
       ],
+      "collect": {
+        "folderId": "fldr_7Nc4Wq2Lm8Xt5Rk9Bv3P",
+        "fileCount": 1,
+        "lastFileAt": 1
+      },
       "allowDownload": true,
       "maxDownloads": 1,
       "notifyCreator": true,
       "excludeAiSafetyFlagged": true,
+      "allowedEmails": [
+        "example"
+      ],
+      "allowAccessRequests": true,
+      "passwordProtected": true,
       "viewCount": 1,
       "downloadCount": 1,
       "lastViewedAt": 1,
-      "passwordProtected": true,
       "expiresAt": 1,
       "createdAt": 1767225600000,
       "updatedAt": 1767225900000
@@ -205807,6 +206588,7 @@
             "The hostname's CNAME record doesn't point at CalmLens yet."
           ],
           "cloudinaryPaths": true,
+          "sharedPages": false,
           "checkedAt": 1760000400000,
           "createdAt": 1760000000000,
           "updatedAt": 1760000500000
@@ -205854,6 +206636,7 @@
             "The hostname's CNAME record doesn't point at CalmLens yet."
           ],
           "cloudinaryPaths": true,
+          "sharedPages": false,
           "checkedAt": 1760000400000,
           "createdAt": 1760000000000,
           "updatedAt": 1760000500000
@@ -205901,6 +206684,7 @@
             "The hostname's CNAME record doesn't point at CalmLens yet."
           ],
           "cloudinaryPaths": true,
+          "sharedPages": false,
           "checkedAt": 1760000400000,
           "createdAt": 1760000000000,
           "updatedAt": 1760000500000
@@ -205946,6 +206730,7 @@
         "The hostname's CNAME record doesn't point at CalmLens yet."
       ],
       "cloudinaryPaths": true,
+      "sharedPages": false,
       "checkedAt": 1760000400000,
       "createdAt": 1760000000000,
       "updatedAt": 1760000500000
@@ -205989,6 +206774,7 @@
         "The hostname's CNAME record doesn't point at CalmLens yet."
       ],
       "cloudinaryPaths": true,
+      "sharedPages": false,
       "checkedAt": 1760000400000,
       "createdAt": 1760000000000,
       "updatedAt": 1760000500000
@@ -206032,12 +206818,57 @@
         "The hostname's CNAME record doesn't point at CalmLens yet."
       ],
       "cloudinaryPaths": true,
+      "sharedPages": false,
       "checkedAt": 1760000400000,
       "createdAt": 1760000000000,
       "updatedAt": 1760000500000
     },
     "inputContract": {
       "field": "cloudinaryPaths",
+      "location": "body"
+    }
+  },
+  {
+    "operation": "domains.create",
+    "options": {
+      "hostname": "images.dailybugle.example",
+      "sharedPages": true
+    },
+    "request": {
+      "method": "POST",
+      "path": "/v1/projects/project-1/domains",
+      "query": {},
+      "body": {
+        "hostname": "images.dailybugle.example",
+        "sharedPages": true
+      }
+    },
+    "response": {
+      "id": "dom-1",
+      "projectId": "proj-1",
+      "hostname": "images.dailybugle.example",
+      "status": "pending-dns",
+      "dnsRecord": {
+        "type": "CNAME",
+        "name": "images.dailybugle.example",
+        "value": "domains.calmlens.com"
+      },
+      "verificationRecord": {
+        "type": "TXT",
+        "name": "_calmlens-verification.images.dailybugle.example",
+        "value": "calmlens-verification=0123456789abcdef0123456789abcdef"
+      },
+      "problems": [
+        "The hostname's CNAME record doesn't point at CalmLens yet."
+      ],
+      "cloudinaryPaths": true,
+      "sharedPages": false,
+      "checkedAt": 1760000400000,
+      "createdAt": 1760000000000,
+      "updatedAt": 1760000500000
+    },
+    "inputContract": {
+      "field": "sharedPages",
       "location": "body"
     }
   },
@@ -206071,6 +206902,7 @@
         "The hostname's CNAME record doesn't point at CalmLens yet."
       ],
       "cloudinaryPaths": true,
+      "sharedPages": false,
       "checkedAt": 1760000400000,
       "createdAt": 1760000000000,
       "updatedAt": 1760000500000
@@ -206112,6 +206944,7 @@
         "The hostname's CNAME record doesn't point at CalmLens yet."
       ],
       "cloudinaryPaths": true,
+      "sharedPages": false,
       "checkedAt": 1760000400000,
       "createdAt": 1760000000000,
       "updatedAt": 1760000500000
@@ -206151,6 +206984,7 @@
         "The hostname's CNAME record doesn't point at CalmLens yet."
       ],
       "cloudinaryPaths": false,
+      "sharedPages": false,
       "checkedAt": 1760000400000,
       "createdAt": 1760000000000,
       "updatedAt": 1760000500000
@@ -206195,6 +207029,7 @@
         "The hostname's CNAME record doesn't point at CalmLens yet."
       ],
       "cloudinaryPaths": false,
+      "sharedPages": false,
       "checkedAt": 1760000400000,
       "createdAt": 1760000000000,
       "updatedAt": 1760000500000
@@ -206237,12 +207072,58 @@
         "The hostname's CNAME record doesn't point at CalmLens yet."
       ],
       "cloudinaryPaths": false,
+      "sharedPages": false,
       "checkedAt": 1760000400000,
       "createdAt": 1760000000000,
       "updatedAt": 1760000500000
     },
     "inputContract": {
       "field": "cloudinaryPaths",
+      "location": "body"
+    }
+  },
+  {
+    "operation": "domains.update",
+    "options": {
+      "domainId": "dom_8Vt4Xm2Rk9Lq7Wb3Np5C",
+      "cloudinaryPaths": false,
+      "sharedPages": true
+    },
+    "request": {
+      "method": "PATCH",
+      "path": "/v1/domains/dom_8Vt4Xm2Rk9Lq7Wb3Np5C",
+      "query": {},
+      "body": {
+        "cloudinaryPaths": false,
+        "sharedPages": true
+      }
+    },
+    "response": {
+      "id": "dom-1",
+      "projectId": "proj-1",
+      "hostname": "images.dailybugle.example",
+      "status": "pending-dns",
+      "dnsRecord": {
+        "type": "CNAME",
+        "name": "images.dailybugle.example",
+        "value": "domains.calmlens.com"
+      },
+      "verificationRecord": {
+        "type": "TXT",
+        "name": "_calmlens-verification.images.dailybugle.example",
+        "value": "calmlens-verification=0123456789abcdef0123456789abcdef"
+      },
+      "problems": [
+        "The hostname's CNAME record doesn't point at CalmLens yet."
+      ],
+      "cloudinaryPaths": false,
+      "sharedPages": false,
+      "checkedAt": 1760000400000,
+      "createdAt": 1760000000000,
+      "updatedAt": 1760000500000
+    },
+    "inputContract": {
+      "field": "sharedPages",
       "location": "body"
     }
   },
@@ -206283,11 +207164,11 @@
     }
   },
   {
-    "operation": "shareLinks.list",
+    "operation": "sharedPages.list",
     "options": {},
     "request": {
       "method": "GET",
-      "path": "/v1/projects/project-1/share-links",
+      "path": "/v1/projects/project-1/shared-pages",
       "query": {},
       "body": null
     },
@@ -206296,24 +207177,50 @@
         {
           "id": "shr-1",
           "projectId": "proj-1",
-          "url": "https://daily-bugle-0abc123.calmlens.page/4fGh7Jk2LmN9pQrS5tUv8W",
+          "url": "https://daily-bugle-0abc123.calmlens.page/sports-day",
+          "slug": "sports-day",
           "status": "active",
           "title": "Sports day",
           "message": "Photos from the afternoon.",
-          "folderId": "folder-1",
-          "includeSubfolders": true,
-          "assetIds": null,
+          "coverAssetId": "asset-3",
+          "sections": [
+            {
+              "title": "Relay",
+              "folderId": "folder-1",
+              "includeSubfolders": true,
+              "assetIds": null
+            },
+            {
+              "title": null,
+              "folderId": null,
+              "includeSubfolders": false,
+              "assetIds": [
+                "asset-1",
+                "asset-2"
+              ]
+            }
+          ],
+          "collect": {
+            "folderId": "folder-2",
+            "fileCount": 4,
+            "lastFileAt": 1760000300000
+          },
           "allowDownload": true,
           "maxDownloads": 25,
           "notifyCreator": true,
+          "excludeAiSafetyFlagged": false,
+          "allowedEmails": [
+            "robbie@dailybugle.example",
+            "@dailybugle.example"
+          ],
+          "allowAccessRequests": true,
           "viewCount": 12,
           "downloadCount": 3,
           "lastViewedAt": 1760000400000,
           "passwordProtected": true,
           "expiresAt": 1790000000000,
           "createdAt": 1760000000000,
-          "updatedAt": 1760000500000,
-          "excludeAiSafetyFlagged": false
+          "updatedAt": 1760000500000
         }
       ],
       "hasMore": false,
@@ -206325,13 +207232,13 @@
     }
   },
   {
-    "operation": "shareLinks.list",
+    "operation": "sharedPages.list",
     "options": {
       "cursor": "example"
     },
     "request": {
       "method": "GET",
-      "path": "/v1/projects/project-1/share-links",
+      "path": "/v1/projects/project-1/shared-pages",
       "query": {
         "cursor": "example"
       },
@@ -206342,24 +207249,50 @@
         {
           "id": "shr-1",
           "projectId": "proj-1",
-          "url": "https://daily-bugle-0abc123.calmlens.page/4fGh7Jk2LmN9pQrS5tUv8W",
+          "url": "https://daily-bugle-0abc123.calmlens.page/sports-day",
+          "slug": "sports-day",
           "status": "active",
           "title": "Sports day",
           "message": "Photos from the afternoon.",
-          "folderId": "folder-1",
-          "includeSubfolders": true,
-          "assetIds": null,
+          "coverAssetId": "asset-3",
+          "sections": [
+            {
+              "title": "Relay",
+              "folderId": "folder-1",
+              "includeSubfolders": true,
+              "assetIds": null
+            },
+            {
+              "title": null,
+              "folderId": null,
+              "includeSubfolders": false,
+              "assetIds": [
+                "asset-1",
+                "asset-2"
+              ]
+            }
+          ],
+          "collect": {
+            "folderId": "folder-2",
+            "fileCount": 4,
+            "lastFileAt": 1760000300000
+          },
           "allowDownload": true,
           "maxDownloads": 25,
           "notifyCreator": true,
+          "excludeAiSafetyFlagged": false,
+          "allowedEmails": [
+            "robbie@dailybugle.example",
+            "@dailybugle.example"
+          ],
+          "allowAccessRequests": true,
           "viewCount": 12,
           "downloadCount": 3,
           "lastViewedAt": 1760000400000,
           "passwordProtected": true,
           "expiresAt": 1790000000000,
           "createdAt": 1760000000000,
-          "updatedAt": 1760000500000,
-          "excludeAiSafetyFlagged": false
+          "updatedAt": 1760000500000
         }
       ],
       "hasMore": false,
@@ -206371,13 +207304,13 @@
     }
   },
   {
-    "operation": "shareLinks.list",
+    "operation": "sharedPages.list",
     "options": {
       "pageSize": 1
     },
     "request": {
       "method": "GET",
-      "path": "/v1/projects/project-1/share-links",
+      "path": "/v1/projects/project-1/shared-pages",
       "query": {
         "pageSize": "1"
       },
@@ -206388,24 +207321,50 @@
         {
           "id": "shr-1",
           "projectId": "proj-1",
-          "url": "https://daily-bugle-0abc123.calmlens.page/4fGh7Jk2LmN9pQrS5tUv8W",
+          "url": "https://daily-bugle-0abc123.calmlens.page/sports-day",
+          "slug": "sports-day",
           "status": "active",
           "title": "Sports day",
           "message": "Photos from the afternoon.",
-          "folderId": "folder-1",
-          "includeSubfolders": true,
-          "assetIds": null,
+          "coverAssetId": "asset-3",
+          "sections": [
+            {
+              "title": "Relay",
+              "folderId": "folder-1",
+              "includeSubfolders": true,
+              "assetIds": null
+            },
+            {
+              "title": null,
+              "folderId": null,
+              "includeSubfolders": false,
+              "assetIds": [
+                "asset-1",
+                "asset-2"
+              ]
+            }
+          ],
+          "collect": {
+            "folderId": "folder-2",
+            "fileCount": 4,
+            "lastFileAt": 1760000300000
+          },
           "allowDownload": true,
           "maxDownloads": 25,
           "notifyCreator": true,
+          "excludeAiSafetyFlagged": false,
+          "allowedEmails": [
+            "robbie@dailybugle.example",
+            "@dailybugle.example"
+          ],
+          "allowAccessRequests": true,
           "viewCount": 12,
           "downloadCount": 3,
           "lastViewedAt": 1760000400000,
           "passwordProtected": true,
           "expiresAt": 1790000000000,
           "createdAt": 1760000000000,
-          "updatedAt": 1760000500000,
-          "excludeAiSafetyFlagged": false
+          "updatedAt": 1760000500000
         }
       ],
       "hasMore": false,
@@ -206417,13 +207376,13 @@
     }
   },
   {
-    "operation": "shareLinks.list",
+    "operation": "sharedPages.list",
     "options": {
       "folderId": "fldr_7Nc4Wq2Lm8Xt5Rk9Bv3P"
     },
     "request": {
       "method": "GET",
-      "path": "/v1/projects/project-1/share-links",
+      "path": "/v1/projects/project-1/shared-pages",
       "query": {
         "folderId": "fldr_7Nc4Wq2Lm8Xt5Rk9Bv3P"
       },
@@ -206434,24 +207393,50 @@
         {
           "id": "shr-1",
           "projectId": "proj-1",
-          "url": "https://daily-bugle-0abc123.calmlens.page/4fGh7Jk2LmN9pQrS5tUv8W",
+          "url": "https://daily-bugle-0abc123.calmlens.page/sports-day",
+          "slug": "sports-day",
           "status": "active",
           "title": "Sports day",
           "message": "Photos from the afternoon.",
-          "folderId": "folder-1",
-          "includeSubfolders": true,
-          "assetIds": null,
+          "coverAssetId": "asset-3",
+          "sections": [
+            {
+              "title": "Relay",
+              "folderId": "folder-1",
+              "includeSubfolders": true,
+              "assetIds": null
+            },
+            {
+              "title": null,
+              "folderId": null,
+              "includeSubfolders": false,
+              "assetIds": [
+                "asset-1",
+                "asset-2"
+              ]
+            }
+          ],
+          "collect": {
+            "folderId": "folder-2",
+            "fileCount": 4,
+            "lastFileAt": 1760000300000
+          },
           "allowDownload": true,
           "maxDownloads": 25,
           "notifyCreator": true,
+          "excludeAiSafetyFlagged": false,
+          "allowedEmails": [
+            "robbie@dailybugle.example",
+            "@dailybugle.example"
+          ],
+          "allowAccessRequests": true,
           "viewCount": 12,
           "downloadCount": 3,
           "lastViewedAt": 1760000400000,
           "passwordProtected": true,
           "expiresAt": 1790000000000,
           "createdAt": 1760000000000,
-          "updatedAt": 1760000500000,
-          "excludeAiSafetyFlagged": false
+          "updatedAt": 1760000500000
         }
       ],
       "hasMore": false,
@@ -206463,35 +207448,61 @@
     }
   },
   {
-    "operation": "shareLinks.create",
+    "operation": "sharedPages.create",
     "options": {},
     "request": {
       "method": "POST",
-      "path": "/v1/projects/project-1/share-links",
+      "path": "/v1/projects/project-1/shared-pages",
       "query": {},
       "body": {}
     },
     "response": {
       "id": "shr-1",
       "projectId": "proj-1",
-      "url": "https://daily-bugle-0abc123.calmlens.page/4fGh7Jk2LmN9pQrS5tUv8W",
+      "url": "https://daily-bugle-0abc123.calmlens.page/sports-day",
+      "slug": "sports-day",
       "status": "active",
       "title": "Sports day",
       "message": "Photos from the afternoon.",
-      "folderId": "folder-1",
-      "includeSubfolders": true,
-      "assetIds": null,
+      "coverAssetId": "asset-3",
+      "sections": [
+        {
+          "title": "Relay",
+          "folderId": "folder-1",
+          "includeSubfolders": true,
+          "assetIds": null
+        },
+        {
+          "title": null,
+          "folderId": null,
+          "includeSubfolders": false,
+          "assetIds": [
+            "asset-1",
+            "asset-2"
+          ]
+        }
+      ],
+      "collect": {
+        "folderId": "folder-2",
+        "fileCount": 4,
+        "lastFileAt": 1760000300000
+      },
       "allowDownload": true,
       "maxDownloads": 25,
       "notifyCreator": true,
+      "excludeAiSafetyFlagged": false,
+      "allowedEmails": [
+        "robbie@dailybugle.example",
+        "@dailybugle.example"
+      ],
+      "allowAccessRequests": true,
       "viewCount": 12,
       "downloadCount": 3,
       "lastViewedAt": 1760000400000,
       "passwordProtected": true,
       "expiresAt": 1790000000000,
       "createdAt": 1760000000000,
-      "updatedAt": 1760000500000,
-      "excludeAiSafetyFlagged": false
+      "updatedAt": 1760000500000
     },
     "inputContract": {
       "minimal": true,
@@ -206499,169 +207510,245 @@
     }
   },
   {
-    "operation": "shareLinks.create",
+    "operation": "sharedPages.create",
     "options": {
-      "folderId": "fldr_7Nc4Wq2Lm8Xt5Rk9Bv3P"
-    },
-    "request": {
-      "method": "POST",
-      "path": "/v1/projects/project-1/share-links",
-      "query": {},
-      "body": {
-        "folderId": "fldr_7Nc4Wq2Lm8Xt5Rk9Bv3P"
-      }
-    },
-    "response": {
-      "id": "shr-1",
-      "projectId": "proj-1",
-      "url": "https://daily-bugle-0abc123.calmlens.page/4fGh7Jk2LmN9pQrS5tUv8W",
-      "status": "active",
-      "title": "Sports day",
-      "message": "Photos from the afternoon.",
-      "folderId": "folder-1",
-      "includeSubfolders": true,
-      "assetIds": null,
-      "allowDownload": true,
-      "maxDownloads": 25,
-      "notifyCreator": true,
-      "viewCount": 12,
-      "downloadCount": 3,
-      "lastViewedAt": 1760000400000,
-      "passwordProtected": true,
-      "expiresAt": 1790000000000,
-      "createdAt": 1760000000000,
-      "updatedAt": 1760000500000,
-      "excludeAiSafetyFlagged": false
-    },
-    "inputContract": {
-      "field": "folderId",
-      "location": "body"
-    }
-  },
-  {
-    "operation": "shareLinks.create",
-    "options": {
-      "folderId": "folder-1",
-      "includeSubfolders": true
-    },
-    "request": {
-      "method": "POST",
-      "path": "/v1/projects/project-1/share-links",
-      "query": {},
-      "body": {
-        "folderId": "folder-1",
-        "includeSubfolders": true
-      }
-    },
-    "response": {
-      "id": "shr-1",
-      "projectId": "proj-1",
-      "url": "https://daily-bugle-0abc123.calmlens.page/4fGh7Jk2LmN9pQrS5tUv8W",
-      "status": "active",
-      "title": "Sports day",
-      "message": "Photos from the afternoon.",
-      "folderId": "folder-1",
-      "includeSubfolders": true,
-      "assetIds": null,
-      "allowDownload": true,
-      "maxDownloads": 25,
-      "notifyCreator": true,
-      "viewCount": 12,
-      "downloadCount": 3,
-      "lastViewedAt": 1760000400000,
-      "passwordProtected": true,
-      "expiresAt": 1790000000000,
-      "createdAt": 1760000000000,
-      "updatedAt": 1760000500000,
-      "excludeAiSafetyFlagged": false
-    },
-    "inputContract": {
-      "field": "includeSubfolders",
-      "location": "body"
-    }
-  },
-  {
-    "operation": "shareLinks.create",
-    "options": {
-      "folderId": "folder-1",
-      "assetIds": [
-        "asset_e5Gm2Rk8XqT3wLp9VbN4"
+      "sections": [
+        {
+          "title": "example",
+          "folderId": "fldr_7Nc4Wq2Lm8Xt5Rk9Bv3P",
+          "includeSubfolders": true
+        },
+        {
+          "title": "example",
+          "assetIds": [
+            "asset_e5Gm2Rk8XqT3wLp9VbN4"
+          ]
+        }
       ]
     },
     "request": {
       "method": "POST",
-      "path": "/v1/projects/project-1/share-links",
+      "path": "/v1/projects/project-1/shared-pages",
       "query": {},
       "body": {
-        "folderId": "folder-1",
-        "assetIds": [
-          "asset_e5Gm2Rk8XqT3wLp9VbN4"
+        "sections": [
+          {
+            "title": "example",
+            "folderId": "fldr_7Nc4Wq2Lm8Xt5Rk9Bv3P",
+            "includeSubfolders": true
+          },
+          {
+            "title": "example",
+            "assetIds": [
+              "asset_e5Gm2Rk8XqT3wLp9VbN4"
+            ]
+          }
         ]
       }
     },
     "response": {
       "id": "shr-1",
       "projectId": "proj-1",
-      "url": "https://daily-bugle-0abc123.calmlens.page/4fGh7Jk2LmN9pQrS5tUv8W",
+      "url": "https://daily-bugle-0abc123.calmlens.page/sports-day",
+      "slug": "sports-day",
       "status": "active",
       "title": "Sports day",
       "message": "Photos from the afternoon.",
-      "folderId": "folder-1",
-      "includeSubfolders": true,
-      "assetIds": null,
+      "coverAssetId": "asset-3",
+      "sections": [
+        {
+          "title": "Relay",
+          "folderId": "folder-1",
+          "includeSubfolders": true,
+          "assetIds": null
+        },
+        {
+          "title": null,
+          "folderId": null,
+          "includeSubfolders": false,
+          "assetIds": [
+            "asset-1",
+            "asset-2"
+          ]
+        }
+      ],
+      "collect": {
+        "folderId": "folder-2",
+        "fileCount": 4,
+        "lastFileAt": 1760000300000
+      },
       "allowDownload": true,
       "maxDownloads": 25,
       "notifyCreator": true,
+      "excludeAiSafetyFlagged": false,
+      "allowedEmails": [
+        "robbie@dailybugle.example",
+        "@dailybugle.example"
+      ],
+      "allowAccessRequests": true,
       "viewCount": 12,
       "downloadCount": 3,
       "lastViewedAt": 1760000400000,
       "passwordProtected": true,
       "expiresAt": 1790000000000,
       "createdAt": 1760000000000,
-      "updatedAt": 1760000500000,
-      "excludeAiSafetyFlagged": false
+      "updatedAt": 1760000500000
     },
     "inputContract": {
-      "field": "assetIds",
+      "field": "sections",
       "location": "body"
     }
   },
   {
-    "operation": "shareLinks.create",
+    "operation": "sharedPages.create",
     "options": {
-      "folderId": "folder-1",
+      "sections": [
+        {
+          "folderId": "folder-1"
+        }
+      ],
+      "collect": {
+        "folderId": "fldr_7Nc4Wq2Lm8Xt5Rk9Bv3P"
+      }
+    },
+    "request": {
+      "method": "POST",
+      "path": "/v1/projects/project-1/shared-pages",
+      "query": {},
+      "body": {
+        "sections": [
+          {
+            "folderId": "folder-1"
+          }
+        ],
+        "collect": {
+          "folderId": "fldr_7Nc4Wq2Lm8Xt5Rk9Bv3P"
+        }
+      }
+    },
+    "response": {
+      "id": "shr-1",
+      "projectId": "proj-1",
+      "url": "https://daily-bugle-0abc123.calmlens.page/sports-day",
+      "slug": "sports-day",
+      "status": "active",
+      "title": "Sports day",
+      "message": "Photos from the afternoon.",
+      "coverAssetId": "asset-3",
+      "sections": [
+        {
+          "title": "Relay",
+          "folderId": "folder-1",
+          "includeSubfolders": true,
+          "assetIds": null
+        },
+        {
+          "title": null,
+          "folderId": null,
+          "includeSubfolders": false,
+          "assetIds": [
+            "asset-1",
+            "asset-2"
+          ]
+        }
+      ],
+      "collect": {
+        "folderId": "folder-2",
+        "fileCount": 4,
+        "lastFileAt": 1760000300000
+      },
+      "allowDownload": true,
+      "maxDownloads": 25,
+      "notifyCreator": true,
+      "excludeAiSafetyFlagged": false,
+      "allowedEmails": [
+        "robbie@dailybugle.example",
+        "@dailybugle.example"
+      ],
+      "allowAccessRequests": true,
+      "viewCount": 12,
+      "downloadCount": 3,
+      "lastViewedAt": 1760000400000,
+      "passwordProtected": true,
+      "expiresAt": 1790000000000,
+      "createdAt": 1760000000000,
+      "updatedAt": 1760000500000
+    },
+    "inputContract": {
+      "field": "collect",
+      "location": "body"
+    }
+  },
+  {
+    "operation": "sharedPages.create",
+    "options": {
+      "sections": [
+        {
+          "folderId": "folder-1"
+        }
+      ],
       "title": "example"
     },
     "request": {
       "method": "POST",
-      "path": "/v1/projects/project-1/share-links",
+      "path": "/v1/projects/project-1/shared-pages",
       "query": {},
       "body": {
-        "folderId": "folder-1",
+        "sections": [
+          {
+            "folderId": "folder-1"
+          }
+        ],
         "title": "example"
       }
     },
     "response": {
       "id": "shr-1",
       "projectId": "proj-1",
-      "url": "https://daily-bugle-0abc123.calmlens.page/4fGh7Jk2LmN9pQrS5tUv8W",
+      "url": "https://daily-bugle-0abc123.calmlens.page/sports-day",
+      "slug": "sports-day",
       "status": "active",
       "title": "Sports day",
       "message": "Photos from the afternoon.",
-      "folderId": "folder-1",
-      "includeSubfolders": true,
-      "assetIds": null,
+      "coverAssetId": "asset-3",
+      "sections": [
+        {
+          "title": "Relay",
+          "folderId": "folder-1",
+          "includeSubfolders": true,
+          "assetIds": null
+        },
+        {
+          "title": null,
+          "folderId": null,
+          "includeSubfolders": false,
+          "assetIds": [
+            "asset-1",
+            "asset-2"
+          ]
+        }
+      ],
+      "collect": {
+        "folderId": "folder-2",
+        "fileCount": 4,
+        "lastFileAt": 1760000300000
+      },
       "allowDownload": true,
       "maxDownloads": 25,
       "notifyCreator": true,
+      "excludeAiSafetyFlagged": false,
+      "allowedEmails": [
+        "robbie@dailybugle.example",
+        "@dailybugle.example"
+      ],
+      "allowAccessRequests": true,
       "viewCount": 12,
       "downloadCount": 3,
       "lastViewedAt": 1760000400000,
       "passwordProtected": true,
       "expiresAt": 1790000000000,
       "createdAt": 1760000000000,
-      "updatedAt": 1760000500000,
-      "excludeAiSafetyFlagged": false
+      "updatedAt": 1760000500000
     },
     "inputContract": {
       "field": "title",
@@ -206669,41 +207756,75 @@
     }
   },
   {
-    "operation": "shareLinks.create",
+    "operation": "sharedPages.create",
     "options": {
-      "folderId": "folder-1",
+      "sections": [
+        {
+          "folderId": "folder-1"
+        }
+      ],
       "message": "example"
     },
     "request": {
       "method": "POST",
-      "path": "/v1/projects/project-1/share-links",
+      "path": "/v1/projects/project-1/shared-pages",
       "query": {},
       "body": {
-        "folderId": "folder-1",
+        "sections": [
+          {
+            "folderId": "folder-1"
+          }
+        ],
         "message": "example"
       }
     },
     "response": {
       "id": "shr-1",
       "projectId": "proj-1",
-      "url": "https://daily-bugle-0abc123.calmlens.page/4fGh7Jk2LmN9pQrS5tUv8W",
+      "url": "https://daily-bugle-0abc123.calmlens.page/sports-day",
+      "slug": "sports-day",
       "status": "active",
       "title": "Sports day",
       "message": "Photos from the afternoon.",
-      "folderId": "folder-1",
-      "includeSubfolders": true,
-      "assetIds": null,
+      "coverAssetId": "asset-3",
+      "sections": [
+        {
+          "title": "Relay",
+          "folderId": "folder-1",
+          "includeSubfolders": true,
+          "assetIds": null
+        },
+        {
+          "title": null,
+          "folderId": null,
+          "includeSubfolders": false,
+          "assetIds": [
+            "asset-1",
+            "asset-2"
+          ]
+        }
+      ],
+      "collect": {
+        "folderId": "folder-2",
+        "fileCount": 4,
+        "lastFileAt": 1760000300000
+      },
       "allowDownload": true,
       "maxDownloads": 25,
       "notifyCreator": true,
+      "excludeAiSafetyFlagged": false,
+      "allowedEmails": [
+        "robbie@dailybugle.example",
+        "@dailybugle.example"
+      ],
+      "allowAccessRequests": true,
       "viewCount": 12,
       "downloadCount": 3,
       "lastViewedAt": 1760000400000,
       "passwordProtected": true,
       "expiresAt": 1790000000000,
       "createdAt": 1760000000000,
-      "updatedAt": 1760000500000,
-      "excludeAiSafetyFlagged": false
+      "updatedAt": 1760000500000
     },
     "inputContract": {
       "field": "message",
@@ -206711,41 +207832,227 @@
     }
   },
   {
-    "operation": "shareLinks.create",
+    "operation": "sharedPages.create",
     "options": {
-      "folderId": "folder-1",
-      "allowDownload": true
+      "sections": [
+        {
+          "folderId": "folder-1"
+        }
+      ],
+      "slug": "example"
     },
     "request": {
       "method": "POST",
-      "path": "/v1/projects/project-1/share-links",
+      "path": "/v1/projects/project-1/shared-pages",
       "query": {},
       "body": {
-        "folderId": "folder-1",
-        "allowDownload": true
+        "sections": [
+          {
+            "folderId": "folder-1"
+          }
+        ],
+        "slug": "example"
       }
     },
     "response": {
       "id": "shr-1",
       "projectId": "proj-1",
-      "url": "https://daily-bugle-0abc123.calmlens.page/4fGh7Jk2LmN9pQrS5tUv8W",
+      "url": "https://daily-bugle-0abc123.calmlens.page/sports-day",
+      "slug": "sports-day",
       "status": "active",
       "title": "Sports day",
       "message": "Photos from the afternoon.",
-      "folderId": "folder-1",
-      "includeSubfolders": true,
-      "assetIds": null,
+      "coverAssetId": "asset-3",
+      "sections": [
+        {
+          "title": "Relay",
+          "folderId": "folder-1",
+          "includeSubfolders": true,
+          "assetIds": null
+        },
+        {
+          "title": null,
+          "folderId": null,
+          "includeSubfolders": false,
+          "assetIds": [
+            "asset-1",
+            "asset-2"
+          ]
+        }
+      ],
+      "collect": {
+        "folderId": "folder-2",
+        "fileCount": 4,
+        "lastFileAt": 1760000300000
+      },
       "allowDownload": true,
       "maxDownloads": 25,
       "notifyCreator": true,
+      "excludeAiSafetyFlagged": false,
+      "allowedEmails": [
+        "robbie@dailybugle.example",
+        "@dailybugle.example"
+      ],
+      "allowAccessRequests": true,
       "viewCount": 12,
       "downloadCount": 3,
       "lastViewedAt": 1760000400000,
       "passwordProtected": true,
       "expiresAt": 1790000000000,
       "createdAt": 1760000000000,
-      "updatedAt": 1760000500000,
-      "excludeAiSafetyFlagged": false
+      "updatedAt": 1760000500000
+    },
+    "inputContract": {
+      "field": "slug",
+      "location": "body"
+    }
+  },
+  {
+    "operation": "sharedPages.create",
+    "options": {
+      "sections": [
+        {
+          "folderId": "folder-1"
+        }
+      ],
+      "coverAssetId": "asset_e5Gm2Rk8XqT3wLp9VbN4"
+    },
+    "request": {
+      "method": "POST",
+      "path": "/v1/projects/project-1/shared-pages",
+      "query": {},
+      "body": {
+        "sections": [
+          {
+            "folderId": "folder-1"
+          }
+        ],
+        "coverAssetId": "asset_e5Gm2Rk8XqT3wLp9VbN4"
+      }
+    },
+    "response": {
+      "id": "shr-1",
+      "projectId": "proj-1",
+      "url": "https://daily-bugle-0abc123.calmlens.page/sports-day",
+      "slug": "sports-day",
+      "status": "active",
+      "title": "Sports day",
+      "message": "Photos from the afternoon.",
+      "coverAssetId": "asset-3",
+      "sections": [
+        {
+          "title": "Relay",
+          "folderId": "folder-1",
+          "includeSubfolders": true,
+          "assetIds": null
+        },
+        {
+          "title": null,
+          "folderId": null,
+          "includeSubfolders": false,
+          "assetIds": [
+            "asset-1",
+            "asset-2"
+          ]
+        }
+      ],
+      "collect": {
+        "folderId": "folder-2",
+        "fileCount": 4,
+        "lastFileAt": 1760000300000
+      },
+      "allowDownload": true,
+      "maxDownloads": 25,
+      "notifyCreator": true,
+      "excludeAiSafetyFlagged": false,
+      "allowedEmails": [
+        "robbie@dailybugle.example",
+        "@dailybugle.example"
+      ],
+      "allowAccessRequests": true,
+      "viewCount": 12,
+      "downloadCount": 3,
+      "lastViewedAt": 1760000400000,
+      "passwordProtected": true,
+      "expiresAt": 1790000000000,
+      "createdAt": 1760000000000,
+      "updatedAt": 1760000500000
+    },
+    "inputContract": {
+      "field": "coverAssetId",
+      "location": "body"
+    }
+  },
+  {
+    "operation": "sharedPages.create",
+    "options": {
+      "sections": [
+        {
+          "folderId": "folder-1"
+        }
+      ],
+      "allowDownload": true
+    },
+    "request": {
+      "method": "POST",
+      "path": "/v1/projects/project-1/shared-pages",
+      "query": {},
+      "body": {
+        "sections": [
+          {
+            "folderId": "folder-1"
+          }
+        ],
+        "allowDownload": true
+      }
+    },
+    "response": {
+      "id": "shr-1",
+      "projectId": "proj-1",
+      "url": "https://daily-bugle-0abc123.calmlens.page/sports-day",
+      "slug": "sports-day",
+      "status": "active",
+      "title": "Sports day",
+      "message": "Photos from the afternoon.",
+      "coverAssetId": "asset-3",
+      "sections": [
+        {
+          "title": "Relay",
+          "folderId": "folder-1",
+          "includeSubfolders": true,
+          "assetIds": null
+        },
+        {
+          "title": null,
+          "folderId": null,
+          "includeSubfolders": false,
+          "assetIds": [
+            "asset-1",
+            "asset-2"
+          ]
+        }
+      ],
+      "collect": {
+        "folderId": "folder-2",
+        "fileCount": 4,
+        "lastFileAt": 1760000300000
+      },
+      "allowDownload": true,
+      "maxDownloads": 25,
+      "notifyCreator": true,
+      "excludeAiSafetyFlagged": false,
+      "allowedEmails": [
+        "robbie@dailybugle.example",
+        "@dailybugle.example"
+      ],
+      "allowAccessRequests": true,
+      "viewCount": 12,
+      "downloadCount": 3,
+      "lastViewedAt": 1760000400000,
+      "passwordProtected": true,
+      "expiresAt": 1790000000000,
+      "createdAt": 1760000000000,
+      "updatedAt": 1760000500000
     },
     "inputContract": {
       "field": "allowDownload",
@@ -206753,41 +208060,75 @@
     }
   },
   {
-    "operation": "shareLinks.create",
+    "operation": "sharedPages.create",
     "options": {
-      "folderId": "folder-1",
+      "sections": [
+        {
+          "folderId": "folder-1"
+        }
+      ],
       "maxDownloads": 1
     },
     "request": {
       "method": "POST",
-      "path": "/v1/projects/project-1/share-links",
+      "path": "/v1/projects/project-1/shared-pages",
       "query": {},
       "body": {
-        "folderId": "folder-1",
+        "sections": [
+          {
+            "folderId": "folder-1"
+          }
+        ],
         "maxDownloads": 1
       }
     },
     "response": {
       "id": "shr-1",
       "projectId": "proj-1",
-      "url": "https://daily-bugle-0abc123.calmlens.page/4fGh7Jk2LmN9pQrS5tUv8W",
+      "url": "https://daily-bugle-0abc123.calmlens.page/sports-day",
+      "slug": "sports-day",
       "status": "active",
       "title": "Sports day",
       "message": "Photos from the afternoon.",
-      "folderId": "folder-1",
-      "includeSubfolders": true,
-      "assetIds": null,
+      "coverAssetId": "asset-3",
+      "sections": [
+        {
+          "title": "Relay",
+          "folderId": "folder-1",
+          "includeSubfolders": true,
+          "assetIds": null
+        },
+        {
+          "title": null,
+          "folderId": null,
+          "includeSubfolders": false,
+          "assetIds": [
+            "asset-1",
+            "asset-2"
+          ]
+        }
+      ],
+      "collect": {
+        "folderId": "folder-2",
+        "fileCount": 4,
+        "lastFileAt": 1760000300000
+      },
       "allowDownload": true,
       "maxDownloads": 25,
       "notifyCreator": true,
+      "excludeAiSafetyFlagged": false,
+      "allowedEmails": [
+        "robbie@dailybugle.example",
+        "@dailybugle.example"
+      ],
+      "allowAccessRequests": true,
       "viewCount": 12,
       "downloadCount": 3,
       "lastViewedAt": 1760000400000,
       "passwordProtected": true,
       "expiresAt": 1790000000000,
       "createdAt": 1760000000000,
-      "updatedAt": 1760000500000,
-      "excludeAiSafetyFlagged": false
+      "updatedAt": 1760000500000
     },
     "inputContract": {
       "field": "maxDownloads",
@@ -206795,41 +208136,75 @@
     }
   },
   {
-    "operation": "shareLinks.create",
+    "operation": "sharedPages.create",
     "options": {
-      "folderId": "folder-1",
+      "sections": [
+        {
+          "folderId": "folder-1"
+        }
+      ],
       "notifyCreator": true
     },
     "request": {
       "method": "POST",
-      "path": "/v1/projects/project-1/share-links",
+      "path": "/v1/projects/project-1/shared-pages",
       "query": {},
       "body": {
-        "folderId": "folder-1",
+        "sections": [
+          {
+            "folderId": "folder-1"
+          }
+        ],
         "notifyCreator": true
       }
     },
     "response": {
       "id": "shr-1",
       "projectId": "proj-1",
-      "url": "https://daily-bugle-0abc123.calmlens.page/4fGh7Jk2LmN9pQrS5tUv8W",
+      "url": "https://daily-bugle-0abc123.calmlens.page/sports-day",
+      "slug": "sports-day",
       "status": "active",
       "title": "Sports day",
       "message": "Photos from the afternoon.",
-      "folderId": "folder-1",
-      "includeSubfolders": true,
-      "assetIds": null,
+      "coverAssetId": "asset-3",
+      "sections": [
+        {
+          "title": "Relay",
+          "folderId": "folder-1",
+          "includeSubfolders": true,
+          "assetIds": null
+        },
+        {
+          "title": null,
+          "folderId": null,
+          "includeSubfolders": false,
+          "assetIds": [
+            "asset-1",
+            "asset-2"
+          ]
+        }
+      ],
+      "collect": {
+        "folderId": "folder-2",
+        "fileCount": 4,
+        "lastFileAt": 1760000300000
+      },
       "allowDownload": true,
       "maxDownloads": 25,
       "notifyCreator": true,
+      "excludeAiSafetyFlagged": false,
+      "allowedEmails": [
+        "robbie@dailybugle.example",
+        "@dailybugle.example"
+      ],
+      "allowAccessRequests": true,
       "viewCount": 12,
       "downloadCount": 3,
       "lastViewedAt": 1760000400000,
       "passwordProtected": true,
       "expiresAt": 1790000000000,
       "createdAt": 1760000000000,
-      "updatedAt": 1760000500000,
-      "excludeAiSafetyFlagged": false
+      "updatedAt": 1760000500000
     },
     "inputContract": {
       "field": "notifyCreator",
@@ -206837,41 +208212,75 @@
     }
   },
   {
-    "operation": "shareLinks.create",
+    "operation": "sharedPages.create",
     "options": {
-      "folderId": "folder-1",
+      "sections": [
+        {
+          "folderId": "folder-1"
+        }
+      ],
       "excludeAiSafetyFlagged": true
     },
     "request": {
       "method": "POST",
-      "path": "/v1/projects/project-1/share-links",
+      "path": "/v1/projects/project-1/shared-pages",
       "query": {},
       "body": {
-        "folderId": "folder-1",
+        "sections": [
+          {
+            "folderId": "folder-1"
+          }
+        ],
         "excludeAiSafetyFlagged": true
       }
     },
     "response": {
       "id": "shr-1",
       "projectId": "proj-1",
-      "url": "https://daily-bugle-0abc123.calmlens.page/4fGh7Jk2LmN9pQrS5tUv8W",
+      "url": "https://daily-bugle-0abc123.calmlens.page/sports-day",
+      "slug": "sports-day",
       "status": "active",
       "title": "Sports day",
       "message": "Photos from the afternoon.",
-      "folderId": "folder-1",
-      "includeSubfolders": true,
-      "assetIds": null,
+      "coverAssetId": "asset-3",
+      "sections": [
+        {
+          "title": "Relay",
+          "folderId": "folder-1",
+          "includeSubfolders": true,
+          "assetIds": null
+        },
+        {
+          "title": null,
+          "folderId": null,
+          "includeSubfolders": false,
+          "assetIds": [
+            "asset-1",
+            "asset-2"
+          ]
+        }
+      ],
+      "collect": {
+        "folderId": "folder-2",
+        "fileCount": 4,
+        "lastFileAt": 1760000300000
+      },
       "allowDownload": true,
       "maxDownloads": 25,
       "notifyCreator": true,
+      "excludeAiSafetyFlagged": false,
+      "allowedEmails": [
+        "robbie@dailybugle.example",
+        "@dailybugle.example"
+      ],
+      "allowAccessRequests": true,
       "viewCount": 12,
       "downloadCount": 3,
       "lastViewedAt": 1760000400000,
       "passwordProtected": true,
       "expiresAt": 1790000000000,
       "createdAt": 1760000000000,
-      "updatedAt": 1760000500000,
-      "excludeAiSafetyFlagged": false
+      "updatedAt": 1760000500000
     },
     "inputContract": {
       "field": "excludeAiSafetyFlagged",
@@ -206879,41 +208288,231 @@
     }
   },
   {
-    "operation": "shareLinks.create",
+    "operation": "sharedPages.create",
     "options": {
-      "folderId": "folder-1",
-      "password": "example"
+      "sections": [
+        {
+          "folderId": "folder-1"
+        }
+      ],
+      "allowedEmails": [
+        "person@example.com"
+      ]
     },
     "request": {
       "method": "POST",
-      "path": "/v1/projects/project-1/share-links",
+      "path": "/v1/projects/project-1/shared-pages",
       "query": {},
       "body": {
-        "folderId": "folder-1",
-        "password": "example"
+        "sections": [
+          {
+            "folderId": "folder-1"
+          }
+        ],
+        "allowedEmails": [
+          "person@example.com"
+        ]
       }
     },
     "response": {
       "id": "shr-1",
       "projectId": "proj-1",
-      "url": "https://daily-bugle-0abc123.calmlens.page/4fGh7Jk2LmN9pQrS5tUv8W",
+      "url": "https://daily-bugle-0abc123.calmlens.page/sports-day",
+      "slug": "sports-day",
       "status": "active",
       "title": "Sports day",
       "message": "Photos from the afternoon.",
-      "folderId": "folder-1",
-      "includeSubfolders": true,
-      "assetIds": null,
+      "coverAssetId": "asset-3",
+      "sections": [
+        {
+          "title": "Relay",
+          "folderId": "folder-1",
+          "includeSubfolders": true,
+          "assetIds": null
+        },
+        {
+          "title": null,
+          "folderId": null,
+          "includeSubfolders": false,
+          "assetIds": [
+            "asset-1",
+            "asset-2"
+          ]
+        }
+      ],
+      "collect": {
+        "folderId": "folder-2",
+        "fileCount": 4,
+        "lastFileAt": 1760000300000
+      },
       "allowDownload": true,
       "maxDownloads": 25,
       "notifyCreator": true,
+      "excludeAiSafetyFlagged": false,
+      "allowedEmails": [
+        "robbie@dailybugle.example",
+        "@dailybugle.example"
+      ],
+      "allowAccessRequests": true,
       "viewCount": 12,
       "downloadCount": 3,
       "lastViewedAt": 1760000400000,
       "passwordProtected": true,
       "expiresAt": 1790000000000,
       "createdAt": 1760000000000,
-      "updatedAt": 1760000500000,
-      "excludeAiSafetyFlagged": false
+      "updatedAt": 1760000500000
+    },
+    "inputContract": {
+      "field": "allowedEmails",
+      "location": "body"
+    }
+  },
+  {
+    "operation": "sharedPages.create",
+    "options": {
+      "sections": [
+        {
+          "folderId": "folder-1"
+        }
+      ],
+      "allowAccessRequests": true
+    },
+    "request": {
+      "method": "POST",
+      "path": "/v1/projects/project-1/shared-pages",
+      "query": {},
+      "body": {
+        "sections": [
+          {
+            "folderId": "folder-1"
+          }
+        ],
+        "allowAccessRequests": true
+      }
+    },
+    "response": {
+      "id": "shr-1",
+      "projectId": "proj-1",
+      "url": "https://daily-bugle-0abc123.calmlens.page/sports-day",
+      "slug": "sports-day",
+      "status": "active",
+      "title": "Sports day",
+      "message": "Photos from the afternoon.",
+      "coverAssetId": "asset-3",
+      "sections": [
+        {
+          "title": "Relay",
+          "folderId": "folder-1",
+          "includeSubfolders": true,
+          "assetIds": null
+        },
+        {
+          "title": null,
+          "folderId": null,
+          "includeSubfolders": false,
+          "assetIds": [
+            "asset-1",
+            "asset-2"
+          ]
+        }
+      ],
+      "collect": {
+        "folderId": "folder-2",
+        "fileCount": 4,
+        "lastFileAt": 1760000300000
+      },
+      "allowDownload": true,
+      "maxDownloads": 25,
+      "notifyCreator": true,
+      "excludeAiSafetyFlagged": false,
+      "allowedEmails": [
+        "robbie@dailybugle.example",
+        "@dailybugle.example"
+      ],
+      "allowAccessRequests": true,
+      "viewCount": 12,
+      "downloadCount": 3,
+      "lastViewedAt": 1760000400000,
+      "passwordProtected": true,
+      "expiresAt": 1790000000000,
+      "createdAt": 1760000000000,
+      "updatedAt": 1760000500000
+    },
+    "inputContract": {
+      "field": "allowAccessRequests",
+      "location": "body"
+    }
+  },
+  {
+    "operation": "sharedPages.create",
+    "options": {
+      "sections": [
+        {
+          "folderId": "folder-1"
+        }
+      ],
+      "password": "example"
+    },
+    "request": {
+      "method": "POST",
+      "path": "/v1/projects/project-1/shared-pages",
+      "query": {},
+      "body": {
+        "sections": [
+          {
+            "folderId": "folder-1"
+          }
+        ],
+        "password": "example"
+      }
+    },
+    "response": {
+      "id": "shr-1",
+      "projectId": "proj-1",
+      "url": "https://daily-bugle-0abc123.calmlens.page/sports-day",
+      "slug": "sports-day",
+      "status": "active",
+      "title": "Sports day",
+      "message": "Photos from the afternoon.",
+      "coverAssetId": "asset-3",
+      "sections": [
+        {
+          "title": "Relay",
+          "folderId": "folder-1",
+          "includeSubfolders": true,
+          "assetIds": null
+        },
+        {
+          "title": null,
+          "folderId": null,
+          "includeSubfolders": false,
+          "assetIds": [
+            "asset-1",
+            "asset-2"
+          ]
+        }
+      ],
+      "collect": {
+        "folderId": "folder-2",
+        "fileCount": 4,
+        "lastFileAt": 1760000300000
+      },
+      "allowDownload": true,
+      "maxDownloads": 25,
+      "notifyCreator": true,
+      "excludeAiSafetyFlagged": false,
+      "allowedEmails": [
+        "robbie@dailybugle.example",
+        "@dailybugle.example"
+      ],
+      "allowAccessRequests": true,
+      "viewCount": 12,
+      "downloadCount": 3,
+      "lastViewedAt": 1760000400000,
+      "passwordProtected": true,
+      "expiresAt": 1790000000000,
+      "createdAt": 1760000000000,
+      "updatedAt": 1760000500000
     },
     "inputContract": {
       "field": "password",
@@ -206921,41 +208520,75 @@
     }
   },
   {
-    "operation": "shareLinks.create",
+    "operation": "sharedPages.create",
     "options": {
-      "folderId": "folder-1",
+      "sections": [
+        {
+          "folderId": "folder-1"
+        }
+      ],
       "expiresAt": 1
     },
     "request": {
       "method": "POST",
-      "path": "/v1/projects/project-1/share-links",
+      "path": "/v1/projects/project-1/shared-pages",
       "query": {},
       "body": {
-        "folderId": "folder-1",
+        "sections": [
+          {
+            "folderId": "folder-1"
+          }
+        ],
         "expiresAt": 1
       }
     },
     "response": {
       "id": "shr-1",
       "projectId": "proj-1",
-      "url": "https://daily-bugle-0abc123.calmlens.page/4fGh7Jk2LmN9pQrS5tUv8W",
+      "url": "https://daily-bugle-0abc123.calmlens.page/sports-day",
+      "slug": "sports-day",
       "status": "active",
       "title": "Sports day",
       "message": "Photos from the afternoon.",
-      "folderId": "folder-1",
-      "includeSubfolders": true,
-      "assetIds": null,
+      "coverAssetId": "asset-3",
+      "sections": [
+        {
+          "title": "Relay",
+          "folderId": "folder-1",
+          "includeSubfolders": true,
+          "assetIds": null
+        },
+        {
+          "title": null,
+          "folderId": null,
+          "includeSubfolders": false,
+          "assetIds": [
+            "asset-1",
+            "asset-2"
+          ]
+        }
+      ],
+      "collect": {
+        "folderId": "folder-2",
+        "fileCount": 4,
+        "lastFileAt": 1760000300000
+      },
       "allowDownload": true,
       "maxDownloads": 25,
       "notifyCreator": true,
+      "excludeAiSafetyFlagged": false,
+      "allowedEmails": [
+        "robbie@dailybugle.example",
+        "@dailybugle.example"
+      ],
+      "allowAccessRequests": true,
       "viewCount": 12,
       "downloadCount": 3,
       "lastViewedAt": 1760000400000,
       "passwordProtected": true,
       "expiresAt": 1790000000000,
       "createdAt": 1760000000000,
-      "updatedAt": 1760000500000,
-      "excludeAiSafetyFlagged": false
+      "updatedAt": 1760000500000
     },
     "inputContract": {
       "field": "expiresAt",
@@ -206963,138 +208596,168 @@
     }
   },
   {
-    "operation": "shareLinks.retrieve",
+    "operation": "sharedPages.retrieve",
     "options": {
-      "shareLinkId": "shr_4Kp9Xm2Rt7Lq3Wb8Nv6C"
+      "sharedPageId": "shr_4Kp9Xm2Rt7Lq3Wb8Nv6C"
     },
     "request": {
       "method": "GET",
-      "path": "/v1/share-links/shr_4Kp9Xm2Rt7Lq3Wb8Nv6C",
+      "path": "/v1/shared-pages/shr_4Kp9Xm2Rt7Lq3Wb8Nv6C",
       "query": {},
       "body": null
     },
     "response": {
       "id": "shr-1",
       "projectId": "proj-1",
-      "url": "https://daily-bugle-0abc123.calmlens.page/4fGh7Jk2LmN9pQrS5tUv8W",
+      "url": "https://daily-bugle-0abc123.calmlens.page/sports-day",
+      "slug": null,
       "status": "expired",
       "title": null,
       "message": null,
-      "folderId": null,
-      "includeSubfolders": false,
-      "assetIds": [
-        "asset-1",
-        "asset-2"
-      ],
+      "coverAssetId": null,
+      "sections": [],
+      "collect": {
+        "folderId": null,
+        "fileCount": 0,
+        "lastFileAt": null
+      },
       "allowDownload": true,
       "maxDownloads": null,
       "notifyCreator": false,
+      "excludeAiSafetyFlagged": false,
+      "allowedEmails": null,
+      "allowAccessRequests": false,
       "viewCount": 0,
       "downloadCount": 0,
       "lastViewedAt": null,
       "passwordProtected": false,
       "expiresAt": 1790000000000,
       "createdAt": 1760000000000,
-      "updatedAt": 1760000500000,
-      "excludeAiSafetyFlagged": false
+      "updatedAt": 1760000500000
     },
     "inputContract": {
       "minimal": true,
       "requiredKeys": [
-        "shareLinkId"
+        "sharedPageId"
       ]
     }
   },
   {
-    "operation": "shareLinks.retrieve",
+    "operation": "sharedPages.retrieve",
     "options": {
-      "shareLinkId": "shr_4Kp9Xm2Rt7Lq3Wb8Nv6C"
+      "sharedPageId": "shr_4Kp9Xm2Rt7Lq3Wb8Nv6C"
     },
     "request": {
       "method": "GET",
-      "path": "/v1/share-links/shr_4Kp9Xm2Rt7Lq3Wb8Nv6C",
+      "path": "/v1/shared-pages/shr_4Kp9Xm2Rt7Lq3Wb8Nv6C",
       "query": {},
       "body": null
     },
     "response": {
       "id": "shr-1",
       "projectId": "proj-1",
-      "url": "https://daily-bugle-0abc123.calmlens.page/4fGh7Jk2LmN9pQrS5tUv8W",
+      "url": "https://daily-bugle-0abc123.calmlens.page/sports-day",
+      "slug": null,
       "status": "expired",
       "title": null,
       "message": null,
-      "folderId": null,
-      "includeSubfolders": false,
-      "assetIds": [
-        "asset-1",
-        "asset-2"
-      ],
+      "coverAssetId": null,
+      "sections": [],
+      "collect": {
+        "folderId": null,
+        "fileCount": 0,
+        "lastFileAt": null
+      },
       "allowDownload": true,
       "maxDownloads": null,
       "notifyCreator": false,
+      "excludeAiSafetyFlagged": false,
+      "allowedEmails": null,
+      "allowAccessRequests": false,
       "viewCount": 0,
       "downloadCount": 0,
       "lastViewedAt": null,
       "passwordProtected": false,
       "expiresAt": 1790000000000,
       "createdAt": 1760000000000,
-      "updatedAt": 1760000500000,
-      "excludeAiSafetyFlagged": false
+      "updatedAt": 1760000500000
     },
     "inputContract": {
-      "field": "shareLinkId",
+      "field": "sharedPageId",
       "location": "params"
     }
   },
   {
-    "operation": "shareLinks.update",
+    "operation": "sharedPages.update",
     "options": {
-      "shareLinkId": "shr_4Kp9Xm2Rt7Lq3Wb8Nv6C"
+      "sharedPageId": "shr_4Kp9Xm2Rt7Lq3Wb8Nv6C"
     },
     "request": {
       "method": "PATCH",
-      "path": "/v1/share-links/shr_4Kp9Xm2Rt7Lq3Wb8Nv6C",
+      "path": "/v1/shared-pages/shr_4Kp9Xm2Rt7Lq3Wb8Nv6C",
       "query": {},
       "body": {}
     },
     "response": {
       "id": "shr-1",
       "projectId": "proj-1",
-      "url": "https://daily-bugle-0abc123.calmlens.page/4fGh7Jk2LmN9pQrS5tUv8W",
+      "url": "https://daily-bugle-0abc123.calmlens.page/sports-day",
+      "slug": "sports-day",
       "status": "active",
       "title": "Sports day",
       "message": "Photos from the afternoon.",
-      "folderId": "folder-1",
-      "includeSubfolders": true,
-      "assetIds": null,
+      "coverAssetId": "asset-3",
+      "sections": [
+        {
+          "title": "Relay",
+          "folderId": "folder-1",
+          "includeSubfolders": true,
+          "assetIds": null
+        },
+        {
+          "title": null,
+          "folderId": null,
+          "includeSubfolders": false,
+          "assetIds": [
+            "asset-1",
+            "asset-2"
+          ]
+        }
+      ],
+      "collect": null,
       "allowDownload": false,
       "maxDownloads": 25,
       "notifyCreator": true,
+      "excludeAiSafetyFlagged": false,
+      "allowedEmails": [
+        "robbie@dailybugle.example",
+        "@dailybugle.example"
+      ],
+      "allowAccessRequests": true,
       "viewCount": 12,
       "downloadCount": 3,
       "lastViewedAt": 1760000400000,
       "passwordProtected": true,
       "expiresAt": null,
       "createdAt": 1760000000000,
-      "updatedAt": 1760000500000,
-      "excludeAiSafetyFlagged": false
+      "updatedAt": 1760000500000
     },
     "inputContract": {
       "minimal": true,
       "requiredKeys": [
-        "shareLinkId"
+        "sharedPageId"
       ]
     }
   },
   {
-    "operation": "shareLinks.update",
+    "operation": "sharedPages.update",
     "options": {
-      "shareLinkId": "shr_4Kp9Xm2Rt7Lq3Wb8Nv6C",
+      "sharedPageId": "shr_4Kp9Xm2Rt7Lq3Wb8Nv6C",
       "allowDownload": false
     },
     "request": {
       "method": "PATCH",
-      "path": "/v1/share-links/shr_4Kp9Xm2Rt7Lq3Wb8Nv6C",
+      "path": "/v1/shared-pages/shr_4Kp9Xm2Rt7Lq3Wb8Nv6C",
       "query": {},
       "body": {
         "allowDownload": false
@@ -207103,40 +208766,220 @@
     "response": {
       "id": "shr-1",
       "projectId": "proj-1",
-      "url": "https://daily-bugle-0abc123.calmlens.page/4fGh7Jk2LmN9pQrS5tUv8W",
+      "url": "https://daily-bugle-0abc123.calmlens.page/sports-day",
+      "slug": "sports-day",
       "status": "active",
       "title": "Sports day",
       "message": "Photos from the afternoon.",
-      "folderId": "folder-1",
-      "includeSubfolders": true,
-      "assetIds": null,
+      "coverAssetId": "asset-3",
+      "sections": [
+        {
+          "title": "Relay",
+          "folderId": "folder-1",
+          "includeSubfolders": true,
+          "assetIds": null
+        },
+        {
+          "title": null,
+          "folderId": null,
+          "includeSubfolders": false,
+          "assetIds": [
+            "asset-1",
+            "asset-2"
+          ]
+        }
+      ],
+      "collect": null,
       "allowDownload": false,
       "maxDownloads": 25,
       "notifyCreator": true,
+      "excludeAiSafetyFlagged": false,
+      "allowedEmails": [
+        "robbie@dailybugle.example",
+        "@dailybugle.example"
+      ],
+      "allowAccessRequests": true,
       "viewCount": 12,
       "downloadCount": 3,
       "lastViewedAt": 1760000400000,
       "passwordProtected": true,
       "expiresAt": null,
       "createdAt": 1760000000000,
-      "updatedAt": 1760000500000,
-      "excludeAiSafetyFlagged": false
+      "updatedAt": 1760000500000
     },
     "inputContract": {
-      "field": "shareLinkId",
+      "field": "sharedPageId",
       "location": "params"
     }
   },
   {
-    "operation": "shareLinks.update",
+    "operation": "sharedPages.update",
     "options": {
-      "shareLinkId": "shr_4Kp9Xm2Rt7Lq3Wb8Nv6C",
+      "sharedPageId": "shr_4Kp9Xm2Rt7Lq3Wb8Nv6C",
+      "allowDownload": false,
+      "sections": [
+        {
+          "title": "example",
+          "folderId": "fldr_7Nc4Wq2Lm8Xt5Rk9Bv3P",
+          "includeSubfolders": true
+        },
+        {
+          "title": "example",
+          "assetIds": [
+            "asset_e5Gm2Rk8XqT3wLp9VbN4"
+          ]
+        }
+      ]
+    },
+    "request": {
+      "method": "PATCH",
+      "path": "/v1/shared-pages/shr_4Kp9Xm2Rt7Lq3Wb8Nv6C",
+      "query": {},
+      "body": {
+        "allowDownload": false,
+        "sections": [
+          {
+            "title": "example",
+            "folderId": "fldr_7Nc4Wq2Lm8Xt5Rk9Bv3P",
+            "includeSubfolders": true
+          },
+          {
+            "title": "example",
+            "assetIds": [
+              "asset_e5Gm2Rk8XqT3wLp9VbN4"
+            ]
+          }
+        ]
+      }
+    },
+    "response": {
+      "id": "shr-1",
+      "projectId": "proj-1",
+      "url": "https://daily-bugle-0abc123.calmlens.page/sports-day",
+      "slug": "sports-day",
+      "status": "active",
+      "title": "Sports day",
+      "message": "Photos from the afternoon.",
+      "coverAssetId": "asset-3",
+      "sections": [
+        {
+          "title": "Relay",
+          "folderId": "folder-1",
+          "includeSubfolders": true,
+          "assetIds": null
+        },
+        {
+          "title": null,
+          "folderId": null,
+          "includeSubfolders": false,
+          "assetIds": [
+            "asset-1",
+            "asset-2"
+          ]
+        }
+      ],
+      "collect": null,
+      "allowDownload": false,
+      "maxDownloads": 25,
+      "notifyCreator": true,
+      "excludeAiSafetyFlagged": false,
+      "allowedEmails": [
+        "robbie@dailybugle.example",
+        "@dailybugle.example"
+      ],
+      "allowAccessRequests": true,
+      "viewCount": 12,
+      "downloadCount": 3,
+      "lastViewedAt": 1760000400000,
+      "passwordProtected": true,
+      "expiresAt": null,
+      "createdAt": 1760000000000,
+      "updatedAt": 1760000500000
+    },
+    "inputContract": {
+      "field": "sections",
+      "location": "body"
+    }
+  },
+  {
+    "operation": "sharedPages.update",
+    "options": {
+      "sharedPageId": "shr_4Kp9Xm2Rt7Lq3Wb8Nv6C",
+      "allowDownload": false,
+      "collect": {
+        "folderId": "fldr_7Nc4Wq2Lm8Xt5Rk9Bv3P"
+      }
+    },
+    "request": {
+      "method": "PATCH",
+      "path": "/v1/shared-pages/shr_4Kp9Xm2Rt7Lq3Wb8Nv6C",
+      "query": {},
+      "body": {
+        "allowDownload": false,
+        "collect": {
+          "folderId": "fldr_7Nc4Wq2Lm8Xt5Rk9Bv3P"
+        }
+      }
+    },
+    "response": {
+      "id": "shr-1",
+      "projectId": "proj-1",
+      "url": "https://daily-bugle-0abc123.calmlens.page/sports-day",
+      "slug": "sports-day",
+      "status": "active",
+      "title": "Sports day",
+      "message": "Photos from the afternoon.",
+      "coverAssetId": "asset-3",
+      "sections": [
+        {
+          "title": "Relay",
+          "folderId": "folder-1",
+          "includeSubfolders": true,
+          "assetIds": null
+        },
+        {
+          "title": null,
+          "folderId": null,
+          "includeSubfolders": false,
+          "assetIds": [
+            "asset-1",
+            "asset-2"
+          ]
+        }
+      ],
+      "collect": null,
+      "allowDownload": false,
+      "maxDownloads": 25,
+      "notifyCreator": true,
+      "excludeAiSafetyFlagged": false,
+      "allowedEmails": [
+        "robbie@dailybugle.example",
+        "@dailybugle.example"
+      ],
+      "allowAccessRequests": true,
+      "viewCount": 12,
+      "downloadCount": 3,
+      "lastViewedAt": 1760000400000,
+      "passwordProtected": true,
+      "expiresAt": null,
+      "createdAt": 1760000000000,
+      "updatedAt": 1760000500000
+    },
+    "inputContract": {
+      "field": "collect",
+      "location": "body"
+    }
+  },
+  {
+    "operation": "sharedPages.update",
+    "options": {
+      "sharedPageId": "shr_4Kp9Xm2Rt7Lq3Wb8Nv6C",
       "allowDownload": false,
       "title": "example"
     },
     "request": {
       "method": "PATCH",
-      "path": "/v1/share-links/shr_4Kp9Xm2Rt7Lq3Wb8Nv6C",
+      "path": "/v1/shared-pages/shr_4Kp9Xm2Rt7Lq3Wb8Nv6C",
       "query": {},
       "body": {
         "allowDownload": false,
@@ -207146,24 +208989,46 @@
     "response": {
       "id": "shr-1",
       "projectId": "proj-1",
-      "url": "https://daily-bugle-0abc123.calmlens.page/4fGh7Jk2LmN9pQrS5tUv8W",
+      "url": "https://daily-bugle-0abc123.calmlens.page/sports-day",
+      "slug": "sports-day",
       "status": "active",
       "title": "Sports day",
       "message": "Photos from the afternoon.",
-      "folderId": "folder-1",
-      "includeSubfolders": true,
-      "assetIds": null,
+      "coverAssetId": "asset-3",
+      "sections": [
+        {
+          "title": "Relay",
+          "folderId": "folder-1",
+          "includeSubfolders": true,
+          "assetIds": null
+        },
+        {
+          "title": null,
+          "folderId": null,
+          "includeSubfolders": false,
+          "assetIds": [
+            "asset-1",
+            "asset-2"
+          ]
+        }
+      ],
+      "collect": null,
       "allowDownload": false,
       "maxDownloads": 25,
       "notifyCreator": true,
+      "excludeAiSafetyFlagged": false,
+      "allowedEmails": [
+        "robbie@dailybugle.example",
+        "@dailybugle.example"
+      ],
+      "allowAccessRequests": true,
       "viewCount": 12,
       "downloadCount": 3,
       "lastViewedAt": 1760000400000,
       "passwordProtected": true,
       "expiresAt": null,
       "createdAt": 1760000000000,
-      "updatedAt": 1760000500000,
-      "excludeAiSafetyFlagged": false
+      "updatedAt": 1760000500000
     },
     "inputContract": {
       "field": "title",
@@ -207171,15 +209036,15 @@
     }
   },
   {
-    "operation": "shareLinks.update",
+    "operation": "sharedPages.update",
     "options": {
-      "shareLinkId": "shr_4Kp9Xm2Rt7Lq3Wb8Nv6C",
+      "sharedPageId": "shr_4Kp9Xm2Rt7Lq3Wb8Nv6C",
       "allowDownload": false,
       "message": "example"
     },
     "request": {
       "method": "PATCH",
-      "path": "/v1/share-links/shr_4Kp9Xm2Rt7Lq3Wb8Nv6C",
+      "path": "/v1/shared-pages/shr_4Kp9Xm2Rt7Lq3Wb8Nv6C",
       "query": {},
       "body": {
         "allowDownload": false,
@@ -207189,24 +209054,46 @@
     "response": {
       "id": "shr-1",
       "projectId": "proj-1",
-      "url": "https://daily-bugle-0abc123.calmlens.page/4fGh7Jk2LmN9pQrS5tUv8W",
+      "url": "https://daily-bugle-0abc123.calmlens.page/sports-day",
+      "slug": "sports-day",
       "status": "active",
       "title": "Sports day",
       "message": "Photos from the afternoon.",
-      "folderId": "folder-1",
-      "includeSubfolders": true,
-      "assetIds": null,
+      "coverAssetId": "asset-3",
+      "sections": [
+        {
+          "title": "Relay",
+          "folderId": "folder-1",
+          "includeSubfolders": true,
+          "assetIds": null
+        },
+        {
+          "title": null,
+          "folderId": null,
+          "includeSubfolders": false,
+          "assetIds": [
+            "asset-1",
+            "asset-2"
+          ]
+        }
+      ],
+      "collect": null,
       "allowDownload": false,
       "maxDownloads": 25,
       "notifyCreator": true,
+      "excludeAiSafetyFlagged": false,
+      "allowedEmails": [
+        "robbie@dailybugle.example",
+        "@dailybugle.example"
+      ],
+      "allowAccessRequests": true,
       "viewCount": 12,
       "downloadCount": 3,
       "lastViewedAt": 1760000400000,
       "passwordProtected": true,
       "expiresAt": null,
       "createdAt": 1760000000000,
-      "updatedAt": 1760000500000,
-      "excludeAiSafetyFlagged": false
+      "updatedAt": 1760000500000
     },
     "inputContract": {
       "field": "message",
@@ -207214,14 +209101,144 @@
     }
   },
   {
-    "operation": "shareLinks.update",
+    "operation": "sharedPages.update",
     "options": {
-      "shareLinkId": "shr_4Kp9Xm2Rt7Lq3Wb8Nv6C",
+      "sharedPageId": "shr_4Kp9Xm2Rt7Lq3Wb8Nv6C",
+      "allowDownload": false,
+      "slug": "example"
+    },
+    "request": {
+      "method": "PATCH",
+      "path": "/v1/shared-pages/shr_4Kp9Xm2Rt7Lq3Wb8Nv6C",
+      "query": {},
+      "body": {
+        "allowDownload": false,
+        "slug": "example"
+      }
+    },
+    "response": {
+      "id": "shr-1",
+      "projectId": "proj-1",
+      "url": "https://daily-bugle-0abc123.calmlens.page/sports-day",
+      "slug": "sports-day",
+      "status": "active",
+      "title": "Sports day",
+      "message": "Photos from the afternoon.",
+      "coverAssetId": "asset-3",
+      "sections": [
+        {
+          "title": "Relay",
+          "folderId": "folder-1",
+          "includeSubfolders": true,
+          "assetIds": null
+        },
+        {
+          "title": null,
+          "folderId": null,
+          "includeSubfolders": false,
+          "assetIds": [
+            "asset-1",
+            "asset-2"
+          ]
+        }
+      ],
+      "collect": null,
+      "allowDownload": false,
+      "maxDownloads": 25,
+      "notifyCreator": true,
+      "excludeAiSafetyFlagged": false,
+      "allowedEmails": [
+        "robbie@dailybugle.example",
+        "@dailybugle.example"
+      ],
+      "allowAccessRequests": true,
+      "viewCount": 12,
+      "downloadCount": 3,
+      "lastViewedAt": 1760000400000,
+      "passwordProtected": true,
+      "expiresAt": null,
+      "createdAt": 1760000000000,
+      "updatedAt": 1760000500000
+    },
+    "inputContract": {
+      "field": "slug",
+      "location": "body"
+    }
+  },
+  {
+    "operation": "sharedPages.update",
+    "options": {
+      "sharedPageId": "shr_4Kp9Xm2Rt7Lq3Wb8Nv6C",
+      "allowDownload": false,
+      "coverAssetId": "asset_e5Gm2Rk8XqT3wLp9VbN4"
+    },
+    "request": {
+      "method": "PATCH",
+      "path": "/v1/shared-pages/shr_4Kp9Xm2Rt7Lq3Wb8Nv6C",
+      "query": {},
+      "body": {
+        "allowDownload": false,
+        "coverAssetId": "asset_e5Gm2Rk8XqT3wLp9VbN4"
+      }
+    },
+    "response": {
+      "id": "shr-1",
+      "projectId": "proj-1",
+      "url": "https://daily-bugle-0abc123.calmlens.page/sports-day",
+      "slug": "sports-day",
+      "status": "active",
+      "title": "Sports day",
+      "message": "Photos from the afternoon.",
+      "coverAssetId": "asset-3",
+      "sections": [
+        {
+          "title": "Relay",
+          "folderId": "folder-1",
+          "includeSubfolders": true,
+          "assetIds": null
+        },
+        {
+          "title": null,
+          "folderId": null,
+          "includeSubfolders": false,
+          "assetIds": [
+            "asset-1",
+            "asset-2"
+          ]
+        }
+      ],
+      "collect": null,
+      "allowDownload": false,
+      "maxDownloads": 25,
+      "notifyCreator": true,
+      "excludeAiSafetyFlagged": false,
+      "allowedEmails": [
+        "robbie@dailybugle.example",
+        "@dailybugle.example"
+      ],
+      "allowAccessRequests": true,
+      "viewCount": 12,
+      "downloadCount": 3,
+      "lastViewedAt": 1760000400000,
+      "passwordProtected": true,
+      "expiresAt": null,
+      "createdAt": 1760000000000,
+      "updatedAt": 1760000500000
+    },
+    "inputContract": {
+      "field": "coverAssetId",
+      "location": "body"
+    }
+  },
+  {
+    "operation": "sharedPages.update",
+    "options": {
+      "sharedPageId": "shr_4Kp9Xm2Rt7Lq3Wb8Nv6C",
       "allowDownload": true
     },
     "request": {
       "method": "PATCH",
-      "path": "/v1/share-links/shr_4Kp9Xm2Rt7Lq3Wb8Nv6C",
+      "path": "/v1/shared-pages/shr_4Kp9Xm2Rt7Lq3Wb8Nv6C",
       "query": {},
       "body": {
         "allowDownload": true
@@ -207230,24 +209247,46 @@
     "response": {
       "id": "shr-1",
       "projectId": "proj-1",
-      "url": "https://daily-bugle-0abc123.calmlens.page/4fGh7Jk2LmN9pQrS5tUv8W",
+      "url": "https://daily-bugle-0abc123.calmlens.page/sports-day",
+      "slug": "sports-day",
       "status": "active",
       "title": "Sports day",
       "message": "Photos from the afternoon.",
-      "folderId": "folder-1",
-      "includeSubfolders": true,
-      "assetIds": null,
+      "coverAssetId": "asset-3",
+      "sections": [
+        {
+          "title": "Relay",
+          "folderId": "folder-1",
+          "includeSubfolders": true,
+          "assetIds": null
+        },
+        {
+          "title": null,
+          "folderId": null,
+          "includeSubfolders": false,
+          "assetIds": [
+            "asset-1",
+            "asset-2"
+          ]
+        }
+      ],
+      "collect": null,
       "allowDownload": false,
       "maxDownloads": 25,
       "notifyCreator": true,
+      "excludeAiSafetyFlagged": false,
+      "allowedEmails": [
+        "robbie@dailybugle.example",
+        "@dailybugle.example"
+      ],
+      "allowAccessRequests": true,
       "viewCount": 12,
       "downloadCount": 3,
       "lastViewedAt": 1760000400000,
       "passwordProtected": true,
       "expiresAt": null,
       "createdAt": 1760000000000,
-      "updatedAt": 1760000500000,
-      "excludeAiSafetyFlagged": false
+      "updatedAt": 1760000500000
     },
     "inputContract": {
       "field": "allowDownload",
@@ -207255,15 +209294,15 @@
     }
   },
   {
-    "operation": "shareLinks.update",
+    "operation": "sharedPages.update",
     "options": {
-      "shareLinkId": "shr_4Kp9Xm2Rt7Lq3Wb8Nv6C",
+      "sharedPageId": "shr_4Kp9Xm2Rt7Lq3Wb8Nv6C",
       "allowDownload": false,
       "maxDownloads": 1
     },
     "request": {
       "method": "PATCH",
-      "path": "/v1/share-links/shr_4Kp9Xm2Rt7Lq3Wb8Nv6C",
+      "path": "/v1/shared-pages/shr_4Kp9Xm2Rt7Lq3Wb8Nv6C",
       "query": {},
       "body": {
         "allowDownload": false,
@@ -207273,24 +209312,46 @@
     "response": {
       "id": "shr-1",
       "projectId": "proj-1",
-      "url": "https://daily-bugle-0abc123.calmlens.page/4fGh7Jk2LmN9pQrS5tUv8W",
+      "url": "https://daily-bugle-0abc123.calmlens.page/sports-day",
+      "slug": "sports-day",
       "status": "active",
       "title": "Sports day",
       "message": "Photos from the afternoon.",
-      "folderId": "folder-1",
-      "includeSubfolders": true,
-      "assetIds": null,
+      "coverAssetId": "asset-3",
+      "sections": [
+        {
+          "title": "Relay",
+          "folderId": "folder-1",
+          "includeSubfolders": true,
+          "assetIds": null
+        },
+        {
+          "title": null,
+          "folderId": null,
+          "includeSubfolders": false,
+          "assetIds": [
+            "asset-1",
+            "asset-2"
+          ]
+        }
+      ],
+      "collect": null,
       "allowDownload": false,
       "maxDownloads": 25,
       "notifyCreator": true,
+      "excludeAiSafetyFlagged": false,
+      "allowedEmails": [
+        "robbie@dailybugle.example",
+        "@dailybugle.example"
+      ],
+      "allowAccessRequests": true,
       "viewCount": 12,
       "downloadCount": 3,
       "lastViewedAt": 1760000400000,
       "passwordProtected": true,
       "expiresAt": null,
       "createdAt": 1760000000000,
-      "updatedAt": 1760000500000,
-      "excludeAiSafetyFlagged": false
+      "updatedAt": 1760000500000
     },
     "inputContract": {
       "field": "maxDownloads",
@@ -207298,15 +209359,15 @@
     }
   },
   {
-    "operation": "shareLinks.update",
+    "operation": "sharedPages.update",
     "options": {
-      "shareLinkId": "shr_4Kp9Xm2Rt7Lq3Wb8Nv6C",
+      "sharedPageId": "shr_4Kp9Xm2Rt7Lq3Wb8Nv6C",
       "allowDownload": false,
       "notifyCreator": true
     },
     "request": {
       "method": "PATCH",
-      "path": "/v1/share-links/shr_4Kp9Xm2Rt7Lq3Wb8Nv6C",
+      "path": "/v1/shared-pages/shr_4Kp9Xm2Rt7Lq3Wb8Nv6C",
       "query": {},
       "body": {
         "allowDownload": false,
@@ -207316,24 +209377,46 @@
     "response": {
       "id": "shr-1",
       "projectId": "proj-1",
-      "url": "https://daily-bugle-0abc123.calmlens.page/4fGh7Jk2LmN9pQrS5tUv8W",
+      "url": "https://daily-bugle-0abc123.calmlens.page/sports-day",
+      "slug": "sports-day",
       "status": "active",
       "title": "Sports day",
       "message": "Photos from the afternoon.",
-      "folderId": "folder-1",
-      "includeSubfolders": true,
-      "assetIds": null,
+      "coverAssetId": "asset-3",
+      "sections": [
+        {
+          "title": "Relay",
+          "folderId": "folder-1",
+          "includeSubfolders": true,
+          "assetIds": null
+        },
+        {
+          "title": null,
+          "folderId": null,
+          "includeSubfolders": false,
+          "assetIds": [
+            "asset-1",
+            "asset-2"
+          ]
+        }
+      ],
+      "collect": null,
       "allowDownload": false,
       "maxDownloads": 25,
       "notifyCreator": true,
+      "excludeAiSafetyFlagged": false,
+      "allowedEmails": [
+        "robbie@dailybugle.example",
+        "@dailybugle.example"
+      ],
+      "allowAccessRequests": true,
       "viewCount": 12,
       "downloadCount": 3,
       "lastViewedAt": 1760000400000,
       "passwordProtected": true,
       "expiresAt": null,
       "createdAt": 1760000000000,
-      "updatedAt": 1760000500000,
-      "excludeAiSafetyFlagged": false
+      "updatedAt": 1760000500000
     },
     "inputContract": {
       "field": "notifyCreator",
@@ -207341,15 +209424,15 @@
     }
   },
   {
-    "operation": "shareLinks.update",
+    "operation": "sharedPages.update",
     "options": {
-      "shareLinkId": "shr_4Kp9Xm2Rt7Lq3Wb8Nv6C",
+      "sharedPageId": "shr_4Kp9Xm2Rt7Lq3Wb8Nv6C",
       "allowDownload": false,
       "excludeAiSafetyFlagged": true
     },
     "request": {
       "method": "PATCH",
-      "path": "/v1/share-links/shr_4Kp9Xm2Rt7Lq3Wb8Nv6C",
+      "path": "/v1/shared-pages/shr_4Kp9Xm2Rt7Lq3Wb8Nv6C",
       "query": {},
       "body": {
         "allowDownload": false,
@@ -207359,24 +209442,46 @@
     "response": {
       "id": "shr-1",
       "projectId": "proj-1",
-      "url": "https://daily-bugle-0abc123.calmlens.page/4fGh7Jk2LmN9pQrS5tUv8W",
+      "url": "https://daily-bugle-0abc123.calmlens.page/sports-day",
+      "slug": "sports-day",
       "status": "active",
       "title": "Sports day",
       "message": "Photos from the afternoon.",
-      "folderId": "folder-1",
-      "includeSubfolders": true,
-      "assetIds": null,
+      "coverAssetId": "asset-3",
+      "sections": [
+        {
+          "title": "Relay",
+          "folderId": "folder-1",
+          "includeSubfolders": true,
+          "assetIds": null
+        },
+        {
+          "title": null,
+          "folderId": null,
+          "includeSubfolders": false,
+          "assetIds": [
+            "asset-1",
+            "asset-2"
+          ]
+        }
+      ],
+      "collect": null,
       "allowDownload": false,
       "maxDownloads": 25,
       "notifyCreator": true,
+      "excludeAiSafetyFlagged": false,
+      "allowedEmails": [
+        "robbie@dailybugle.example",
+        "@dailybugle.example"
+      ],
+      "allowAccessRequests": true,
       "viewCount": 12,
       "downloadCount": 3,
       "lastViewedAt": 1760000400000,
       "passwordProtected": true,
       "expiresAt": null,
       "createdAt": 1760000000000,
-      "updatedAt": 1760000500000,
-      "excludeAiSafetyFlagged": false
+      "updatedAt": 1760000500000
     },
     "inputContract": {
       "field": "excludeAiSafetyFlagged",
@@ -207384,15 +209489,149 @@
     }
   },
   {
-    "operation": "shareLinks.update",
+    "operation": "sharedPages.update",
     "options": {
-      "shareLinkId": "shr_4Kp9Xm2Rt7Lq3Wb8Nv6C",
+      "sharedPageId": "shr_4Kp9Xm2Rt7Lq3Wb8Nv6C",
+      "allowDownload": false,
+      "allowedEmails": [
+        "person@example.com"
+      ]
+    },
+    "request": {
+      "method": "PATCH",
+      "path": "/v1/shared-pages/shr_4Kp9Xm2Rt7Lq3Wb8Nv6C",
+      "query": {},
+      "body": {
+        "allowDownload": false,
+        "allowedEmails": [
+          "person@example.com"
+        ]
+      }
+    },
+    "response": {
+      "id": "shr-1",
+      "projectId": "proj-1",
+      "url": "https://daily-bugle-0abc123.calmlens.page/sports-day",
+      "slug": "sports-day",
+      "status": "active",
+      "title": "Sports day",
+      "message": "Photos from the afternoon.",
+      "coverAssetId": "asset-3",
+      "sections": [
+        {
+          "title": "Relay",
+          "folderId": "folder-1",
+          "includeSubfolders": true,
+          "assetIds": null
+        },
+        {
+          "title": null,
+          "folderId": null,
+          "includeSubfolders": false,
+          "assetIds": [
+            "asset-1",
+            "asset-2"
+          ]
+        }
+      ],
+      "collect": null,
+      "allowDownload": false,
+      "maxDownloads": 25,
+      "notifyCreator": true,
+      "excludeAiSafetyFlagged": false,
+      "allowedEmails": [
+        "robbie@dailybugle.example",
+        "@dailybugle.example"
+      ],
+      "allowAccessRequests": true,
+      "viewCount": 12,
+      "downloadCount": 3,
+      "lastViewedAt": 1760000400000,
+      "passwordProtected": true,
+      "expiresAt": null,
+      "createdAt": 1760000000000,
+      "updatedAt": 1760000500000
+    },
+    "inputContract": {
+      "field": "allowedEmails",
+      "location": "body"
+    }
+  },
+  {
+    "operation": "sharedPages.update",
+    "options": {
+      "sharedPageId": "shr_4Kp9Xm2Rt7Lq3Wb8Nv6C",
+      "allowDownload": false,
+      "allowAccessRequests": true
+    },
+    "request": {
+      "method": "PATCH",
+      "path": "/v1/shared-pages/shr_4Kp9Xm2Rt7Lq3Wb8Nv6C",
+      "query": {},
+      "body": {
+        "allowDownload": false,
+        "allowAccessRequests": true
+      }
+    },
+    "response": {
+      "id": "shr-1",
+      "projectId": "proj-1",
+      "url": "https://daily-bugle-0abc123.calmlens.page/sports-day",
+      "slug": "sports-day",
+      "status": "active",
+      "title": "Sports day",
+      "message": "Photos from the afternoon.",
+      "coverAssetId": "asset-3",
+      "sections": [
+        {
+          "title": "Relay",
+          "folderId": "folder-1",
+          "includeSubfolders": true,
+          "assetIds": null
+        },
+        {
+          "title": null,
+          "folderId": null,
+          "includeSubfolders": false,
+          "assetIds": [
+            "asset-1",
+            "asset-2"
+          ]
+        }
+      ],
+      "collect": null,
+      "allowDownload": false,
+      "maxDownloads": 25,
+      "notifyCreator": true,
+      "excludeAiSafetyFlagged": false,
+      "allowedEmails": [
+        "robbie@dailybugle.example",
+        "@dailybugle.example"
+      ],
+      "allowAccessRequests": true,
+      "viewCount": 12,
+      "downloadCount": 3,
+      "lastViewedAt": 1760000400000,
+      "passwordProtected": true,
+      "expiresAt": null,
+      "createdAt": 1760000000000,
+      "updatedAt": 1760000500000
+    },
+    "inputContract": {
+      "field": "allowAccessRequests",
+      "location": "body"
+    }
+  },
+  {
+    "operation": "sharedPages.update",
+    "options": {
+      "sharedPageId": "shr_4Kp9Xm2Rt7Lq3Wb8Nv6C",
       "allowDownload": false,
       "password": "example"
     },
     "request": {
       "method": "PATCH",
-      "path": "/v1/share-links/shr_4Kp9Xm2Rt7Lq3Wb8Nv6C",
+      "path": "/v1/shared-pages/shr_4Kp9Xm2Rt7Lq3Wb8Nv6C",
       "query": {},
       "body": {
         "allowDownload": false,
@@ -207402,24 +209641,46 @@
     "response": {
       "id": "shr-1",
       "projectId": "proj-1",
-      "url": "https://daily-bugle-0abc123.calmlens.page/4fGh7Jk2LmN9pQrS5tUv8W",
+      "url": "https://daily-bugle-0abc123.calmlens.page/sports-day",
+      "slug": "sports-day",
       "status": "active",
       "title": "Sports day",
       "message": "Photos from the afternoon.",
-      "folderId": "folder-1",
-      "includeSubfolders": true,
-      "assetIds": null,
+      "coverAssetId": "asset-3",
+      "sections": [
+        {
+          "title": "Relay",
+          "folderId": "folder-1",
+          "includeSubfolders": true,
+          "assetIds": null
+        },
+        {
+          "title": null,
+          "folderId": null,
+          "includeSubfolders": false,
+          "assetIds": [
+            "asset-1",
+            "asset-2"
+          ]
+        }
+      ],
+      "collect": null,
       "allowDownload": false,
       "maxDownloads": 25,
       "notifyCreator": true,
+      "excludeAiSafetyFlagged": false,
+      "allowedEmails": [
+        "robbie@dailybugle.example",
+        "@dailybugle.example"
+      ],
+      "allowAccessRequests": true,
       "viewCount": 12,
       "downloadCount": 3,
       "lastViewedAt": 1760000400000,
       "passwordProtected": true,
       "expiresAt": null,
       "createdAt": 1760000000000,
-      "updatedAt": 1760000500000,
-      "excludeAiSafetyFlagged": false
+      "updatedAt": 1760000500000
     },
     "inputContract": {
       "field": "password",
@@ -207427,15 +209688,15 @@
     }
   },
   {
-    "operation": "shareLinks.update",
+    "operation": "sharedPages.update",
     "options": {
-      "shareLinkId": "shr_4Kp9Xm2Rt7Lq3Wb8Nv6C",
+      "sharedPageId": "shr_4Kp9Xm2Rt7Lq3Wb8Nv6C",
       "allowDownload": false,
       "expiresAt": 1
     },
     "request": {
       "method": "PATCH",
-      "path": "/v1/share-links/shr_4Kp9Xm2Rt7Lq3Wb8Nv6C",
+      "path": "/v1/shared-pages/shr_4Kp9Xm2Rt7Lq3Wb8Nv6C",
       "query": {},
       "body": {
         "allowDownload": false,
@@ -207445,24 +209706,46 @@
     "response": {
       "id": "shr-1",
       "projectId": "proj-1",
-      "url": "https://daily-bugle-0abc123.calmlens.page/4fGh7Jk2LmN9pQrS5tUv8W",
+      "url": "https://daily-bugle-0abc123.calmlens.page/sports-day",
+      "slug": "sports-day",
       "status": "active",
       "title": "Sports day",
       "message": "Photos from the afternoon.",
-      "folderId": "folder-1",
-      "includeSubfolders": true,
-      "assetIds": null,
+      "coverAssetId": "asset-3",
+      "sections": [
+        {
+          "title": "Relay",
+          "folderId": "folder-1",
+          "includeSubfolders": true,
+          "assetIds": null
+        },
+        {
+          "title": null,
+          "folderId": null,
+          "includeSubfolders": false,
+          "assetIds": [
+            "asset-1",
+            "asset-2"
+          ]
+        }
+      ],
+      "collect": null,
       "allowDownload": false,
       "maxDownloads": 25,
       "notifyCreator": true,
+      "excludeAiSafetyFlagged": false,
+      "allowedEmails": [
+        "robbie@dailybugle.example",
+        "@dailybugle.example"
+      ],
+      "allowAccessRequests": true,
       "viewCount": 12,
       "downloadCount": 3,
       "lastViewedAt": 1760000400000,
       "passwordProtected": true,
       "expiresAt": null,
       "createdAt": 1760000000000,
-      "updatedAt": 1760000500000,
-      "excludeAiSafetyFlagged": false
+      "updatedAt": 1760000500000
     },
     "inputContract": {
       "field": "expiresAt",
@@ -207470,13 +209753,13 @@
     }
   },
   {
-    "operation": "shareLinks.delete",
+    "operation": "sharedPages.delete",
     "options": {
-      "shareLinkId": "shr_4Kp9Xm2Rt7Lq3Wb8Nv6C"
+      "sharedPageId": "shr_4Kp9Xm2Rt7Lq3Wb8Nv6C"
     },
     "request": {
       "method": "DELETE",
-      "path": "/v1/share-links/shr_4Kp9Xm2Rt7Lq3Wb8Nv6C",
+      "path": "/v1/shared-pages/shr_4Kp9Xm2Rt7Lq3Wb8Nv6C",
       "query": {},
       "body": null
     },
@@ -207484,24 +209767,24 @@
     "inputContract": {
       "minimal": true,
       "requiredKeys": [
-        "shareLinkId"
+        "sharedPageId"
       ]
     }
   },
   {
-    "operation": "shareLinks.delete",
+    "operation": "sharedPages.delete",
     "options": {
-      "shareLinkId": "shr_4Kp9Xm2Rt7Lq3Wb8Nv6C"
+      "sharedPageId": "shr_4Kp9Xm2Rt7Lq3Wb8Nv6C"
     },
     "request": {
       "method": "DELETE",
-      "path": "/v1/share-links/shr_4Kp9Xm2Rt7Lq3Wb8Nv6C",
+      "path": "/v1/shared-pages/shr_4Kp9Xm2Rt7Lq3Wb8Nv6C",
       "query": {},
       "body": null
     },
     "response": {},
     "inputContract": {
-      "field": "shareLinkId",
+      "field": "sharedPageId",
       "location": "params"
     }
   },

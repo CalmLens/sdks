@@ -347,7 +347,7 @@ extension CalmLensServerClient.Domains {
       requestOptions: requestOptions)
   }
 
-  /// Change whether a custom domain serves Cloudinary-style paths.
+  /// Change whether a custom domain serves Cloudinary-style paths, or shared pages instead of assets.
   /// `PATCH /domains/:domainId`
   public func update(_ domainId: String, _ options: DomainsUpdateOptions = .init(), requestOptions: RequestOptions = .init()) async throws -> CustomDomain {
     try await client.send(
@@ -800,18 +800,18 @@ extension CalmLensServerClient.Projects {
   }
 }
 
-extension CalmLensServerClient.ShareLinks {
-  /// Get a page of the project's share links, newest first. With access to one folder only, pass its `folderId`.
-  /// `GET /share-links`
-  public func list(_ options: ShareLinksListOptions = .init(), requestOptions: RequestOptions = .init()) async throws -> ShareLinkPage {
+extension CalmLensServerClient.SharedPages {
+  /// Get a page of the project's shared pages, newest first. Only those you may manage are listed: with access to one folder only, pass its `folderId`.
+  /// `GET /shared-pages`
+  public func list(_ options: SharedPagesListOptions = .init(), requestOptions: RequestOptions = .init()) async throws -> SharedPagePage {
     try await client.send(
-      "shareLinks.list", method: "GET", path: "/projects/\(try client.projectSegment())/share-links",
+      "sharedPages.list", method: "GET", path: "/projects/\(try client.projectSegment())/shared-pages",
       options: options, query: ["cursor", "pageSize", "folderId"], body: false,
       requestOptions: requestOptions)
   }
 
   /// Every item of `list`, fetching each page as the loop reaches it.
-  public func iterate(_ options: ShareLinksListOptions = .init(), requestOptions: RequestOptions = .init()) -> CalmLensPages<ShareLink> {
+  public func iterate(_ options: SharedPagesListOptions = .init(), requestOptions: RequestOptions = .init()) -> CalmLensPages<SharedPage> {
     CalmLensPages(firstCursor: options.cursor) { cursor in
       var options = options
       options.cursor = cursor
@@ -820,38 +820,38 @@ extension CalmLensServerClient.ShareLinks {
     }
   }
 
-  /// Create a page that shares chosen assets, or a folder, with anyone who has its link. It shows only content that passed moderation.
-  /// `POST /share-links`
-  public func create(_ options: ShareLinksCreateOptions = .init(), requestOptions: RequestOptions = .init()) async throws -> ShareLink {
+  /// Create a page that shows folders or chosen assets to people without an account, collects files from them, or both. It shows only content that passed moderation.
+  /// `POST /shared-pages`
+  public func create(_ options: SharedPagesCreateOptions = .init(), requestOptions: RequestOptions = .init()) async throws -> SharedPage {
     try await client.send(
-      "shareLinks.create", method: "POST", path: "/projects/\(try client.projectSegment())/share-links",
+      "sharedPages.create", method: "POST", path: "/projects/\(try client.projectSegment())/shared-pages",
       options: options, query: [], body: true,
       requestOptions: requestOptions)
   }
 
-  /// Get a share link by ID.
-  /// `GET /share-links/:shareLinkId`
-  public func retrieve(_ shareLinkId: String, requestOptions: RequestOptions = .init()) async throws -> ShareLink {
+  /// Get a shared page by ID.
+  /// `GET /shared-pages/:sharedPageId`
+  public func retrieve(_ sharedPageId: String, requestOptions: RequestOptions = .init()) async throws -> SharedPage {
     try await client.send(
-      "shareLinks.retrieve", method: "GET", path: "/share-links/\(try PathSegment.encode(shareLinkId))",
+      "sharedPages.retrieve", method: "GET", path: "/shared-pages/\(try PathSegment.encode(sharedPageId))",
       options: NoOptions(), query: [], body: false,
       requestOptions: requestOptions)
   }
 
-  /// Change a share link's heading, message, password, expiry, downloads or emails.
-  /// `PATCH /share-links/:shareLinkId`
-  public func update(_ shareLinkId: String, _ options: ShareLinksUpdateOptions = .init(), requestOptions: RequestOptions = .init()) async throws -> ShareLink {
+  /// Change what a shared page shows or collects, how it looks, who can open it and when it expires.
+  /// `PATCH /shared-pages/:sharedPageId`
+  public func update(_ sharedPageId: String, _ options: SharedPagesUpdateOptions = .init(), requestOptions: RequestOptions = .init()) async throws -> SharedPage {
     try await client.send(
-      "shareLinks.update", method: "PATCH", path: "/share-links/\(try PathSegment.encode(shareLinkId))",
+      "sharedPages.update", method: "PATCH", path: "/shared-pages/\(try PathSegment.encode(sharedPageId))",
       options: options, query: [], body: true,
       requestOptions: requestOptions)
   }
 
-  /// Stop sharing: the page and the files opened from it stop working within a minute. The assets stay in the project.
-  /// `DELETE /share-links/:shareLinkId`
-  public func delete(_ shareLinkId: String, requestOptions: RequestOptions = .init()) async throws {
+  /// Take a shared page down: it and the files opened from it stop working within a minute. The assets stay in the project, including those people sent.
+  /// `DELETE /shared-pages/:sharedPageId`
+  public func delete(_ sharedPageId: String, requestOptions: RequestOptions = .init()) async throws {
     try await client.send(
-      "shareLinks.delete", method: "DELETE", path: "/share-links/\(try PathSegment.encode(shareLinkId))",
+      "sharedPages.delete", method: "DELETE", path: "/shared-pages/\(try PathSegment.encode(sharedPageId))",
       options: NoOptions(), query: [], body: false,
       requestOptions: requestOptions, as: EmptyResponse.self).discard()
   }

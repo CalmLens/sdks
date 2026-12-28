@@ -57,7 +57,7 @@ from .types import (IMAGE_TRANSFORM_COLOUR_KEYS, Asset, AssetBatchOperation, Bun
                     DiscussionImportLineParams,
                     DiscussionImportResult, DiscussionPostPage, DiscussionPremoderation, DiscussionSettingsParams, DiscussionPostStatus, SiteThemeParams,
                     DiscussionThread, DiscussionThreadPage, DiscussionThreadStatus, DiscussionThreadVisibility,
-                    CustomDomain, CustomDomainPage, ShareLink, ShareLinkPage,
+                    CustomDomain, CustomDomainPage, SharedPage, SharedPageCollectionParams, SharedPagePage, SharedPageSectionParams,
                     PolicySettings, LensPage, AssetTimelineSegment, EnsureUploadersResponse,
                     MetadataField, MetadataFieldDefinition, MetadataFieldIcon, MetadataFieldsResource, MetadataFieldType,
                     MetadataInput,
@@ -1580,7 +1580,7 @@ class CalmLensServerClient:
         self.client_tokens, self.authors = ClientTokens(self), Authors(self)
         self.projects, self.discussions = Projects(self), Discussions(self)
         self.domains = Domains(self)
-        self.share_links = ShareLinks(self)
+        self.shared_pages = SharedPages(self)
         self.threads, self.posts = Threads(self), Posts(self)
         self.policies, self.lenses = Policies(self), Lenses(self)
         self.uploaders = Uploaders(self)
@@ -3333,13 +3333,14 @@ class Domains:
         """Yield every custom domain of the project (or of a project, ``project_id``), requesting pages lazily."""
         return _lazy(lambda: self.list(page_size=page_size).auto_paging_iter())
 
-    def create(self, *, hostname: str, cloudinary_paths: bool = _UNSET,
+    def create(self, *, hostname: str, cloudinary_paths: bool = _UNSET, shared_pages: bool = _UNSET,
                options: RequestOptions | None = None) -> CustomDomain:
         """Add a domain of your own, a subdomain such as ``images.example.com``, to serve the
-        project's assets from. ``project_id`` names the project it belongs to (``None``, the default, is
-        the project as a whole); ``cloudinary_paths`` also serves Cloudinary-style delivery paths,
-        finding each asset by its external ID. The new domain waits for its ``dns_record``."""
-        merged = _merge("domains.create", hostname=hostname, cloudinary_paths=cloudinary_paths)
+        project's assets from. ``cloudinary_paths`` also serves Cloudinary-style delivery paths,
+        finding each asset by its external ID. ``shared_pages`` serves the project's shared pages
+        instead of its assets. The new domain waits for its ``dns_record``."""
+        merged = _merge("domains.create", hostname=hostname, cloudinary_paths=cloudinary_paths,
+                        shared_pages=shared_pages)
         return _load(CustomDomain, self._c._request("POST", self._c._project("domains"), body=merged))
 
     def retrieve(self, *, domain_id: str, options: RequestOptions | None = None) -> CustomDomain:
@@ -3347,11 +3348,12 @@ class Domains:
         merged = _merge("domains.retrieve", domain_id=domain_id)
         return _load(CustomDomain, self._c._request("GET", self._path(merged.get("domainId"))))
 
-    def update(self, *, domain_id: str, cloudinary_paths: bool = _UNSET,
+    def update(self, *, domain_id: str, cloudinary_paths: bool = _UNSET, shared_pages: bool = _UNSET,
                options: RequestOptions | None = None) -> CustomDomain:
-        """Change a domain's project (``None`` for the project as a whole) or whether it serves
-        Cloudinary-style paths; options left out stay."""
-        merged = _merge("domains.update", domain_id=domain_id, cloudinary_paths=cloudinary_paths)
+        """Change whether a domain serves Cloudinary-style paths, or the project's shared pages
+        instead of its assets; options left out stay."""
+        merged = _merge("domains.update", domain_id=domain_id, cloudinary_paths=cloudinary_paths,
+                        shared_pages=shared_pages)
         return _load(CustomDomain, self._c._request("PATCH", self._path(merged.get("domainId")),
                                                     body=_without(merged, "domainId")))
 
@@ -3361,74 +3363,86 @@ class Domains:
         self._c._request("DELETE", self._path(merged.get("domainId")))
 
 
-@_resource("shareLinks")
-class ShareLinks:
-    """``client.share_links``: pages that show a folder, or chosen assets, to anyone with the
-    link. They show only content that passed moderation. Send a link's ``url`` to people, and
-    delete the link to stop sharing."""
+@_resource("sharedPages")
+class SharedPages:
+    """``client.shared_pages``: pages that show folders and chosen assets to people without
+    an account, collect files from them, or both. They show only content that passed moderation.
+    Send a page's ``url`` to people, and delete the page to take it down."""
 
     def __init__(self, client: CalmLensServerClient):
         self._c = client
 
     @staticmethod
-    def _path(share_link_id: object) -> str:
-        return "/share-links/" + _id(share_link_id, "shareLinkId")
+    def _path(shared_page_id: object) -> str:
+        return "/shared-pages/" + _id(shared_page_id, "sharedPageId")
 
     def list(self, *, cursor: str = _UNSET, page_size: int = _UNSET, folder_id: str = _UNSET,
-             options: RequestOptions | None = None) -> ShareLinkPage:
-        """One page of the project's share links, newest first, or only a folder's with
+             options: RequestOptions | None = None) -> SharedPagePage:
+        """One page of the project's shared pages, newest first, or only those with a section for
         ``folder_id``; pass the previous page's ``nextCursor`` as ``cursor`` for the next."""
-        query = _merge("shareLinks.list", cursor=cursor, page_size=page_size, folder_id=folder_id)
-        return _page(ShareLinkPage,
-                     lambda cursor: self._c._request("GET", self._c._project("share-links"), query=_at_cursor(query, cursor)),
+        query = _merge("sharedPages.list", cursor=cursor, page_size=page_size, folder_id=folder_id)
+        return _page(SharedPagePage,
+                     lambda cursor: self._c._request("GET", self._c._project("shared-pages"), query=_at_cursor(query, cursor)),
                      query.get("cursor"))
 
     def iter(self, *, page_size: int = _UNSET, folder_id: str = _UNSET,
-             options: RequestOptions | None = None) -> Iterator[ShareLink]:
-        """Yield every share link of the project (or of a folder, ``folder_id``), requesting pages lazily."""
+             options: RequestOptions | None = None) -> Iterator[SharedPage]:
+        """Yield every shared page of the project (or those showing ``folder_id``), requesting pages lazily."""
         return _lazy(lambda: self.list(page_size=page_size, folder_id=folder_id).auto_paging_iter())
 
-    def create(self, *, folder_id: str = _UNSET, asset_ids: List[str] = _UNSET, include_subfolders: bool = _UNSET,
-               title: str = _UNSET, message: str = _UNSET, allow_download: bool = _UNSET,
+    def create(self, *, sections: List[SharedPageSectionParams] = _UNSET,
+               collect: SharedPageCollectionParams = _UNSET, title: str = _UNSET, message: str = _UNSET,
+               slug: str = _UNSET, cover_asset_id: str = _UNSET, allow_download: bool = _UNSET,
                max_downloads: int | None = _UNSET, notify_creator: bool = _UNSET,
-               exclude_ai_safety_flagged: bool = _UNSET, password: str = _UNSET,
-               expires_at: int | None = _UNSET, options: RequestOptions | None = None) -> ShareLink:
-        """Share a folder (``folder_id``) or up to 100 assets (``asset_ids``): pass one of the two.
-        The link opens for seven days unless ``expires_at`` (milliseconds since the Unix epoch)
-        says otherwise; ``None`` keeps it open until it is deleted. ``max_downloads`` limits how many
-        downloads it allows, up to 1,000,000. ``notify_creator`` is ignored with an API key, which has
-        nobody to email. ``exclude_ai_safety_flagged`` leaves out files flagged for the ``ai-safety``
-        category, for pages an AI will read."""
-        merged = _merge("shareLinks.create", folder_id=folder_id, asset_ids=asset_ids,
-                        include_subfolders=include_subfolders, title=title, message=message,
+               exclude_ai_safety_flagged: bool = _UNSET, allowed_emails: List[str] = _UNSET,
+               allow_access_requests: bool = _UNSET, password: str = _UNSET,
+               expires_at: int | None = _UNSET, options: RequestOptions | None = None) -> SharedPage:
+        """Create a page that shows ``sections``, collects files (``collect``) or both. Each section
+        shows a folder (``folder_id``) or up to 100 assets (``asset_ids``); ``collect={}`` puts the
+        files people send in the project's root. The page opens for seven days unless ``expires_at``
+        (milliseconds since the Unix epoch) says otherwise; ``None`` keeps it open until it is
+        deleted. ``slug`` gives it a readable address, such as ``press-kit``. ``allowed_emails`` limits
+        it to those addresses and domains (``@example.com``), and ``allow_access_requests`` lets
+        others ask. ``max_downloads`` limits how many downloads it allows, up to 1,000,000.
+        ``notify_creator`` is ignored with an API key, which has nobody to email.
+        ``exclude_ai_safety_flagged`` leaves out files flagged for the ``ai-safety`` category, for
+        pages an AI will read."""
+        merged = _merge("sharedPages.create", sections=sections, collect=collect,
+                        title=title, message=message, slug=slug, cover_asset_id=cover_asset_id,
                         allow_download=allow_download, max_downloads=max_downloads,
                         notify_creator=notify_creator, exclude_ai_safety_flagged=exclude_ai_safety_flagged,
+                        allowed_emails=allowed_emails, allow_access_requests=allow_access_requests,
                         password=password, expires_at=expires_at)
-        return _load(ShareLink, self._c._request("POST", self._c._project("share-links"), body=merged))
+        return _load(SharedPage, self._c._request("POST", self._c._project("shared-pages"), body=merged))
 
-    def retrieve(self, *, share_link_id: str, options: RequestOptions | None = None) -> ShareLink:
-        """Fetch a share link with its current status."""
-        merged = _merge("shareLinks.retrieve", share_link_id=share_link_id)
-        return _load(ShareLink, self._c._request("GET", self._path(merged.get("shareLinkId"))))
+    def retrieve(self, *, shared_page_id: str, options: RequestOptions | None = None) -> SharedPage:
+        """Fetch a shared page with its current status."""
+        merged = _merge("sharedPages.retrieve", shared_page_id=shared_page_id)
+        return _load(SharedPage, self._c._request("GET", self._path(merged.get("sharedPageId"))))
 
-    def update(self, *, share_link_id: str, title: str | None = _UNSET, message: str | None = _UNSET,
-               allow_download: bool = _UNSET, max_downloads: int | None = _UNSET,
-               notify_creator: bool = _UNSET, exclude_ai_safety_flagged: bool = _UNSET,
-               password: str | None = _UNSET,
-               expires_at: int | None = _UNSET, options: RequestOptions | None = None) -> ShareLink:
-        """Change a link's text, downloads, password or expiry; options left out stay, and ``None``
-        removes the title, message, download limit, password or expiry. Its URL stays the same."""
-        merged = _merge("shareLinks.update", share_link_id=share_link_id, title=title, message=message,
+    def update(self, *, shared_page_id: str, sections: List[SharedPageSectionParams] = _UNSET,
+               collect: SharedPageCollectionParams | None = _UNSET, title: str | None = _UNSET, message: str | None = _UNSET,
+               slug: str | None = _UNSET, cover_asset_id: str | None = _UNSET, allow_download: bool = _UNSET,
+               max_downloads: int | None = _UNSET, notify_creator: bool = _UNSET,
+               exclude_ai_safety_flagged: bool = _UNSET, allowed_emails: List[str] | None = _UNSET,
+               allow_access_requests: bool = _UNSET, password: str | None = _UNSET,
+               expires_at: int | None = _UNSET, options: RequestOptions | None = None) -> SharedPage:
+        """Change a page; options left out stay. ``None`` stops it collecting files, or removes the
+        title, message, readable address, cover, download limit, email list, password or expiry.
+        ``sections`` replaces them all. The URL stays the same unless ``slug`` changes."""
+        merged = _merge("sharedPages.update", shared_page_id=shared_page_id, sections=sections, collect=collect,
+                        title=title, message=message, slug=slug, cover_asset_id=cover_asset_id,
                         allow_download=allow_download, max_downloads=max_downloads,
                         notify_creator=notify_creator, exclude_ai_safety_flagged=exclude_ai_safety_flagged,
+                        allowed_emails=allowed_emails, allow_access_requests=allow_access_requests,
                         password=password, expires_at=expires_at)
-        return _load(ShareLink, self._c._request("PATCH", self._path(merged.get("shareLinkId")),
-                                                 body=_without(merged, "shareLinkId")))
+        return _load(SharedPage, self._c._request("PATCH", self._path(merged.get("sharedPageId")),
+                                                 body=_without(merged, "sharedPageId")))
 
-    def delete(self, *, share_link_id: str, options: RequestOptions | None = None) -> None:
-        """Stop sharing: the page and its files no longer open. The assets stay."""
-        merged = _merge("shareLinks.delete", share_link_id=share_link_id)
-        self._c._request("DELETE", self._path(merged.get("shareLinkId")))
+    def delete(self, *, shared_page_id: str, options: RequestOptions | None = None) -> None:
+        """Take a page down: it and its files no longer open. The assets stay."""
+        merged = _merge("sharedPages.delete", shared_page_id=shared_page_id)
+        self._c._request("DELETE", self._path(merged.get("sharedPageId")))
 
 
 @_resource("threads")

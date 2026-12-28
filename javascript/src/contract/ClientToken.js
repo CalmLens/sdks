@@ -1,4 +1,4 @@
-import { i as isFileType, o as matchesFileType } from "./FileTypes-BOiDyzSc.js";
+import { i as isFileType, o as matchesFileType } from "./FileTypes-Pi7cqDAH.js";
 import { n as sha256Hex, r as timingSafeEqual, t as hmacSha256Hex } from "./CryptoUtils-BLCa-oZe.js";
 // packages/shared/src/ClientToken.ts
 const CLIENT_TOKEN_PREFIX = "clct_";

@@ -3367,7 +3367,7 @@
     }
   },
   {
-    "code": "share-link/not-found",
+    "code": "shared-page/not-found",
     "status": 404,
     "kind": "not-found",
     "operation": "assets.retrieve",
@@ -3378,30 +3378,30 @@
       "status": 404,
       "headers": {
         "content-type": "application/json",
-        "x-request-id": "req-share-link-not-found"
+        "x-request-id": "req-shared-page-not-found"
       },
       "body": {
-        "code": "share-link/not-found",
-        "message": "Share link not found. It may have been deleted.",
+        "code": "shared-page/not-found",
+        "message": "Shared page not found. It may have been deleted.",
         "traceId": "trace-error",
-        "requestId": "req-share-link-not-found",
+        "requestId": "req-shared-page-not-found",
         "details": {
-          "reason": "share_link_not_found"
+          "reason": "shared_page_not_found"
         }
       }
     },
     "expected": {
-      "code": "share-link/not-found",
+      "code": "shared-page/not-found",
       "status": 404,
-      "requestId": "req-share-link-not-found",
+      "requestId": "req-shared-page-not-found",
       "retryAfter": null,
       "details": {
-        "reason": "share_link_not_found"
+        "reason": "shared_page_not_found"
       }
     }
   },
   {
-    "code": "share-link/expiry-invalid",
+    "code": "shared-page/empty",
     "status": 400,
     "kind": "bad-request",
     "operation": "assets.retrieve",
@@ -3412,30 +3412,30 @@
       "status": 400,
       "headers": {
         "content-type": "application/json",
-        "x-request-id": "req-share-link-expiry-invalid"
+        "x-request-id": "req-shared-page-empty"
       },
       "body": {
-        "code": "share-link/expiry-invalid",
-        "message": "A share link's `expiresAt` must be in the future.",
+        "code": "shared-page/empty",
+        "message": "A shared page needs something to show or to collect. Send sections or collect.",
         "traceId": "trace-error",
-        "requestId": "req-share-link-expiry-invalid",
+        "requestId": "req-shared-page-empty",
         "details": {
-          "reason": "share_link_expiry_invalid"
+          "reason": "shared_page_empty"
         }
       }
     },
     "expected": {
-      "code": "share-link/expiry-invalid",
+      "code": "shared-page/empty",
       "status": 400,
-      "requestId": "req-share-link-expiry-invalid",
+      "requestId": "req-shared-page-empty",
       "retryAfter": null,
       "details": {
-        "reason": "share_link_expiry_invalid"
+        "reason": "shared_page_empty"
       }
     }
   },
   {
-    "code": "share-link/limit-reached",
+    "code": "shared-page/slug-taken",
     "status": 409,
     "kind": "conflict",
     "operation": "assets.retrieve",
@@ -3446,25 +3446,93 @@
       "status": 409,
       "headers": {
         "content-type": "application/json",
-        "x-request-id": "req-share-link-limit-reached"
+        "x-request-id": "req-shared-page-slug-taken"
       },
       "body": {
-        "code": "share-link/limit-reached",
-        "message": "This project has the most share links it can have. Delete ones you no longer use.",
+        "code": "shared-page/slug-taken",
+        "message": "Another shared page of this project has this address. Choose another.",
         "traceId": "trace-error",
-        "requestId": "req-share-link-limit-reached",
+        "requestId": "req-shared-page-slug-taken",
         "details": {
-          "reason": "share_link_limit_reached"
+          "reason": "shared_page_slug_taken"
         }
       }
     },
     "expected": {
-      "code": "share-link/limit-reached",
+      "code": "shared-page/slug-taken",
       "status": 409,
-      "requestId": "req-share-link-limit-reached",
+      "requestId": "req-shared-page-slug-taken",
       "retryAfter": null,
       "details": {
-        "reason": "share_link_limit_reached"
+        "reason": "shared_page_slug_taken"
+      }
+    }
+  },
+  {
+    "code": "shared-page/expiry-invalid",
+    "status": 400,
+    "kind": "bad-request",
+    "operation": "assets.retrieve",
+    "args": {
+      "assetId": "asset-1"
+    },
+    "response": {
+      "status": 400,
+      "headers": {
+        "content-type": "application/json",
+        "x-request-id": "req-shared-page-expiry-invalid"
+      },
+      "body": {
+        "code": "shared-page/expiry-invalid",
+        "message": "A shared page's `expiresAt` must be in the future.",
+        "traceId": "trace-error",
+        "requestId": "req-shared-page-expiry-invalid",
+        "details": {
+          "reason": "shared_page_expiry_invalid"
+        }
+      }
+    },
+    "expected": {
+      "code": "shared-page/expiry-invalid",
+      "status": 400,
+      "requestId": "req-shared-page-expiry-invalid",
+      "retryAfter": null,
+      "details": {
+        "reason": "shared_page_expiry_invalid"
+      }
+    }
+  },
+  {
+    "code": "shared-page/limit-reached",
+    "status": 409,
+    "kind": "conflict",
+    "operation": "assets.retrieve",
+    "args": {
+      "assetId": "asset-1"
+    },
+    "response": {
+      "status": 409,
+      "headers": {
+        "content-type": "application/json",
+        "x-request-id": "req-shared-page-limit-reached"
+      },
+      "body": {
+        "code": "shared-page/limit-reached",
+        "message": "This project has the most shared pages it can have. Delete ones you no longer use.",
+        "traceId": "trace-error",
+        "requestId": "req-shared-page-limit-reached",
+        "details": {
+          "reason": "shared_page_limit_reached"
+        }
+      }
+    },
+    "expected": {
+      "code": "shared-page/limit-reached",
+      "status": 409,
+      "requestId": "req-shared-page-limit-reached",
+      "retryAfter": null,
+      "details": {
+        "reason": "shared_page_limit_reached"
       }
     }
   },

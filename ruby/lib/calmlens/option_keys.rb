@@ -54,11 +54,11 @@ module CalmLens
         assetId expiresIn externalId lens lens projectId resource resource transform viewerClaims
       ].freeze,
       'discussions.import' => %w[classify posts update].freeze,
-      'domains.create' => %w[cloudinaryPaths hostname].freeze,
+      'domains.create' => %w[cloudinaryPaths hostname sharedPages].freeze,
       'domains.delete' => %w[domainId].freeze,
       'domains.list' => %w[cursor pageSize].freeze,
       'domains.retrieve' => %w[domainId].freeze,
-      'domains.update' => %w[cloudinaryPaths domainId].freeze,
+      'domains.update' => %w[cloudinaryPaths domainId sharedPages].freeze,
       'events.each' => %w[assetId cursor pageSize since types].freeze,
       'events.eachPage' => %w[assetId cursor pageSize since types].freeze,
       'events.list' => %w[assetId cursor pageSize since types].freeze,
@@ -111,16 +111,16 @@ module CalmLens
       'projects.retrieveSettings' => %w[].freeze,
       'projects.retrieveUsage' => %w[period].freeze,
       'projects.updateSettings' => %w[revision searchIndexingBudgetUnits settings].freeze,
-      'shareLinks.create' => %w[
-        allowDownload assetIds excludeAiSafetyFlagged expiresAt folderId includeSubfolders maxDownloads
-        message notifyCreator password title
+      'sharedPages.create' => %w[
+        allowAccessRequests allowDownload allowedEmails collect coverAssetId excludeAiSafetyFlagged expiresAt
+        maxDownloads message notifyCreator password sections slug title
       ].freeze,
-      'shareLinks.delete' => %w[shareLinkId].freeze,
-      'shareLinks.list' => %w[cursor folderId pageSize].freeze,
-      'shareLinks.retrieve' => %w[shareLinkId].freeze,
-      'shareLinks.update' => %w[
-        allowDownload excludeAiSafetyFlagged expiresAt maxDownloads message notifyCreator password shareLinkId
-        title
+      'sharedPages.delete' => %w[sharedPageId].freeze,
+      'sharedPages.list' => %w[cursor folderId pageSize].freeze,
+      'sharedPages.retrieve' => %w[sharedPageId].freeze,
+      'sharedPages.update' => %w[
+        allowAccessRequests allowDownload allowedEmails collect coverAssetId excludeAiSafetyFlagged expiresAt
+        maxDownloads message notifyCreator password sections sharedPageId slug title
       ].freeze,
       'text.classify' => %w[
         altText authorId context externalId externalUrl folder folderId metadata name overwrite parentId
@@ -171,8 +171,10 @@ module CalmLens
       'lenses.create' => %w[description transform].freeze,
       'lenses.update' => %w[description transform].freeze,
       'metadataFields.update' => %w[description].freeze,
-      'shareLinks.create' => %w[expiresAt maxDownloads].freeze,
-      'shareLinks.update' => %w[expiresAt maxDownloads message password title].freeze,
+      'sharedPages.create' => %w[allowedEmails collect expiresAt maxDownloads].freeze,
+      'sharedPages.update' => %w[
+        allowedEmails collect coverAssetId expiresAt maxDownloads message password slug title
+      ].freeze,
       'text.classify' => %w[
         altText authorId context externalId folder folderId metadata overwrite parentId policyId
         processingOptions returnExisting tags uploaderId visibility

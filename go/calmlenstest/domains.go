@@ -1,6 +1,7 @@
 package calmlenstest
 
 import (
+	"maps"
 	"net/url"
 	"regexp"
 	"strings"
@@ -28,8 +29,8 @@ var (
 	// top-level domain (CustomDomain.ts).
 	domainHostname = regexp.MustCompile(`^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.){2,}[a-z]{2,63}$`)
 
-	domainCreateKeys = []string{"hostname", "cloudinaryPaths"}
-	domainUpdateKeys = []string{"cloudinaryPaths"}
+	domainCreateKeys = []string{"hostname", "cloudinaryPaths", "sharedPages"}
+	domainUpdateKeys = []string{"cloudinaryPaths", "sharedPages"}
 )
 
 // checkDomainHostname checks a custom domain's hostname, returning it trimmed and lowercased: a
@@ -51,11 +52,18 @@ func checkDomainHostname(value any) (string, error) {
 	return normalized, nil
 }
 
-func checkDomainCloudinaryPaths(value any) error {
-	if _, ok := value.(bool); !ok && value != absent {
-		return validation("validation/invalid-type", "cloudinaryPaths", value)
+// domainOptions is what a domain serves, of the options the body holds.
+func domainOptions(body calmlens.JSON) (calmlens.JSON, error) {
+	options := calmlens.JSON{}
+	for _, key := range domainUpdateKeys {
+		if err := checkBoolean(body, key, ""); err != nil {
+			return nil, err
+		}
+		if value, sent := body[key]; sent {
+			options[key] = value
+		}
 	}
-	return nil
+	return options, nil
 }
 
 func (m *MockServerClient) findDomain(id string) (calmlens.JSON, error) {
@@ -90,8 +98,8 @@ func (m *MockServerClient) createDomain(body calmlens.JSON, now int64) (any, err
 	if err != nil {
 		return nil, err
 	}
-	cloudinaryPaths := field(body, "cloudinaryPaths")
-	if err = checkDomainCloudinaryPaths(cloudinaryPaths); err != nil {
+	options, err := domainOptions(body)
+	if err != nil {
 		return nil, err
 	}
 	if len(m.domains) >= customDomainsMaxPerProject {
@@ -102,17 +110,15 @@ func (m *MockServerClient) createDomain(body calmlens.JSON, now int64) (any, err
 			return nil, failWith(calmlens.CodeCustomDomainHostnameTaken, calmlens.JSON{"hostname": hostname})
 		}
 	}
-	if cloudinaryPaths == absent {
-		cloudinaryPaths = false
-	}
 	id := m.options.CreateID("dom")
 	// The mock has no DNS to look in, so the domain never leaves pending-dns.
 	domain := calmlens.JSON{
 		"id": id, "projectId": m.options.ProjectID, "hostname": hostname,
 		"status": "pending-dns", "dnsRecord": calmlens.JSON{"type": "CNAME", "name": hostname, "value": domainCNAMETarget},
 		"verificationRecord": calmlens.JSON{"type": "TXT", "name": "_calmlens-verification." + hostname, "value": "calmlens-verification=" + id},
-		"problems":           []any{}, "cloudinaryPaths": cloudinaryPaths, "checkedAt": nil, "createdAt": now, "updatedAt": now,
+		"problems":           []any{}, "cloudinaryPaths": false, "sharedPages": false, "checkedAt": nil, "createdAt": now, "updatedAt": now,
 	}
+	maps.Copy(domain, options)
 	m.domains[text(domain["id"])] = domain
 	return domain, nil
 }
@@ -133,22 +139,20 @@ func (m *MockServerClient) domainRoute(method, id, suffix string, body calmlens.
 	return nil, errUnknownRoute
 }
 
-// updateDomain changes only what the body holds; projectId null clears it.
+// updateDomain changes only what the body holds.
 func (m *MockServerClient) updateDomain(id string, body calmlens.JSON, now int64) (any, error) {
 	if err := rejectUnknownKeys(body, "", domainUpdateKeys); err != nil {
 		return nil, err
 	}
-	cloudinaryPaths := field(body, "cloudinaryPaths")
-	if err := checkDomainCloudinaryPaths(cloudinaryPaths); err != nil {
+	options, err := domainOptions(body)
+	if err != nil {
 		return nil, err
 	}
 	domain, err := m.findDomain(id)
 	if err != nil {
 		return nil, err
 	}
-	if cloudinaryPaths != absent {
-		domain["cloudinaryPaths"] = cloudinaryPaths
-	}
+	maps.Copy(domain, options)
 	domain["updatedAt"] = now
 	return domain, nil
 }

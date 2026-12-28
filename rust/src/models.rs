@@ -11303,6 +11303,8 @@ pub struct CustomDomain {
     /// Whether the domain also serves Cloudinary-style delivery paths
     /// (`/image/upload/w_400/folder/name.jpg`), finding each asset by its external ID.
     pub cloudinary_paths: bool,
+    /// Whether the domain serves the project's shared pages instead of its assets.
+    pub shared_pages: bool,
     /// When the domain's status was last checked, in milliseconds since the Unix epoch, or
     /// `None`.
     #[serde(default)]
@@ -11418,6 +11420,9 @@ pub struct CreateCustomDomain {
     /// API's default is `false`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub cloudinary_paths: Option<bool>,
+    /// Serve the project's shared pages from the domain instead of its assets.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub shared_pages: Option<bool>,
 }
 impl CreateCustomDomain {
     /// Options with `hostname`; set the rest with the methods below.
@@ -11425,11 +11430,17 @@ impl CreateCustomDomain {
         Self {
             hostname: hostname.into(),
             cloudinary_paths: None,
+            shared_pages: None,
         }
     }
     /// Also serve Cloudinary-style delivery paths, finding each asset by its external ID.
     pub fn cloudinary_paths(mut self, value: bool) -> Self {
         self.cloudinary_paths = Some(value);
+        self
+    }
+    /// Serve the project's shared pages from the domain instead of its assets.
+    pub fn shared_pages(mut self, value: bool) -> Self {
+        self.shared_pages = Some(value);
         self
     }
 }
@@ -11470,8 +11481,7 @@ impl From<&String> for CustomDomainId {
     }
 }
 
-/// Changes to a custom domain: its project, or whether it serves Cloudinary-style paths. Fields
-/// left out stay.
+/// Changes to what a custom domain serves. Fields left out stay.
 #[cfg_attr(
     feature = "strict-contract",
     macro_rules_attribute::macro_rules_derive(described)
@@ -11486,6 +11496,9 @@ pub struct UpdateCustomDomain {
     /// Whether the domain also serves Cloudinary-style delivery paths.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub cloudinary_paths: Option<bool>,
+    /// Serve the project's shared pages from the domain instead of its assets.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub shared_pages: Option<bool>,
 }
 impl UpdateCustomDomain {
     /// Options with `domain_id`; set the changes with the methods below.
@@ -11493,6 +11506,7 @@ impl UpdateCustomDomain {
         Self {
             domain_id: domain_id.into(),
             cloudinary_paths: None,
+            shared_pages: None,
         }
     }
     /// Whether the domain also serves Cloudinary-style delivery paths.
@@ -11500,20 +11514,24 @@ impl UpdateCustomDomain {
         self.cloudinary_paths = Some(value);
         self
     }
+    /// Serve the project's shared pages from the domain instead of its assets.
+    pub fn shared_pages(mut self, value: bool) -> Self {
+        self.shared_pages = Some(value);
+        self
+    }
 }
 
 string_enum! {
-    /// Whether a share link still opens.
-    ShareLinkStatus {
-        /// The link opens.
+    /// Whether a shared page still opens.
+    SharedPageStatus {
+        /// The page opens.
         Active = "active",
         /// Its `expires_at` has passed.
         Expired = "expired",
     }
 }
 
-/// A page that shows a folder, or chosen assets, to anyone who has its `url`. It shows only
-/// content that passed moderation.
+/// A folder, or chosen assets, that a [`SharedPage`] shows.
 #[cfg_attr(
     feature = "strict-contract",
     macro_rules_attribute::macro_rules_derive(described)
@@ -11521,39 +11539,98 @@ string_enum! {
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 #[non_exhaustive]
-pub struct ShareLink {
-    /// The share link ID.
+pub struct SharedPageSection {
+    /// The section's heading; `None` to go by its folder's name, or have none.
+    #[serde(default)]
+    pub title: Option<String>,
+    /// The folder shown, with what it holds when the page is opened; `None` for chosen assets.
+    #[serde(default)]
+    pub folder_id: Option<String>,
+    /// Whether the folder's subfolders open too.
+    pub include_subfolders: bool,
+    /// The assets shown; `None` for a folder.
+    #[serde(default)]
+    pub asset_ids: Option<Vec<String>>,
+    /// Fields this SDK version does not know.
+    #[serde(flatten, deserialize_with = "extra_fields::<SharedPageSection, _>")]
+    pub extra: HashMap<String, Value>,
+}
+
+/// Where the files people send through a [`SharedPage`] go.
+#[cfg_attr(
+    feature = "strict-contract",
+    macro_rules_attribute::macro_rules_derive(described)
+)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[non_exhaustive]
+pub struct SharedPageCollection {
+    /// The folder the files go into; `None` for the project's root.
+    #[serde(default)]
+    pub folder_id: Option<String>,
+    /// How many files people have sent.
+    pub file_count: u64,
+    /// When the last file arrived, in milliseconds since the Unix epoch; `None` if none has.
+    #[serde(default)]
+    pub last_file_at: Option<u64>,
+    /// Fields this SDK version does not know.
+    #[serde(flatten, deserialize_with = "extra_fields::<SharedPageCollection, _>")]
+    pub extra: HashMap<String, Value>,
+}
+
+/// A page that shows files to people without an account, collects files from them, or both. It
+/// shows only content that passed moderation.
+#[cfg_attr(
+    feature = "strict-contract",
+    macro_rules_attribute::macro_rules_derive(described)
+)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[non_exhaustive]
+pub struct SharedPage {
+    /// The shared page ID.
     pub id: String,
-    /// The project whose content the link shares.
+    /// The project the page belongs to.
     pub project_id: String,
-    /// The page to send to people.
+    /// The page to send to people, on your own domain when one serves the project's shared pages.
     pub url: String,
-    /// `Active` while the link opens, `Expired` once `expires_at` has passed.
-    pub status: ShareLinkStatus,
+    /// The readable end of the page's address, such as `press-kit`; `None` for a random one.
+    #[serde(default)]
+    pub slug: Option<String>,
+    /// `Active` while the page opens, `Expired` once `expires_at` has passed.
+    pub status: SharedPageStatus,
     /// The page's heading.
     #[serde(default)]
     pub title: Option<String>,
     /// A message shown under the heading.
     #[serde(default)]
     pub message: Option<String>,
-    /// The shared folder, whose current contents the page shows; `None` for chosen assets.
+    /// The image across the top of the page.
     #[serde(default)]
-    pub folder_id: Option<String>,
-    /// Whether a shared folder's subfolders open too.
-    pub include_subfolders: bool,
-    /// The shared assets; `None` for a folder.
+    pub cover_asset_id: Option<String>,
+    /// What the page shows, in order; empty for a page that only collects files.
     #[serde(default)]
-    pub asset_ids: Option<Vec<String>>,
+    pub sections: Vec<SharedPageSection>,
+    /// Where the files visitors send go; `None` when the page collects none. They stay private,
+    /// unless they go into a folder the page shows.
+    #[serde(default)]
+    pub collect: Option<SharedPageCollection>,
     /// Whether visitors can download the uploaded files.
     pub allow_download: bool,
-    /// How many downloads the link allows; `None` for no limit. The page still opens once they are used.
+    /// How many downloads the page allows; `None` for no limit. The page still opens once they are used.
     #[serde(default)]
     pub max_downloads: Option<u64>,
-    /// Whether the link's creator is emailed when it is first opened and first downloaded from.
-    /// Always `false` for a link created with an API key.
+    /// Whether the page's creator is emailed when it is first opened, first downloaded from and
+    /// first sent a file. Always `false` for a page created with an API key.
     pub notify_creator: bool,
     /// Whether the page leaves out files flagged for the `ai-safety` category.
     pub exclude_ai_safety_flagged: bool,
+    /// Who can open the page: email addresses, and domains such as `@example.com`. Each visitor
+    /// confirms their address with a link sent to it. `None` for anyone with the link.
+    #[serde(default)]
+    pub allowed_emails: Option<Vec<String>>,
+    /// Whether someone not in `allowed_emails` can ask for access in the page.
+    pub allow_access_requests: bool,
     /// How many times the page has been opened.
     pub view_count: u64,
     /// How many downloads visitors have started.
@@ -11563,7 +11640,7 @@ pub struct ShareLink {
     pub last_viewed_at: Option<u64>,
     /// Whether the page asks for a password.
     pub password_protected: bool,
-    /// When the link stops opening, in milliseconds since the Unix epoch; `None` for never.
+    /// When the page stops opening, in milliseconds since the Unix epoch; `None` for never.
     #[serde(default)]
     pub expires_at: Option<u64>,
     /// Milliseconds since the Unix epoch.
@@ -11572,26 +11649,26 @@ pub struct ShareLink {
     #[serde(default)]
     pub updated_at: Option<u64>,
     /// Fields this SDK version does not know.
-    #[serde(flatten, deserialize_with = "extra_fields::<ShareLink, _>")]
+    #[serde(flatten, deserialize_with = "extra_fields::<SharedPage, _>")]
     pub extra: HashMap<String, Value>,
     /// The HTTP response this came from, read with `last_response()`.
     #[serde(skip)]
     pub(crate) last_response: ResponseSlot,
 }
-impl ShareLink {
-    /// An active link with `id` and `url`, e.g. for a mock response.
+impl SharedPage {
+    /// An active page with `id` and `url`, e.g. for a mock response.
     pub fn new(id: impl Into<String>, url: impl Into<String>) -> Self {
         Self {
             id: id.into(),
             url: url.into(),
-            status: ShareLinkStatus::Active,
+            status: SharedPageStatus::Active,
             allow_download: true,
             ..Self::default()
         }
     }
 }
 
-/// A page of a project's share links, newest first.
+/// A page of a project's shared pages, newest first.
 #[cfg_attr(
     feature = "strict-contract",
     macro_rules_attribute::macro_rules_derive(described)
@@ -11599,26 +11676,26 @@ impl ShareLink {
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 #[non_exhaustive]
-pub struct ShareLinkPage {
-    /// The links on this page.
+pub struct SharedPagePage {
+    /// The shared pages on this page.
     #[serde(default)]
-    pub items: Vec<ShareLink>,
+    pub items: Vec<SharedPage>,
     /// The cursor for the next page, or None.
     #[serde(default)]
     pub next_cursor: Option<String>,
     /// Whether another page follows.
     pub has_more: bool,
     /// Fields this SDK version does not know.
-    #[serde(flatten, deserialize_with = "extra_fields::<ShareLinkPage, _>")]
+    #[serde(flatten, deserialize_with = "extra_fields::<SharedPagePage, _>")]
     pub extra: HashMap<String, Value>,
     /// The HTTP response this came from, read with `last_response()`.
     #[serde(skip)]
     pub(crate) last_response: ResponseSlot,
 }
 
-responded_models!(ShareLink, ShareLinkPage);
+responded_models!(SharedPage, SharedPagePage);
 
-/// Options for one page of a project's share links, newest first.
+/// Options for one page of a project's shared pages, newest first.
 #[cfg_attr(
     feature = "strict-contract",
     macro_rules_attribute::macro_rules_derive(described)
@@ -11626,18 +11703,18 @@ responded_models!(ShareLink, ShareLinkPage);
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 #[non_exhaustive]
-pub struct ListShareLinks {
+pub struct ListSharedPages {
     /// The previous page's `next_cursor`; omit for the first page.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub cursor: Option<String>,
-    /// Links per page, 1 to 100 (the API's default is 50).
+    /// Pages to return, 1 to 100 (the API's default is 50).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub page_size: Option<u32>,
-    /// Only links to this folder.
+    /// Only pages that show this folder.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub folder_id: Option<String>,
 }
-impl ListShareLinks {
+impl ListSharedPages {
     /// Options with nothing set; set them with the methods below.
     pub fn new() -> Self {
         Self::default()
@@ -11647,20 +11724,20 @@ impl ListShareLinks {
         self.cursor = Some(value.into());
         self
     }
-    /// Links per page, 1 to 100 (the API's default is 50).
+    /// Pages to return, 1 to 100 (the API's default is 50).
     pub fn page_size(mut self, value: u32) -> Self {
         self.page_size = Some(value);
         self
     }
-    /// Only links to this folder.
+    /// Only pages that show this folder.
     pub fn folder_id(mut self, value: impl Into<String>) -> Self {
         self.folder_id = Some(value.into());
         self
     }
 }
 
-/// Options for sharing a folder ([`CreateShareLink::folder`]) or chosen assets
-/// ([`CreateShareLink::assets`]).
+/// A folder ([`SharedPageSectionOptions::folder`]), or up to 100 assets
+/// ([`SharedPageSectionOptions::assets`]), for a shared page to show.
 #[cfg_attr(
     feature = "strict-contract",
     macro_rules_attribute::macro_rules_derive(described)
@@ -11668,78 +11745,181 @@ impl ListShareLinks {
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 #[non_exhaustive]
-pub struct CreateShareLink {
-    /// The folder to share.
+pub struct SharedPageSectionOptions {
+    /// The section's heading, up to 120 characters.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub title: Option<String>,
+    /// The folder to show, including files added to it later.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub folder_id: Option<String>,
     /// Whether the folder's subfolders open too (the API's default is `true`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub include_subfolders: Option<bool>,
-    /// The assets to share, up to 100.
+    /// The assets to show, up to 100.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub asset_ids: Option<Vec<String>>,
-    /// The page's heading.
+}
+impl SharedPageSectionOptions {
+    /// A section with nothing set; [`SharedPageSectionOptions::folder`] and
+    /// [`SharedPageSectionOptions::assets`] say what it shows.
+    pub fn new() -> Self {
+        Self::default()
+    }
+    /// Shows folder `folder_id`, including files added to it later.
+    pub fn folder(folder_id: impl Into<String>) -> Self {
+        Self::default().folder_id(folder_id)
+    }
+    /// Shows up to 100 assets.
+    pub fn assets(asset_ids: impl IntoIterator<Item = impl Into<String>>) -> Self {
+        Self::default().asset_ids(asset_ids)
+    }
+    /// The section's heading, up to 120 characters.
+    pub fn title(mut self, value: impl Into<String>) -> Self {
+        self.title = Some(value.into());
+        self
+    }
+    /// The folder to show, including files added to it later.
+    pub fn folder_id(mut self, value: impl Into<String>) -> Self {
+        self.folder_id = Some(value.into());
+        self
+    }
+    /// Whether the folder's subfolders open too (the API's default is `true`).
+    pub fn include_subfolders(mut self, value: bool) -> Self {
+        self.include_subfolders = Some(value);
+        self
+    }
+    /// The assets to show, up to 100.
+    pub fn asset_ids(mut self, value: impl IntoIterator<Item = impl Into<String>>) -> Self {
+        self.asset_ids = Some(value.into_iter().map(Into::into).collect());
+        self
+    }
+}
+
+/// Where to put the files people send through a shared page: the project's root unless
+/// `folder_id` names a folder.
+#[cfg_attr(
+    feature = "strict-contract",
+    macro_rules_attribute::macro_rules_derive(described)
+)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[non_exhaustive]
+pub struct SharedPageCollectionOptions {
+    /// The folder the files go into.
+    #[serde(default, skip_serializing_if = "Patch::is_missing")]
+    pub folder_id: Patch<String>,
+}
+impl SharedPageCollectionOptions {
+    /// Collects files into the project's root; set a folder with the method below.
+    pub fn new() -> Self {
+        Self::default()
+    }
+    /// The folder the files go into.
+    pub fn folder_id(mut self, value: impl Into<String>) -> Self {
+        self.folder_id = Patch::Value(value.into());
+        self
+    }
+}
+
+/// Options for creating a page that shows files (`sections`), collects them (`collect`) or both.
+#[cfg_attr(
+    feature = "strict-contract",
+    macro_rules_attribute::macro_rules_derive(described)
+)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[non_exhaustive]
+pub struct CreateSharedPage {
+    /// What the page shows, in order, up to 12 sections.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sections: Option<Vec<SharedPageSectionOptions>>,
+    /// Where to put the files visitors send. They stay private, unless they go into a folder the
+    /// page shows.
+    #[serde(default, skip_serializing_if = "Patch::is_missing")]
+    pub collect: Patch<SharedPageCollectionOptions>,
+    /// The page's heading, up to 120 characters.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub title: Option<String>,
-    /// A message shown under the heading.
+    /// A message shown under the heading, up to 1,000 characters.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub message: Option<String>,
+    /// A readable end for the page's address, such as `press-kit`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub slug: Option<String>,
+    /// An image of the project's to show across the top of the page.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cover_asset_id: Option<String>,
     /// Whether visitors can download the uploaded files (the API's default is `true`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub allow_download: Option<bool>,
-    /// How many downloads the link allows, up to 1,000,000: no limit when missing or `Patch::Null`.
+    /// How many downloads the page allows, up to 1,000,000. No limit when missing.
     #[serde(default, skip_serializing_if = "Patch::is_missing")]
     pub max_downloads: Patch<u64>,
     /// Ignored with an API key, which has nobody to email.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub notify_creator: Option<bool>,
-    /// Leave out files flagged for the `ai-safety` category, for pages an AI will read.
+    /// Whether to leave out files flagged for the `ai-safety` category, for pages an AI will
+    /// read.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub exclude_ai_safety_flagged: Option<bool>,
+    /// Who can open the page: up to 500 email addresses, and domains such as `@example.com`.
+    /// Anyone with the link when missing.
+    #[serde(default, skip_serializing_if = "Patch::is_missing")]
+    pub allowed_emails: Patch<Vec<String>>,
+    /// Whether someone not in `allowed_emails` can ask for access.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub allow_access_requests: Option<bool>,
     /// A password the page asks for, of 6 to 128 characters.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub password: Option<String>,
-    /// When the link stops opening, in milliseconds since the Unix epoch: seven days from now when
-    /// missing, never with `Patch::Null`.
+    /// When the page stops opening, in milliseconds since the Unix epoch: seven days from now
+    /// when missing.
     #[serde(default, skip_serializing_if = "Patch::is_missing")]
     pub expires_at: Patch<u64>,
 }
-impl CreateShareLink {
-    /// Shares folder `folder_id`, including files added to it later.
-    pub fn folder(folder_id: impl Into<String>) -> Self {
-        Self {
-            folder_id: Some(folder_id.into()),
-            ..Self::default()
-        }
+impl CreateSharedPage {
+    /// Options with nothing set; set what the page shows, collects or both with the methods
+    /// below.
+    pub fn new() -> Self {
+        Self::default()
     }
-    /// Shares up to 100 assets.
-    pub fn assets(asset_ids: impl IntoIterator<Item = impl Into<String>>) -> Self {
-        Self {
-            asset_ids: Some(asset_ids.into_iter().map(Into::into).collect()),
-            ..Self::default()
-        }
-    }
-    /// Whether the folder's subfolders open too.
-    pub fn include_subfolders(mut self, value: bool) -> Self {
-        self.include_subfolders = Some(value);
+    /// What the page shows, in order, up to 12 sections.
+    pub fn sections(mut self, value: impl IntoIterator<Item = SharedPageSectionOptions>) -> Self {
+        self.sections = Some(value.into_iter().collect());
         self
     }
-    /// The page's heading.
+    /// Where to put the files visitors send. They stay private, unless they go into a folder the
+    /// page shows.
+    pub fn collect(mut self, value: SharedPageCollectionOptions) -> Self {
+        self.collect = Patch::Value(value);
+        self
+    }
+    /// The page's heading, up to 120 characters.
     pub fn title(mut self, value: impl Into<String>) -> Self {
         self.title = Some(value.into());
         self
     }
-    /// A message shown under the heading.
+    /// A message shown under the heading, up to 1,000 characters.
     pub fn message(mut self, value: impl Into<String>) -> Self {
         self.message = Some(value.into());
         self
     }
-    /// Whether visitors can download the uploaded files.
+    /// A readable end for the page's address, such as `press-kit`.
+    pub fn slug(mut self, value: impl Into<String>) -> Self {
+        self.slug = Some(value.into());
+        self
+    }
+    /// An image of the project's to show across the top of the page.
+    pub fn cover_asset_id(mut self, value: impl Into<String>) -> Self {
+        self.cover_asset_id = Some(value.into());
+        self
+    }
+    /// Whether visitors can download the uploaded files (the API's default is `true`).
     pub fn allow_download(mut self, value: bool) -> Self {
         self.allow_download = Some(value);
         self
     }
-    /// How many downloads the link allows, up to 1,000,000.
+    /// How many downloads the page allows, up to 1,000,000. No limit when missing.
     pub fn max_downloads(mut self, value: u64) -> Self {
         self.max_downloads = Patch::Value(value);
         self
@@ -11749,9 +11929,21 @@ impl CreateShareLink {
         self.notify_creator = Some(value);
         self
     }
-    /// Leave out files flagged for the `ai-safety` category, for pages an AI will read.
+    /// Whether to leave out files flagged for the `ai-safety` category, for pages an AI will
+    /// read.
     pub fn exclude_ai_safety_flagged(mut self, value: bool) -> Self {
         self.exclude_ai_safety_flagged = Some(value);
+        self
+    }
+    /// Who can open the page: up to 500 email addresses, and domains such as `@example.com`.
+    /// Anyone with the link when missing.
+    pub fn allowed_emails(mut self, value: impl IntoIterator<Item = impl Into<String>>) -> Self {
+        self.allowed_emails = Patch::Value(value.into_iter().map(Into::into).collect());
+        self
+    }
+    /// Whether someone not in `allowed_emails` can ask for access.
+    pub fn allow_access_requests(mut self, value: bool) -> Self {
+        self.allow_access_requests = Some(value);
         self
     }
     /// A password the page asks for, of 6 to 128 characters.
@@ -11759,19 +11951,20 @@ impl CreateShareLink {
         self.password = Some(value.into());
         self
     }
-    /// When the link stops opening, in milliseconds since the Unix epoch.
+    /// When the page stops opening, in milliseconds since the Unix epoch: seven days from now
+    /// when missing.
     pub fn expires_at(mut self, value: u64) -> Self {
         self.expires_at = Patch::Value(value);
         self
     }
-    /// Keeps the link open until it is deleted, instead of for seven days.
+    /// Keeps the page open until it is deleted, instead of for seven days.
     pub fn never_expires(mut self) -> Self {
         self.expires_at = Patch::Null;
         self
     }
 }
 
-/// Identifies a share link.
+/// Identifies a shared page.
 #[cfg_attr(
     feature = "strict-contract",
     macro_rules_attribute::macro_rules_derive(described)
@@ -11779,36 +11972,35 @@ impl CreateShareLink {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 #[non_exhaustive]
-pub struct ShareLinkId {
-    /// The share link ID.
-    pub share_link_id: String,
+pub struct SharedPageId {
+    /// The shared page ID.
+    pub shared_page_id: String,
 }
-impl ShareLinkId {
-    /// Identifies share link `share_link_id`.
-    pub fn new(share_link_id: impl Into<String>) -> Self {
+impl SharedPageId {
+    /// Identifies shared page `shared_page_id`.
+    pub fn new(shared_page_id: impl Into<String>) -> Self {
         Self {
-            share_link_id: share_link_id.into(),
+            shared_page_id: shared_page_id.into(),
         }
     }
 }
-impl From<&str> for ShareLinkId {
+impl From<&str> for SharedPageId {
     fn from(value: &str) -> Self {
         Self::new(value)
     }
 }
-impl From<String> for ShareLinkId {
+impl From<String> for SharedPageId {
     fn from(value: String) -> Self {
         Self::new(value)
     }
 }
-impl From<&String> for ShareLinkId {
+impl From<&String> for SharedPageId {
     fn from(value: &String) -> Self {
         Self::new(value)
     }
 }
 
-/// Changes to a share link. Fields left out stay; `Patch::Null` removes the title, message,
-/// download limit, password or expiry.
+/// Changes to a shared page. Fields left out stay; `Patch::Null` clears a field.
 #[cfg_attr(
     feature = "strict-contract",
     macro_rules_attribute::macro_rules_derive(described)
@@ -11816,59 +12008,110 @@ impl From<&String> for ShareLinkId {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 #[non_exhaustive]
-pub struct UpdateShareLink {
-    /// The share link ID.
+pub struct UpdateSharedPage {
+    /// The shared page ID.
     #[serde(skip_serializing)]
-    pub share_link_id: String,
-    /// The page's heading.
+    pub shared_page_id: String,
+    /// What the page shows, replacing every section it has.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sections: Option<Vec<SharedPageSectionOptions>>,
+    /// Where to put the files visitors send. They stay private, unless they go into a folder the
+    /// page shows. `Patch::Null` stops collecting; files already sent stay in the project.
+    #[serde(default, skip_serializing_if = "Patch::is_missing")]
+    pub collect: Patch<SharedPageCollectionOptions>,
+    /// The page's heading, up to 120 characters.
     #[serde(default, skip_serializing_if = "Patch::is_missing")]
     pub title: Patch<String>,
-    /// The message shown under the heading.
+    /// The message shown under the heading, up to 1,000 characters.
     #[serde(default, skip_serializing_if = "Patch::is_missing")]
     pub message: Patch<String>,
+    /// The readable end of the page's address. The page stops opening at the old one;
+    /// `Patch::Null` goes back to its random address.
+    #[serde(default, skip_serializing_if = "Patch::is_missing")]
+    pub slug: Patch<String>,
+    /// An image of the project's to show across the top of the page.
+    #[serde(default, skip_serializing_if = "Patch::is_missing")]
+    pub cover_asset_id: Patch<String>,
     /// Whether visitors can download the uploaded files.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub allow_download: Option<bool>,
-    /// How many downloads the link allows, up to 1,000,000, counting those already made.
+    /// How many downloads the page allows, up to 1,000,000, counting those already made.
+    /// `Patch::Null` removes the limit.
     #[serde(default, skip_serializing_if = "Patch::is_missing")]
     pub max_downloads: Patch<u64>,
-    /// Whether to email the link's creator. Stays `false` for a link created with an API key.
+    /// Whether to email the page's creator. Stays `false` for a page created with an API key.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub notify_creator: Option<bool>,
-    /// Whether to leave out files flagged for the `ai-safety` category.
+    /// Whether to leave out files flagged for the `ai-safety` category, for pages an AI will
+    /// read.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub exclude_ai_safety_flagged: Option<bool>,
-    /// The password the page asks for. Everyone must enter a new one again.
+    /// Who can open the page: up to 500 email addresses, and domains such as `@example.com`,
+    /// replacing the whole list. `Patch::Null` opens it to anyone with the link.
+    #[serde(default, skip_serializing_if = "Patch::is_missing")]
+    pub allowed_emails: Patch<Vec<String>>,
+    /// Whether someone not in `allowed_emails` can ask for access.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub allow_access_requests: Option<bool>,
+    /// The password the page asks for. Everyone must enter a new one again; `Patch::Null` removes
+    /// it.
     #[serde(default, skip_serializing_if = "Patch::is_missing")]
     pub password: Patch<String>,
-    /// When the link stops opening, in milliseconds since the Unix epoch.
+    /// When the page stops opening, in milliseconds since the Unix epoch.
     #[serde(default, skip_serializing_if = "Patch::is_missing")]
     pub expires_at: Patch<u64>,
 }
-impl UpdateShareLink {
-    /// Options with `share_link_id`; set the changes with the methods below, or a field to
-    /// `Patch::Null` to clear it.
-    pub fn new(share_link_id: impl Into<String>) -> Self {
+impl UpdateSharedPage {
+    /// Options with `shared_page_id`; set the changes with the methods below.
+    pub fn new(shared_page_id: impl Into<String>) -> Self {
         Self {
-            share_link_id: share_link_id.into(),
+            shared_page_id: shared_page_id.into(),
+            sections: None,
+            collect: Patch::Missing,
             title: Patch::Missing,
             message: Patch::Missing,
+            slug: Patch::Missing,
+            cover_asset_id: Patch::Missing,
             allow_download: None,
             max_downloads: Patch::Missing,
             notify_creator: None,
             exclude_ai_safety_flagged: None,
+            allowed_emails: Patch::Missing,
+            allow_access_requests: None,
             password: Patch::Missing,
             expires_at: Patch::Missing,
         }
     }
-    /// The page's heading.
+    /// What the page shows, replacing every section it has.
+    pub fn sections(mut self, value: impl IntoIterator<Item = SharedPageSectionOptions>) -> Self {
+        self.sections = Some(value.into_iter().collect());
+        self
+    }
+    /// Where to put the files visitors send. They stay private, unless they go into a folder the
+    /// page shows. `Patch::Null` stops collecting; files already sent stay in the project.
+    pub fn collect(mut self, value: SharedPageCollectionOptions) -> Self {
+        self.collect = Patch::Value(value);
+        self
+    }
+    /// The page's heading, up to 120 characters.
     pub fn title(mut self, value: impl Into<String>) -> Self {
         self.title = Patch::Value(value.into());
         self
     }
-    /// The message shown under the heading.
+    /// The message shown under the heading, up to 1,000 characters.
     pub fn message(mut self, value: impl Into<String>) -> Self {
         self.message = Patch::Value(value.into());
+        self
+    }
+    /// The readable end of the page's address. The page stops opening at the old one;
+    /// `Patch::Null` goes back to its random address.
+    pub fn slug(mut self, value: impl Into<String>) -> Self {
+        self.slug = Patch::Value(value.into());
+        self
+    }
+    /// An image of the project's to show across the top of the page.
+    pub fn cover_asset_id(mut self, value: impl Into<String>) -> Self {
+        self.cover_asset_id = Patch::Value(value.into());
         self
     }
     /// Whether visitors can download the uploaded files.
@@ -11876,29 +12119,88 @@ impl UpdateShareLink {
         self.allow_download = Some(value);
         self
     }
-    /// How many downloads the link allows, up to 1,000,000, counting those already made.
+    /// How many downloads the page allows, up to 1,000,000, counting those already made.
+    /// `Patch::Null` removes the limit.
     pub fn max_downloads(mut self, value: u64) -> Self {
         self.max_downloads = Patch::Value(value);
         self
     }
-    /// Whether to email the link's creator. Stays `false` for a link created with an API key.
+    /// Whether to email the page's creator. Stays `false` for a page created with an API key.
     pub fn notify_creator(mut self, value: bool) -> Self {
         self.notify_creator = Some(value);
         self
     }
-    /// Whether to leave out files flagged for the `ai-safety` category.
+    /// Whether to leave out files flagged for the `ai-safety` category, for pages an AI will
+    /// read.
     pub fn exclude_ai_safety_flagged(mut self, value: bool) -> Self {
         self.exclude_ai_safety_flagged = Some(value);
         self
     }
-    /// The password the page asks for.
+    /// Who can open the page: up to 500 email addresses, and domains such as `@example.com`,
+    /// replacing the whole list. `Patch::Null` opens it to anyone with the link.
+    pub fn allowed_emails(mut self, value: impl IntoIterator<Item = impl Into<String>>) -> Self {
+        self.allowed_emails = Patch::Value(value.into_iter().map(Into::into).collect());
+        self
+    }
+    /// Whether someone not in `allowed_emails` can ask for access.
+    pub fn allow_access_requests(mut self, value: bool) -> Self {
+        self.allow_access_requests = Some(value);
+        self
+    }
+    /// The password the page asks for. Everyone must enter a new one again; `Patch::Null` removes
+    /// it.
     pub fn password(mut self, value: impl Into<String>) -> Self {
         self.password = Patch::Value(value.into());
         self
     }
-    /// When the link stops opening, in milliseconds since the Unix epoch.
+    /// When the page stops opening, in milliseconds since the Unix epoch.
     pub fn expires_at(mut self, value: u64) -> Self {
         self.expires_at = Patch::Value(value);
+        self
+    }
+    /// Stops collecting files; files already sent stay in the project.
+    pub fn clear_collect(mut self) -> Self {
+        self.collect = Patch::Null;
+        self
+    }
+    /// Removes the heading.
+    pub fn clear_title(mut self) -> Self {
+        self.title = Patch::Null;
+        self
+    }
+    /// Removes the message.
+    pub fn clear_message(mut self) -> Self {
+        self.message = Patch::Null;
+        self
+    }
+    /// Goes back to the page's random address.
+    pub fn clear_slug(mut self) -> Self {
+        self.slug = Patch::Null;
+        self
+    }
+    /// Removes the cover image.
+    pub fn clear_cover_asset_id(mut self) -> Self {
+        self.cover_asset_id = Patch::Null;
+        self
+    }
+    /// Removes the download limit.
+    pub fn clear_max_downloads(mut self) -> Self {
+        self.max_downloads = Patch::Null;
+        self
+    }
+    /// Opens the page to anyone with the link.
+    pub fn clear_allowed_emails(mut self) -> Self {
+        self.allowed_emails = Patch::Null;
+        self
+    }
+    /// Removes the password.
+    pub fn clear_password(mut self) -> Self {
+        self.password = Patch::Null;
+        self
+    }
+    /// Keeps the page open until it is deleted.
+    pub fn clear_expires_at(mut self) -> Self {
+        self.expires_at = Patch::Null;
         self
     }
 }

@@ -181,17 +181,21 @@ client.authors.delete(reader.author_id)
 domain = client.domains.create(hostname: 'images.dailybugle.example', cloudinary_paths: true)
 domain.dns_record.value
 domain.verification_record.name
-client.domains.update(domain.id, cloudinary_paths: false).status
+client.domains.update(domain.id, cloudinary_paths: false, shared_pages: true).status
 client.domains.retrieve(domain.id).problems
 client.domains.list(page_size: 10).auto_paging_each.map(&:hostname)
 client.domains.delete(domain.id)
-share_link = client.share_links.create(folder_id: 'fldr_7Nc4Wq2Lm8Xt5Rk9Bv3P', password: 'relay-1932', expires_at: nil,
-                                       max_downloads: 25, notify_creator: true, exclude_ai_safety_flagged: true)
-client.share_links.update(share_link.id, title: nil, password: nil, allow_download: false, max_downloads: nil).url
-share_link.last_viewed_at&.succ
-client.share_links.retrieve(share_link.id).status
-client.share_links.list(folder_id: share_link.folder_id).auto_paging_each.map(&:url)
-client.share_links.delete(share_link.id)
+shared_page = client.shared_pages.create(
+  sections: [{ folder_id: 'fldr_7Nc4Wq2Lm8Xt5Rk9Bv3P' }, { title: 'Winners', asset_ids: ['asset_9Tc7Yp3Wq2Lm8Xt5Rk4B'] }],
+  collect: { folder_id: nil }, slug: 'sports-day', allowed_emails: ['@dailybugle.example'], allow_access_requests: true,
+  password: 'relay-1932', expires_at: nil, max_downloads: 25, notify_creator: true, exclude_ai_safety_flagged: true
+)
+client.shared_pages.update(shared_page.id, title: nil, collect: nil, slug: nil, password: nil, allow_download: false,
+                                           max_downloads: nil).url
+[shared_page.collect&.file_count, shared_page.allowed_emails&.first, shared_page.sections.map(&:title)]
+client.shared_pages.retrieve(shared_page.id).status
+client.shared_pages.list(folder_id: shared_page.sections.first&.folder_id).auto_paging_each.map(&:url)
+client.shared_pages.delete(shared_page.id)
 
 hash_list = client.hash_lists.create(name: 'Removed images', action: 'block', description: nil)
 client.hash_lists.update(hash_list.id, action: 'flag', description: nil)

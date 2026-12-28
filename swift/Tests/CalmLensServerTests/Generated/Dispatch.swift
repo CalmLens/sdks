@@ -294,33 +294,33 @@ func dispatchGenerated(
       try noOptions(rest)
       try await client.domains.delete(domainId, requestOptions: requestOptions)
       return .void
-    case "shareLinks.list":
+    case "sharedPages.list":
       let rest = args
-      let options = try decodeOptions(ShareLinksListOptions.self, rest)
-      return returned(try await client.shareLinks.list(options, requestOptions: requestOptions))
-    case "shareLinks.iterate":
+      let options = try decodeOptions(SharedPagesListOptions.self, rest)
+      return returned(try await client.sharedPages.list(options, requestOptions: requestOptions))
+    case "sharedPages.iterate":
       let rest = args
-      let options = try decodeOptions(ShareLinksListOptions.self, rest)
-      return .items(try await collect(client.shareLinks.iterate(options, requestOptions: requestOptions), stopAfter: stopAfter))
-    case "shareLinks.create":
+      let options = try decodeOptions(SharedPagesListOptions.self, rest)
+      return .items(try await collect(client.sharedPages.iterate(options, requestOptions: requestOptions), stopAfter: stopAfter))
+    case "sharedPages.create":
       let rest = args
-      let options = try decodeOptions(ShareLinksCreateOptions.self, rest)
-      return returned(try await client.shareLinks.create(options, requestOptions: requestOptions))
-    case "shareLinks.retrieve":
+      let options = try decodeOptions(SharedPagesCreateOptions.self, rest)
+      return returned(try await client.sharedPages.create(options, requestOptions: requestOptions))
+    case "sharedPages.retrieve":
       var rest = args
-      let shareLinkId = try take(&rest, "shareLinkId")
+      let sharedPageId = try take(&rest, "sharedPageId")
       try noOptions(rest)
-      return returned(try await client.shareLinks.retrieve(shareLinkId, requestOptions: requestOptions))
-    case "shareLinks.update":
+      return returned(try await client.sharedPages.retrieve(sharedPageId, requestOptions: requestOptions))
+    case "sharedPages.update":
       var rest = args
-      let shareLinkId = try take(&rest, "shareLinkId")
-      let options = try decodeOptions(ShareLinksUpdateOptions.self, rest)
-      return returned(try await client.shareLinks.update(shareLinkId, options, requestOptions: requestOptions))
-    case "shareLinks.delete":
+      let sharedPageId = try take(&rest, "sharedPageId")
+      let options = try decodeOptions(SharedPagesUpdateOptions.self, rest)
+      return returned(try await client.sharedPages.update(sharedPageId, options, requestOptions: requestOptions))
+    case "sharedPages.delete":
       var rest = args
-      let shareLinkId = try take(&rest, "shareLinkId")
+      let sharedPageId = try take(&rest, "sharedPageId")
       try noOptions(rest)
-      try await client.shareLinks.delete(shareLinkId, requestOptions: requestOptions)
+      try await client.sharedPages.delete(sharedPageId, requestOptions: requestOptions)
       return .void
     case "hashLists.list":
       let rest = args

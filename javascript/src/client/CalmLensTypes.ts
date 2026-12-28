@@ -127,12 +127,16 @@ import type {
   PostPostDecisionBody,
 } from "../contract/PublicApiSchemas.js";
 import type {
-  GetShareLinksResponse,
-  ShareLink,
-  ShareLinkCreateBody,
-  ShareLinkStatus,
-  ShareLinkUpdateBody,
-} from "../contract/ShareLink.js";
+  GetSharedPagesResponse,
+  SharedPage,
+  SharedPageCollection,
+  SharedPageCollectionInput,
+  SharedPageCreateBody,
+  SharedPageSection,
+  SharedPageSectionInput,
+  SharedPageStatus,
+  SharedPageUpdateBody,
+} from "../contract/SharedPage.js";
 import type {
   GetSimilarAssetsQuery,
   GetSimilarAssetsResponse,
@@ -1235,19 +1239,26 @@ export interface CustomDomainIdOptions {
   domainId: string;
 }
 export type UpdateCustomDomainOptions = CustomDomainUpdateBody & CustomDomainIdOptions;
-export type { ShareLink, ShareLinkStatus };
-/** `shareLinks.list` options: a page of the project's share links, newest first. */
-export type ListShareLinksOptions = CursorListOptions & {
-  /** Only links to this folder. */
+export type {
+  SharedPage,
+  SharedPageCollection,
+  SharedPageCollectionInput,
+  SharedPageSection,
+  SharedPageSectionInput,
+  SharedPageStatus,
+};
+/** `sharedPages.list` options: a page of the project's shared pages, newest first. */
+export type ListSharedPagesOptions = CursorListOptions & {
+  /** Only pages with a section for this folder. */
   folderId?: string;
 };
-export type ShareLinkPage = GetShareLinksResponse;
-/** A folder or chosen assets to share: exactly one of `folderId` and `assetIds`. */
-export type CreateShareLinkOptions = ShareLinkCreateBody;
-export interface ShareLinkIdOptions {
-  shareLinkId: string;
+export type SharedPagePage = GetSharedPagesResponse;
+/** What the page shows (`sections`), collects (`collect`) or both, and who can open it. */
+export type CreateSharedPageOptions = SharedPageCreateBody;
+export interface SharedPageIdOptions {
+  sharedPageId: string;
 }
-export type UpdateShareLinkOptions = ShareLinkUpdateBody & ShareLinkIdOptions;
+export type UpdateSharedPageOptions = SharedPageUpdateBody & SharedPageIdOptions;
 /** A discussion post to import; its `status` defaults to `published`. */
 export type DiscussionImportLine = Omit<DiscussionImportBody["posts"][number], "status"> & {
   status?: DiscussionImportBody["posts"][number]["status"];

@@ -47,10 +47,11 @@ final class Domains extends Resource
     /**
      * Adds a custom domain from its `hostname` (a subdomain such as `images.example.com`), for the
      * project. Set `cloudinaryPaths` to also serve
-     * Cloudinary-style delivery paths. The domain starts `pending-dns`: add its `verificationRecord`
+     * Cloudinary-style delivery paths, or `sharedPages` to serve the project's shared pages instead
+     * of its assets. The domain starts `pending-dns`: add its `verificationRecord`
      * and `dnsRecord` at your DNS provider.
      *
-     * @param array{hostname: string, cloudinaryPaths?: bool} $params
+     * @param array{hostname: string, cloudinaryPaths?: bool, sharedPages?: bool} $params
      * @param RequestOptions $requestOptions
      * @return CustomDomain
      */
@@ -72,9 +73,10 @@ final class Domains extends Resource
     }
 
     /**
-     * Changes whether a custom domain serves Cloudinary-style paths.
+     * Changes whether a custom domain serves Cloudinary-style paths, or the project's shared pages
+     * instead of its assets.
      *
-     * @param array{domainId: string, cloudinaryPaths?: bool} $params
+     * @param array{domainId: string, cloudinaryPaths?: bool, sharedPages?: bool} $params
      * @param RequestOptions $requestOptions
      * @return CustomDomain
      */

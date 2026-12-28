@@ -31,8 +31,9 @@ import type {
   PolicyPage,
   ProjectSettingsResource,
   ProjectUsage,
-  ShareLink,
-  ShareLinkPage,
+  SharedPage,
+  SharedPagePage,
+  SharedPageSection,
   UploadedAsset,
   Uploader,
   UploaderDefinition,
@@ -120,13 +121,17 @@ import {
   normalizeUploadMimeType,
 } from "../contract/SharedConstants.js";
 import {
-  SHARE_LINK_DEFAULT_LIFETIME_MS,
-  SHARE_LINK_MAX_ASSETS,
-  SHARE_LINK_MAX_DOWNLOAD_LIMIT,
-  SHARE_LINK_PASSWORD_MAX_LENGTH,
-  SHARE_LINK_PASSWORD_MIN_LENGTH,
-  SHARE_LINKS_MAX_PER_PROJECT,
-} from "../contract/ShareLink.js";
+  isAllowedEmailEntry,
+  isSharedPageSlug,
+  SHARED_PAGE_DEFAULT_LIFETIME_MS,
+  SHARED_PAGE_MAX_ALLOWED_EMAILS,
+  SHARED_PAGE_MAX_DOWNLOAD_LIMIT,
+  SHARED_PAGE_MAX_SECTIONS,
+  SHARED_PAGE_PASSWORD_MAX_LENGTH,
+  SHARED_PAGE_PASSWORD_MIN_LENGTH,
+  SHARED_PAGE_SECTION_MAX_ASSETS,
+  SHARED_PAGES_MAX_PER_PROJECT,
+} from "../contract/SharedPage.js";
 import {
   DEFAULT_SITE_THEME,
   type ProjectTheme,
@@ -222,11 +227,11 @@ const MOCK_OPERATIONS = [
   "domains.retrieve",
   "domains.update",
   "domains.delete",
-  "shareLinks.list",
-  "shareLinks.create",
-  "shareLinks.retrieve",
-  "shareLinks.update",
-  "shareLinks.delete",
+  "sharedPages.list",
+  "sharedPages.create",
+  "sharedPages.retrieve",
+  "sharedPages.update",
+  "sharedPages.delete",
   "threads.list",
   "threads.retrieve",
   "threads.create",
@@ -1531,30 +1536,30 @@ type MockImportLine = {
   status: "published" | "removed" | "deleted";
 };
 
-const DOMAIN_CREATE_KEYS: readonly string[] = ["hostname", "cloudinaryPaths"];
-const DOMAIN_UPDATE_KEYS: readonly string[] = ["cloudinaryPaths"];
-const SHARE_LINK_CREATE_KEYS: readonly string[] = [
-  "folderId",
-  "includeSubfolders",
-  "assetIds",
+const DOMAIN_CREATE_KEYS: readonly string[] = ["hostname", "cloudinaryPaths", "sharedPages"];
+const DOMAIN_UPDATE_KEYS: readonly string[] = ["cloudinaryPaths", "sharedPages"];
+/** What creating and changing a shared page take. */
+const SHARED_PAGE_KEYS: readonly string[] = [
+  "sections",
+  "collect",
   "title",
   "message",
+  "slug",
+  "coverAssetId",
   "allowDownload",
   "maxDownloads",
   "notifyCreator",
   "excludeAiSafetyFlagged",
+  "allowedEmails",
+  "allowAccessRequests",
   "password",
   "expiresAt",
 ];
-const SHARE_LINK_UPDATE_KEYS: readonly string[] = [
+const SHARED_PAGE_SECTION_KEYS: readonly string[] = [
   "title",
-  "message",
-  "allowDownload",
-  "maxDownloads",
-  "notifyCreator",
-  "excludeAiSafetyFlagged",
-  "password",
-  "expiresAt",
+  "folderId",
+  "includeSubfolders",
+  "assetIds",
 ];
 /** A custom domain's hostname: a subdomain, ending in an alphabetic top-level domain (CustomDomain.ts). */
 const DOMAIN_HOSTNAME_PATTERN = /^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.){2,}[a-z]{2,63}$/;
@@ -1631,6 +1636,20 @@ const checkString = (value: unknown, path: string, min: number, max: number): st
   if (trimmed.length < min) throw invalidField("validation/too-small", path, trimmed);
   if (trimmed.length > max) throw invalidField("validation/too-big", path, trimmed);
   return trimmed;
+};
+
+/** An ID with the `prefix` of what it names. */
+const checkId = (value: unknown, prefix: IdPrefix, path: string) => {
+  if (typeof value !== "string") throw invalidField("validation/invalid-type", path, value);
+  if (!isId(value, prefix)) throw invalidField("validation/invalid-format", path, value);
+};
+
+/** A boolean field a body may leave out. */
+const checkOptionalBoolean = (body: Record<string, unknown>, path: string): boolean | undefined => {
+  const value = body[path];
+  if (value !== undefined && typeof value !== "boolean")
+    throw invalidField("validation/invalid-type", path, value);
+  return value;
 };
 
 /** An integer field of `min` to `max`. */
@@ -1944,8 +1963,8 @@ const operationsOf = (request: MockRequest): MockCalmLensOperation[] => {
         return ["posts.list"];
       case "domains":
         return method === "GET" ? ["domains.list"] : ["domains.create"];
-      case "share-links":
-        return method === "GET" ? ["shareLinks.list"] : ["shareLinks.create"];
+      case "shared-pages":
+        return method === "GET" ? ["sharedPages.list"] : ["sharedPages.create"];
       case "hash-lists":
         return method === "GET" ? ["hashLists.list"] : ["hashLists.create"];
       case "policy":
@@ -2030,12 +2049,12 @@ const operationsOf = (request: MockRequest): MockCalmLensOperation[] => {
         ? ["domains.update"]
         : ["domains.delete"];
   }
-  if (root === "share-links" && segments.length === 2) {
+  if (root === "shared-pages" && segments.length === 2) {
     return method === "GET"
-      ? ["shareLinks.retrieve"]
+      ? ["sharedPages.retrieve"]
       : method === "PATCH"
-        ? ["shareLinks.update"]
-        : ["shareLinks.delete"];
+        ? ["sharedPages.update"]
+        : ["sharedPages.delete"];
   }
   if (root === "lenses" && segments[1] !== undefined) {
     return method === "GET"
@@ -2161,7 +2180,7 @@ const SUCCESS_STATUS: Partial<Record<MockCalmLensOperation, number>> = {
   "folders.create": 201,
   "hashLists.create": 201,
   "domains.create": 201,
-  "shareLinks.create": 201,
+  "sharedPages.create": 201,
   "policies.create": 201,
   "uploaders.create": 201,
   "metadataFields.create": 201,
@@ -3230,10 +3249,10 @@ export class MockCalmLensApi {
           return [200, this.listDomains(request.query)];
         case "POST domains":
           return [201, this.createDomain(this.json(request))];
-        case "GET share-links":
-          return [200, await this.listShareLinks(request.query)];
-        case "POST share-links":
-          return [201, await this.createShareLink(this.json(request))];
+        case "GET shared-pages":
+          return [200, await this.listSharedPages(request.query)];
+        case "POST shared-pages":
+          return [201, await this.createSharedPage(this.json(request))];
         case "GET hash-lists":
           return [200, this.listHashLists(request.query)];
         case "POST hash-lists":
@@ -3359,14 +3378,14 @@ export class MockCalmLensApi {
           return [200, this.deleteDomain(id)];
       }
     }
-    if (root === "share-links" && id !== undefined && action === undefined) {
+    if (root === "shared-pages" && id !== undefined && action === undefined) {
       switch (method) {
         case "GET":
-          return [200, this.toShareLink(this.findShareLink(id))];
+          return [200, this.toSharedPage(this.findSharedPage(id))];
         case "PATCH":
-          return [200, this.updateShareLink(id, this.json(request))];
+          return [200, await this.updateSharedPage(id, this.json(request))];
         case "DELETE":
-          return [200, this.deleteShareLink(id)];
+          return [200, this.deleteSharedPage(id)];
       }
     }
     if (root === "lenses" && id !== undefined && action === undefined) {
@@ -4065,10 +4084,14 @@ export class MockCalmLensApi {
     return domain;
   }
 
-  private checkDomainCloudinaryPaths(cloudinaryPaths: unknown): boolean | undefined {
-    if (cloudinaryPaths !== undefined && typeof cloudinaryPaths !== "boolean")
-      throw invalidField("validation/invalid-type", "cloudinaryPaths", cloudinaryPaths);
-    return cloudinaryPaths;
+  /** What a domain serves, of the options the body holds. */
+  private checkDomainOptions(body: Record<string, unknown>) {
+    const cloudinaryPaths = checkOptionalBoolean(body, "cloudinaryPaths");
+    const sharedPages = checkOptionalBoolean(body, "sharedPages");
+    return {
+      ...(cloudinaryPaths !== undefined && { cloudinaryPaths }),
+      ...(sharedPages !== undefined && { sharedPages }),
+    };
   }
 
   /** `GET /projects/:projectId/domains`: newest first. */
@@ -4088,7 +4111,7 @@ export class MockCalmLensApi {
   private createDomain(body: Record<string, unknown>): CustomDomain {
     rejectUnknownKeys(body, "", DOMAIN_CREATE_KEYS);
     const hostname = checkDomainHostname(body.hostname);
-    const cloudinaryPaths = this.checkDomainCloudinaryPaths(body.cloudinaryPaths);
+    const options = this.checkDomainOptions(body);
     if (this.domains.size >= CUSTOM_DOMAINS_MAX_PER_PROJECT)
       throw fail(API_ERROR_CODES.CUSTOM_DOMAIN_LIMIT_REACHED, {
         details: { limit: CUSTOM_DOMAINS_MAX_PER_PROJECT },
@@ -4110,10 +4133,12 @@ export class MockCalmLensApi {
         value: `calmlens-verification=${id}`,
       },
       problems: [],
-      cloudinaryPaths: cloudinaryPaths ?? false,
+      cloudinaryPaths: false,
+      sharedPages: false,
       checkedAt: null,
       createdAt: now,
       updatedAt: now,
+      ...options,
     };
     this.domains.set(domain.id, domain);
     return domain;
@@ -4122,11 +4147,11 @@ export class MockCalmLensApi {
   /** `PATCH /domains/:domainId`: changes only what the body holds. */
   private updateDomain(domainId: string, body: Record<string, unknown>): CustomDomain {
     rejectUnknownKeys(body, "", DOMAIN_UPDATE_KEYS);
-    const cloudinaryPaths = this.checkDomainCloudinaryPaths(body.cloudinaryPaths);
+    const options = this.checkDomainOptions(body);
     const domain = this.findDomain(domainId);
     const updated: CustomDomain = {
       ...domain,
-      ...(cloudinaryPaths !== undefined && { cloudinaryPaths }),
+      ...options,
       updatedAt: this.now(),
     };
     this.domains.set(domainId, updated);
@@ -4140,185 +4165,299 @@ export class MockCalmLensApi {
     return {};
   }
 
-  // ---- Share links ---------------------------------------------------------------------------
-  // Links live in memory, as ShareLinks.ts keeps them. The mock serves no share pages: `url` is a
-  // link of the API's shape that opens nothing.
+  // ---- Shared pages ---------------------------------------------------------------------------
+  // Pages live in memory, as SharedPages.ts keeps them. The mock serves none of them: `url` is a
+  // link of the API's shape that opens nothing, and no files arrive through it.
 
-  private readonly shareLinks = new Map<string, Omit<ShareLink, "status">>();
+  private readonly sharedPages = new Map<string, Omit<SharedPage, "status" | "url">>();
 
-  private findShareLink(shareLinkId: string) {
-    const link = this.shareLinks.get(shareLinkId);
-    if (!link) throw fail(API_ERROR_CODES.SHARE_LINK_NOT_FOUND);
-    return link;
+  private findSharedPage(sharedPageId: string) {
+    const page = this.sharedPages.get(sharedPageId);
+    if (!page) throw fail(API_ERROR_CODES.SHARED_PAGE_NOT_FOUND);
+    return page;
   }
 
-  private toShareLink(link: Omit<ShareLink, "status">): ShareLink {
-    const expired = link.expiresAt !== null && link.expiresAt <= this.now();
-    return { ...link, status: expired ? "expired" : "active" };
-  }
-
-  /** The settings a new link and an update share. Only an update takes `null` for the text and password. */
-  private checkShareLinkSettings(body: Record<string, unknown>, nullable: boolean) {
-    const text = (path: string, min: number, max: number) => {
-      const value = body[path];
-      if (value === undefined || (nullable && value === null)) return value;
-      return checkString(value, path, min, max);
+  private toSharedPage(page: Omit<SharedPage, "status" | "url">): SharedPage {
+    const expired = page.expiresAt !== null && page.expiresAt <= this.now();
+    return {
+      ...page,
+      url: `https://mock.calmlens.page/${page.slug ?? page.id.slice("shr_".length)}`,
+      status: expired ? "expired" : "active",
     };
-    const title = text("title", 1, 120);
-    const message = text("message", 1, 1000);
-    const {
-      allowDownload,
-      maxDownloads,
-      notifyCreator,
-      excludeAiSafetyFlagged,
-      password,
-      expiresAt,
-    } = body;
-    if (allowDownload !== undefined && typeof allowDownload !== "boolean")
-      throw invalidField("validation/invalid-type", "allowDownload", allowDownload);
-    if (maxDownloads !== undefined && maxDownloads !== null)
-      checkInteger(maxDownloads, "maxDownloads", 1, SHARE_LINK_MAX_DOWNLOAD_LIMIT);
+  }
+
+  private checkSharedPageSection(value: unknown, path: string): SharedPageSection {
+    const section = checkObject(value, path);
+    const { title, folderId, includeSubfolders, assetIds } = section;
+    const heading = title == null ? null : checkString(title, `${path}.title`, 1, 120);
+    if (folderId != null) checkId(folderId, "fldr", `${path}.folderId`);
+    if (includeSubfolders !== undefined && typeof includeSubfolders !== "boolean")
+      throw invalidField("validation/invalid-type", `${path}.includeSubfolders`, includeSubfolders);
+    if (assetIds != null) {
+      const assetsPath = `${path}.assetIds`;
+      if (!Array.isArray(assetIds))
+        throw invalidField("validation/invalid-type", assetsPath, assetIds);
+      if (assetIds.length === 0) throw invalidField("validation/too-small", assetsPath, assetIds);
+      if (assetIds.length > SHARED_PAGE_SECTION_MAX_ASSETS)
+        throw invalidField("validation/too-big", assetsPath, assetIds);
+      assetIds.forEach((assetId, index) => {
+        checkId(assetId, "asset", `${assetsPath}.${index}`);
+      });
+    }
+    rejectUnknownKeys(section, path, SHARED_PAGE_SECTION_KEYS);
+    if (Boolean(folderId) === Boolean(assetIds))
+      throw invalidField("validation/invalid-value", path, section);
+    return {
+      title: heading,
+      folderId: (folderId as string | null | undefined) ?? null,
+      includeSubfolders: folderId ? ((includeSubfolders as boolean | undefined) ?? true) : false,
+      assetIds: assetIds ? [...new Set(assetIds as string[])] : null,
+    };
+  }
+
+  /** The body's settings. Only an update takes `null` to clear the text, cover and password. */
+  private checkSharedPageBody(body: Record<string, unknown>, update: boolean) {
+    const cleared = (path: string) =>
+      body[path] === null && (update || path === "collect" || path === "allowedEmails");
+    const given = (path: string) => (cleared(path) ? undefined : body[path]);
+    const { sections, maxDownloads, expiresAt } = body;
+    if (sections !== undefined) {
+      if (!Array.isArray(sections))
+        throw invalidField("validation/invalid-type", "sections", sections);
+      if (sections.length > SHARED_PAGE_MAX_SECTIONS)
+        throw invalidField("validation/too-big", "sections", sections);
+    }
+    const checkedSections = (sections as unknown[] | undefined)?.map((section, index) =>
+      this.checkSharedPageSection(section, `sections.${index}`),
+    );
+    let collect: { folderId: string | null } | null | undefined = cleared("collect")
+      ? null
+      : undefined;
+    if (given("collect") !== undefined) {
+      const { folderId, ...rest } = checkObject(body.collect, "collect");
+      if (folderId != null) checkId(folderId, "fldr", "collect.folderId");
+      rejectUnknownKeys(rest, "collect", []);
+      collect = { folderId: (folderId as string | null | undefined) ?? null };
+    }
+    const text = (path: string, max: number) => {
+      const value = given(path);
+      if (value !== undefined) return checkString(value, path, 1, max);
+      return cleared(path) ? null : undefined;
+    };
+    const title = text("title", 120);
+    const message = text("message", 1000);
+    let slug: string | null | undefined = cleared("slug") ? null : undefined;
+    if (given("slug") !== undefined) {
+      if (typeof body.slug !== "string")
+        throw invalidField("validation/invalid-type", "slug", body.slug);
+      slug = body.slug.trim().toLowerCase();
+      if (!isSharedPageSlug(slug)) throw invalidField("validation/invalid-value", "slug", slug);
+    }
+    const coverAssetId = given("coverAssetId");
+    if (coverAssetId !== undefined) checkId(coverAssetId, "asset", "coverAssetId");
+    const allowDownload = checkOptionalBoolean(body, "allowDownload");
+    if (maxDownloads != null)
+      checkInteger(maxDownloads, "maxDownloads", 1, SHARED_PAGE_MAX_DOWNLOAD_LIMIT);
     // Checked but not kept: an API key has nobody to email.
-    if (notifyCreator !== undefined && typeof notifyCreator !== "boolean")
-      throw invalidField("validation/invalid-type", "notifyCreator", notifyCreator);
-    if (excludeAiSafetyFlagged !== undefined && typeof excludeAiSafetyFlagged !== "boolean")
-      throw invalidField(
-        "validation/invalid-type",
-        "excludeAiSafetyFlagged",
-        excludeAiSafetyFlagged,
-      );
-    if (password !== undefined && !(nullable && password === null)) {
+    checkOptionalBoolean(body, "notifyCreator");
+    const excludeAiSafetyFlagged = checkOptionalBoolean(body, "excludeAiSafetyFlagged");
+    let allowedEmails: string[] | null | undefined = cleared("allowedEmails") ? null : undefined;
+    const emails = given("allowedEmails");
+    if (emails !== undefined) {
+      if (!Array.isArray(emails))
+        throw invalidField("validation/invalid-type", "allowedEmails", emails);
+      if (emails.length > SHARED_PAGE_MAX_ALLOWED_EMAILS)
+        throw invalidField("validation/too-big", "allowedEmails", emails);
+      const entries = emails.map((value: unknown, index) => {
+        const path = `allowedEmails.${index}`;
+        if (typeof value !== "string") throw invalidField("validation/invalid-type", path, value);
+        const entry = value.trim().toLowerCase();
+        if (!isAllowedEmailEntry(entry))
+          throw invalidField("validation/invalid-value", path, entry);
+        return entry;
+      });
+      allowedEmails = [...new Set(entries)];
+    }
+    const allowAccessRequests = checkOptionalBoolean(body, "allowAccessRequests");
+    const password = given("password");
+    if (password !== undefined) {
       if (typeof password !== "string")
         throw invalidField("validation/invalid-type", "password", password);
-      if (password.length < SHARE_LINK_PASSWORD_MIN_LENGTH)
+      if (password.length < SHARED_PAGE_PASSWORD_MIN_LENGTH)
         throw invalidField("validation/too-small", "password", password);
-      if (password.length > SHARE_LINK_PASSWORD_MAX_LENGTH)
+      if (password.length > SHARED_PAGE_PASSWORD_MAX_LENGTH)
         throw invalidField("validation/too-big", "password", password);
     }
+    if (expiresAt != null) checkInteger(expiresAt, "expiresAt", 1, Number.MAX_SAFE_INTEGER);
+    rejectUnknownKeys(body, "", SHARED_PAGE_KEYS);
     return {
-      ...(title !== undefined && { title }),
-      ...(message !== undefined && { message }),
-      ...(allowDownload !== undefined && { allowDownload }),
-      ...(maxDownloads !== undefined && { maxDownloads: maxDownloads as number | null }),
-      ...(excludeAiSafetyFlagged !== undefined && { excludeAiSafetyFlagged }),
-      ...(password !== undefined && { passwordProtected: password !== null }),
-      ...(expiresAt !== undefined && {
-        expiresAt:
-          expiresAt === null
-            ? null
-            : checkInteger(expiresAt, "expiresAt", 1, Number.MAX_SAFE_INTEGER),
-      }),
+      sections: checkedSections,
+      collect,
+      settings: {
+        ...(title !== undefined && { title }),
+        ...(message !== undefined && { message }),
+        ...(slug !== undefined && { slug }),
+        ...((coverAssetId !== undefined || cleared("coverAssetId")) && {
+          coverAssetId: (coverAssetId as string | undefined) ?? null,
+        }),
+        ...(allowDownload !== undefined && { allowDownload }),
+        ...(maxDownloads !== undefined && { maxDownloads: maxDownloads as number | null }),
+        ...(excludeAiSafetyFlagged !== undefined && { excludeAiSafetyFlagged }),
+        ...(allowedEmails !== undefined && { allowedEmails }),
+        ...(allowAccessRequests !== undefined && { allowAccessRequests }),
+        ...((password !== undefined || cleared("password")) && {
+          passwordProtected: password !== undefined,
+        }),
+        ...(expiresAt !== undefined && { expiresAt: expiresAt as number | null }),
+      },
     };
+  }
+
+  /** Refuses folders and assets the project doesn't have, unless `kept` showed them already. */
+  private async assertSharedPageContent(
+    sections: readonly SharedPageSection[],
+    kept: readonly SharedPageSection[] = [],
+  ) {
+    for (const { folderId } of sections)
+      if (folderId && !kept.some((section) => section.folderId === folderId))
+        await this.findOwnFolder(folderId);
+    const known = new Set(kept.flatMap(({ assetIds }) => assetIds ?? []));
+    const ids = [...new Set(sections.flatMap(({ assetIds }) => assetIds ?? []))].filter(
+      (id) => !known.has(id),
+    );
+    const found = await Promise.all(ids.map((id) => this.findSharedAsset(id)));
+    const missing = ids.filter((_, index) => !found[index]);
+    if (missing.length > 0)
+      throw fail(API_ERROR_CODES.ASSET_NOT_FOUND, { details: { assetIds: missing } });
+  }
+
+  /** One of the project's assets that a page can show: not a child asset, nor in the trash. */
+  private async findSharedAsset(id: string) {
+    const asset = await this.databaseStorage.getAsset(id);
+    return asset && asset.projectId === this.projectId && !asset.trashedAt && !asset.parentId
+      ? asset
+      : undefined;
+  }
+
+  private async assertSharedPageCover(assetId: string | null | undefined) {
+    if (assetId && (await this.findSharedAsset(assetId))?.type !== "image")
+      throw fail(API_ERROR_CODES.ASSET_NOT_FOUND, { details: { assetIds: [assetId] } });
   }
 
   private requireFutureExpiry(expiresAt: number | null | undefined) {
     if (typeof expiresAt === "number" && expiresAt <= this.now())
-      throw fail(API_ERROR_CODES.SHARE_LINK_EXPIRY_INVALID);
+      throw fail(API_ERROR_CODES.SHARED_PAGE_EXPIRY_INVALID);
   }
 
-  /** `GET /projects/:projectId/share-links`: newest first, or only a folder's with `folderId`. */
-  private async listShareLinks(query: URLSearchParams): Promise<ShareLinkPage> {
+  private assertSharedPageSlugFree(slug: string | null | undefined, ownId?: string) {
+    if (
+      slug &&
+      [...this.sharedPages.values()].some((page) => page.slug === slug && page.id !== ownId)
+    )
+      throw fail(API_ERROR_CODES.SHARED_PAGE_SLUG_TAKEN, { details: { slug } });
+  }
+
+  /** Files come through an uploader, which refuses a folder the project doesn't have. */
+  private async assertSharedPageCollection(
+    collect: { folderId: string | null } | null | undefined,
+  ) {
+    if (collect?.folderId && !(await this.resolveFolder(collect.folderId)))
+      throw fail(API_ERROR_CODES.UPLOADER_INVALID_FOLDER);
+  }
+
+  /** `GET /projects/:projectId/shared-pages`: newest first, or only those showing `folderId`. */
+  private async listSharedPages(query: URLSearchParams): Promise<SharedPagePage> {
     const page = this.cursorPageQuery(query, ["folderId"]);
     const folderId = query.get("folderId") ?? undefined;
     await this.checkProjectFolderId(folderId, "folderId");
-    const links = [...this.shareLinks.values()]
-      .filter((link) => folderId === undefined || link.folderId === folderId)
-      .map((link) => this.toShareLink(link));
-    return createPage(links, page, {
-      scope: `share-links:${this.projectId}:${folderId ?? ""}`,
+    const pages = [...this.sharedPages.values()]
+      .filter(
+        ({ sections }) =>
+          folderId === undefined || sections.some((section) => section.folderId === folderId),
+      )
+      .map((stored) => this.toSharedPage(stored));
+    return createPage(pages, page, {
+      scope: `shared-pages:${this.projectId}:${folderId ?? ""}`,
       fail: this.pageFailure,
     });
   }
 
   /**
-   * `POST /projects/:projectId/share-links`: shares one of the project's folders, or up to 100 of
-   * its assets, for seven days unless `expiresAt` says otherwise.
+   * `POST /projects/:projectId/shared-pages`: a page that shows folders and assets, collects files,
+   * or both, for seven days unless `expiresAt` says otherwise.
    */
-  private async createShareLink(body: Record<string, unknown>): Promise<ShareLink> {
-    rejectUnknownKeys(body, "", SHARE_LINK_CREATE_KEYS);
-    const { folderId, includeSubfolders, assetIds } = body;
-    if (folderId !== undefined && typeof folderId !== "string")
-      throw invalidField("validation/invalid-type", "folderId", folderId);
-    if (folderId !== undefined && !isId(folderId, "fldr"))
-      throw invalidField("validation/invalid-format", "folderId", folderId);
-    if (includeSubfolders !== undefined && typeof includeSubfolders !== "boolean")
-      throw invalidField("validation/invalid-type", "includeSubfolders", includeSubfolders);
-    if (assetIds !== undefined) {
-      if (!Array.isArray(assetIds))
-        throw invalidField("validation/invalid-type", "assetIds", assetIds);
-      if (assetIds.length === 0) throw invalidField("validation/too-small", "assetIds", assetIds);
-      if (assetIds.length > SHARE_LINK_MAX_ASSETS)
-        throw invalidField("validation/too-big", "assetIds", assetIds);
-      assetIds.forEach((assetId: unknown, index) => {
-        if (typeof assetId !== "string")
-          throw invalidField("validation/invalid-type", `assetIds.${index}`, assetId);
-        if (!isId(assetId, "asset"))
-          throw invalidField("validation/invalid-format", `assetIds.${index}`, assetId);
-      });
-    }
-    const settings = this.checkShareLinkSettings(body, false);
-    if ((folderId !== undefined) === (assetIds !== undefined))
-      throw invalidField("validation/invalid-value", "", body);
-
-    const ids = assetIds && [...new Set(assetIds as string[])];
-    if (folderId !== undefined) await this.findOwnFolder(folderId);
-    if (ids) {
-      const found = await Promise.all(ids.map((id) => this.databaseStorage.getAsset(id)));
-      const missing = ids.filter((_, index) => {
-        const asset = found[index];
-        return !asset || asset.projectId !== this.projectId || asset.trashedAt || asset.parentId;
-      });
-      if (missing.length > 0)
-        throw fail(API_ERROR_CODES.ASSET_NOT_FOUND, { details: { assetIds: missing } });
-    }
+  private async createSharedPage(body: Record<string, unknown>): Promise<SharedPage> {
+    const { sections = [], collect, settings } = this.checkSharedPageBody(body, false);
+    await this.assertSharedPageContent(sections);
+    await this.assertSharedPageCover(settings.coverAssetId);
     this.requireFutureExpiry(settings.expiresAt);
-    if (this.shareLinks.size >= SHARE_LINKS_MAX_PER_PROJECT)
-      throw fail(API_ERROR_CODES.SHARE_LINK_LIMIT_REACHED, {
-        details: { limit: SHARE_LINKS_MAX_PER_PROJECT },
+    if (!sections.length && !collect) throw fail(API_ERROR_CODES.SHARED_PAGE_EMPTY);
+    if (this.sharedPages.size >= SHARED_PAGES_MAX_PER_PROJECT)
+      throw fail(API_ERROR_CODES.SHARED_PAGE_LIMIT_REACHED, {
+        details: { limit: SHARED_PAGES_MAX_PER_PROJECT },
       });
+    this.assertSharedPageSlugFree(settings.slug);
+    await this.assertSharedPageCollection(collect);
     const now = this.now();
-    const id = this.createId("shr");
-    const link: Omit<ShareLink, "status"> = {
-      id,
+    const page: Omit<SharedPage, "status" | "url"> = {
+      id: this.createId("shr"),
       projectId: this.projectId,
-      url: `https://mock.calmlens.page/${id.slice("shr_".length)}`,
+      slug: null,
       title: null,
       message: null,
-      folderId: folderId ?? null,
-      includeSubfolders: folderId !== undefined && (includeSubfolders ?? true),
-      assetIds: ids ?? null,
+      coverAssetId: null,
+      sections,
+      collect: collect ? { ...collect, fileCount: 0, lastFileAt: null } : null,
       allowDownload: true,
       maxDownloads: null,
       notifyCreator: false,
       excludeAiSafetyFlagged: false,
+      allowedEmails: null,
+      allowAccessRequests: false,
       viewCount: 0,
       downloadCount: 0,
       lastViewedAt: null,
       passwordProtected: false,
-      expiresAt: now + SHARE_LINK_DEFAULT_LIFETIME_MS,
+      expiresAt: now + SHARED_PAGE_DEFAULT_LIFETIME_MS,
       createdAt: now,
       updatedAt: now,
       ...settings,
     };
-    this.shareLinks.set(id, link);
-    return this.toShareLink(link);
+    this.sharedPages.set(page.id, page);
+    return this.toSharedPage(page);
   }
 
-  /** `PATCH /share-links/:shareLinkId`: changes only what the body holds. */
-  private updateShareLink(shareLinkId: string, body: Record<string, unknown>): ShareLink {
-    rejectUnknownKeys(body, "", SHARE_LINK_UPDATE_KEYS);
-    const settings = this.checkShareLinkSettings(body, true);
-    const link = this.findShareLink(shareLinkId);
+  /** `PATCH /shared-pages/:sharedPageId`: changes only what the body holds. */
+  private async updateSharedPage(
+    sharedPageId: string,
+    body: Record<string, unknown>,
+  ): Promise<SharedPage> {
+    const { sections, collect, settings } = this.checkSharedPageBody(body, true);
+    const page = this.findSharedPage(sharedPageId);
+    if (sections) await this.assertSharedPageContent(sections, page.sections);
+    if (settings.coverAssetId !== page.coverAssetId)
+      await this.assertSharedPageCover(settings.coverAssetId);
     this.requireFutureExpiry(settings.expiresAt);
-    const updated = { ...link, ...settings, updatedAt: this.now() };
-    this.shareLinks.set(shareLinkId, updated);
-    return this.toShareLink(updated);
+    const updated = {
+      ...page,
+      ...settings,
+      ...(sections && { sections }),
+      ...(collect !== undefined && {
+        collect: collect && { fileCount: 0, lastFileAt: null, ...page.collect, ...collect },
+      }),
+      updatedAt: this.now(),
+    };
+    if (!updated.sections.length && !updated.collect) throw fail(API_ERROR_CODES.SHARED_PAGE_EMPTY);
+    this.assertSharedPageSlugFree(settings.slug, page.id);
+    await this.assertSharedPageCollection(collect);
+    this.sharedPages.set(sharedPageId, updated);
+    return this.toSharedPage(updated);
   }
 
-  /** `DELETE /share-links/:shareLinkId`: the page stops opening; its assets stay. */
-  private deleteShareLink(shareLinkId: string): Record<string, never> {
-    this.findShareLink(shareLinkId);
-    this.shareLinks.delete(shareLinkId);
+  /** `DELETE /shared-pages/:sharedPageId`: the page stops opening; its assets stay. */
+  private deleteSharedPage(sharedPageId: string): Record<string, never> {
+    this.findSharedPage(sharedPageId);
+    this.sharedPages.delete(sharedPageId);
     return {};
   }
 

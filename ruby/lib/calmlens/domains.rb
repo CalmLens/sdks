@@ -23,6 +23,7 @@ module CalmLens
     # @option options [String] :hostname a subdomain such as `images.example.com`
 
     # @option options [Boolean] :cloudinary_paths whether it also serves Cloudinary-style paths
+    # @option options [Boolean] :shared_pages whether it serves the project's shared pages instead of its assets
     # @return [CustomDomain]
     def create(**options)
       call(options, __method__) do |api, request|
@@ -39,10 +40,12 @@ module CalmLens
       end
     end
 
-    # Changes a domain's project, or whether it serves Cloudinary-style paths; options left out stay.
+    # Changes whether a domain serves Cloudinary-style paths, or the project's shared pages instead of
+    # its assets; options left out stay.
     # @param domain_id [String]
 
     # @option options [Boolean] :cloudinary_paths
+    # @option options [Boolean] :shared_pages
     # @return [CustomDomain]
     def update(domain_id, **options)
       call(with_ids(options, domain_id: domain_id), __method__) do |api, request|

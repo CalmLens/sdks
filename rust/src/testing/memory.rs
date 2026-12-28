@@ -31,7 +31,7 @@ mod configuration;
 mod discussions;
 mod domains;
 mod policies;
-mod share_links;
+mod shared_pages;
 
 use cdn::{
     invalid_viewer_claims, read_viewer_claims, serve_info, viewer_status, withheld_unmoderated,
@@ -227,12 +227,12 @@ pub(super) const OPERATIONS: [&str; 119] = [
     "domains.retrieve",
     "domains.update",
     "domains.delete",
-    "shareLinks.list",
-    "shareLinks.iterate",
-    "shareLinks.create",
-    "shareLinks.retrieve",
-    "shareLinks.update",
-    "shareLinks.delete",
+    "sharedPages.list",
+    "sharedPages.iterate",
+    "sharedPages.create",
+    "sharedPages.retrieve",
+    "sharedPages.update",
+    "sharedPages.delete",
     "threads.list",
     "threads.iterate",
     "threads.create",
@@ -600,29 +600,20 @@ fn is_asset_id(value: &str) -> bool {
         body.len() == 20 && body.bytes().all(|byte| byte.is_ascii_alphanumeric())
     })
 }
-/// A body's `assetIds`: one to `max` asset IDs, each kept once.
-fn check_asset_ids(body: &Map<String, Value>, max: usize) -> Outcome<Vec<String>> {
-    let ids = match body.get("assetIds") {
-        Some(Value::Array(ids)) => ids,
-        other => return Err(validation(IssueCode::InvalidType, "assetIds", other)),
+/// A list of asset IDs at `path`: one to `max`, each kept once.
+fn check_asset_ids(value: Option<&Value>, path: &str, max: usize) -> Outcome<Vec<String>> {
+    let Some(ids) = value.and_then(Value::as_array) else {
+        return Err(validation(IssueCode::InvalidType, path, value));
     };
     if ids.is_empty() {
-        return Err(validation(
-            IssueCode::TooSmall,
-            "assetIds",
-            body.get("assetIds"),
-        ));
+        return Err(validation(IssueCode::TooSmall, path, value));
     }
     if ids.len() > max {
-        return Err(validation(
-            IssueCode::TooBig,
-            "assetIds",
-            body.get("assetIds"),
-        ));
+        return Err(validation(IssueCode::TooBig, path, value));
     }
     let mut unique: Vec<String> = Vec::new();
     for (index, sent) in ids.iter().enumerate() {
-        let path = format!("assetIds.{index}");
+        let path = format!("{path}.{index}");
         let Some(id) = sent.as_str() else {
             return Err(validation(IssueCode::InvalidType, &path, Some(sent)));
         };
@@ -1463,8 +1454,8 @@ pub(super) struct Backend {
     discussions: discussions::Discussions,
     /// Custom domains.
     domains: domains::Domains,
-    /// Share links.
-    share_links: share_links::ShareLinks,
+    /// Shared pages.
+    shared_pages: shared_pages::SharedPages,
     configuration: configuration::Configuration,
     /// The `resource.sequence` of each asset's latest event, which the API keeps on the asset.
     asset_sequences: HashMap<String, u64>,
@@ -2213,7 +2204,7 @@ impl Backend {
             policies: policies::Policies::default(),
             discussions: discussions::Discussions::default(),
             domains: domains::Domains::default(),
-            share_links: share_links::ShareLinks::default(),
+            shared_pages: shared_pages::SharedPages::default(),
             configuration: configuration::Configuration::default(),
             asset_sequences: HashMap::new(),
             processing_options: HashMap::new(),
@@ -3156,7 +3147,11 @@ impl Backend {
     /// `batch-id` fact. The edits and `auto-tag` record no events. Mock assets carry no safety
     /// holds.
     fn batch(&mut self, body: Map<String, Value>, now: u64) -> Outcome<Value> {
-        let unique = check_asset_ids(&body, crate::ASSET_BATCH_MAX_ASSETS)?;
+        let unique = check_asset_ids(
+            body.get("assetIds"),
+            "assetIds",
+            crate::ASSET_BATCH_MAX_ASSETS,
+        )?;
         let operation = match body.get("operation").and_then(Value::as_str) {
             Some(
                 operation @ ("delete" | "delete-permanently" | "restore" | "remove-content"
@@ -3506,7 +3501,7 @@ impl Backend {
                 | "policies.create"
                 | "lenses.create"
                 | "domains.create"
-                | "shareLinks.create"
+                | "sharedPages.create"
                 | "threads.create"
                 | "uploaders.create"
                 | "metadataFields.create",
@@ -3579,8 +3574,8 @@ impl Backend {
                     ("GET", "posts") => self.list_posts(&self.options.project_id, q),
                     ("GET", "domains") => self.list_domains(q),
                     ("POST", "domains") => self.create_domain(body, now),
-                    ("GET", "share-links") => self.list_share_links(q, now),
-                    ("POST", "share-links") => self.create_share_link(body, now),
+                    ("GET", "shared-pages") => self.list_shared_pages(q, now),
+                    ("POST", "shared-pages") => self.create_shared_page(body, now),
                     ("GET", _) if matches!(route, [authors, _, signals] if authors == "authors" && signals == "signals") => {
                         self.list_author_signals(&route[1], q)
                     }
@@ -3666,7 +3661,7 @@ impl Backend {
             [scope, route @ ..] if scope == "policies" => self.policy_route(method, route, q, body),
             [scope, id] if scope == "lenses" => self.lens_route(method, id, body, now),
             [scope, id] if scope == "domains" => self.domain_route(method, id, body, now),
-            [scope, id] if scope == "share-links" => self.share_link_route(method, id, body, now),
+            [scope, id] if scope == "shared-pages" => self.shared_page_route(method, id, body, now),
             [scope, id] if scope == "threads" => self.thread_route(method, id, body),
             [scope, id] if scope == "posts" => self.post_route(method, id, body, now),
             [scope, id, suffix]
@@ -7470,11 +7465,11 @@ impl Backend {
             ("GET", ["domains", _]) => "domains.retrieve",
             ("PATCH", ["domains", _]) => "domains.update",
             ("DELETE", ["domains", _]) => "domains.delete",
-            ("GET", ["projects", _, "share-links"]) => "shareLinks.list",
-            ("POST", ["projects", _, "share-links"]) => "shareLinks.create",
-            ("GET", ["share-links", _]) => "shareLinks.retrieve",
-            ("PATCH", ["share-links", _]) => "shareLinks.update",
-            ("DELETE", ["share-links", _]) => "shareLinks.delete",
+            ("GET", ["projects", _, "shared-pages"]) => "sharedPages.list",
+            ("POST", ["projects", _, "shared-pages"]) => "sharedPages.create",
+            ("GET", ["shared-pages", _]) => "sharedPages.retrieve",
+            ("PATCH", ["shared-pages", _]) => "sharedPages.update",
+            ("DELETE", ["shared-pages", _]) => "sharedPages.delete",
             ("GET", ["projects", _, "threads"]) => "threads.list",
             ("POST", ["projects", _, "threads"]) => "threads.create",
             ("GET", ["projects", _, "posts"]) => "posts.list",
@@ -7546,7 +7541,7 @@ fn covers(target: &str, operation: &str) -> bool {
                 | ("assets.iterateTimeline", "assets.listTimeline")
                 | ("folders.iterate", "folders.list")
                 | ("domains.iterate", "domains.list")
-                | ("shareLinks.iterate", "shareLinks.list")
+                | ("sharedPages.iterate", "sharedPages.list")
                 | ("threads.iterate", "threads.list")
                 | ("posts.iterate", "posts.list")
                 | ("hashLists.iterate", "hashLists.list")

@@ -70,7 +70,7 @@ final class MockState: @unchecked Sendable {
   let hashLists = J.object()
   let hashListEntries = J.object()
   let domains = J.object()
-  let shareLinks = J.object()
+  let sharedPages = J.object()
   let threads = J.object()
   let posts = J.object()
 }
@@ -182,8 +182,8 @@ final class FakeAPI: @unchecked Sendable {
   static let siteOriginPattern =
     #"\A(?:https?://(?:[a-z0-9.-]+(?::\d{1,5})?|(?:localhost|127\.0\.0\.1):\*)|(?:capacitor|ionic|tauri)://[a-z0-9.-]+)\z"#
   static let customDomainsMaxPerProject = 10
-  static let domainCreateKeys = ["hostname", "cloudinaryPaths"]
-  static let domainUpdateKeys = ["cloudinaryPaths"]
+  static let domainCreateKeys = ["hostname", "cloudinaryPaths", "sharedPages"]
+  static let domainUpdateKeys = ["cloudinaryPaths", "sharedPages"]
   static let domainHostnamePattern = #"\A(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.){2,}[a-z]{2,63}\z"#
   static let domainHostnameMaxLength = 253
   static let domainCnameTarget = "domains.calmlens.com"
@@ -1295,7 +1295,7 @@ final class FakeAPI: @unchecked Sendable {
     case "folders": return reply(try folder(method, parts, json))
     case "hash-lists": return reply(try hashList(method, parts, query, json))
     case "domains": return reply(try domain(method, parts, json))
-    case "share-links": return reply(try shareLink(method, parts, json))
+    case "shared-pages": return reply(try sharedPage(method, parts, json))
     case "threads": return reply(try thread(method, parts, json))
     case "posts": return reply(try post(method, parts, json))
     case "policies": return reply(try policies(method, parts, query, json))
@@ -1323,8 +1323,8 @@ final class FakeAPI: @unchecked Sendable {
     if get && route(rest, ["folders"]) { return reply(try folderPage(query)) }
     if method == "POST" && route(rest, ["folders"]) { return reply(try createFolder(json)) }
     if rest.first == "authors" || route(rest, ["domains"]) { return try projectPeople(method, parts, query, json) }
-    if get && route(rest, ["share-links"]) { return reply(try listShareLinks(query)) }
-    if method == "POST" && route(rest, ["share-links"]) { return try createShareLink(json) }
+    if get && route(rest, ["shared-pages"]) { return reply(try listSharedPages(query)) }
+    if method == "POST" && route(rest, ["shared-pages"]) { return try createSharedPage(json) }
     if method == "POST" && route(rest, ["discussion-imports"]) { return reply(try importDiscussions(projectId, json)) }
     if get && route(rest, ["threads"]) { return reply(try listThreads(projectId, query)) }
     if method == "POST" && route(rest, ["threads"]) { return respond(201, try createThread(projectId, json)) }
@@ -1436,13 +1436,13 @@ final class FakeAPI: @unchecked Sendable {
   }
 
   /// A body's `assetIds`: one to `max` asset IDs.
-  func checkBatchIds(_ ids: J?, max: Int = 500) throws {
-    guard let ids, let items = ids.array else { try invalid("validation/invalid-type", "assetIds", ids) }
-    if items.isEmpty { try invalid("validation/too-small", "assetIds", ids) }
-    if items.count > max { try invalid("validation/too-big", "assetIds", ids) }
+  func checkBatchIds(_ ids: J?, max: Int = 500, path: String = "assetIds") throws {
+    guard let ids, let items = ids.array else { try invalid("validation/invalid-type", path, ids) }
+    if items.isEmpty { try invalid("validation/too-small", path, ids) }
+    if items.count > max { try invalid("validation/too-big", path, ids) }
     for (index, id) in items.enumerated() {
-      guard let text = id.string else { try invalid("validation/invalid-type", "assetIds.\(index)", id) }
-      if !matches(text, Self.assetIdPattern) { try invalid("validation/invalid-format", "assetIds.\(index)", id) }
+      guard let text = id.string else { try invalid("validation/invalid-type", "\(path).\(index)", id) }
+      if !matches(text, Self.assetIdPattern) { try invalid("validation/invalid-format", "\(path).\(index)", id) }
     }
   }
 

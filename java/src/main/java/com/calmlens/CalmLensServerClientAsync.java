@@ -32,7 +32,7 @@ public final class CalmLensServerClientAsync {
   private final ProjectServiceAsync projects = new ProjectServiceAsync();
   private final DiscussionServiceAsync discussions = new DiscussionServiceAsync();
   private final CustomDomainServiceAsync domains = new CustomDomainServiceAsync();
-  private final ShareLinkServiceAsync shareLinks = new ShareLinkServiceAsync();
+  private final SharedPageServiceAsync sharedPages = new SharedPageServiceAsync();
   private final ThreadServiceAsync threads = new ThreadServiceAsync();
   private final PostServiceAsync posts = new PostServiceAsync();
   private final HashListServiceAsync hashLists = new HashListServiceAsync();
@@ -72,8 +72,8 @@ public final class CalmLensServerClientAsync {
   /** @return {@link CalmLensServerClient#domains()}, asynchronous */
   public CustomDomainServiceAsync domains() { return domains; }
 
-  /** @return {@link CalmLensServerClient#shareLinks()}, asynchronous */
-  public ShareLinkServiceAsync shareLinks() { return shareLinks; }
+  /** @return {@link CalmLensServerClient#sharedPages()}, asynchronous */
+  public SharedPageServiceAsync sharedPages() { return sharedPages; }
 
   /** @return {@link CalmLensServerClient#threads()}, asynchronous */
   public ThreadServiceAsync threads() { return threads; }
@@ -1037,86 +1037,86 @@ public final class CalmLensServerClientAsync {
     public CompletableFuture<Void> delete(String domainId, @Nullable RequestOptions requestOptions) { return run(() -> { sync.domains().delete(domainId, requestOptions); return null; }); }
   }
 
-  /** {@link CalmLensServerClient.ShareLinkService}, asynchronous. */
-  public final class ShareLinkServiceAsync {
-    private ShareLinkServiceAsync() {}
+  /** {@link CalmLensServerClient.SharedPageService}, asynchronous. */
+  public final class SharedPageServiceAsync {
+    private SharedPageServiceAsync() {}
 
     /**
-     * {@link CalmLensServerClient.ShareLinkService#list()}, run on the async executor.
+     * {@link CalmLensServerClient.SharedPageService#list()}, run on the async executor.
      *
      * @return the result, or the exception the call throws
      */
-    public CompletableFuture<ShareLinkPage> list() { return run(() -> sync.shareLinks().list()); }
+    public CompletableFuture<SharedPagePage> list() { return run(() -> sync.sharedPages().list()); }
 
     /**
-     * {@link CalmLensServerClient.ShareLinkService#list(ShareLinkListParams)}, run on the async executor.
+     * {@link CalmLensServerClient.SharedPageService#list(SharedPageListParams)}, run on the async executor.
      *
      * @return the result, or the exception the call throws
      */
-    public CompletableFuture<ShareLinkPage> list(@Nullable ShareLinkListParams params) { return run(() -> sync.shareLinks().list(params)); }
+    public CompletableFuture<SharedPagePage> list(@Nullable SharedPageListParams params) { return run(() -> sync.sharedPages().list(params)); }
 
     /**
-     * {@link CalmLensServerClient.ShareLinkService#list(ShareLinkListParams, RequestOptions)}, run on the async executor.
+     * {@link CalmLensServerClient.SharedPageService#list(SharedPageListParams, RequestOptions)}, run on the async executor.
      *
      * @return the result, or the exception the call throws
      */
-    public CompletableFuture<ShareLinkPage> list(@Nullable ShareLinkListParams params, @Nullable RequestOptions requestOptions) { return run(() -> sync.shareLinks().list(params, requestOptions)); }
+    public CompletableFuture<SharedPagePage> list(@Nullable SharedPageListParams params, @Nullable RequestOptions requestOptions) { return run(() -> sync.sharedPages().list(params, requestOptions)); }
 
     /**
-     * {@link CalmLensServerClient.ShareLinkService#retrieve(String)}, run on the async executor.
+     * {@link CalmLensServerClient.SharedPageService#retrieve(String)}, run on the async executor.
      *
      * @return the result, or the exception the call throws
      */
-    public CompletableFuture<ShareLink> retrieve(String shareLinkId) { return run(() -> sync.shareLinks().retrieve(shareLinkId)); }
+    public CompletableFuture<SharedPage> retrieve(String sharedPageId) { return run(() -> sync.sharedPages().retrieve(sharedPageId)); }
 
     /**
-     * {@link CalmLensServerClient.ShareLinkService#retrieve(String, RequestOptions)}, run on the async executor.
+     * {@link CalmLensServerClient.SharedPageService#retrieve(String, RequestOptions)}, run on the async executor.
      *
      * @return the result, or the exception the call throws
      */
-    public CompletableFuture<ShareLink> retrieve(String shareLinkId, @Nullable RequestOptions requestOptions) { return run(() -> sync.shareLinks().retrieve(shareLinkId, requestOptions)); }
+    public CompletableFuture<SharedPage> retrieve(String sharedPageId, @Nullable RequestOptions requestOptions) { return run(() -> sync.sharedPages().retrieve(sharedPageId, requestOptions)); }
 
     /**
-     * {@link CalmLensServerClient.ShareLinkService#create(ShareLinkCreateParams)}, run on the async executor.
+     * {@link CalmLensServerClient.SharedPageService#create(SharedPageCreateParams)}, run on the async executor.
      *
      * @return the result, or the exception the call throws
      */
-    public CompletableFuture<ShareLink> create(ShareLinkCreateParams params) { return run(() -> sync.shareLinks().create(params)); }
+    public CompletableFuture<SharedPage> create(SharedPageCreateParams params) { return run(() -> sync.sharedPages().create(params)); }
 
     /**
-     * {@link CalmLensServerClient.ShareLinkService#create(ShareLinkCreateParams, RequestOptions)}, run on the async executor.
+     * {@link CalmLensServerClient.SharedPageService#create(SharedPageCreateParams, RequestOptions)}, run on the async executor.
      *
      * @return the result, or the exception the call throws
      */
-    public CompletableFuture<ShareLink> create(ShareLinkCreateParams params, @Nullable RequestOptions requestOptions) { return run(() -> sync.shareLinks().create(params, requestOptions)); }
+    public CompletableFuture<SharedPage> create(SharedPageCreateParams params, @Nullable RequestOptions requestOptions) { return run(() -> sync.sharedPages().create(params, requestOptions)); }
 
     /**
-     * {@link CalmLensServerClient.ShareLinkService#update(String, ShareLinkUpdateParams)}, run on the async executor.
+     * {@link CalmLensServerClient.SharedPageService#update(String, SharedPageUpdateParams)}, run on the async executor.
      *
      * @return the result, or the exception the call throws
      */
-    public CompletableFuture<ShareLink> update(String shareLinkId, ShareLinkUpdateParams params) { return run(() -> sync.shareLinks().update(shareLinkId, params)); }
+    public CompletableFuture<SharedPage> update(String sharedPageId, SharedPageUpdateParams params) { return run(() -> sync.sharedPages().update(sharedPageId, params)); }
 
     /**
-     * {@link CalmLensServerClient.ShareLinkService#update(String, ShareLinkUpdateParams, RequestOptions)}, run on the async executor.
+     * {@link CalmLensServerClient.SharedPageService#update(String, SharedPageUpdateParams, RequestOptions)}, run on the async executor.
      *
      * @return the result, or the exception the call throws
      */
-    public CompletableFuture<ShareLink> update(String shareLinkId, ShareLinkUpdateParams params, @Nullable RequestOptions requestOptions) { return run(() -> sync.shareLinks().update(shareLinkId, params, requestOptions)); }
+    public CompletableFuture<SharedPage> update(String sharedPageId, SharedPageUpdateParams params, @Nullable RequestOptions requestOptions) { return run(() -> sync.sharedPages().update(sharedPageId, params, requestOptions)); }
 
     /**
-     * {@link CalmLensServerClient.ShareLinkService#delete(String)}, run on the async executor.
+     * {@link CalmLensServerClient.SharedPageService#delete(String)}, run on the async executor.
      *
      * @return the result, or the exception the call throws
      */
-    public CompletableFuture<Void> delete(String shareLinkId) { return run(() -> { sync.shareLinks().delete(shareLinkId); return null; }); }
+    public CompletableFuture<Void> delete(String sharedPageId) { return run(() -> { sync.sharedPages().delete(sharedPageId); return null; }); }
 
     /**
-     * {@link CalmLensServerClient.ShareLinkService#delete(String, RequestOptions)}, run on the async executor.
+     * {@link CalmLensServerClient.SharedPageService#delete(String, RequestOptions)}, run on the async executor.
      *
      * @return the result, or the exception the call throws
      */
-    public CompletableFuture<Void> delete(String shareLinkId, @Nullable RequestOptions requestOptions) { return run(() -> { sync.shareLinks().delete(shareLinkId, requestOptions); return null; }); }
+    public CompletableFuture<Void> delete(String sharedPageId, @Nullable RequestOptions requestOptions) { return run(() -> { sync.sharedPages().delete(sharedPageId, requestOptions); return null; }); }
   }
 
   /** {@link CalmLensServerClient.ThreadService}, asynchronous. */

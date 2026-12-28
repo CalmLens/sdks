@@ -40,7 +40,7 @@ const ID_PREFIXES = {
 	author: "athr",
 	discussionImport: "dimp",
 	customDomain: "dom",
-	shareLink: "shr",
+	sharedPage: "shr",
 	connection: "cnx"
 };
 const ALPHABET = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz";

@@ -216,12 +216,6 @@ extension FakeAPI {
   }
 
 
-  func checkDomainCloudinaryPaths(_ json: J) throws -> Bool? {
-    let value = json["cloudinaryPaths"]
-    if json.has("cloudinaryPaths") && !boolean(value) { try invalid("validation/invalid-type", "cloudinaryPaths", value) }
-    return value.bool
-  }
-
   /// `GET /projects/:projectId/domains`: newest first.
   func listDomains(_ query: J) throws -> J {
     try checkListQuery(query)
@@ -237,7 +231,7 @@ extension FakeAPI {
     if !json.isObject { try invalid("validation/invalid-type", "", json) }
     try rejectUnknownKeys(json, "", FakeAPI.domainCreateKeys)
     let hostname = try checkDomainHostname(MockValidation.at(json, "hostname"))
-    let cloudinaryPaths = try checkDomainCloudinaryPaths(json)
+    for key in FakeAPI.domainUpdateKeys { try checkFlag(json, key) }
     if state.domains.values.filter({ $0["projectId"].string == projectId }).count >= FakeAPI.customDomainsMaxPerProject {
       try fail(ErrorCodes.customDomainLimitReached, details: J([("limit", J(FakeAPI.customDomainsMaxPerProject))]))
     }
@@ -254,7 +248,7 @@ extension FakeAPI {
         ("value", J("calmlens-verification=\(domainId)")),
       ])),
       ("dnsRecord", J([("type", J("CNAME")), ("name", J(hostname)), ("value", J(FakeAPI.domainCnameTarget))])),
-      ("problems", J.array()), ("cloudinaryPaths", J(cloudinaryPaths ?? false)), ("checkedAt", .null),
+      ("problems", J.array()), ("cloudinaryPaths", J(json["cloudinaryPaths"].truthy)), ("sharedPages", J(json["sharedPages"].truthy)), ("checkedAt", .null),
       ("createdAt", J(time)), ("updatedAt", J(time)),
     ])
     state.domains[domainId] = domain
@@ -275,9 +269,9 @@ extension FakeAPI {
   func updateDomain(_ domainId: String, _ json: J) throws -> J {
     if !json.isObject { try invalid("validation/invalid-type", "", json) }
     try rejectUnknownKeys(json, "", FakeAPI.domainUpdateKeys)
-    let cloudinaryPaths = try checkDomainCloudinaryPaths(json)
+    for key in FakeAPI.domainUpdateKeys { try checkFlag(json, key) }
     let domain = try findDomain(domainId)
-    if json.has("cloudinaryPaths") { domain["cloudinaryPaths"] = J(cloudinaryPaths) }
+    for key in json.keys { domain[key] = json[key].copy() }
     domain["updatedAt"] = J(now())
     return domain
   }

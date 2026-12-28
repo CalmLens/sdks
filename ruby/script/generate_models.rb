@@ -33,7 +33,7 @@ module CalmLens
       'authors.export' => 'AuthorExport', 'authors.deleteAvatar' => 'Author', 'authors.updateProfile' => 'Author',
       'discussions.import' => 'DiscussionImportResult',
       'domains.list' => 'CustomDomainPage', 'domains.retrieve' => 'CustomDomain',
-      'shareLinks.list' => 'ShareLinkPage', 'shareLinks.retrieve' => 'ShareLink',
+      'sharedPages.list' => 'SharedPagePage', 'sharedPages.retrieve' => 'SharedPage',
       'threads.list' => 'DiscussionThreadPage', 'threads.retrieve' => 'DiscussionThread',
       'posts.list' => 'DiscussionPostPage', 'posts.retrieve' => 'DiscussionPost',
       'hashLists.list' => 'HashListPage', 'hashLists.retrieve' => 'HashList',

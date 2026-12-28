@@ -989,23 +989,33 @@ _HUMAN_CHECK_MODES = ("off", "invisible", "always")
 _STREAM_MAX_RESOLUTIONS = ("1080p", "1440p", "2160p")
 #: The most custom domains a project can have (CustomDomain.ts, CUSTOM_DOMAINS_MAX_PER_PROJECT).
 _CUSTOM_DOMAINS_MAX_PER_PROJECT = 10
-_DOMAIN_CREATE_KEYS = ("hostname", "cloudinaryPaths")
-_DOMAIN_UPDATE_KEYS = ("cloudinaryPaths",)
+_DOMAIN_CREATE_KEYS = ("hostname", "cloudinaryPaths", "sharedPages")
+_DOMAIN_UPDATE_KEYS = ("cloudinaryPaths", "sharedPages")
 #: A custom domain's hostname once trimmed and lowercased: a subdomain, ending in an alphabetic
 #: top-level domain (CustomDomain.ts), of up to 253 characters.
 _DOMAIN_HOSTNAME = re.compile(r"(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.){2,}[a-z]{2,63}")
 _DOMAIN_HOSTNAME_MAX_LENGTH = 253
 #: What every domain's CNAME record points to (CustomDomains.ts, customDomainCnameTarget).
 _DOMAIN_CNAME_TARGET = "domains.calmlens.com"
-#: A share link's limits (ShareLink.ts), and the fields its requests take.
-_SHARE_LINKS_MAX_PER_PROJECT = 1000
-_SHARE_LINK_MAX_ASSETS = 100
-_SHARE_LINK_DEFAULT_LIFETIME_MS = 7 * 24 * 60 * 60_000
-_SHARE_LINK_MAX_DOWNLOAD_LIMIT = 1_000_000
-_SHARE_LINK_CREATE_KEYS = ("folderId", "includeSubfolders", "assetIds", "title", "message", "allowDownload",
-                           "maxDownloads", "notifyCreator", "excludeAiSafetyFlagged", "password", "expiresAt")
-_SHARE_LINK_UPDATE_KEYS = ("title", "message", "allowDownload", "maxDownloads", "notifyCreator",
-                           "excludeAiSafetyFlagged", "password", "expiresAt")
+#: A shared page's limits (SharedPage.ts), and the fields its requests take.
+_SHARED_PAGES_MAX_PER_PROJECT = 1000
+_SHARED_PAGE_MAX_SECTIONS = 12
+_SHARED_PAGE_SECTION_MAX_ASSETS = 100
+_SHARED_PAGE_MAX_ALLOWED_EMAILS = 500
+_SHARED_PAGE_DEFAULT_LIFETIME_MS = 7 * 24 * 60 * 60_000
+_SHARED_PAGE_MAX_DOWNLOAD_LIMIT = 1_000_000
+_SHARED_PAGE_KEYS = ("sections", "collect", "title", "message", "slug", "coverAssetId", "allowDownload",
+                     "maxDownloads", "notifyCreator", "excludeAiSafetyFlagged", "allowedEmails",
+                     "allowAccessRequests", "password", "expiresAt")
+_SHARED_PAGE_SECTION_KEYS = ("title", "folderId", "includeSubfolders", "assetIds")
+#: A page's readable address: words joined by hyphens, never one that could be a page's random
+#: address or a path its host uses for something else.
+_SHARED_PAGE_SLUG = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")
+_SHARED_PAGE_TOKEN = re.compile(r"[0-9A-Za-z]{22}")
+_SHARED_PAGE_RESERVED_SLUGS = ("share-assets", "favicon", "robots", "sitemap", "well-known")
+#: Who may open a page: an address, or ``@example.com`` for everyone at a domain.
+_SHARED_PAGE_ALLOWED_EMAIL = re.compile(
+    r'(?:[^\s@,;<>"]+)?@(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}')
 _DISCUSSION_PREMODERATIONS = ("off", "new-authors", "all")
 _DISCUSSION_SORTS = ("newest", "oldest", "top")
 _POST_STATUSES = ("published", "limited", "pending", "removed", "deleted")
@@ -1070,8 +1080,8 @@ _OPERATIONS = frozenset({
     "hashLists.update", "hashLists.delete", "hashLists.listEntries", "hashLists.iterateEntries", "hashLists.addEntry",
     "hashLists.removeEntry", "discussions.import",
     "domains.list", "domains.iterate", "domains.create", "domains.retrieve", "domains.update", "domains.delete",
-    "shareLinks.list", "shareLinks.iterate", "shareLinks.create", "shareLinks.retrieve", "shareLinks.update",
-    "shareLinks.delete",
+    "sharedPages.list", "sharedPages.iterate", "sharedPages.create", "sharedPages.retrieve", "sharedPages.update",
+    "sharedPages.delete",
     "threads.list", "threads.iterate", "threads.retrieve", "threads.create",
     "threads.update", "threads.delete", "posts.list", "posts.iterate", "posts.retrieve", "posts.update", "posts.decide",
     "policies.list", "policies.iterate", "policies.retrieve", "policies.create",
@@ -2034,6 +2044,21 @@ def _check_string(value: Any, path: str, minimum: int, maximum: int) -> str:
     return trimmed
 
 
+def _check_boolean(value: Any, path: str) -> bool:
+    if not isinstance(value, bool):
+        raise _invalid_field("validation/invalid-type", path, value)
+    return value
+
+
+def _check_id(value: Any, pattern: re.Pattern[str], path: str) -> str:
+    """The ID of an asset or folder, by its ``pattern``."""
+    if not isinstance(value, str):
+        raise _invalid_field("validation/invalid-type", path, value)
+    if not pattern.fullmatch(value):
+        raise _invalid_field("validation/invalid-format", path, value)
+    return value
+
+
 def _check_integer(value: Any, path: str, minimum: int, maximum: int) -> int:
     if not _is_whole_number(value):
         raise _invalid_field("validation/invalid-type", path, value)
@@ -2372,8 +2397,8 @@ class MockCalmLensServerClient(CalmLensServerClient):
         # Custom domains by ID. The mock has no edge provider: a new domain waits for its DNS
         # record (``pending-dns``) and is never checked, so it stays there.
         self._domains: dict[str, dict[str, Any]] = {}
-        # Share links by ID, without their ``status``.
-        self._share_links: dict[str, dict[str, Any]] = {}
+        # Shared pages by ID, without their ``status``.
+        self._shared_pages: dict[str, dict[str, Any]] = {}
         self._threads: dict[str, dict[str, Any]] = {}
         self._posts: dict[str, dict[str, Any]] = {}
         self.database_storage = options.get("database_storage") or InMemoryMockDatabaseStorage()
@@ -3067,8 +3092,8 @@ class MockCalmLensServerClient(CalmLensServerClient):
                 return {"GET": ["threads.list", "threads.iterate"], "POST": ["threads.create"]}.get(method, [])
             if route == "domains":
                 return ["domains.list", "domains.iterate"] if method == "GET" else ["domains.create"]
-            if route == "share-links":
-                return ["shareLinks.list", "shareLinks.iterate"] if method == "GET" else ["shareLinks.create"]
+            if route == "shared-pages":
+                return ["sharedPages.list", "sharedPages.iterate"] if method == "GET" else ["sharedPages.create"]
             if len(parts) == 5 and parts[2] == "authors":
                 return {"signals": ["authors.listSignals"], "export": ["authors.export"],
                         "avatar": ["authors.deleteAvatar"], "profile": ["authors.updateProfile"],
@@ -3121,8 +3146,8 @@ class MockCalmLensServerClient(CalmLensServerClient):
             return [] if suffix else ["uploaders." + by_method.get(method, "")]
         if resource == "domains":
             return [] if suffix else ["domains." + by_method.get(method, "")]
-        if resource == "share-links":
-            return [] if suffix else ["shareLinks." + by_method.get(method, "")]
+        if resource == "shared-pages":
+            return [] if suffix else ["sharedPages." + by_method.get(method, "")]
         if resource == "folders":
             return ["folders.move"] if suffix == "move" else ["folders." + by_method.get(method, "")]
         if resource == "hash-lists":
@@ -3290,7 +3315,7 @@ class MockCalmLensServerClient(CalmLensServerClient):
             # Like the API: a new folder or hash list is 201 Created, a queued batch 202 Accepted,
             # and deletes answer 200 with an empty object.
             status = {"folders.create": 201, "hashLists.create": 201, "domains.create": 201, "policies.create": 201,
-                      "shareLinks.create": 201, "threads.create": 201,
+                      "sharedPages.create": 201, "threads.create": 201,
                       "lenses.create": 201, "uploaders.create": 201, "metadataFields.create": 201,
                       "assets.batch": 202}.get(operation, 200)
             if isinstance(result, _Answer):
@@ -3388,13 +3413,13 @@ class MockCalmLensServerClient(CalmLensServerClient):
             if method == "GET":
                 return self._domain(identifier)
             return self._update_domain(identifier, body) if method == "PATCH" else self._delete_domain(identifier)
-        if resource == "share-links":
+        if resource == "shared-pages":
             if suffix or method not in ("GET", "PATCH", "DELETE"):
                 raise _Failure(error_codes.REQUEST_ROUTE_NOT_FOUND, f"No route for {method} /{'/'.join(parts)}")
             if method == "GET":
-                return self._share_link_view(self._share_link(identifier))
-            return (self._update_share_link(identifier, body) if method == "PATCH"
-                    else self._delete_share_link(identifier))
+                return self._shared_page_view(self._shared_page(identifier))
+            return (self._update_shared_page(identifier, body) if method == "PATCH"
+                    else self._delete_shared_page(identifier))
         if resource == "lenses" and not suffix:
             return self._dispatch_lens(method, identifier, body)
         if resource == "uploaders":
@@ -3502,10 +3527,10 @@ class MockCalmLensServerClient(CalmLensServerClient):
             if len(parts) > 1 or method not in ("GET", "POST"):
                 raise _Failure(error_codes.REQUEST_ROUTE_NOT_FOUND, f"No route for {method} /{'/'.join(parts)}")
             return self._list_domains(query) if method == "GET" else self._create_domain(body)
-        if resource == "share-links":
+        if resource == "shared-pages":
             if len(parts) > 1 or method not in ("GET", "POST"):
                 raise _Failure(error_codes.REQUEST_ROUTE_NOT_FOUND, f"No route for {method} /{'/'.join(parts)}")
-            return self._list_share_links(query) if method == "GET" else self._create_share_link(body)
+            return self._list_shared_pages(query) if method == "GET" else self._create_shared_page(body)
         if resource == "hash-lists":
             if method == "GET":
                 lists = [h for h in self.database_storage.hash_lists.values()
@@ -5079,10 +5104,10 @@ class MockCalmLensServerClient(CalmLensServerClient):
 
 
     @staticmethod
-    def _check_domain_cloudinary_paths(cloudinary_paths: Any) -> Any:
-        if cloudinary_paths is not _ABSENT and not isinstance(cloudinary_paths, bool):
-            raise _invalid_field("validation/invalid-type", "cloudinaryPaths", cloudinary_paths)
-        return cloudinary_paths
+    def _check_domain_options(body: dict[str, Any]) -> dict[str, Any]:
+        """What a domain serves, of the options the body holds."""
+        return {field: _check_boolean(body[field], field)
+                for field in ("cloudinaryPaths", "sharedPages") if field in body}
 
     def _list_domains(self, query: dict[str, Any]) -> dict[str, Any]:
         self._cursor_page_query(query)
@@ -5094,7 +5119,7 @@ class MockCalmLensServerClient(CalmLensServerClient):
         ``custom-domain/hostname-taken``."""
         _reject_unknown_keys(body, "", _DOMAIN_CREATE_KEYS)
         hostname = _check_domain_hostname(body.get("hostname", _ABSENT))
-        cloudinary_paths = self._check_domain_cloudinary_paths(body.get("cloudinaryPaths", _ABSENT))
+        options = self._check_domain_options(body)
         if len(self._domains) >= _CUSTOM_DOMAINS_MAX_PER_PROJECT:
             raise _Failure(error_codes.CUSTOM_DOMAIN_LIMIT_REACHED, details={"limit": _CUSTOM_DOMAINS_MAX_PER_PROJECT})
         if any(domain["hostname"] == hostname for domain in self._domains.values()):
@@ -5106,19 +5131,17 @@ class MockCalmLensServerClient(CalmLensServerClient):
             "hostname": hostname, "status": "pending-dns",
             "verificationRecord": {"type": "TXT", "name": f"_calmlens-verification.{hostname}", "value": f"calmlens-verification={domain_id}"},
             "dnsRecord": {"type": "CNAME", "name": hostname, "value": _DOMAIN_CNAME_TARGET}, "problems": [],
-            "cloudinaryPaths": False if cloudinary_paths is _ABSENT else cloudinary_paths, "checkedAt": None,
-            "createdAt": now, "updatedAt": now}
+            "cloudinaryPaths": False, "sharedPages": False, "checkedAt": None,
+            "createdAt": now, "updatedAt": now, **options}
         self._domains[domain["id"]] = domain
         return domain
 
     def _update_domain(self, domain_id: str, body: dict[str, Any]) -> dict[str, Any]:
         """``PATCH /domains/:domainId``: changes only what the body holds; ``projectId: null`` clears it."""
         _reject_unknown_keys(body, "", _DOMAIN_UPDATE_KEYS)
-        cloudinary_paths = self._check_domain_cloudinary_paths(body.get("cloudinaryPaths", _ABSENT))
+        options = self._check_domain_options(body)
         domain = self._domain(domain_id)
-        if cloudinary_paths is not _ABSENT:
-            domain["cloudinaryPaths"] = cloudinary_paths
-        domain["updatedAt"] = self.now()
+        domain.update(options, updatedAt=self.now())
         return domain
 
     def _delete_domain(self, domain_id: str) -> None:
@@ -5126,149 +5149,209 @@ class MockCalmLensServerClient(CalmLensServerClient):
         self._domain(domain_id)
         del self._domains[domain_id]
 
-    # Share links live in memory, as ShareLinks.ts keeps them. The mock serves no share pages:
-    # ``url`` is a link of the API's shape that opens nothing.
+    # Shared pages live in memory, as SharedPages.ts keeps them. The mock serves none of them:
+    # ``url`` is a link of the API's shape that opens nothing, and no files arrive through it.
 
-    def _share_link(self, share_link_id: str) -> dict[str, Any]:
-        link = self._share_links.get(share_link_id)
-        if link is None:
-            raise _Failure(error_codes.SHARE_LINK_NOT_FOUND)
-        return link
+    def _shared_page(self, shared_page_id: str) -> dict[str, Any]:
+        page = self._shared_pages.get(shared_page_id)
+        if page is None:
+            raise _Failure(error_codes.SHARED_PAGE_NOT_FOUND)
+        return page
 
-    def _share_link_view(self, link: dict[str, Any]) -> dict[str, Any]:
-        expired = link["expiresAt"] is not None and link["expiresAt"] <= self.now()
-        return {**link, "status": "expired" if expired else "active"}
+    def _shared_page_view(self, page: dict[str, Any]) -> dict[str, Any]:
+        expired = page["expiresAt"] is not None and page["expiresAt"] <= self.now()
+        return {**page, "url": f"https://mock.calmlens.page/{page['slug'] or page['id'][len('shr_'):]}",
+                "status": "expired" if expired else "active"}
 
     @staticmethod
-    def _check_share_link_settings(body: dict[str, Any], nullable: bool) -> dict[str, Any]:
-        """The settings a new link and an update share. Only an update takes ``null`` for the text
-        and password."""
+    def _check_shared_page_section(value: Any, path: str) -> dict[str, Any]:
+        section = _check_object(value, path)
+        title, folder_id, asset_ids = (section.get(key) for key in ("title", "folderId", "assetIds"))
+        if title is not None:
+            title = _check_string(title, f"{path}.title", 1, 120)
+        if folder_id is not None:
+            _check_id(folder_id, _FOLDER_ID_PATTERN, f"{path}.folderId")
+        include_subfolders = _check_boolean(section.get("includeSubfolders", True), f"{path}.includeSubfolders")
+        if asset_ids is not None:
+            assets_path = f"{path}.assetIds"
+            if not isinstance(asset_ids, list):
+                raise _invalid_field("validation/invalid-type", assets_path, asset_ids)
+            if not asset_ids:
+                raise _invalid_field("validation/too-small", assets_path, asset_ids)
+            if len(asset_ids) > _SHARED_PAGE_SECTION_MAX_ASSETS:
+                raise _invalid_field("validation/too-big", assets_path, asset_ids)
+            for index, asset_id in enumerate(asset_ids):
+                _check_id(asset_id, _ASSET_ID_PATTERN, f"{assets_path}.{index}")
+        _reject_unknown_keys(section, path, _SHARED_PAGE_SECTION_KEYS)
+        if (folder_id is None) == (asset_ids is None):
+            raise _invalid_field("validation/invalid-value", path, section)
+        return {"title": title, "folderId": folder_id,
+                "includeSubfolders": folder_id is not None and include_subfolders,
+                "assetIds": None if asset_ids is None else list(dict.fromkeys(asset_ids))}
+
+    @staticmethod
+    def _check_shared_page_emails(value: Any) -> list[str]:
+        if not isinstance(value, list):
+            raise _invalid_field("validation/invalid-type", "allowedEmails", value)
+        if len(value) > _SHARED_PAGE_MAX_ALLOWED_EMAILS:
+            raise _invalid_field("validation/too-big", "allowedEmails", value)
+        entries: dict[str, None] = {}
+        for index, email in enumerate(value):
+            path = f"allowedEmails.{index}"
+            if not isinstance(email, str):
+                raise _invalid_field("validation/invalid-type", path, email)
+            entry = email.strip().lower()
+            if _js_length(entry) > 254 or not _SHARED_PAGE_ALLOWED_EMAIL.fullmatch(entry):
+                raise _invalid_field("validation/invalid-value", path, entry)
+            entries[entry] = None
+        return list(entries)
+
+    def _check_shared_page_body(self, body: dict[str, Any], update: bool) -> dict[str, Any]:
+        """The settings a request holds, as a page keeps them. Only an update takes ``null`` to clear
+        the text, cover and password."""
+        _reject_unknown_keys(body, "", _SHARED_PAGE_KEYS)
         settings: dict[str, Any] = {}
+        #: What the body holds, with what an update clears already settled.
+        given: dict[str, Any] = {}
+        for field, value in body.items():
+            if value is None and (
+                    field in ("collect", "maxDownloads", "allowedEmails", "expiresAt")
+                    or update and field in ("title", "message", "slug", "coverAssetId", "password")):
+                settings["passwordProtected" if field == "password" else field] = (
+                    False if field == "password" else None)
+            else:
+                given[field] = value
+        if "sections" in given:
+            sections = given["sections"]
+            if not isinstance(sections, list):
+                raise _invalid_field("validation/invalid-type", "sections", sections)
+            if len(sections) > _SHARED_PAGE_MAX_SECTIONS:
+                raise _invalid_field("validation/too-big", "sections", sections)
+            settings["sections"] = [self._check_shared_page_section(section, f"sections.{index}")
+                                    for index, section in enumerate(sections)]
+        if "collect" in given:
+            collect = _check_object(given["collect"], "collect")
+            if collect.get("folderId") is not None:
+                _check_id(collect["folderId"], _FOLDER_ID_PATTERN, "collect.folderId")
+            _reject_unknown_keys(collect, "collect", ("folderId",))
+            settings["collect"] = {"folderId": collect.get("folderId")}
         for field, most in (("title", 120), ("message", 1000)):
-            if field in body:
-                empty = nullable and body[field] is None
-                settings[field] = None if empty else _check_string(body[field], field, 1, most)
-        if "allowDownload" in body:
-            if not isinstance(body["allowDownload"], bool):
-                raise _invalid_field("validation/invalid-type", "allowDownload", body["allowDownload"])
-            settings["allowDownload"] = body["allowDownload"]
-        if "maxDownloads" in body:
-            limit = body["maxDownloads"]
-            settings["maxDownloads"] = (None if limit is None
-                                        else _check_integer(limit, "maxDownloads", 1, _SHARE_LINK_MAX_DOWNLOAD_LIMIT))
+            if field in given:
+                settings[field] = _check_string(given[field], field, 1, most)
+        if "slug" in given:
+            if not isinstance(given["slug"], str):
+                raise _invalid_field("validation/invalid-type", "slug", given["slug"])
+            slug = given["slug"].strip().lower()
+            if (not 3 <= len(slug) <= 60 or not _SHARED_PAGE_SLUG.fullmatch(slug)
+                    or _SHARED_PAGE_TOKEN.fullmatch(slug) or slug in _SHARED_PAGE_RESERVED_SLUGS):
+                raise _invalid_field("validation/invalid-value", "slug", slug)
+            settings["slug"] = slug
+        if "coverAssetId" in given:
+            settings["coverAssetId"] = _check_id(given["coverAssetId"], _ASSET_ID_PATTERN, "coverAssetId")
+        for field in ("allowDownload", "excludeAiSafetyFlagged", "allowAccessRequests"):
+            if field in given:
+                settings[field] = _check_boolean(given[field], field)
         # Checked but not kept: an API key has nobody to email.
-        if "notifyCreator" in body and not isinstance(body["notifyCreator"], bool):
-            raise _invalid_field("validation/invalid-type", "notifyCreator", body["notifyCreator"])
-        if "excludeAiSafetyFlagged" in body:
-            if not isinstance(body["excludeAiSafetyFlagged"], bool):
-                raise _invalid_field("validation/invalid-type", "excludeAiSafetyFlagged",
-                                     body["excludeAiSafetyFlagged"])
-            settings["excludeAiSafetyFlagged"] = body["excludeAiSafetyFlagged"]
-        if "password" in body:
-            password = body["password"]
-            if not (nullable and password is None):
-                if not isinstance(password, str):
-                    raise _invalid_field("validation/invalid-type", "password", password)
-                if _js_length(password) < 6:
-                    raise _invalid_field("validation/too-small", "password", password)
-                if _js_length(password) > 128:
-                    raise _invalid_field("validation/too-big", "password", password)
-            settings["passwordProtected"] = password is not None
-        if "expiresAt" in body:
-            expires_at = body["expiresAt"]
-            settings["expiresAt"] = (None if expires_at is None
-                                     else _check_integer(expires_at, "expiresAt", 1, 2 ** 53 - 1))
+        if "notifyCreator" in given:
+            _check_boolean(given["notifyCreator"], "notifyCreator")
+        if "maxDownloads" in given:
+            settings["maxDownloads"] = _check_integer(given["maxDownloads"], "maxDownloads", 1,
+                                                      _SHARED_PAGE_MAX_DOWNLOAD_LIMIT)
+        if "allowedEmails" in given:
+            settings["allowedEmails"] = self._check_shared_page_emails(given["allowedEmails"])
+        if "password" in given:
+            password = given["password"]
+            if not isinstance(password, str):
+                raise _invalid_field("validation/invalid-type", "password", password)
+            if _js_length(password) < 6:
+                raise _invalid_field("validation/too-small", "password", password)
+            if _js_length(password) > 128:
+                raise _invalid_field("validation/too-big", "password", password)
+            settings["passwordProtected"] = True
+        if "expiresAt" in given:
+            settings["expiresAt"] = _check_integer(given["expiresAt"], "expiresAt", 1, 2 ** 53 - 1)
         return settings
 
-    def _require_future_expiry(self, settings: dict[str, Any]) -> None:
+    def _shared_asset(self, asset_id: str) -> dict[str, Any] | None:
+        """One of the project's assets that a page can show: not a child asset, nor in the trash."""
+        asset = self.database_storage.assets.get(asset_id)
+        return (asset if asset and asset["projectId"] == self.project_id and not asset.get("trashedAt")
+                and not asset.get("parentId") else None)
+
+    def _put_shared_page(self, page: dict[str, Any], settings: dict[str, Any], new: bool) -> dict[str, Any]:
+        """Keeps ``page`` with ``settings``, in the order the API checks them: what it shows must
+        exist unless it showed it already, and it must show or collect something."""
+        kept_folders = {section["folderId"] for section in page["sections"]}
+        kept_assets = {asset_id for section in page["sections"] for asset_id in section["assetIds"] or ()}
+        sections = settings.get("sections", [])
+        for section in sections:
+            if section["folderId"] and section["folderId"] not in kept_folders:
+                self._folder(section["folderId"])
+        named = dict.fromkeys(asset_id for section in sections for asset_id in section["assetIds"] or ())
+        missing = [asset_id for asset_id in named
+                   if asset_id not in kept_assets and not self._shared_asset(asset_id)]
+        if missing:
+            raise _Failure(error_codes.ASSET_NOT_FOUND, details={"assetIds": missing})
+        cover = settings.get("coverAssetId")
+        if cover and cover != page["coverAssetId"]:
+            if (self._shared_asset(cover) or {}).get("type") != "image":
+                raise _Failure(error_codes.ASSET_NOT_FOUND, details={"assetIds": [cover]})
         expires_at = settings.get("expiresAt")
         if expires_at is not None and expires_at <= self.now():
-            raise _Failure(error_codes.SHARE_LINK_EXPIRY_INVALID)
+            raise _Failure(error_codes.SHARED_PAGE_EXPIRY_INVALID)
+        collect = settings.get("collect")
+        if collect:
+            settings = {**settings, "collect": {"fileCount": 0, "lastFileAt": None,
+                                                **(page["collect"] or {}), **collect}}
+        updated = {**page, **settings}
+        if not updated["sections"] and not updated["collect"]:
+            raise _Failure(error_codes.SHARED_PAGE_EMPTY)
+        if new and len(self._shared_pages) >= _SHARED_PAGES_MAX_PER_PROJECT:
+            raise _Failure(error_codes.SHARED_PAGE_LIMIT_REACHED, details={"limit": _SHARED_PAGES_MAX_PER_PROJECT})
+        slug = settings.get("slug")
+        if slug and any(other["slug"] == slug and other["id"] != page["id"]
+                        for other in self._shared_pages.values()):
+            raise _Failure(error_codes.SHARED_PAGE_SLUG_TAKEN, details={"slug": slug})
+        # Files come through an uploader, which refuses a folder the project doesn't have.
+        if collect and collect["folderId"] and collect["folderId"] not in self.database_storage.folders:
+            raise _Failure(error_codes.UPLOADER_INVALID_FOLDER)
+        self._shared_pages[page["id"]] = updated
+        return self._shared_page_view(updated)
 
-    def _list_share_links(self, query: dict[str, Any]) -> dict[str, Any]:
-        """``GET /projects/:projectId/share-links``: newest first, or only a folder's with ``folderId``."""
+    def _list_shared_pages(self, query: dict[str, Any]) -> dict[str, Any]:
+        """``GET /projects/:projectId/shared-pages``: newest first, or only those showing ``folderId``."""
         self._cursor_page_query(query, ("folderId",))
         folder_id = query.get("folderId")
         if folder_id is not None:
-            if not _FOLDER_ID_PATTERN.fullmatch(folder_id):
-                raise _invalid_field("validation/invalid-format", "folderId", folder_id)
-            self._folder(folder_id)
-        links = [self._share_link_view(link) for link in self._share_links.values()
-                 if folder_id is None or link["folderId"] == folder_id]
-        return self._page(links, query, f"share-links:{self.project_id}:{folder_id or ''}")
+            self._folder(_check_id(folder_id, _FOLDER_ID_PATTERN, "folderId"))
+        pages = [self._shared_page_view(page) for page in self._shared_pages.values()
+                 if folder_id is None or any(section["folderId"] == folder_id for section in page["sections"])]
+        return self._page(pages, query, f"shared-pages:{self.project_id}:{folder_id or ''}")
 
-    def _create_share_link(self, body: dict[str, Any]) -> dict[str, Any]:
-        """``POST /projects/:projectId/share-links``: shares one of the project's folders, or up to
-        100 of its assets, for seven days unless ``expiresAt`` says otherwise."""
-        _reject_unknown_keys(body, "", _SHARE_LINK_CREATE_KEYS)
-        folder_id = body.get("folderId", _ABSENT)
-        if folder_id is not _ABSENT:
-            if not isinstance(folder_id, str):
-                raise _invalid_field("validation/invalid-type", "folderId", folder_id)
-            if not _FOLDER_ID_PATTERN.fullmatch(folder_id):
-                raise _invalid_field("validation/invalid-format", "folderId", folder_id)
-        include_subfolders = body.get("includeSubfolders", True)
-        if not isinstance(include_subfolders, bool):
-            raise _invalid_field("validation/invalid-type", "includeSubfolders", include_subfolders)
-        asset_ids = body.get("assetIds", _ABSENT)
-        if asset_ids is not _ABSENT:
-            if not isinstance(asset_ids, list):
-                raise _invalid_field("validation/invalid-type", "assetIds", asset_ids)
-            if not asset_ids:
-                raise _invalid_field("validation/too-small", "assetIds", asset_ids)
-            if len(asset_ids) > _SHARE_LINK_MAX_ASSETS:
-                raise _invalid_field("validation/too-big", "assetIds", asset_ids)
-            for index, asset_id in enumerate(asset_ids):
-                if not isinstance(asset_id, str):
-                    raise _invalid_field("validation/invalid-type", f"assetIds.{index}", asset_id)
-                if not _ASSET_ID_PATTERN.fullmatch(asset_id):
-                    raise _invalid_field("validation/invalid-format", f"assetIds.{index}", asset_id)
-        settings = self._check_share_link_settings(body, False)
-        if (folder_id is _ABSENT) == (asset_ids is _ABSENT):
-            raise _invalid_field("validation/invalid-value", "", body)
-        shared: list[str] | None = None
-        if folder_id is not _ABSENT:
-            self._folder(folder_id)
-        else:
-            shared = list(dict.fromkeys(asset_ids))
-            missing = [asset_id for asset_id in shared if not self._can_share_asset(asset_id)]
-            if missing:
-                raise _Failure(error_codes.ASSET_NOT_FOUND, details={"assetIds": missing})
-        self._require_future_expiry(settings)
-        if len(self._share_links) >= _SHARE_LINKS_MAX_PER_PROJECT:
-            raise _Failure(error_codes.SHARE_LINK_LIMIT_REACHED, details={"limit": _SHARE_LINKS_MAX_PER_PROJECT})
+    def _create_shared_page(self, body: dict[str, Any]) -> dict[str, Any]:
+        """``POST /projects/:projectId/shared-pages``: a page that shows folders and assets, collects
+        files, or both, for seven days unless ``expiresAt`` says otherwise."""
+        settings = self._check_shared_page_body(body, False)
         now = self.now()
-        link_id = self.create_id("shr")
-        link: dict[str, Any] = {
-            "id": link_id, "projectId": self.project_id,
-            "url": f"https://mock.calmlens.page/{link_id[len('shr_'):]}",
-            "title": None, "message": None, "folderId": None if folder_id is _ABSENT else folder_id,
-            "includeSubfolders": folder_id is not _ABSENT and include_subfolders, "assetIds": shared,
+        return self._put_shared_page({
+            "id": self.create_id("shr"), "projectId": self.project_id, "slug": None,
+            "title": None, "message": None, "coverAssetId": None, "sections": [], "collect": None,
             "allowDownload": True, "maxDownloads": None, "notifyCreator": False,
-            "excludeAiSafetyFlagged": False, "viewCount": 0, "downloadCount": 0, "lastViewedAt": None, "passwordProtected": False,
-            "expiresAt": now + _SHARE_LINK_DEFAULT_LIFETIME_MS,
-            "createdAt": now, "updatedAt": now, **settings}
-        self._share_links[link_id] = link
-        return self._share_link_view(link)
+            "excludeAiSafetyFlagged": False, "allowedEmails": None, "allowAccessRequests": False,
+            "viewCount": 0, "downloadCount": 0, "lastViewedAt": None, "passwordProtected": False,
+            "expiresAt": now + _SHARED_PAGE_DEFAULT_LIFETIME_MS,
+            "createdAt": now, "updatedAt": now}, settings, new=True)
 
-    def _can_share_asset(self, asset_id: str) -> bool:
-        asset = self.database_storage.assets.get(asset_id)
-        return bool(asset and asset["projectId"] == self.project_id and not asset.get("trashedAt")
-                    and not asset.get("parentId"))
+    def _update_shared_page(self, shared_page_id: str, body: dict[str, Any]) -> dict[str, Any]:
+        """``PATCH /shared-pages/:sharedPageId``: changes only what the body holds."""
+        settings = self._check_shared_page_body(body, True)
+        page = self._shared_page(shared_page_id)
+        return self._put_shared_page({**page, "updatedAt": self.now()}, settings, new=False)
 
-    def _update_share_link(self, share_link_id: str, body: dict[str, Any]) -> dict[str, Any]:
-        """``PATCH /share-links/:shareLinkId``: changes only what the body holds."""
-        _reject_unknown_keys(body, "", _SHARE_LINK_UPDATE_KEYS)
-        settings = self._check_share_link_settings(body, True)
-        link = self._share_link(share_link_id)
-        self._require_future_expiry(settings)
-        link.update(settings, updatedAt=self.now())
-        return self._share_link_view(link)
-
-    def _delete_share_link(self, share_link_id: str) -> None:
-        """``DELETE /share-links/:shareLinkId``: the page stops opening; its assets stay."""
-        self._share_link(share_link_id)
-        del self._share_links[share_link_id]
+    def _delete_shared_page(self, shared_page_id: str) -> None:
+        """``DELETE /shared-pages/:sharedPageId``: the page stops opening; its assets stay."""
+        self._shared_page(shared_page_id)
+        del self._shared_pages[shared_page_id]
 
     def _import_discussions(self, project_id: str, body: dict[str, Any]) -> dict[str, Any]:
         """``POST /projects/:projectId/discussion-imports``, line by line in order, like DiscussionServerApi.ts:

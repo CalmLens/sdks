@@ -307,7 +307,7 @@ final class MockApi {
       "authors.deleteAvatar", "authors.updateProfile", "authors.endSessions",
       "discussions.import",
       "domains.list", "domains.iterate", "domains.create", "domains.retrieve", "domains.update", "domains.delete",
-      "shareLinks.list", "shareLinks.iterate", "shareLinks.create", "shareLinks.retrieve", "shareLinks.update", "shareLinks.delete",
+      "sharedPages.list", "sharedPages.iterate", "sharedPages.create", "sharedPages.retrieve", "sharedPages.update", "sharedPages.delete",
       "threads.list", "threads.iterate", "threads.create", "threads.retrieve", "threads.update", "threads.delete",
       "posts.list", "posts.iterate", "posts.retrieve", "posts.update", "posts.decide",
       "hashLists.list", "hashLists.iterate", "hashLists.retrieve", "hashLists.create", "hashLists.update", "hashLists.delete",
@@ -410,8 +410,8 @@ final class MockApi {
         case "GET posts" -> Set.of("posts.list", "posts.iterate");
         case "GET domains" -> Set.of("domains.list", "domains.iterate");
         case "POST domains" -> Set.of("domains.create");
-        case "GET share-links" -> Set.of("shareLinks.list", "shareLinks.iterate");
-        case "POST share-links" -> Set.of("shareLinks.create");
+        case "GET shared-pages" -> Set.of("sharedPages.list", "sharedPages.iterate");
+        case "POST shared-pages" -> Set.of("sharedPages.create");
         case "GET hash-lists" -> Set.of("hashLists.list", "hashLists.iterate");
         case "POST hash-lists" -> Set.of("hashLists.create");
         case "GET policy" -> Set.of("policies.retrieveAssigned");
@@ -475,9 +475,9 @@ final class MockApi {
       case "domains GET " -> Set.of("domains.retrieve");
       case "domains PATCH " -> Set.of("domains.update");
       case "domains DELETE " -> Set.of("domains.delete");
-      case "share-links GET " -> Set.of("shareLinks.retrieve");
-      case "share-links PATCH " -> Set.of("shareLinks.update");
-      case "share-links DELETE " -> Set.of("shareLinks.delete");
+      case "shared-pages GET " -> Set.of("sharedPages.retrieve");
+      case "shared-pages PATCH " -> Set.of("sharedPages.update");
+      case "shared-pages DELETE " -> Set.of("sharedPages.delete");
       case "threads GET " -> Set.of("threads.retrieve");
       case "threads PATCH " -> Set.of("threads.update");
       case "threads DELETE " -> Set.of("threads.delete");
@@ -949,8 +949,8 @@ final class MockApi {
         case "GET posts": return listPosts(q);
         case "GET domains": return listDomains(q);
         case "POST domains": return createDomain(body, now);
-        case "GET share-links": return listShareLinks(q, now);
-        case "POST share-links": return createShareLink(body, now);
+        case "GET shared-pages": return listSharedPages(q, now);
+        case "POST shared-pages": return createSharedPage(body, now);
         case "GET hash-lists": return page(projectHashLists(), q, Json.write(new JsonPrimitive(projectId + "/hash-lists")), null);
         case "POST hash-lists": return createHashList(body, now);
         case "GET policy": return toPolicy(policy(ensurePolicies()));
@@ -1023,7 +1023,7 @@ final class MockApi {
       if (parts.get(0).equals("folders")) return folderRoute(method, parts.get(1), suffix, body, now);
       if (parts.get(0).equals("hash-lists")) return hashListRoute(method, parts.get(1), suffix, q, body, now);
       if (parts.get(0).equals("domains") && parts.size() == 2) return domainRoute(method, parts.get(1), body, now);
-      if (parts.get(0).equals("share-links") && parts.size() == 2) return shareLinkRoute(method, parts.get(1), body, now);
+      if (parts.get(0).equals("shared-pages") && parts.size() == 2) return sharedPageRoute(method, parts.get(1), body, now);
       if (List.of("threads", "posts").contains(parts.get(0))) return discussionRoute(parts.get(0), method, parts.get(1), suffix, body, now);
       if (parts.get(0).equals("policies")) return policyRoute(method, parts.get(1), suffix, body, now);
       if (parts.get(0).equals("lenses") && parts.size() == 2) return lensRoute(method, parts.get(1), body);
@@ -2958,7 +2958,7 @@ final class MockApi {
    * record no event. Mock assets carry no safety holds, so none is skipped.
    */
   private JsonElement batch(JsonObject body, long now) throws Failure {
-    java.util.LinkedHashSet<String> unique = checkAssetIds(body, CalmLensServerClient.ASSET_BATCH_MAX_ASSETS);
+    java.util.LinkedHashSet<String> unique = checkAssetIds(body == null ? null : body.get("assetIds"), "assetIds", CalmLensServerClient.ASSET_BATCH_MAX_ASSETS);
     String operation = str(body, "operation");
     if (operation == null || !BATCH_OPERATIONS.contains(operation)) throw Failure.validation("validation/invalid-value", "operation", body.get("operation"));
     JsonElement tags = body.get("tags"), folderId = body.get("folderId"), metadata = body.get("metadata"), visibility = body.get("visibility");
@@ -4763,8 +4763,8 @@ final class MockApi {
   private static final Pattern DOMAIN_HOSTNAME = Pattern.compile("(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\\.){2,}[a-z]{2,63}");
   /** What every domain's CNAME record points to (CustomDomains.ts, customDomainCnameTarget). */
   private static final String DOMAIN_CNAME_TARGET = "domains.calmlens.com";
-  private static final List<String> DOMAIN_CREATE_KEYS = List.of("hostname", "cloudinaryPaths");
-  private static final List<String> DOMAIN_UPDATE_KEYS = List.of("cloudinaryPaths");
+  private static final List<String> DOMAIN_CREATE_KEYS = List.of("hostname", "cloudinaryPaths", "sharedPages");
+  private static final List<String> DOMAIN_UPDATE_KEYS = List.of("cloudinaryPaths", "sharedPages");
 
   /** A custom domain's hostname, trimmed and lowercased: a subdomain of up to 253 characters that isn't one of CalmLens's own. */
   private static String checkDomainHostname(JsonElement hostname) throws Failure {
@@ -4775,12 +4775,6 @@ final class MockApi {
     if (normalized.equals("calmlens.com") || normalized.endsWith(".calmlens.com"))
       throw Failure.validation(ErrorCodes.VALIDATION_INVALID_VALUE, "hostname", new JsonPrimitive(normalized));
     return normalized;
-  }
-
-  private static JsonElement checkDomainCloudinaryPaths(JsonElement cloudinaryPaths) throws Failure {
-    if (cloudinaryPaths != null && !(cloudinaryPaths.isJsonPrimitive() && cloudinaryPaths.getAsJsonPrimitive().isBoolean()))
-      throw Failure.validation("validation/invalid-type", "cloudinaryPaths", cloudinaryPaths);
-    return cloudinaryPaths;
   }
 
   private JsonObject domain(String domainId) throws Failure {
@@ -4807,7 +4801,8 @@ final class MockApi {
   private JsonObject createDomain(JsonObject body, long now) throws Failure {
     rejectUnknownKeys(body, "", DOMAIN_CREATE_KEYS);
     String hostname = checkDomainHostname(body.get("hostname"));
-    JsonElement cloudinaryPaths = checkDomainCloudinaryPaths(body.get("cloudinaryPaths"));
+    checkBoolean(body, "cloudinaryPaths");
+    checkBoolean(body, "sharedPages");
     List<JsonObject> domains = projectDomains();
     if (domains.size() >= CUSTOM_DOMAINS_MAX_PER_PROJECT)
       throw Failure.of(ErrorCodes.CUSTOM_DOMAIN_LIMIT_REACHED, Map.of("limit", CUSTOM_DOMAINS_MAX_PER_PROJECT));
@@ -4830,7 +4825,7 @@ final class MockApi {
     dnsRecord.addProperty("value", DOMAIN_CNAME_TARGET);
     domain.add("dnsRecord", dnsRecord);
     domain.add("problems", new JsonArray());
-    domain.addProperty("cloudinaryPaths", cloudinaryPaths != null && cloudinaryPaths.getAsBoolean());
+    for (String key : DOMAIN_UPDATE_KEYS) domain.addProperty(key, body.has(key) && body.get(key).getAsBoolean());
     domain.add("checkedAt", JsonNull.INSTANCE);
     domain.addProperty("createdAt", now);
     domain.addProperty("updatedAt", now);
@@ -4842,9 +4837,9 @@ final class MockApi {
   /** PATCH /domains/:domainId changes only what the body holds. */
   private JsonObject updateDomain(String domainId, JsonObject body, long now) throws Failure {
     rejectUnknownKeys(body, "", DOMAIN_UPDATE_KEYS);
-    JsonElement cloudinaryPaths = checkDomainCloudinaryPaths(body.get("cloudinaryPaths"));
+    for (String key : DOMAIN_UPDATE_KEYS) checkBoolean(body, key);
     JsonObject domain = domain(domainId);
-    if (cloudinaryPaths != null) domain.add("cloudinaryPaths", cloudinaryPaths.deepCopy());
+    for (String key : DOMAIN_UPDATE_KEYS) if (body.has(key)) domain.add(key, body.get(key));
     domain.addProperty("updatedAt", now);
     return domain;
   }
@@ -4863,191 +4858,298 @@ final class MockApi {
     }
   }
 
-  // ------------------------------------------------------------------ Share links
-  // Links live in memory, as ShareLinks.ts keeps them. The mock serves no share pages: a link's
-  // url has the API's shape and opens nothing.
+  // ------------------------------------------------------------------ Shared pages
+  // Pages live in memory, as SharedPages.ts keeps them. The mock serves none of them: a page's url
+  // has the API's shape and opens nothing, and no files arrive through it.
 
-  /** The most share links a project has (SHARE_LINKS_MAX_PER_PROJECT) and assets a link shares (SHARE_LINK_MAX_ASSETS). */
-  private static final int SHARE_LINKS_MAX_PER_PROJECT = 1_000, SHARE_LINK_MAX_ASSETS = 100;
-  /** How long a link opens without an expiresAt (SHARE_LINK_DEFAULT_LIFETIME_MS). */
-  private static final long SHARE_LINK_DEFAULT_LIFETIME_MS = 7L * 24 * 60 * 60 * 1000;
+  /** The API's limits (SharedPage.ts). */
+  private static final int SHARED_PAGES_MAX_PER_PROJECT = 1_000, SHARED_PAGE_MAX_SECTIONS = 12, SHARED_PAGE_SECTION_MAX_ASSETS = 100,
+      SHARED_PAGE_MAX_ALLOWED_EMAILS = 500, SHARED_PAGE_MAX_DOWNLOAD_LIMIT = 1_000_000;
+  /** How long a page opens without an expiresAt (SHARED_PAGE_DEFAULT_LIFETIME_MS). */
+  private static final long SHARED_PAGE_DEFAULT_LIFETIME_MS = 7L * 24 * 60 * 60 * 1000;
   private static final long MAX_SAFE_INTEGER = 9_007_199_254_740_991L;
-  /** The most downloads a link can be limited to (SHARE_LINK_MAX_DOWNLOAD_LIMIT). */
-  private static final int SHARE_LINK_MAX_DOWNLOAD_LIMIT = 1_000_000;
-  private static final List<String> SHARE_LINK_UPDATE_KEYS =
-      List.of("title", "message", "allowDownload", "maxDownloads", "notifyCreator", "excludeAiSafetyFlagged", "password", "expiresAt");
-  private static final List<String> SHARE_LINK_CREATE_KEYS =
-      List.of("folderId", "includeSubfolders", "assetIds", "title", "message", "allowDownload", "maxDownloads", "notifyCreator", "excludeAiSafetyFlagged", "password", "expiresAt");
+  private static final List<String> SHARED_PAGE_KEYS = List.of("sections", "collect", "title", "message", "slug", "coverAssetId", "allowDownload",
+      "maxDownloads", "notifyCreator", "excludeAiSafetyFlagged", "allowedEmails", "allowAccessRequests", "password", "expiresAt");
+  private static final List<String> SHARED_PAGE_SECTION_KEYS = List.of("title", "folderId", "includeSubfolders", "assetIds");
+  /** The settings that take null, and those that take it only on an update. */
+  private static final List<String> SHARED_PAGE_NULLABLE_KEYS = List.of("collect", "maxDownloads", "allowedEmails", "expiresAt"),
+      SHARED_PAGE_CLEARABLE_KEYS = List.of("title", "message", "slug", "coverAssetId", "password");
+  // A readable address is words joined by hyphens, never one that could be a page's random address
+  // or a path its host uses for something else.
+  private static final Pattern SHARED_PAGE_SLUG = Pattern.compile("[a-z0-9]+(?:-[a-z0-9]+)*"), SHARED_PAGE_TOKEN = Pattern.compile("[0-9A-Za-z]{22}");
+  private static final List<String> SHARED_PAGE_RESERVED_SLUGS = List.of("share-assets", "favicon", "robots", "sitemap", "well-known");
+  /** An address, or {@code @example.com} for everyone at a domain. */
+  private static final Pattern SHARED_PAGE_ALLOWED_EMAIL =
+      Pattern.compile("[^\\s@,;<>\"]*@(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\\.)+[a-z]{2,63}");
 
-  /** A body's {@code assetIds}: one to {@code max} asset IDs, each kept once. */
-  private static java.util.LinkedHashSet<String> checkAssetIds(JsonObject body, int max) throws Failure {
-    JsonElement idsElement = body == null ? null : body.get("assetIds");
-    if (idsElement == null || !idsElement.isJsonArray()) throw Failure.validation("validation/invalid-type", "assetIds", idsElement);
-    JsonArray ids = idsElement.getAsJsonArray();
-    if (ids.size() < 1) throw Failure.validation("validation/too-small", "assetIds", ids);
-    if (ids.size() > max) throw Failure.validation("validation/too-big", "assetIds", ids);
+  /** A list of asset IDs: one to {@code max}, each kept once. */
+  private static java.util.LinkedHashSet<String> checkAssetIds(JsonElement value, String path, int max) throws Failure {
+    JsonArray ids = checkList(value, path, max);
+    if (ids.isEmpty()) throw Failure.validation("validation/too-small", path, ids);
     java.util.LinkedHashSet<String> unique = new java.util.LinkedHashSet<>();
     for (int index = 0; index < ids.size(); index++) {
-      JsonElement id = ids.get(index);
-      if (!id.isJsonPrimitive() || !id.getAsJsonPrimitive().isString()) throw Failure.validation("validation/invalid-type", "assetIds." + index, id);
-      if (!ASSET_ID_PATTERN.matcher(id.getAsString()).matches()) throw Failure.validation("validation/invalid-format", "assetIds." + index, id);
-      unique.add(id.getAsString());
+      checkId(ids.get(index), ASSET_ID_PATTERN, path + "." + index);
+      unique.add(ids.get(index).getAsString());
     }
     return unique;
   }
 
-  private JsonObject shareLink(String shareLinkId) throws Failure {
-    JsonObject link = storage.shareLinks.get(shareLinkId);
-    if (link == null || !projectId.equals(str(link, "projectId"))) throw new Failure(ErrorCodes.SHARE_LINK_NOT_FOUND, "Share link not found");
-    return link;
+  private static JsonArray checkList(JsonElement value, String path, int max) throws Failure {
+    if (value == null || !value.isJsonArray()) throw Failure.validation("validation/invalid-type", path, value);
+    if (value.getAsJsonArray().size() > max) throw Failure.validation("validation/too-big", path, value);
+    return value.getAsJsonArray();
+  }
+
+  private static void checkId(JsonElement id, Pattern pattern, String path) throws Failure {
+    if (!isString(id)) throw Failure.validation("validation/invalid-type", path, id);
+    if (!pattern.matcher(id.getAsString()).matches()) throw Failure.validation(ErrorCodes.VALIDATION_INVALID_FORMAT, path, id);
+  }
+
+  private static void checkBoolean(JsonObject body, String key) throws Failure { checkBoolean(body, key, ""); }
+
+  /** An on or off member of the object at {@code parent}, which is empty for the whole body. */
+  private static void checkBoolean(JsonObject object, String key, String parent) throws Failure {
+    JsonElement value = object.get(key);
+    if (value != null && !(value.isJsonPrimitive() && value.getAsJsonPrimitive().isBoolean()))
+      throw Failure.validation("validation/invalid-type", parent + key, value);
   }
 
   private static boolean isSet(JsonElement value) { return value != null && !value.isJsonNull(); }
 
-  /** A stored link with its status now. */
-  private static JsonObject showShareLink(JsonObject link, long now) {
-    JsonObject shown = link.deepCopy();
-    boolean expired = isSet(link.get("expiresAt")) && link.get("expiresAt").getAsLong() <= now;
+  private JsonObject sharedPage(String sharedPageId) throws Failure {
+    JsonObject page = storage.sharedPages.get(sharedPageId);
+    if (page == null || !projectId.equals(str(page, "projectId"))) throw new Failure(ErrorCodes.SHARED_PAGE_NOT_FOUND, "Shared page not found");
+    return page;
+  }
+
+  /** A stored page with its address and status now. */
+  private static JsonObject showSharedPage(JsonObject page, long now) {
+    JsonObject shown = page.deepCopy();
+    boolean expired = isSet(page.get("expiresAt")) && page.get("expiresAt").getAsLong() <= now;
+    shown.addProperty("url", "https://mock.calmlens.page/" + (isSet(page.get("slug")) ? str(page, "slug") : str(page, "id").replaceFirst("^shr_", "")));
     shown.addProperty("status", expired ? "expired" : "active");
     return shown;
   }
 
-  private static void checkBoolean(JsonObject body, String key) throws Failure {
+  /** A section, which shows a folder or assets, never both or neither. */
+  private static JsonObject checkSharedPageSection(JsonElement value, String path) throws Failure {
+    JsonObject section = checkObject(value, path);
+    JsonElement title = section.get("title"), folderId = section.get("folderId"), assetIds = section.get("assetIds");
+    JsonObject read = new JsonObject();
+    read.add("title", isSet(title) ? new JsonPrimitive(checkString(title, path + ".title", 1, 120)) : JsonNull.INSTANCE);
+    if (isSet(folderId)) checkId(folderId, FOLDER_ID_PATTERN, path + ".folderId");
+    read.add("folderId", isSet(folderId) ? folderId : JsonNull.INSTANCE);
+    checkBoolean(section, "includeSubfolders", path + ".");
+    read.addProperty("includeSubfolders", isSet(folderId) && (!section.has("includeSubfolders") || section.get("includeSubfolders").getAsBoolean()));
+    JsonArray shown = new JsonArray();
+    if (isSet(assetIds)) checkAssetIds(assetIds, path + ".assetIds", SHARED_PAGE_SECTION_MAX_ASSETS).forEach(shown::add);
+    read.add("assetIds", isSet(assetIds) ? shown : JsonNull.INSTANCE);
+    rejectUnknownKeys(section, path, SHARED_PAGE_SECTION_KEYS);
+    if (isSet(folderId) == isSet(assetIds)) throw Failure.validation(ErrorCodes.VALIDATION_INVALID_VALUE, path, section);
+    return read;
+  }
+
+  private static JsonArray checkSharedPageSections(JsonElement value) throws Failure {
+    JsonArray list = checkList(value, "sections", SHARED_PAGE_MAX_SECTIONS), sections = new JsonArray();
+    for (int index = 0; index < list.size(); index++) sections.add(checkSharedPageSection(list.get(index), "sections." + index));
+    return sections;
+  }
+
+  private static JsonObject checkSharedPageCollection(JsonElement value) throws Failure {
+    JsonObject collect = checkObject(value, "collect"), read = new JsonObject();
+    JsonElement folderId = collect.get("folderId");
+    if (isSet(folderId)) checkId(folderId, FOLDER_ID_PATTERN, "collect.folderId");
+    rejectUnknownKeys(collect, "collect", List.of("folderId"));
+    read.add("folderId", isSet(folderId) ? folderId : JsonNull.INSTANCE);
+    return read;
+  }
+
+  private static JsonPrimitive checkSharedPageSlug(JsonElement value) throws Failure {
+    if (!isString(value)) throw Failure.validation("validation/invalid-type", "slug", value);
+    String slug = value.getAsString().strip().toLowerCase(Locale.ROOT);
+    if (slug.length() < 3 || slug.length() > 60 || !SHARED_PAGE_SLUG.matcher(slug).matches() || SHARED_PAGE_TOKEN.matcher(slug).matches()
+        || SHARED_PAGE_RESERVED_SLUGS.contains(slug))
+      throw Failure.validation(ErrorCodes.VALIDATION_INVALID_VALUE, "slug", new JsonPrimitive(slug));
+    return new JsonPrimitive(slug);
+  }
+
+  /** Who may open a page, each once. */
+  private static JsonArray checkSharedPageEmails(JsonElement value) throws Failure {
+    JsonArray list = checkList(value, "allowedEmails", SHARED_PAGE_MAX_ALLOWED_EMAILS), emails = new JsonArray();
+    for (int index = 0; index < list.size(); index++) {
+      String path = "allowedEmails." + index;
+      if (!isString(list.get(index))) throw Failure.validation("validation/invalid-type", path, list.get(index));
+      JsonPrimitive email = new JsonPrimitive(list.get(index).getAsString().strip().toLowerCase(Locale.ROOT));
+      if (email.getAsString().length() > 254 || !SHARED_PAGE_ALLOWED_EMAIL.matcher(email.getAsString()).matches())
+        throw Failure.validation(ErrorCodes.VALIDATION_INVALID_VALUE, path, email);
+      if (!emails.contains(email)) emails.add(email);
+    }
+    return emails;
+  }
+
+  private static JsonElement checkSharedPagePassword(JsonElement password) throws Failure {
+    if (!isString(password)) throw Failure.validation("validation/invalid-type", "password", password);
+    int length = password.getAsString().length();
+    if (length < 6) throw Failure.validation("validation/too-small", "password", password);
+    if (length > 128) throw Failure.validation("validation/too-big", "password", password);
+    return password;
+  }
+
+  private static JsonElement checkSharedPageField(JsonObject body, String key) throws Failure {
     JsonElement value = body.get(key);
-    if (value != null && !(value.isJsonPrimitive() && value.getAsJsonPrimitive().isBoolean()))
-      throw Failure.validation("validation/invalid-type", key, value);
+    switch (key) {
+      case "sections": return checkSharedPageSections(value);
+      case "collect": return checkSharedPageCollection(value);
+      case "title": return new JsonPrimitive(checkString(value, key, 1, 120));
+      case "message": return new JsonPrimitive(checkString(value, key, 1, 1_000));
+      case "slug": return checkSharedPageSlug(value);
+      case "coverAssetId": checkId(value, ASSET_ID_PATTERN, key); return value;
+      case "allowedEmails": return checkSharedPageEmails(value);
+      case "password": return checkSharedPagePassword(value);
+      case "maxDownloads": return new JsonPrimitive(checkInteger(value, key, 1, SHARED_PAGE_MAX_DOWNLOAD_LIMIT));
+      case "expiresAt": return new JsonPrimitive(checkInteger(value, key, 1, MAX_SAFE_INTEGER));
+      default: checkBoolean(body, key); return value;
+    }
   }
 
-  private static void checkShareFolderId(JsonElement folderId) throws Failure {
-    if (!isString(folderId)) throw Failure.validation("validation/invalid-type", "folderId", folderId);
-    if (!FOLDER_ID_PATTERN.matcher(folderId.getAsString()).matches()) throw Failure.validation(ErrorCodes.VALIDATION_INVALID_FORMAT, "folderId", folderId);
-  }
-
-  /** The settings a new link and an update share. Only an update takes null for the text and password. */
-  private static JsonObject checkShareLinkSettings(JsonObject body, boolean nullable) throws Failure {
+  /** The settings a body holds, as a page keeps them. Only an update takes null to clear the text, cover and password. */
+  private static JsonObject checkSharedPageBody(JsonObject body, boolean update) throws Failure {
+    rejectUnknownKeys(body, "", SHARED_PAGE_KEYS);
     JsonObject settings = new JsonObject();
-    for (String key : List.of("title", "message")) {
-      JsonElement text = body.get(key);
-      if (text == null) continue;
-      settings.add(key, nullable && text.isJsonNull() ? text : new JsonPrimitive(checkString(text, key, 1, key.equals("title") ? 120 : 1_000)));
+    for (String key : SHARED_PAGE_KEYS) {
+      if (!body.has(key)) continue;
+      boolean clears = body.get(key).isJsonNull() && (SHARED_PAGE_NULLABLE_KEYS.contains(key) || update && SHARED_PAGE_CLEARABLE_KEYS.contains(key));
+      settings.add(key, clears ? JsonNull.INSTANCE : checkSharedPageField(body, key));
     }
-    checkBoolean(body, "allowDownload");
-    if (body.has("allowDownload")) settings.add("allowDownload", body.get("allowDownload"));
-    JsonElement limit = body.get("maxDownloads");
-    if (limit != null)
-      settings.add("maxDownloads", limit.isJsonNull() ? limit : new JsonPrimitive(checkInteger(limit, "maxDownloads", 1, SHARE_LINK_MAX_DOWNLOAD_LIMIT)));
+    JsonElement password = settings.remove("password");
+    if (password != null) settings.addProperty("passwordProtected", !password.isJsonNull());
     // Checked but not kept: an API key has nobody to email.
-    checkBoolean(body, "notifyCreator");
-    checkBoolean(body, "excludeAiSafetyFlagged");
-    if (body.has("excludeAiSafetyFlagged")) settings.add("excludeAiSafetyFlagged", body.get("excludeAiSafetyFlagged"));
-    JsonElement password = body.get("password");
-    if (password != null) {
-      if (!(nullable && password.isJsonNull())) {
-        if (!isString(password)) throw Failure.validation("validation/invalid-type", "password", password);
-        int length = password.getAsString().length();
-        if (length < 6) throw Failure.validation("validation/too-small", "password", password);
-        if (length > 128) throw Failure.validation("validation/too-big", "password", password);
-      }
-      settings.addProperty("passwordProtected", !password.isJsonNull());
-    }
-    JsonElement expiresAt = body.get("expiresAt");
-    if (expiresAt != null)
-      settings.add("expiresAt", expiresAt.isJsonNull() ? expiresAt : new JsonPrimitive(checkInteger(expiresAt, "expiresAt", 1, MAX_SAFE_INTEGER)));
+    settings.remove("notifyCreator");
     return settings;
   }
 
-  private static void requireFutureExpiry(JsonObject settings, long now) throws Failure {
-    if (isSet(settings.get("expiresAt")) && settings.get("expiresAt").getAsLong() <= now)
-      throw new Failure(ErrorCodes.SHARE_LINK_EXPIRY_INVALID, "The expiry has passed");
+  /** Every folder ({@code folderId}), or every asset ({@code assetIds}), that a page's sections show. */
+  private static java.util.LinkedHashSet<String> sharedPageContent(JsonObject page, String key) {
+    java.util.LinkedHashSet<String> ids = new java.util.LinkedHashSet<>();
+    if (!page.has("sections")) return ids;
+    for (JsonElement section : page.getAsJsonArray("sections")) {
+      JsonElement shown = section.getAsJsonObject().get(key);
+      if (!isSet(shown)) continue;
+      if (shown.isJsonArray()) shown.getAsJsonArray().forEach(id -> ids.add(id.getAsString()));
+      else ids.add(shown.getAsString());
+    }
+    return ids;
   }
 
-  /** GET /projects/:projectId/share-links: newest first, or only a folder's with {@code folderId}. */
-  private JsonObject listShareLinks(JsonObject q, long now) throws Failure {
+  /** An asset that a page can show, or null: not a child asset, nor in the trash. */
+  private JsonObject sharedAsset(String assetId) {
+    JsonObject asset = storage.assets.get(assetId);
+    return asset != null && projectId.equals(str(asset, "projectId")) && !isTrashed(asset) && !isSet(asset.get("parentId")) ? asset : null;
+  }
+
+  /** Refuses folders and assets the project doesn't have, unless the page showed them already. */
+  private void checkSharedPageContent(JsonObject page, JsonObject settings) throws Failure {
+    java.util.Set<String> keptFolders = sharedPageContent(page, "folderId"), keptAssets = sharedPageContent(page, "assetIds");
+    for (String folderId : sharedPageContent(settings, "folderId")) if (!keptFolders.contains(folderId)) folder(folderId);
+    List<String> missing = sharedPageContent(settings, "assetIds").stream()
+        .filter(id -> !keptAssets.contains(id) && sharedAsset(id) == null).collect(Collectors.toList());
+    if (missing.isEmpty() && isSet(settings.get("coverAssetId")) && !settings.get("coverAssetId").equals(page.get("coverAssetId"))) {
+      JsonObject cover = sharedAsset(str(settings, "coverAssetId"));
+      if (cover == null || !"image".equals(str(cover, "type"))) missing = List.of(str(settings, "coverAssetId"));
+    }
+    if (!missing.isEmpty()) throw Failure.of(ErrorCodes.ASSET_NOT_FOUND, Map.of("assetIds", missing));
+  }
+
+  /** Where files go, keeping what the page has collected. Files come through an uploader, which refuses a folder the project doesn't have. */
+  private JsonObject sharedPageCollection(JsonObject page, JsonObject collect) throws Failure {
+    if (isSet(collect.get("folderId"))) {
+      try {
+        folder(str(collect, "folderId"));
+      } catch (Failure unknown) {
+        throw Failure.of(ErrorCodes.UPLOADER_INVALID_FOLDER, Map.of());
+      }
+    }
+    JsonObject collection = isSet(page.get("collect")) ? page.getAsJsonObject("collect").deepCopy() : new JsonObject();
+    collection.add("folderId", collect.get("folderId"));
+    if (!collection.has("fileCount")) {
+      collection.addProperty("fileCount", 0);
+      collection.add("lastFileAt", JsonNull.INSTANCE);
+    }
+    return collection;
+  }
+
+  /** Keeps {@code page} with {@code settings}, in the order the API checks them. */
+  private JsonObject putSharedPage(JsonObject page, JsonObject settings, long now) throws Failure {
+    checkSharedPageContent(page, settings);
+    if (isSet(settings.get("expiresAt")) && settings.get("expiresAt").getAsLong() <= now)
+      throw new Failure(ErrorCodes.SHARED_PAGE_EXPIRY_INVALID, "The expiry has passed");
+    String id = str(page, "id");
+    JsonObject updated = page.deepCopy();
+    settings.entrySet().forEach(setting -> updated.add(setting.getKey(), setting.getValue()));
+    if (updated.getAsJsonArray("sections").isEmpty() && !isSet(updated.get("collect")))
+      throw new Failure(ErrorCodes.SHARED_PAGE_EMPTY, "A shared page needs something to show or somewhere to collect files");
+    List<JsonObject> pages = storage.sharedPages.values().stream().filter(other -> projectId.equals(str(other, "projectId"))).collect(Collectors.toList());
+    if (!storage.sharedPages.containsKey(id) && pages.size() >= SHARED_PAGES_MAX_PER_PROJECT)
+      throw Failure.of(ErrorCodes.SHARED_PAGE_LIMIT_REACHED, Map.of("limit", SHARED_PAGES_MAX_PER_PROJECT));
+    JsonElement slug = settings.get("slug");
+    if (isSet(slug) && pages.stream().anyMatch(other -> slug.equals(other.get("slug")) && !id.equals(str(other, "id"))))
+      throw Failure.of(ErrorCodes.SHARED_PAGE_SLUG_TAKEN, Map.of("slug", slug.getAsString()));
+    if (isSet(settings.get("collect"))) updated.add("collect", sharedPageCollection(page, settings.getAsJsonObject("collect")));
+    updated.addProperty("updatedAt", now);
+    storage.sharedPages.put(id, updated);
+    return showSharedPage(updated, now);
+  }
+
+  /** GET /projects/:projectId/shared-pages: newest first, or only those showing {@code folderId}. */
+  private JsonObject listSharedPages(JsonObject q, long now) throws Failure {
     checkCursorQuery(q, List.of("folderId"));
     String folderId = str(q, "folderId");
     if (q.has("folderId")) {
-      checkShareFolderId(q.get("folderId"));
+      checkId(q.get("folderId"), FOLDER_ID_PATTERN, "folderId");
       folder(folderId);
     }
-    List<JsonObject> links = storage.shareLinks.values().stream()
-        .filter(link -> projectId.equals(str(link, "projectId")) && (folderId == null || folderId.equals(str(link, "folderId"))))
+    List<JsonObject> pages = storage.sharedPages.values().stream()
+        .filter(page -> projectId.equals(str(page, "projectId")) && (folderId == null || sharedPageContent(page, "folderId").contains(folderId)))
         .collect(Collectors.toCollection(ArrayList::new));
-    return newestFirst(links, q, "share-links:" + projectId + ":" + (folderId == null ? "" : folderId), link -> showShareLink(link, now));
-  }
-
-  /** Whether the asset can be shared: it exists outside the trash, and isn't a child, which is shared with its parent. */
-  private boolean canShareAsset(String assetId) {
-    JsonObject asset = storage.assets.get(assetId);
-    return asset != null && projectId.equals(str(asset, "projectId")) && !isTrashed(asset) && !isSet(asset.get("parentId"));
+    return newestFirst(pages, q, "shared-pages:" + projectId + ":" + (folderId == null ? "" : folderId), page -> showSharedPage(page, now));
   }
 
   /**
-   * POST /projects/:projectId/share-links: shares one of the project's folders, or up to 100 of its
-   * assets, for seven days unless {@code expiresAt} says otherwise.
+   * POST /projects/:projectId/shared-pages: a page that shows folders and assets, collects files, or
+   * both, for seven days unless {@code expiresAt} says otherwise.
    */
-  private JsonObject createShareLink(JsonObject body, long now) throws Failure {
-    rejectUnknownKeys(body, "", SHARE_LINK_CREATE_KEYS);
-    JsonElement folderId = body.get("folderId");
-    if (folderId != null) checkShareFolderId(folderId);
-    checkBoolean(body, "includeSubfolders");
-    java.util.LinkedHashSet<String> assetIds = body.has("assetIds") ? checkAssetIds(body, SHARE_LINK_MAX_ASSETS) : null;
-    JsonObject settings = checkShareLinkSettings(body, false);
-    if ((folderId == null) == (assetIds == null)) throw Failure.validation(ErrorCodes.VALIDATION_INVALID_VALUE, "", body);
-    if (folderId != null) folder(folderId.getAsString());
-    if (assetIds != null) {
-      List<String> missing = assetIds.stream().filter(id -> !canShareAsset(id)).collect(Collectors.toList());
-      if (!missing.isEmpty()) throw Failure.of(ErrorCodes.ASSET_NOT_FOUND, Map.of("assetIds", missing));
-    }
-    requireFutureExpiry(settings, now);
-    if (storage.shareLinks.values().stream().filter(link -> projectId.equals(str(link, "projectId"))).count() >= SHARE_LINKS_MAX_PER_PROJECT)
-      throw Failure.of(ErrorCodes.SHARE_LINK_LIMIT_REACHED, Map.of("limit", SHARE_LINKS_MAX_PER_PROJECT));
-    JsonObject link = new JsonObject();
-    String linkId = createId("shr");
-    link.addProperty("id", linkId);
-    link.addProperty("projectId", projectId);
-    link.addProperty("url", "https://mock.calmlens.page/" + linkId.replaceFirst("^shr_", ""));
-    link.add("title", JsonNull.INSTANCE);
-    link.add("message", JsonNull.INSTANCE);
-    link.add("folderId", folderId == null ? JsonNull.INSTANCE : folderId);
-    link.addProperty("includeSubfolders", folderId != null && (!body.has("includeSubfolders") || body.get("includeSubfolders").getAsBoolean()));
-    JsonArray shared = new JsonArray();
-    if (assetIds != null) assetIds.forEach(shared::add);
-    link.add("assetIds", assetIds == null ? JsonNull.INSTANCE : shared);
-    link.addProperty("allowDownload", true);
-    link.add("maxDownloads", JsonNull.INSTANCE);
-    link.addProperty("notifyCreator", false);
-    link.addProperty("excludeAiSafetyFlagged", false);
-    link.addProperty("viewCount", 0);
-    link.addProperty("downloadCount", 0);
-    link.add("lastViewedAt", JsonNull.INSTANCE);
-    link.addProperty("passwordProtected", false);
-    link.addProperty("expiresAt", now + SHARE_LINK_DEFAULT_LIFETIME_MS);
-    link.addProperty("createdAt", now);
-    link.addProperty("updatedAt", now);
-    settings.entrySet().forEach(setting -> link.add(setting.getKey(), setting.getValue()));
-    storage.shareLinks.put(linkId, link);
+  private JsonObject createSharedPage(JsonObject body, long now) throws Failure {
+    JsonObject settings = checkSharedPageBody(body, false);
+    JsonObject page = new JsonObject();
+    page.addProperty("id", createId("shr"));
+    page.addProperty("projectId", projectId);
+    for (String key : List.of("slug", "title", "message", "coverAssetId", "collect", "maxDownloads", "allowedEmails", "lastViewedAt"))
+      page.add(key, JsonNull.INSTANCE);
+    page.add("sections", new JsonArray());
+    page.addProperty("allowDownload", true);
+    for (String key : List.of("notifyCreator", "excludeAiSafetyFlagged", "allowAccessRequests", "passwordProtected")) page.addProperty(key, false);
+    page.addProperty("viewCount", 0);
+    page.addProperty("downloadCount", 0);
+    page.addProperty("expiresAt", now + SHARED_PAGE_DEFAULT_LIFETIME_MS);
+    page.addProperty("createdAt", now);
+    JsonObject shown = putSharedPage(page, settings, now);
     created = true;
-    return showShareLink(link, now);
+    return shown;
   }
 
-  private JsonElement shareLinkRoute(String method, String id, JsonObject body, long now) throws Failure, IOException {
+  private JsonElement sharedPageRoute(String method, String id, JsonObject body, long now) throws Failure, IOException {
     switch (method) {
-      case "GET": return showShareLink(shareLink(id), now);
+      case "GET": return showSharedPage(sharedPage(id), now);
       case "PATCH": {
-        rejectUnknownKeys(body, "", SHARE_LINK_UPDATE_KEYS);
-        JsonObject settings = checkShareLinkSettings(body, true);
-        JsonObject link = shareLink(id);
-        requireFutureExpiry(settings, now);
-        settings.entrySet().forEach(setting -> link.add(setting.getKey(), setting.getValue()));
-        link.addProperty("updatedAt", now);
-        return showShareLink(link, now);
+        JsonObject settings = checkSharedPageBody(body, true);
+        return putSharedPage(sharedPage(id), settings, now);
       }
       case "DELETE": {
-        shareLink(id);
-        storage.shareLinks.remove(id);
+        sharedPage(id);
+        storage.sharedPages.remove(id);
         return null;
       }
-      default: throw unsupported(method, "/share-links/" + id);
+      default: throw unsupported(method, "/shared-pages/" + id);
     }
   }
 

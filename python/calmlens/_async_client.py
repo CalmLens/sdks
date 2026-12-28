@@ -430,52 +430,52 @@ class AsyncDomains:
         """Like :meth:`calmlens.client.Domains.iter`, for ``async for``."""
         return _aiter(lambda: self._sync.iter(page_size=page_size, options=options))
 
-    async def create(self, *, hostname: str, cloudinary_paths: bool = _UNSET, options: RequestOptions | None = None) -> CustomDomain:
+    async def create(self, *, hostname: str, cloudinary_paths: bool = _UNSET, shared_pages: bool = _UNSET, options: RequestOptions | None = None) -> CustomDomain:
         """Like :meth:`calmlens.client.Domains.create`, awaitable."""
-        return await _run(lambda: self._sync.create(hostname=hostname, cloudinary_paths=cloudinary_paths, options=options))
+        return await _run(lambda: self._sync.create(hostname=hostname, cloudinary_paths=cloudinary_paths, shared_pages=shared_pages, options=options))
 
     async def retrieve(self, *, domain_id: str, options: RequestOptions | None = None) -> CustomDomain:
         """Like :meth:`calmlens.client.Domains.retrieve`, awaitable."""
         return await _run(lambda: self._sync.retrieve(domain_id=domain_id, options=options))
 
-    async def update(self, *, domain_id: str, cloudinary_paths: bool = _UNSET, options: RequestOptions | None = None) -> CustomDomain:
+    async def update(self, *, domain_id: str, cloudinary_paths: bool = _UNSET, shared_pages: bool = _UNSET, options: RequestOptions | None = None) -> CustomDomain:
         """Like :meth:`calmlens.client.Domains.update`, awaitable."""
-        return await _run(lambda: self._sync.update(domain_id=domain_id, cloudinary_paths=cloudinary_paths, options=options))
+        return await _run(lambda: self._sync.update(domain_id=domain_id, cloudinary_paths=cloudinary_paths, shared_pages=shared_pages, options=options))
 
     async def delete(self, *, domain_id: str, options: RequestOptions | None = None) -> None:
         """Like :meth:`calmlens.client.Domains.delete`, awaitable."""
         return await _run(lambda: self._sync.delete(domain_id=domain_id, options=options))
 
 
-class AsyncShareLinks:
-    """``client.share_links`` of :class:`AsyncCalmLensServerClient`: :class:`calmlens.client.ShareLinks`, awaitable."""
+class AsyncSharedPages:
+    """``client.shared_pages`` of :class:`AsyncCalmLensServerClient`: :class:`calmlens.client.SharedPages`, awaitable."""
 
-    def __init__(self, sync: _client.ShareLinks):
+    def __init__(self, sync: _client.SharedPages):
         self._sync = sync
 
-    async def list(self, *, cursor: str = _UNSET, page_size: int = _UNSET, folder_id: str = _UNSET, options: RequestOptions | None = None) -> ShareLinkPage:
-        """Like :meth:`calmlens.client.ShareLinks.list`, awaitable."""
+    async def list(self, *, cursor: str = _UNSET, page_size: int = _UNSET, folder_id: str = _UNSET, options: RequestOptions | None = None) -> SharedPagePage:
+        """Like :meth:`calmlens.client.SharedPages.list`, awaitable."""
         return await _run(lambda: self._sync.list(cursor=cursor, page_size=page_size, folder_id=folder_id, options=options))
 
-    def iter(self, *, page_size: int = _UNSET, folder_id: str = _UNSET, options: RequestOptions | None = None) -> AsyncIterator[ShareLink]:
-        """Like :meth:`calmlens.client.ShareLinks.iter`, for ``async for``."""
+    def iter(self, *, page_size: int = _UNSET, folder_id: str = _UNSET, options: RequestOptions | None = None) -> AsyncIterator[SharedPage]:
+        """Like :meth:`calmlens.client.SharedPages.iter`, for ``async for``."""
         return _aiter(lambda: self._sync.iter(page_size=page_size, folder_id=folder_id, options=options))
 
-    async def create(self, *, folder_id: str = _UNSET, asset_ids: List[str] = _UNSET, include_subfolders: bool = _UNSET, title: str = _UNSET, message: str = _UNSET, allow_download: bool = _UNSET, max_downloads: int | None = _UNSET, notify_creator: bool = _UNSET, exclude_ai_safety_flagged: bool = _UNSET, password: str = _UNSET, expires_at: int | None = _UNSET, options: RequestOptions | None = None) -> ShareLink:
-        """Like :meth:`calmlens.client.ShareLinks.create`, awaitable."""
-        return await _run(lambda: self._sync.create(folder_id=folder_id, asset_ids=asset_ids, include_subfolders=include_subfolders, title=title, message=message, allow_download=allow_download, max_downloads=max_downloads, notify_creator=notify_creator, exclude_ai_safety_flagged=exclude_ai_safety_flagged, password=password, expires_at=expires_at, options=options))
+    async def create(self, *, sections: List[SharedPageSectionParams] = _UNSET, collect: SharedPageCollectionParams = _UNSET, title: str = _UNSET, message: str = _UNSET, slug: str = _UNSET, cover_asset_id: str = _UNSET, allow_download: bool = _UNSET, max_downloads: int | None = _UNSET, notify_creator: bool = _UNSET, exclude_ai_safety_flagged: bool = _UNSET, allowed_emails: List[str] = _UNSET, allow_access_requests: bool = _UNSET, password: str = _UNSET, expires_at: int | None = _UNSET, options: RequestOptions | None = None) -> SharedPage:
+        """Like :meth:`calmlens.client.SharedPages.create`, awaitable."""
+        return await _run(lambda: self._sync.create(sections=sections, collect=collect, title=title, message=message, slug=slug, cover_asset_id=cover_asset_id, allow_download=allow_download, max_downloads=max_downloads, notify_creator=notify_creator, exclude_ai_safety_flagged=exclude_ai_safety_flagged, allowed_emails=allowed_emails, allow_access_requests=allow_access_requests, password=password, expires_at=expires_at, options=options))
 
-    async def retrieve(self, *, share_link_id: str, options: RequestOptions | None = None) -> ShareLink:
-        """Like :meth:`calmlens.client.ShareLinks.retrieve`, awaitable."""
-        return await _run(lambda: self._sync.retrieve(share_link_id=share_link_id, options=options))
+    async def retrieve(self, *, shared_page_id: str, options: RequestOptions | None = None) -> SharedPage:
+        """Like :meth:`calmlens.client.SharedPages.retrieve`, awaitable."""
+        return await _run(lambda: self._sync.retrieve(shared_page_id=shared_page_id, options=options))
 
-    async def update(self, *, share_link_id: str, title: str | None = _UNSET, message: str | None = _UNSET, allow_download: bool = _UNSET, max_downloads: int | None = _UNSET, notify_creator: bool = _UNSET, exclude_ai_safety_flagged: bool = _UNSET, password: str | None = _UNSET, expires_at: int | None = _UNSET, options: RequestOptions | None = None) -> ShareLink:
-        """Like :meth:`calmlens.client.ShareLinks.update`, awaitable."""
-        return await _run(lambda: self._sync.update(share_link_id=share_link_id, title=title, message=message, allow_download=allow_download, max_downloads=max_downloads, notify_creator=notify_creator, exclude_ai_safety_flagged=exclude_ai_safety_flagged, password=password, expires_at=expires_at, options=options))
+    async def update(self, *, shared_page_id: str, sections: List[SharedPageSectionParams] = _UNSET, collect: SharedPageCollectionParams | None = _UNSET, title: str | None = _UNSET, message: str | None = _UNSET, slug: str | None = _UNSET, cover_asset_id: str | None = _UNSET, allow_download: bool = _UNSET, max_downloads: int | None = _UNSET, notify_creator: bool = _UNSET, exclude_ai_safety_flagged: bool = _UNSET, allowed_emails: List[str] | None = _UNSET, allow_access_requests: bool = _UNSET, password: str | None = _UNSET, expires_at: int | None = _UNSET, options: RequestOptions | None = None) -> SharedPage:
+        """Like :meth:`calmlens.client.SharedPages.update`, awaitable."""
+        return await _run(lambda: self._sync.update(shared_page_id=shared_page_id, sections=sections, collect=collect, title=title, message=message, slug=slug, cover_asset_id=cover_asset_id, allow_download=allow_download, max_downloads=max_downloads, notify_creator=notify_creator, exclude_ai_safety_flagged=exclude_ai_safety_flagged, allowed_emails=allowed_emails, allow_access_requests=allow_access_requests, password=password, expires_at=expires_at, options=options))
 
-    async def delete(self, *, share_link_id: str, options: RequestOptions | None = None) -> None:
-        """Like :meth:`calmlens.client.ShareLinks.delete`, awaitable."""
-        return await _run(lambda: self._sync.delete(share_link_id=share_link_id, options=options))
+    async def delete(self, *, shared_page_id: str, options: RequestOptions | None = None) -> None:
+        """Like :meth:`calmlens.client.SharedPages.delete`, awaitable."""
+        return await _run(lambda: self._sync.delete(shared_page_id=shared_page_id, options=options))
 
 
 class AsyncThreads:
@@ -795,7 +795,7 @@ class AsyncCalmLensServerClient:
         self.authors = AsyncAuthors(sync.authors)
         self.projects, self.discussions = AsyncProjects(sync.projects), AsyncDiscussions(sync.discussions)
         self.domains = AsyncDomains(sync.domains)
-        self.share_links = AsyncShareLinks(sync.share_links)
+        self.shared_pages = AsyncSharedPages(sync.shared_pages)
         self.threads = AsyncThreads(sync.threads)
         self.posts = AsyncPosts(sync.posts)
         self.policies, self.lenses = AsyncPolicies(sync.policies), AsyncLenses(sync.lenses)

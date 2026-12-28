@@ -200,7 +200,7 @@ type MockServerClient struct {
 	cdnPath         string
 	lenses          map[string]calmlens.JSON
 	domains         map[string]calmlens.JSON
-	shareLinks      map[string]calmlens.JSON
+	sharedPages     map[string]calmlens.JSON
 	policies        policyStore
 	config          configurationStore
 	uploads         map[string]*upload
@@ -1361,7 +1361,7 @@ func NewServerClient(options Options) (*MockServerClient, error) {
 	if images.Content == nil {
 		images.Content = map[string]*StoredContent{}
 	}
-	mock := &MockServerClient{DatabaseStorage: db, ImageStorage: images, options: options, lenses: map[string]calmlens.JSON{}, domains: map[string]calmlens.JSON{}, shareLinks: map[string]calmlens.JSON{}, uploads: map[string]*upload{}, replays: map[string]replay{}, servedURLs: map[string]servedURL{}, perceptualHashes: map[string]declaredHash{}, pendingReviews: map[string]calmlens.JSON{}, earlyReports: map[string]calmlens.JSON{}, moderatedAt: map[string]int64{}, entryOrder: map[string]int{}, sequences: map[string]int64{}, processingOptions: map[string]calmlens.JSON{}, config: newConfigurationStore()}
+	mock := &MockServerClient{DatabaseStorage: db, ImageStorage: images, options: options, lenses: map[string]calmlens.JSON{}, domains: map[string]calmlens.JSON{}, sharedPages: map[string]calmlens.JSON{}, uploads: map[string]*upload{}, replays: map[string]replay{}, servedURLs: map[string]servedURL{}, perceptualHashes: map[string]declaredHash{}, pendingReviews: map[string]calmlens.JSON{}, earlyReports: map[string]calmlens.JSON{}, moderatedAt: map[string]int64{}, entryOrder: map[string]int{}, sequences: map[string]int64{}, processingOptions: map[string]calmlens.JSON{}, config: newConfigurationStore()}
 	client, err := calmlens.NewServerClient(calmlens.Options{IgnoreEnvironment: true, AppInfo: options.AppInfo, Logger: options.Logger, OnAttempt: options.OnAttempt, APIKey: options.APIKey, ProjectID: options.ProjectID, BaseURL: options.BaseURL, CDNBaseURL: options.CDNBaseURL, Timeout: options.Timeout, UploadTimeout: options.UploadTimeout, MaxRetries: options.MaxRetries, MaxResponseBytes: options.MaxResponseBytes, PartSizeBytes: options.PartSizeBytes, HTTPClient: &http.Client{Transport: transport{mock}}})
 	if err != nil {
 		return nil, err
@@ -1712,10 +1712,10 @@ func operationsOf(method string, parts []string, q url.Values, body calmlens.JSO
 			return []string{"domains.list", "domains.iterate"}
 		case route == "domains":
 			return []string{"domains.create"}
-		case route == "share-links" && method == "GET":
-			return []string{"shareLinks.list", "shareLinks.iterate"}
-		case route == "share-links":
-			return []string{"shareLinks.create"}
+		case route == "shared-pages" && method == "GET":
+			return []string{"sharedPages.list", "sharedPages.iterate"}
+		case route == "shared-pages":
+			return []string{"sharedPages.create"}
 		case route == "uploaders" && method == "GET":
 			return []string{"uploaders.list", "uploaders.iterate"}
 		case route == "uploaders" && method == "POST":
@@ -1794,12 +1794,12 @@ func operationsOf(method string, parts []string, q url.Values, body calmlens.JSO
 		return []string{"domains.update"}
 	case parts[0] == "domains" && len(parts) == 2:
 		return []string{"domains.delete"}
-	case parts[0] == "share-links" && len(parts) == 2 && method == "GET":
-		return []string{"shareLinks.retrieve"}
-	case parts[0] == "share-links" && len(parts) == 2 && method == "PATCH":
-		return []string{"shareLinks.update"}
-	case parts[0] == "share-links" && len(parts) == 2:
-		return []string{"shareLinks.delete"}
+	case parts[0] == "shared-pages" && len(parts) == 2 && method == "GET":
+		return []string{"sharedPages.retrieve"}
+	case parts[0] == "shared-pages" && len(parts) == 2 && method == "PATCH":
+		return []string{"sharedPages.update"}
+	case parts[0] == "shared-pages" && len(parts) == 2:
+		return []string{"sharedPages.delete"}
 	case parts[0] == "lenses" && method == "GET":
 		return []string{"lenses.retrieve"}
 	case parts[0] == "lenses" && method == "PATCH":
@@ -1908,7 +1908,7 @@ var mockOperations = []string{
 	"authors.retrieve", "authors.update", "authors.delete", "authors.listSignals", "authors.export", "authors.deleteAvatar", "authors.updateProfile", "authors.endSessions",
 	"discussions.import",
 	"domains.list", "domains.iterate", "domains.create", "domains.retrieve", "domains.update", "domains.delete",
-	"shareLinks.list", "shareLinks.iterate", "shareLinks.create", "shareLinks.retrieve", "shareLinks.update", "shareLinks.delete",
+	"sharedPages.list", "sharedPages.iterate", "sharedPages.create", "sharedPages.retrieve", "sharedPages.update", "sharedPages.delete",
 	"threads.list", "threads.iterate", "threads.create", "threads.retrieve", "threads.update",
 	"threads.delete",
 	"posts.list", "posts.iterate", "posts.retrieve", "posts.update", "posts.decide",
@@ -1952,7 +1952,7 @@ func (m *MockServerClient) jsonResponse(req *http.Request, header http.Header, r
 // Adding a hash list entry sets its own status.
 func successStatus(operations []string) int {
 	switch {
-	case contains(operations, "folders.create"), contains(operations, "hashLists.create"), contains(operations, "policies.create"), contains(operations, "lenses.create"), contains(operations, "domains.create"), contains(operations, "shareLinks.create"), contains(operations, "threads.create"), contains(operations, "uploaders.create"), contains(operations, "metadataFields.create"):
+	case contains(operations, "folders.create"), contains(operations, "hashLists.create"), contains(operations, "policies.create"), contains(operations, "lenses.create"), contains(operations, "domains.create"), contains(operations, "sharedPages.create"), contains(operations, "threads.create"), contains(operations, "uploaders.create"), contains(operations, "metadataFields.create"):
 		return http.StatusCreated
 	case contains(operations, "assets.batch"):
 		return http.StatusAccepted
@@ -2438,10 +2438,10 @@ func (m *MockServerClient) dispatch(method string, parts []string, q url.Values,
 			return m.listDomains(q)
 		case route == "domains" && method == "POST":
 			return m.createDomain(body, now)
-		case route == "share-links" && method == "GET":
-			return m.listShareLinks(q, now)
-		case route == "share-links" && method == "POST":
-			return m.createShareLink(body, now)
+		case route == "shared-pages" && method == "GET":
+			return m.listSharedPages(q, now)
+		case route == "shared-pages" && method == "POST":
+			return m.createSharedPage(body, now)
 		case route == "assets" && method == "GET":
 			return m.listAssets(q)
 		case route == "assets/search" && method == "GET":
@@ -2479,8 +2479,8 @@ func (m *MockServerClient) dispatch(method string, parts []string, q url.Values,
 		return m.uploaderRoute(method, id, suffix, body, now)
 	case "domains":
 		return m.domainRoute(method, id, suffix, body, now)
-	case "share-links":
-		return m.shareLinkRoute(method, id, suffix, body, now)
+	case "shared-pages":
+		return m.sharedPageRoute(method, id, suffix, body, now)
 	case "threads":
 		return m.threadRoute(method, id, suffix, body)
 	case "posts":

@@ -1,10 +1,11 @@
 import "./esm-EXxDXn3p.js";
-import { t as PUBLIC_ERROR_CODES } from "./PublicErrorCodes-BzLIZgSQ.js";
+import { t as PUBLIC_ERROR_CODES } from "./PublicErrorCodes-MEQ1IXZ5.js";
 import "./ZodUtils-CvOgVkQa.js";
 import "./LazySchema-DaupBqqA.js";
-import "./Ids-CXPtaPkt.js";
+import "./index.browser-CuPFTM1E.js";
+import "./Ids-BYMLe2_A.js";
 import "./Messages-CAx0COI8.js";
-import { n as DOMAIN, o as SHARE_PAGE_DOMAIN, t as CONTENT_DOMAIN } from "./SharedConstants-CC_zgK5X.js";
+import { n as DOMAIN, o as SHARE_PAGE_DOMAIN, t as CONTENT_DOMAIN } from "./SharedConstants-hUYQnA2G.js";
 import "./Page-DnNq-9Zq.js";
 import "zod";
 // packages/shared/src/CustomDomain.ts
@@ -14,7 +15,8 @@ import "zod";
 * a TXT record and points it at CalmLens with a CNAME record; CalmLens routes nothing to it until
 * the TXT record is found, then verifies the CNAME and issues its certificate. It serves the same paths as the CDN,
 * and optionally Cloudinary-style delivery paths, so links made for another media service keep
-* working once the domain points here.
+* working once the domain points here. A domain can serve the project's shared pages instead
+* (SharedPage.ts): never both, as a page's visitors and scripts have its origin to themselves.
 */
 const CUSTOM_DOMAINS_MAX_PER_PROJECT = 10;
 new RegExp(`^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\\.){2,}[a-z]{2,63}$`);

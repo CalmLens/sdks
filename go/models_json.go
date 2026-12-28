@@ -317,13 +317,23 @@ func (m *CustomDomainPage) UnmarshalJSON(data []byte) error {
 	return decodeModel(data, (*plain)(m), &m.responseJSON)
 }
 
-func (m *ShareLink) UnmarshalJSON(data []byte) error {
-	type plain ShareLink
+func (m *SharedPage) UnmarshalJSON(data []byte) error {
+	type plain SharedPage
 	return decodeModel(data, (*plain)(m), &m.responseJSON)
 }
 
-func (m *ShareLinkPage) UnmarshalJSON(data []byte) error {
-	type plain ShareLinkPage
+func (m *SharedPageSection) UnmarshalJSON(data []byte) error {
+	type plain SharedPageSection
+	return decodeModel(data, (*plain)(m), &m.responseJSON)
+}
+
+func (m *SharedPageCollection) UnmarshalJSON(data []byte) error {
+	type plain SharedPageCollection
+	return decodeModel(data, (*plain)(m), &m.responseJSON)
+}
+
+func (m *SharedPagePage) UnmarshalJSON(data []byte) error {
+	type plain SharedPagePage
 	return decodeModel(data, (*plain)(m), &m.responseJSON)
 }
 
@@ -813,9 +823,13 @@ func (m CustomDomainDNSRecord) String() string { return showModel(m) }
 
 func (m CustomDomainPage) String() string { return showModel(m) }
 
-func (m ShareLink) String() string { return showModel(m) }
+func (m SharedPage) String() string { return showModel(m) }
 
-func (m ShareLinkPage) String() string { return showModel(m) }
+func (m SharedPageSection) String() string { return showModel(m) }
+
+func (m SharedPageCollection) String() string { return showModel(m) }
+
+func (m SharedPagePage) String() string { return showModel(m) }
 
 func (m DecisionPolicy) String() string { return showModel(m) }
 

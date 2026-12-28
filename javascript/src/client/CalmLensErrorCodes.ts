@@ -101,9 +101,11 @@ export const API_ERROR_CODES = {
   CUSTOM_DOMAIN_HOSTNAME_TAKEN: "custom-domain/hostname-taken",
   CUSTOM_DOMAIN_LIMIT_REACHED: "custom-domain/limit-reached",
   CUSTOM_DOMAIN_UNAVAILABLE: "custom-domain/unavailable",
-  SHARE_LINK_NOT_FOUND: "share-link/not-found",
-  SHARE_LINK_EXPIRY_INVALID: "share-link/expiry-invalid",
-  SHARE_LINK_LIMIT_REACHED: "share-link/limit-reached",
+  SHARED_PAGE_NOT_FOUND: "shared-page/not-found",
+  SHARED_PAGE_EMPTY: "shared-page/empty",
+  SHARED_PAGE_SLUG_TAKEN: "shared-page/slug-taken",
+  SHARED_PAGE_EXPIRY_INVALID: "shared-page/expiry-invalid",
+  SHARED_PAGE_LIMIT_REACHED: "shared-page/limit-reached",
   PROJECT_ORIGIN_NOT_ALLOWED: "project/origin-not-allowed",
   CLIENT_TOKEN_REQUIRED: "client-token/required",
   CLIENT_TOKEN_INVALID: "client-token/invalid",
@@ -591,17 +593,25 @@ export const API_ERROR_DEFINITIONS: Record<ApiErrorCode, ApiErrorDefinition> = {
     status: 503,
     message: "Custom domains can't be set up right now. Try again later.",
   },
-  "share-link/not-found": {
+  "shared-page/not-found": {
     status: 404,
-    message: "Share link not found. It may have been deleted.",
+    message: "Shared page not found. It may have been deleted.",
   },
-  "share-link/expiry-invalid": {
+  "shared-page/empty": {
     status: 400,
-    message: "A share link's `expiresAt` must be in the future.",
+    message: "A shared page needs something to show or to collect. Send sections or collect.",
   },
-  "share-link/limit-reached": {
+  "shared-page/slug-taken": {
     status: 409,
-    message: "This project has the most share links it can have. Delete ones you no longer use.",
+    message: "Another shared page of this project has this address. Choose another.",
+  },
+  "shared-page/expiry-invalid": {
+    status: 400,
+    message: "A shared page's `expiresAt` must be in the future.",
+  },
+  "shared-page/limit-reached": {
+    status: 409,
+    message: "This project has the most shared pages it can have. Delete ones you no longer use.",
   },
   "project/origin-not-allowed": {
     status: 403,

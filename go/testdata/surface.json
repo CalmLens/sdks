@@ -868,7 +868,7 @@
     {
       "id": "domains.update",
       "kind": "method",
-      "description": "Change whether a custom domain serves Cloudinary-style paths",
+      "description": "Change whether a custom domain serves Cloudinary-style paths, or shared pages instead of assets",
       "names": {
         "javascript": "domains.update",
         "python": "domains.update",
@@ -896,78 +896,78 @@
       }
     },
     {
-      "id": "shareLinks.list",
+      "id": "sharedPages.list",
       "kind": "method",
-      "description": "Get a page of the project's share links, newest first. With access to one folder only, pass its `folderId`.",
+      "description": "Get a page of the project's shared pages, newest first. Only those you may manage are listed: with access to one folder only, pass its `folderId`.",
       "names": {
-        "javascript": "shareLinks.list",
-        "python": "share_links.list",
-        "go": "ShareLinks.List",
-        "rust": "share_links().list",
-        "java": "shareLinks().list",
-        "ruby": "share_links.list",
-        "php": "shareLinks->list",
-        "swift": "shareLinks.list"
+        "javascript": "sharedPages.list",
+        "python": "shared_pages.list",
+        "go": "SharedPages.List",
+        "rust": "shared_pages().list",
+        "java": "sharedPages().list",
+        "ruby": "shared_pages.list",
+        "php": "sharedPages->list",
+        "swift": "sharedPages.list"
       }
     },
     {
-      "id": "shareLinks.create",
+      "id": "sharedPages.create",
       "kind": "method",
-      "description": "Create a page that shares chosen assets, or a folder, with anyone who has its link. It shows only content that passed moderation.",
+      "description": "Create a page that shows folders or chosen assets to people without an account, collects files from them, or both. It shows only content that passed moderation.",
       "names": {
-        "javascript": "shareLinks.create",
-        "python": "share_links.create",
-        "go": "ShareLinks.Create",
-        "rust": "share_links().create",
-        "java": "shareLinks().create",
-        "ruby": "share_links.create",
-        "php": "shareLinks->create",
-        "swift": "shareLinks.create"
+        "javascript": "sharedPages.create",
+        "python": "shared_pages.create",
+        "go": "SharedPages.Create",
+        "rust": "shared_pages().create",
+        "java": "sharedPages().create",
+        "ruby": "shared_pages.create",
+        "php": "sharedPages->create",
+        "swift": "sharedPages.create"
       }
     },
     {
-      "id": "shareLinks.retrieve",
+      "id": "sharedPages.retrieve",
       "kind": "method",
-      "description": "Get a share link by ID",
+      "description": "Get a shared page by ID",
       "names": {
-        "javascript": "shareLinks.retrieve",
-        "python": "share_links.retrieve",
-        "go": "ShareLinks.Retrieve",
-        "rust": "share_links().retrieve",
-        "java": "shareLinks().retrieve",
-        "ruby": "share_links.retrieve",
-        "php": "shareLinks->retrieve",
-        "swift": "shareLinks.retrieve"
+        "javascript": "sharedPages.retrieve",
+        "python": "shared_pages.retrieve",
+        "go": "SharedPages.Retrieve",
+        "rust": "shared_pages().retrieve",
+        "java": "sharedPages().retrieve",
+        "ruby": "shared_pages.retrieve",
+        "php": "sharedPages->retrieve",
+        "swift": "sharedPages.retrieve"
       }
     },
     {
-      "id": "shareLinks.update",
+      "id": "sharedPages.update",
       "kind": "method",
-      "description": "Change a share link's heading, message, password, expiry, downloads or emails",
+      "description": "Change what a shared page shows or collects, how it looks, who can open it and when it expires",
       "names": {
-        "javascript": "shareLinks.update",
-        "python": "share_links.update",
-        "go": "ShareLinks.Update",
-        "rust": "share_links().update",
-        "java": "shareLinks().update",
-        "ruby": "share_links.update",
-        "php": "shareLinks->update",
-        "swift": "shareLinks.update"
+        "javascript": "sharedPages.update",
+        "python": "shared_pages.update",
+        "go": "SharedPages.Update",
+        "rust": "shared_pages().update",
+        "java": "sharedPages().update",
+        "ruby": "shared_pages.update",
+        "php": "sharedPages->update",
+        "swift": "sharedPages.update"
       }
     },
     {
-      "id": "shareLinks.delete",
+      "id": "sharedPages.delete",
       "kind": "method",
-      "description": "Stop sharing: the page and the files opened from it stop working within a minute. The assets stay in the project.",
+      "description": "Take a shared page down: it and the files opened from it stop working within a minute. The assets stay in the project, including those people sent.",
       "names": {
-        "javascript": "shareLinks.delete",
-        "python": "share_links.delete",
-        "go": "ShareLinks.Delete",
-        "rust": "share_links().delete",
-        "java": "shareLinks().delete",
-        "ruby": "share_links.delete",
-        "php": "shareLinks->delete",
-        "swift": "shareLinks.delete"
+        "javascript": "sharedPages.delete",
+        "python": "shared_pages.delete",
+        "go": "SharedPages.Delete",
+        "rust": "shared_pages().delete",
+        "java": "sharedPages().delete",
+        "ruby": "shared_pages.delete",
+        "php": "sharedPages->delete",
+        "swift": "sharedPages.delete"
       }
     },
     {
@@ -1781,18 +1781,18 @@
       }
     },
     {
-      "id": "shareLinks.iterate",
+      "id": "sharedPages.iterate",
       "kind": "method",
-      "description": "Iterates every share link of the project across pages.",
+      "description": "Iterates every shared page of the project across pages.",
       "names": {
-        "javascript": "shareLinks.list",
-        "python": "share_links.iter",
-        "go": "ShareLinks.ListAll",
-        "rust": "share_links().iterate",
-        "java": "shareLinks().iterate",
-        "ruby": "share_links.list",
-        "php": "shareLinks->each",
-        "swift": "shareLinks.iterate"
+        "javascript": "sharedPages.list",
+        "python": "shared_pages.iter",
+        "go": "SharedPages.ListAll",
+        "rust": "shared_pages().iterate",
+        "java": "sharedPages().iterate",
+        "ruby": "shared_pages.list",
+        "php": "sharedPages->each",
+        "swift": "sharedPages.iterate"
       }
     },
     {
@@ -3645,21 +3645,35 @@
       "kind": "server"
     },
     {
-      "code": "share-link/not-found",
+      "code": "shared-page/not-found",
       "status": 404,
       "retryable": false,
       "local": false,
       "kind": "not-found"
     },
     {
-      "code": "share-link/expiry-invalid",
+      "code": "shared-page/empty",
       "status": 400,
       "retryable": false,
       "local": false,
       "kind": "bad-request"
     },
     {
-      "code": "share-link/limit-reached",
+      "code": "shared-page/slug-taken",
+      "status": 409,
+      "retryable": false,
+      "local": false,
+      "kind": "conflict"
+    },
+    {
+      "code": "shared-page/expiry-invalid",
+      "status": 400,
+      "retryable": false,
+      "local": false,
+      "kind": "bad-request"
+    },
+    {
+      "code": "shared-page/limit-reached",
       "status": 409,
       "retryable": false,
       "local": false,

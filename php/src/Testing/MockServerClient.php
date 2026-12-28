@@ -189,7 +189,7 @@ final class MockServerClient
         'authors.retrieve', 'authors.listSignals', 'authors.update', 'authors.delete', 'authors.export', 'authors.deleteAvatar', 'authors.updateProfile', 'authors.endSessions',
         'discussions.import', 'domains.list', 'domains.each', 'domains.create', 'domains.retrieve',
         'domains.update', 'domains.delete',
-        'shareLinks.list', 'shareLinks.each', 'shareLinks.create', 'shareLinks.retrieve', 'shareLinks.update', 'shareLinks.delete',
+        'sharedPages.list', 'sharedPages.each', 'sharedPages.create', 'sharedPages.retrieve', 'sharedPages.update', 'sharedPages.delete',
         'threads.list', 'threads.each', 'threads.retrieve', 'threads.create',
         'threads.update', 'threads.delete', 'posts.list', 'posts.each', 'posts.retrieve', 'posts.update', 'posts.decide', 'hashLists.list', 'hashLists.each',
         'hashLists.retrieve', 'hashLists.create', 'hashLists.update', 'hashLists.delete', 'hashLists.listEntries', 'hashLists.eachEntry',
@@ -236,8 +236,8 @@ final class MockServerClient
     public array $authors = [];
     /** @var array<string, array> Custom domains by ID, oldest first, as the API returns them. */
     public array $domains = [];
-    /** @var array<string, array> Share links by ID, oldest first: the API's fields but `status`, worked out when read. */
-    public array $shareLinks = [];
+    /** @var array<string, array> Shared pages by ID, oldest first: the API's fields but `status`, worked out when read. */
+    public array $sharedPages = [];
     /** @var array<string, array> Discussion threads by ID, oldest first: the API's fields but `postCount`, counted when read. */
     public array $threads = [];
     /**
@@ -1097,8 +1097,8 @@ final class MockServerClient
                 'GET posts' => ['posts.list', 'posts.each'],
                 'GET domains' => ['domains.list', 'domains.each'],
                 'POST domains' => ['domains.create'],
-                'GET share-links' => ['shareLinks.list', 'shareLinks.each'],
-                'POST share-links' => ['shareLinks.create'],
+                'GET shared-pages' => ['sharedPages.list', 'sharedPages.each'],
+                'POST shared-pages' => ['sharedPages.create'],
                 'GET hash-lists' => ['hashLists.list', 'hashLists.each'],
                 'POST hash-lists' => ['hashLists.create'],
                 'GET policy' => ['policies.retrieveAssigned'],
@@ -1149,9 +1149,9 @@ final class MockServerClient
             $name = ['GET' => 'retrieve', 'PATCH' => 'update', 'DELETE' => 'delete'][$method] ?? null;
             return $name === null ? [] : ["domains.$name"];
         }
-        if ($resource === 'share-links' && isset($parts[1]) && !isset($parts[2])) {
+        if ($resource === 'shared-pages' && isset($parts[1]) && !isset($parts[2])) {
             $name = ['GET' => 'retrieve', 'PATCH' => 'update', 'DELETE' => 'delete'][$method] ?? null;
-            return $name === null ? [] : ["shareLinks.$name"];
+            return $name === null ? [] : ["sharedPages.$name"];
         }
         if (in_array($resource, ['threads', 'posts'], true) && isset($parts[1]) && count($parts) <= 3) {
             $name = match ($resource) {
@@ -1696,8 +1696,8 @@ final class MockServerClient
                 $route === 'GET posts' => $this->listPosts($this->projectId, $query),
                 $route === 'GET domains' => $this->listDomains($query),
                 $route === 'POST domains' => $this->createDomain($json),
-                $route === 'GET share-links' => $this->listShareLinks($query),
-                $route === 'POST share-links' => $this->createShareLink($json),
+                $route === 'GET shared-pages' => $this->listSharedPages($query),
+                $route === 'POST shared-pages' => $this->createSharedPage($json),
                 $route === 'GET hash-lists' => $this->page($this->hashLists, $query, $this->projectId . '/hash-lists'),
                 $route === 'POST hash-lists' => $this->createHashList($json),
                 $route === 'GET policy' => $this->toPolicy($this->policy($this->ensurePolicies())),
@@ -1739,8 +1739,8 @@ final class MockServerClient
         if (($parts[0] ?? null) === 'domains' && isset($parts[1]) && !isset($parts[2])) {
             return $this->domainRoute($method, $parts[1], $json);
         }
-        if (($parts[0] ?? null) === 'share-links' && isset($parts[1]) && !isset($parts[2])) {
-            return $this->shareLinkRoute($method, $parts[1], $json);
+        if (($parts[0] ?? null) === 'shared-pages' && isset($parts[1]) && !isset($parts[2])) {
+            return $this->sharedPageRoute($method, $parts[1], $json);
         }
         if (($parts[0] ?? null) === 'threads' && isset($parts[1]) && !isset($parts[2])) {
             return $this->threadRoute($method, $parts[1], $json);
@@ -5451,173 +5451,290 @@ final class MockServerClient
         return $ids;
     }
 
-    // Share links, like the API's (ShareLinks.ts). The mock serves no share pages: `url` is a link
-    // of the API's shape that opens nothing.
+    // Shared pages, like the API's (SharedPages.ts). The mock serves none of them: `url` is a link of
+    // the API's shape that opens nothing, and no files arrive through it.
 
-    /** The most share links a project has, and the most assets one shares, like the API's. */
-    private const SHARE_LINKS_MAX_PER_PROJECT = 1000;
-    private const SHARE_LINK_MAX_ASSETS = 100;
-    private const SHARE_LINK_DEFAULT_LIFETIME_MS = 7 * 24 * 60 * 60_000;
-    private const SHARE_LINK_MAX_DOWNLOAD_LIMIT = 1_000_000;
-    private const SHARE_LINK_SETTINGS = ['title', 'message', 'allowDownload', 'maxDownloads', 'notifyCreator', 'excludeAiSafetyFlagged', 'password', 'expiresAt'];
+    /** What shared pages may hold, like the API's (SharedPage.ts). */
+    private const SHARED_PAGES_MAX_PER_PROJECT = 1000;
+    private const SHARED_PAGE_MAX_SECTIONS = 12;
+    private const SHARED_PAGE_SECTION_MAX_ASSETS = 100;
+    private const SHARED_PAGE_MAX_ALLOWED_EMAILS = 500;
+    private const SHARED_PAGE_DEFAULT_LIFETIME_MS = 7 * 24 * 60 * 60_000;
+    private const SHARED_PAGE_MAX_DOWNLOAD_LIMIT = 1_000_000;
+    private const SHARED_PAGE_KEYS = ['sections', 'collect', 'title', 'message', 'slug', 'coverAssetId', 'allowDownload', 'maxDownloads',
+        'notifyCreator', 'excludeAiSafetyFlagged', 'allowedEmails', 'allowAccessRequests', 'password', 'expiresAt'];
+    /** What takes `null`, and what only an update does, to clear it. */
+    private const SHARED_PAGE_NULLABLE_KEYS = ['collect', 'maxDownloads', 'allowedEmails', 'expiresAt'];
+    private const SHARED_PAGE_CLEARABLE_KEYS = ['title', 'message', 'slug', 'coverAssetId', 'password'];
+    /** A readable address: words joined by hyphens, never one that could be a page's random address or a path its host uses. */
+    private const SHARED_PAGE_SLUG = '/^(?![0-9a-z]{22}$)(?!(?:share-assets|favicon|robots|sitemap|well-known)$)[a-z0-9]+(?:-[a-z0-9]+)*$/D';
+    /** Who may open a page: an address, or `@example.com` for everyone at a domain. */
+    private const SHARED_PAGE_ALLOWED_EMAIL = '/^[^\s@,;<>"]*@(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/D';
 
-    private function shareLink(string $shareLinkId): array
+    private function sharedPage(string $sharedPageId): array
     {
-        return $this->shareLinks[$shareLinkId] ?? self::fail(ErrorCodes::SHARE_LINK_NOT_FOUND, null, 'Share link not found.');
+        return $this->sharedPages[$sharedPageId] ?? self::fail(ErrorCodes::SHARED_PAGE_NOT_FOUND, null, 'Shared page not found.');
     }
 
-    private function toShareLink(array $link): array
+    private function toSharedPage(array $page): array
     {
-        $expired = $link['expiresAt'] !== null && $link['expiresAt'] <= ($this->now)();
-        return [...$link, 'status' => $expired ? 'expired' : 'active'];
+        $expired = $page['expiresAt'] !== null && $page['expiresAt'] <= ($this->now)();
+        return [...$page, 'url' => 'https://mock.calmlens.page/' . ($page['slug'] ?? substr($page['id'], strlen('shr_'))),
+            'status' => $expired ? 'expired' : 'active'];
     }
 
-    /** The settings a new link and an update share. Only an update takes `null` for the text and password. */
-    private static function checkShareLinkSettings(array $json, bool $nullable): array
+    /** The settings a body holds, as a page keeps them. Only an update takes `null` for what it can remove. */
+    private static function checkSharedPageBody(array $json, bool $update): array
     {
+        self::rejectUnknownKeys($json, '', self::SHARED_PAGE_KEYS);
+        $clearable = [...self::SHARED_PAGE_NULLABLE_KEYS, ...($update ? self::SHARED_PAGE_CLEARABLE_KEYS : [])];
         $settings = [];
-        foreach (['title' => 120, 'message' => 1000] as $field => $max) {
-            if (array_key_exists($field, $json)) {
-                $settings[$field] = $nullable && $json[$field] === null ? null : self::checkString($json[$field], $field, 1, $max);
-            }
+        foreach ($json as $field => $value) {
+            $settings[$field] = $value === null && in_array($field, $clearable, true) ? null : self::checkSharedPageField($field, $value);
         }
-        if (array_key_exists('allowDownload', $json)) {
-            if (!is_bool($json['allowDownload'])) {
-                self::invalid('validation/invalid-type', 'allowDownload', $json['allowDownload']);
-            }
-            $settings['allowDownload'] = $json['allowDownload'];
+        if (array_key_exists('password', $settings)) {
+            $settings['passwordProtected'] = $settings['password'] !== null;
         }
-        if (array_key_exists('maxDownloads', $json)) {
-            $settings['maxDownloads'] = $json['maxDownloads'] === null
-                ? null
-                : self::checkInteger($json['maxDownloads'], 'maxDownloads', 1, self::SHARE_LINK_MAX_DOWNLOAD_LIMIT);
-        }
-        // Checked but not kept: an API key has nobody to email.
-        if (array_key_exists('notifyCreator', $json) && !is_bool($json['notifyCreator'])) {
-            self::invalid('validation/invalid-type', 'notifyCreator', $json['notifyCreator']);
-        }
-        if (array_key_exists('excludeAiSafetyFlagged', $json)) {
-            if (!is_bool($json['excludeAiSafetyFlagged'])) {
-                self::invalid('validation/invalid-type', 'excludeAiSafetyFlagged', $json['excludeAiSafetyFlagged']);
-            }
-            $settings['excludeAiSafetyFlagged'] = $json['excludeAiSafetyFlagged'];
-        }
-        if (array_key_exists('password', $json)) {
-            $password = $json['password'];
-            if (!($nullable && $password === null)) {
-                if (!is_string($password)) {
-                    self::invalid('validation/invalid-type', 'password', $password);
-                }
-                if (mb_strlen($password) < 6) {
-                    self::invalid('validation/too-small', 'password', $password);
-                }
-                if (mb_strlen($password) > 128) {
-                    self::invalid('validation/too-big', 'password', $password);
-                }
-            }
-            $settings['passwordProtected'] = $password !== null;
-        }
-        if (array_key_exists('expiresAt', $json)) {
-            $settings['expiresAt'] = $json['expiresAt'] === null ? null : self::checkInteger($json['expiresAt'], 'expiresAt', 1, 2 ** 53 - 1);
-        }
+        // `notifyCreator` is checked but not kept: an API key has nobody to email.
+        unset($settings['password'], $settings['notifyCreator']);
         return $settings;
     }
 
-    private function requireFutureExpiry(array $settings): void
+    private static function checkSharedPageField(string $field, mixed $value): mixed
     {
-        if (isset($settings['expiresAt']) && $settings['expiresAt'] <= ($this->now)()) {
-            self::fail(ErrorCodes::SHARE_LINK_EXPIRY_INVALID, null, 'The expiry has passed.');
+        return match ($field) {
+            'sections' => self::checkSharedPageSections($value),
+            'collect' => self::checkSharedPageCollection($value),
+            'title' => self::checkString($value, $field, 1, 120),
+            'message' => self::checkString($value, $field, 1, 1000),
+            'slug' => self::checkSharedPageSlug($value),
+            'coverAssetId' => self::checkSharedPageId($value, 'asset', $field),
+            'maxDownloads' => self::checkInteger($value, $field, 1, self::SHARED_PAGE_MAX_DOWNLOAD_LIMIT),
+            'allowedEmails' => self::checkSharedPageEmails($value),
+            'password' => self::checkSharedPagePassword($value),
+            'expiresAt' => self::checkInteger($value, $field, 1, 2 ** 53 - 1),
+            default => self::checkBoolean($value, $field),
+        };
+    }
+
+    private static function checkBoolean(mixed $value, string $path): bool
+    {
+        if (!is_bool($value)) {
+            self::invalid('validation/invalid-type', $path, $value);
+        }
+        return $value;
+    }
+
+    /** The ID of an asset or folder: `$prefix` and 20 base62 characters. */
+    private static function checkSharedPageId(mixed $value, string $prefix, string $path): string
+    {
+        if (!is_string($value)) {
+            self::invalid('validation/invalid-type', $path, $value);
+        }
+        if (!preg_match("/^{$prefix}_[0-9A-Za-z]{20}$/D", $value)) {
+            self::invalid('validation/invalid-format', $path, $value);
+        }
+        return $value;
+    }
+
+    private static function checkSharedPageList(mixed $value, string $path, int $max): array
+    {
+        if (!is_array($value) || !array_is_list($value)) {
+            self::invalid('validation/invalid-type', $path, $value);
+        }
+        if (count($value) > $max) {
+            self::invalid('validation/too-big', $path, $value);
+        }
+        return $value;
+    }
+
+    /** Each section shows a folder or assets, never both or neither. */
+    private static function checkSharedPageSections(mixed $value): array
+    {
+        $sections = [];
+        foreach (self::checkSharedPageList($value, 'sections', self::SHARED_PAGE_MAX_SECTIONS) as $index => $section) {
+            $path = "sections.$index";
+            $section = self::checkObject($section, $path);
+            $title = isset($section['title']) ? self::checkString($section['title'], "$path.title", 1, 120) : null;
+            $folderId = isset($section['folderId']) ? self::checkSharedPageId($section['folderId'], 'fldr', "$path.folderId") : null;
+            $subfolders = !array_key_exists('includeSubfolders', $section)
+                || self::checkBoolean($section['includeSubfolders'], "$path.includeSubfolders");
+            $assetIds = null;
+            if (isset($section['assetIds'])) {
+                $assetIds = self::checkSharedPageList($section['assetIds'], "$path.assetIds", self::SHARED_PAGE_SECTION_MAX_ASSETS);
+                if ($assetIds === []) {
+                    self::invalid('validation/too-small', "$path.assetIds", $assetIds);
+                }
+                foreach ($assetIds as $position => $assetId) {
+                    self::checkSharedPageId($assetId, 'asset', "$path.assetIds.$position");
+                }
+                $assetIds = array_values(array_unique($assetIds));
+            }
+            self::rejectUnknownKeys($section, $path, ['title', 'folderId', 'includeSubfolders', 'assetIds']);
+            if (($folderId === null) === ($assetIds === null)) {
+                self::invalid('validation/invalid-value', $path, $section);
+            }
+            $sections[] = ['title' => $title, 'folderId' => $folderId, 'includeSubfolders' => $folderId !== null && $subfolders,
+                'assetIds' => $assetIds];
+        }
+        return $sections;
+    }
+
+    private static function checkSharedPageCollection(mixed $value): array
+    {
+        $collect = self::checkObject($value, 'collect');
+        $folderId = isset($collect['folderId']) ? self::checkSharedPageId($collect['folderId'], 'fldr', 'collect.folderId') : null;
+        self::rejectUnknownKeys($collect, 'collect', ['folderId']);
+        return ['folderId' => $folderId];
+    }
+
+    private static function checkSharedPageSlug(mixed $value): string
+    {
+        if (!is_string($value)) {
+            self::invalid('validation/invalid-type', 'slug', $value);
+        }
+        $slug = strtolower(trim($value));
+        if (strlen($slug) < 3 || strlen($slug) > 60 || !preg_match(self::SHARED_PAGE_SLUG, $slug)) {
+            self::invalid('validation/invalid-value', 'slug', $slug);
+        }
+        return $slug;
+    }
+
+    private static function checkSharedPageEmails(mixed $value): array
+    {
+        $entries = [];
+        foreach (self::checkSharedPageList($value, 'allowedEmails', self::SHARED_PAGE_MAX_ALLOWED_EMAILS) as $index => $email) {
+            if (!is_string($email)) {
+                self::invalid('validation/invalid-type', "allowedEmails.$index", $email);
+            }
+            $entry = mb_strtolower(trim($email));
+            if (mb_strlen($entry) > 254 || !preg_match(self::SHARED_PAGE_ALLOWED_EMAIL, $entry)) {
+                self::invalid('validation/invalid-value', "allowedEmails.$index", $entry);
+            }
+            $entries[] = $entry;
+        }
+        return array_values(array_unique($entries));
+    }
+
+    private static function checkSharedPagePassword(mixed $password): string
+    {
+        if (!is_string($password)) {
+            self::invalid('validation/invalid-type', 'password', $password);
+        }
+        if (mb_strlen($password) < 6) {
+            self::invalid('validation/too-small', 'password', $password);
+        }
+        if (mb_strlen($password) > 128) {
+            self::invalid('validation/too-big', 'password', $password);
+        }
+        return $password;
+    }
+
+    /** One of the project's assets that a page can show: not a child asset, nor in the trash. */
+    private function sharedAsset(string $id): ?array
+    {
+        $asset = $this->assets[$id] ?? null;
+        return $asset === null || ($asset['trashedAt'] ?? null) !== null || ($asset['parentId'] ?? null) !== null ? null : $asset;
+    }
+
+    /** The folders and assets of new sections must exist, unless `$kept` showed them already. */
+    private function checkSharedPageContent(array $sections, array $kept): void
+    {
+        foreach (array_diff(array_filter(array_column($sections, 'folderId')), array_filter(array_column($kept, 'folderId'))) as $folderId) {
+            $this->folder($folderId);
+        }
+        $named = array_unique(array_merge(...array_filter(array_column($sections, 'assetIds'))));
+        $known = array_merge(...array_filter(array_column($kept, 'assetIds')));
+        $missing = array_values(array_filter(array_diff($named, $known), fn (string $id): bool => $this->sharedAsset($id) === null));
+        if ($missing !== []) {
+            self::fail(ErrorCodes::ASSET_NOT_FOUND, null, 'Asset not found', ['assetIds' => $missing]);
         }
     }
 
-    /** `GET /projects/:projectId/share-links`: newest first, or only a folder's with `folderId`. */
-    private function listShareLinks(array $query): array
+    /** Keeps `$page` with `$settings`, in the order the API checks them. */
+    private function putSharedPage(array $page, array $settings): array
+    {
+        $this->checkSharedPageContent($settings['sections'] ?? [], $page['sections']);
+        $cover = $settings['coverAssetId'] ?? null;
+        if ($cover !== null && $cover !== $page['coverAssetId'] && ($this->sharedAsset($cover)['type'] ?? null) !== 'image') {
+            self::fail(ErrorCodes::ASSET_NOT_FOUND, null, 'Asset not found', ['assetIds' => [$cover]]);
+        }
+        if (isset($settings['expiresAt']) && $settings['expiresAt'] <= ($this->now)()) {
+            self::fail(ErrorCodes::SHARED_PAGE_EXPIRY_INVALID, null, 'The expiry has passed.');
+        }
+        $updated = [...$page, ...$settings];
+        if ($updated['sections'] === [] && $updated['collect'] === null) {
+            self::fail(ErrorCodes::SHARED_PAGE_EMPTY, null, 'The page has nothing to show or collect.');
+        }
+        if (!isset($this->sharedPages[$page['id']]) && count($this->sharedPages) >= self::SHARED_PAGES_MAX_PER_PROJECT) {
+            self::fail(ErrorCodes::SHARED_PAGE_LIMIT_REACHED, null, 'The project has the most shared pages it can have.',
+                ['limit' => self::SHARED_PAGES_MAX_PER_PROJECT]);
+        }
+        foreach ($this->sharedPages as $other) {
+            if (isset($settings['slug']) && $other['slug'] === $settings['slug'] && $other['id'] !== $page['id']) {
+                self::fail(ErrorCodes::SHARED_PAGE_SLUG_TAKEN, null, 'Another page has this address.', ['slug' => $settings['slug']]);
+            }
+        }
+        if (isset($settings['collect'])) {
+            $folderId = $settings['collect']['folderId'];
+            // Files come through an uploader, which refuses a folder the project doesn't have.
+            if ($folderId !== null && !isset($this->folders[$folderId])) {
+                self::fail(ErrorCodes::UPLOADER_INVALID_FOLDER, null, "The folder isn't in this project.");
+            }
+            $updated['collect'] = ['fileCount' => 0, 'lastFileAt' => null, ...($page['collect'] ?? []), ...$settings['collect']];
+        }
+        return $this->toSharedPage($this->sharedPages[$page['id']] = $updated);
+    }
+
+    /** `GET /projects/:projectId/shared-pages`: newest first, or only those showing `folderId`. */
+    private function listSharedPages(array $query): array
     {
         self::checkCursorQuery($query, ['folderId']);
         $folderId = $query['folderId'] ?? null;
         if ($folderId !== null) {
-            if (!preg_match('/^fldr_[0-9A-Za-z]{20}$/D', $folderId)) {
-                self::invalid('validation/invalid-format', 'folderId', $folderId);
-            }
-            $this->folder($folderId);
+            $this->folder(self::checkSharedPageId($folderId, 'fldr', 'folderId'));
         }
-        $links = array_filter($this->shareLinks, static fn (array $link): bool => $folderId === null || $link['folderId'] === $folderId);
-        return $this->page(array_map($this->toShareLink(...), $links), $query, "share-links:{$this->projectId}:$folderId");
+        $pages = array_filter($this->sharedPages, static fn (array $page): bool => $folderId === null
+            || in_array($folderId, array_column($page['sections'], 'folderId'), true));
+        return $this->page(array_map($this->toSharedPage(...), $pages), $query, "shared-pages:{$this->projectId}:$folderId");
     }
 
     /**
-     * `POST /projects/:projectId/share-links`: shares one of the project's folders, or up to 100 of
-     * its assets, for seven days unless `expiresAt` says otherwise.
+     * `POST /projects/:projectId/shared-pages`: a page that shows folders and assets, collects files,
+     * or both, for seven days unless `expiresAt` says otherwise.
      */
-    private function createShareLink(array $json): array
+    private function createSharedPage(array $json): array
     {
-        self::rejectUnknownKeys($json, '', ['folderId', 'includeSubfolders', 'assetIds', ...self::SHARE_LINK_SETTINGS]);
-        $folderId = $json['folderId'] ?? null;
-        if (array_key_exists('folderId', $json)) {
-            if (!is_string($folderId)) {
-                self::invalid('validation/invalid-type', 'folderId', $folderId);
-            }
-            if (!preg_match('/^fldr_[0-9A-Za-z]{20}$/D', $folderId)) {
-                self::invalid('validation/invalid-format', 'folderId', $folderId);
-            }
-        }
-        if (array_key_exists('includeSubfolders', $json) && !is_bool($json['includeSubfolders'])) {
-            self::invalid('validation/invalid-type', 'includeSubfolders', $json['includeSubfolders']);
-        }
-        $assetIds = array_key_exists('assetIds', $json)
-            ? array_values(array_unique(self::checkAssetIds($json, self::SHARE_LINK_MAX_ASSETS)))
-            : null;
-        $settings = self::checkShareLinkSettings($json, false);
-        if (($folderId === null) === ($assetIds === null)) {
-            self::invalid('validation/invalid-value', '', $json);
-        }
-        if ($folderId !== null) {
-            $this->folder($folderId);
-        }
-        $missing = array_values(array_filter($assetIds ?? [], function (string $id): bool {
-            $asset = $this->assets[$id] ?? null;
-            return $asset === null || ($asset['trashedAt'] ?? null) !== null || ($asset['parentId'] ?? null) !== null;
-        }));
-        if ($missing !== []) {
-            self::fail(ErrorCodes::ASSET_NOT_FOUND, null, 'Asset not found', ['assetIds' => $missing]);
-        }
-        $this->requireFutureExpiry($settings);
-        if (count($this->shareLinks) >= self::SHARE_LINKS_MAX_PER_PROJECT) {
-            self::fail(ErrorCodes::SHARE_LINK_LIMIT_REACHED, null, 'The project has the most share links it can have.',
-                ['limit' => self::SHARE_LINKS_MAX_PER_PROJECT]);
-        }
+        $settings = self::checkSharedPageBody($json, false);
         $now = ($this->now)();
-        $id = ($this->createId)('shr');
-        $this->shareLinks[$id] = ['id' => $id, 'projectId' => $this->projectId,
-            'url' => 'https://mock.calmlens.page/' . substr($id, strlen('shr_')), 'title' => null, 'message' => null,
-            'folderId' => $folderId, 'includeSubfolders' => $folderId !== null && ($json['includeSubfolders'] ?? true),
-            'assetIds' => $assetIds, 'allowDownload' => true, 'maxDownloads' => null, 'notifyCreator' => false, 'excludeAiSafetyFlagged' => false,
-            'viewCount' => 0, 'downloadCount' => 0, 'lastViewedAt' => null, 'passwordProtected' => false,
-            'expiresAt' => $now + self::SHARE_LINK_DEFAULT_LIFETIME_MS, 'createdAt' => $now, 'updatedAt' => $now, ...$settings];
-        // Like the API, a new link is 201 Created.
+        $page = $this->putSharedPage(['id' => ($this->createId)('shr'), 'projectId' => $this->projectId, 'slug' => null,
+            'title' => null, 'message' => null, 'coverAssetId' => null, 'sections' => [], 'collect' => null,
+            'allowDownload' => true, 'maxDownloads' => null, 'notifyCreator' => false, 'excludeAiSafetyFlagged' => false,
+            'allowedEmails' => null, 'allowAccessRequests' => false, 'viewCount' => 0, 'downloadCount' => 0,
+            'lastViewedAt' => null, 'passwordProtected' => false,
+            'expiresAt' => $now + self::SHARED_PAGE_DEFAULT_LIFETIME_MS, 'createdAt' => $now, 'updatedAt' => $now], $settings);
+        // Like the API, a new page is 201 Created.
         $this->status = 201;
-        return $this->toShareLink($this->shareLinks[$id]);
+        return $page;
     }
 
-    /** GET, PATCH and DELETE /share-links/:shareLinkId, like the API. */
-    private function shareLinkRoute(string $method, string $shareLinkId, array $json): ?array
+    /** GET, PATCH and DELETE /shared-pages/:sharedPageId, like the API. */
+    private function sharedPageRoute(string $method, string $sharedPageId, array $json): ?array
     {
         switch ($method) {
             case 'GET':
-                return $this->toShareLink($this->shareLink($shareLinkId));
+                return $this->toSharedPage($this->sharedPage($sharedPageId));
             case 'PATCH':
-                self::rejectUnknownKeys($json, '', self::SHARE_LINK_SETTINGS);
-                $settings = self::checkShareLinkSettings($json, true);
-                $link = $this->shareLink($shareLinkId);
-                $this->requireFutureExpiry($settings);
-                return $this->toShareLink($this->shareLinks[$shareLinkId] = [...$link, ...$settings, 'updatedAt' => ($this->now)()]);
+                // Changes only what the body holds.
+                $settings = self::checkSharedPageBody($json, true);
+                return $this->putSharedPage([...$this->sharedPage($sharedPageId), 'updatedAt' => ($this->now)()], $settings);
             case 'DELETE':
                 // The page stops opening; its assets stay.
-                $this->shareLink($shareLinkId);
-                unset($this->shareLinks[$shareLinkId]);
+                $this->sharedPage($sharedPageId);
+                unset($this->sharedPages[$sharedPageId]);
                 return null;
         }
-        throw new \LogicException("MockServerClient does not emulate $method for a share link; enqueue a response for it");
+        throw new \LogicException("MockServerClient does not emulate $method for a shared page; enqueue a response for it");
     }
 
     // Custom domains, like the API's (CustomDomains.ts). The mock has no edge provider: a new
@@ -5655,12 +5772,14 @@ final class MockServerClient
         return $normalized;
     }
 
-    private static function checkDomainCloudinaryPaths(array $json): ?bool
+    /** What a domain serves, of the options the body holds. */
+    private static function checkDomainOptions(array $json): array
     {
-        if (array_key_exists('cloudinaryPaths', $json) && !is_bool($json['cloudinaryPaths'])) {
-            self::invalid('validation/invalid-type', 'cloudinaryPaths', $json['cloudinaryPaths']);
+        $options = array_intersect_key($json, ['cloudinaryPaths' => true, 'sharedPages' => true]);
+        foreach ($options as $key => $value) {
+            self::checkBoolean($value, $key);
         }
-        return $json['cloudinaryPaths'] ?? null;
+        return $options;
     }
 
     private function listDomains(array $query): array
@@ -5675,9 +5794,9 @@ final class MockServerClient
      */
     private function createDomain(array $json): array
     {
-        self::rejectUnknownKeys($json, '', ['hostname', 'cloudinaryPaths']);
+        self::rejectUnknownKeys($json, '', ['hostname', 'cloudinaryPaths', 'sharedPages']);
         $hostname = self::checkDomainHostname(self::member($json, 'hostname'));
-        $cloudinaryPaths = self::checkDomainCloudinaryPaths($json);
+        $options = self::checkDomainOptions($json);
         if (count($this->domains) >= self::DOMAINS_MAX_PER_PROJECT) {
             self::fail(ErrorCodes::CUSTOM_DOMAIN_LIMIT_REACHED, null, 'The project has the most custom domains it can have.',
                 ['limit' => self::DOMAINS_MAX_PER_PROJECT]);
@@ -5693,7 +5812,7 @@ final class MockServerClient
             'status' => 'pending-dns',
             'verificationRecord' => ['type' => 'TXT', 'name' => '_calmlens-verification.' . $hostname, 'value' => 'calmlens-verification=' . $domainId],
             'dnsRecord' => ['type' => 'CNAME', 'name' => $hostname, 'value' => self::DOMAIN_CNAME_TARGET],
-            'problems' => [], 'cloudinaryPaths' => $cloudinaryPaths ?? false, 'checkedAt' => null, 'createdAt' => $now, 'updatedAt' => $now];
+            'problems' => [], 'cloudinaryPaths' => false, 'sharedPages' => false, 'checkedAt' => null, 'createdAt' => $now, 'updatedAt' => $now, ...$options];
         // Like the API, a new domain is 201 Created.
         $this->status = 201;
         return $this->domains[$domain['id']] = $domain;
@@ -5716,17 +5835,12 @@ final class MockServerClient
         throw new \LogicException("MockServerClient does not emulate $method for a custom domain; enqueue a response for it");
     }
 
-    /** `PATCH /domains/:domainId`: changes only what the body holds; `projectId: null` clears it. */
+    /** `PATCH /domains/:domainId`: changes only what the body holds. */
     private function updateDomain(string $domainId, array $json): array
     {
-        self::rejectUnknownKeys($json, '', ['cloudinaryPaths']);
-        $cloudinaryPaths = self::checkDomainCloudinaryPaths($json);
-        $domain = $this->domain($domainId);
-        if ($cloudinaryPaths !== null) {
-            $domain['cloudinaryPaths'] = $cloudinaryPaths;
-        }
-        $domain['updatedAt'] = ($this->now)();
-        return $this->domains[$domainId] = $domain;
+        self::rejectUnknownKeys($json, '', ['cloudinaryPaths', 'sharedPages']);
+        $options = self::checkDomainOptions($json);
+        return $this->domains[$domainId] = [...$this->domain($domainId), ...$options, 'updatedAt' => ($this->now)()];
     }
 
     /**

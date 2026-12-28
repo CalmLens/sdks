@@ -210,7 +210,7 @@ module CalmLens
     attr_reader projects: Projects
     attr_reader discussions: Discussions
     attr_reader domains: Domains
-    attr_reader share_links: ShareLinks
+    attr_reader shared_pages: SharedPages
     attr_reader threads: Threads
     attr_reader posts: Posts
     attr_reader hash_lists: HashLists
@@ -336,18 +336,23 @@ module CalmLens
 
   class Domains < Resource
     def list: (?cursor: String, ?page_size: Integer, ?request_options: request_options) -> CustomDomainPage
-    def create: (hostname: String, ?cloudinary_paths: bool, ?request_options: request_options) -> CustomDomain
+    def create: (hostname: String, ?cloudinary_paths: bool, ?shared_pages: bool, ?request_options: request_options) -> CustomDomain
     def retrieve: (String domain_id, ?request_options: request_options) -> CustomDomain
-    def update: (String domain_id, ?cloudinary_paths: bool, ?request_options: request_options) -> CustomDomain
+    def update: (String domain_id, ?cloudinary_paths: bool, ?shared_pages: bool, ?request_options: request_options) -> CustomDomain
     def delete: (String domain_id, ?request_options: request_options) -> nil
   end
 
-  class ShareLinks < Resource
-    def list: (?cursor: String, ?page_size: Integer, ?folder_id: String, ?request_options: request_options) -> ShareLinkPage
-    def create: (?folder_id: String, ?include_subfolders: bool, ?asset_ids: Array[String], ?title: String, ?message: String, ?allow_download: bool, ?max_downloads: Integer?, ?notify_creator: bool, ?exclude_ai_safety_flagged: bool, ?password: String, ?expires_at: Integer?, ?request_options: request_options) -> ShareLink
-    def retrieve: (String share_link_id, ?request_options: request_options) -> ShareLink
-    def update: (String share_link_id, ?title: String?, ?message: String?, ?allow_download: bool, ?max_downloads: Integer?, ?notify_creator: bool, ?exclude_ai_safety_flagged: bool, ?password: String?, ?expires_at: Integer?, ?request_options: request_options) -> ShareLink
-    def delete: (String share_link_id, ?request_options: request_options) -> nil
+  # A folder, or chosen assets, that a shared page shows: exactly one of `folder_id` and `asset_ids`.
+  type shared_page_section = { ?title: String?, ?folder_id: String?, ?include_subfolders: bool, ?asset_ids: Array[String]? }
+  # Where the files people send through a shared page go: the project's root without a `folder_id`.
+  type shared_page_collection = { ?folder_id: String? }
+
+  class SharedPages < Resource
+    def list: (?cursor: String, ?page_size: Integer, ?folder_id: String, ?request_options: request_options) -> SharedPagePage
+    def create: (?sections: Array[shared_page_section], ?collect: shared_page_collection, ?title: String, ?message: String, ?slug: String, ?cover_asset_id: String, ?allow_download: bool, ?max_downloads: Integer?, ?notify_creator: bool, ?exclude_ai_safety_flagged: bool, ?allowed_emails: Array[String], ?allow_access_requests: bool, ?password: String, ?expires_at: Integer?, ?request_options: request_options) -> SharedPage
+    def retrieve: (String shared_page_id, ?request_options: request_options) -> SharedPage
+    def update: (String shared_page_id, ?sections: Array[shared_page_section], ?collect: shared_page_collection?, ?title: String?, ?message: String?, ?slug: String?, ?cover_asset_id: String?, ?allow_download: bool, ?max_downloads: Integer?, ?notify_creator: bool, ?exclude_ai_safety_flagged: bool, ?allowed_emails: Array[String]?, ?allow_access_requests: bool, ?password: String?, ?expires_at: Integer?, ?request_options: request_options) -> SharedPage
+    def delete: (String shared_page_id, ?request_options: request_options) -> nil
   end
 
   class Threads < Resource
@@ -561,7 +566,7 @@ module CalmLens
       attr_accessor hash_lists: Hash[String, Hash[String, untyped]]
       attr_accessor hash_list_entries: Hash[String, Hash[String, untyped]]
       attr_accessor domains: Hash[String, Hash[String, untyped]]
-      attr_accessor share_links: Hash[String, Hash[String, untyped]]
+      attr_accessor shared_pages: Hash[String, Hash[String, untyped]]
       attr_accessor threads: Hash[String, Hash[String, untyped]]
       attr_accessor posts: Hash[String, Hash[String, untyped]]
     end

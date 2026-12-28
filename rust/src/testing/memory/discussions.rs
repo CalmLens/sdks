@@ -186,7 +186,10 @@ pub(super) fn reject_unknown_keys(
     }
 }
 
-fn check_object<'a>(value: Option<&'a Value>, path: &str) -> Outcome<&'a Map<String, Value>> {
+pub(super) fn check_object<'a>(
+    value: Option<&'a Value>,
+    path: &str,
+) -> Outcome<&'a Map<String, Value>> {
     value
         .and_then(Value::as_object)
         .ok_or_else(|| validation(IssueCode::InvalidType, path, value))

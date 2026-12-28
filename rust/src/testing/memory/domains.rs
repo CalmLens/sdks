@@ -2,6 +2,7 @@
 //! edge provider: a new domain waits for its DNS record (`pending-dns`) and is never checked, so
 //! it stays there.
 use super::discussions::reject_unknown_keys;
+use super::shared_pages::check_boolean;
 use super::{fail, unknown_route, validation, Backend, IssueCode, Outcome};
 use crate::error::ErrorCode;
 use regex_lite::Regex;
@@ -18,8 +19,8 @@ const CALMLENS_DOMAIN: &str = "calmlens.com";
 /// What every domain's CNAME record points to (CustomDomains.ts, `customDomainCnameTarget`).
 const CNAME_TARGET: &str = "domains.calmlens.com";
 
-const DOMAIN_CREATE_KEYS: [&str; 2] = ["hostname", "cloudinaryPaths"];
-const DOMAIN_UPDATE_KEYS: [&str; 1] = ["cloudinaryPaths"];
+const DOMAIN_CREATE_KEYS: [&str; 3] = ["hostname", "cloudinaryPaths", "sharedPages"];
+const DOMAIN_UPDATE_KEYS: [&str; 2] = ["cloudinaryPaths", "sharedPages"];
 
 /// The mock's custom domains, oldest first.
 #[derive(Default)]
@@ -56,15 +57,6 @@ fn check_hostname(value: Option<&Value>) -> Outcome<String> {
     Ok(hostname)
 }
 
-/// A body's `cloudinaryPaths`: a boolean; `None` when left out.
-fn check_cloudinary_paths(value: Option<&Value>) -> Outcome<Option<bool>> {
-    match value {
-        None => Ok(None),
-        Some(Value::Bool(paths)) => Ok(Some(*paths)),
-        Some(_) => Err(validation(IssueCode::InvalidType, "cloudinaryPaths", value)),
-    }
-}
-
 impl Backend {
     fn domain_index(&self, domain_id: &str) -> Outcome<usize> {
         let project = self.options.project_id.as_str();
@@ -95,7 +87,8 @@ impl Backend {
     pub(super) fn create_domain(&mut self, body: Map<String, Value>, now: u64) -> Outcome<Value> {
         reject_unknown_keys(&body, "", &DOMAIN_CREATE_KEYS)?;
         let hostname = check_hostname(body.get("hostname"))?;
-        let cloudinary_paths = check_cloudinary_paths(body.get("cloudinaryPaths"))?;
+        let cloudinary_paths = check_boolean(&body, "cloudinaryPaths", "")?;
+        let shared_pages = check_boolean(&body, "sharedPages", "")?;
         let project = self.options.project_id.clone();
         let count = self
             .domains
@@ -138,6 +131,7 @@ impl Backend {
             "dnsRecord": { "type": "CNAME", "name": hostname, "value": CNAME_TARGET },
             "problems": [],
             "cloudinaryPaths": cloudinary_paths.unwrap_or(false),
+            "sharedPages": shared_pages.unwrap_or(false),
             "checkedAt": null,
             "createdAt": now,
             "updatedAt": now,
@@ -174,11 +168,13 @@ impl Backend {
         now: u64,
     ) -> Outcome<Value> {
         reject_unknown_keys(&body, "", &DOMAIN_UPDATE_KEYS)?;
-        let cloudinary_paths = check_cloudinary_paths(body.get("cloudinaryPaths"))?;
+        for key in DOMAIN_UPDATE_KEYS {
+            check_boolean(&body, key, "")?;
+        }
         let index = self.domain_index(domain_id)?;
         let domain = &mut self.domains.domains[index];
-        if let Some(cloudinary_paths) = cloudinary_paths {
-            domain["cloudinaryPaths"] = cloudinary_paths.into();
+        for (key, value) in body {
+            domain[key] = value;
         }
         domain["updatedAt"] = now.into();
         Ok(domain.clone())

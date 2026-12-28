@@ -59,7 +59,7 @@ __all__ = [
     "ProvenanceSignal", "EvaluatedAiGeneratedDetectionResult", "AiGeneratedDetectionResult", "LinkDetectionFeatureOptions", "AiGeneratedDetectionFeatureOptions", "HashMatch", "HashListAction", "HashList", "HashListEntry",
     "HashListPage", "HashListEntryPage", "AuthorStatus", "AuthorAvatar", "AuthorProfile", "Author", "AuthorPage", "UploadAuthor", "UploadFolder",
     "AuthorSignalKind", "AuthorSignalOutcome", "AuthorSignal", "AuthorSignalList", "HumanCheckMode",
-    "DiscussionPremoderation", "DiscussionSort", "DiscussionThreadStatus", "DiscussionThreadVisibility", "DiscussionPostStatus", "DiscussionImportStatus", "PostAttachmentType", "SiteColorScheme", "SiteThemePalette", "SiteTheme", "DiscussionSignIn", "DiscussionSettings", "CustomDomainStatus", "CustomDomainDnsRecord", "CustomDomain", "CustomDomainPage", "ShareLinkStatus", "ShareLink", "ShareLinkPage", "DiscussionSignInParams", "SiteThemePaletteParams", "SiteThemeParams", "DiscussionSettingsParams", "DiscussionSignInPatch", "DiscussionSettingsPatch", "SiteThemePalettePatch", "SiteThemePatch", "DiscussionImportThreadParams", "DiscussionImportAuthorParams", "DiscussionImportAttachmentParams", "DiscussionImportLineParams", "DiscussionImportFailure", "DiscussionImportResult", "DiscussionThread", "DiscussionThreadPage", "PostAuthor", "PostAttachment", "DiscussionPost", "DiscussionPostPage", "ExportedPost", "ExportedLike", "AuthorExport", "SignClientTokenReadOptions", "SignClientTokenUploadOptions", "SignClientTokenAuthorOptions", "PolicyPresetId", "CategoryPolicySettings", "ProfanityPolicySettings", "ProfanityPolicySettingsParams", "ProfanityPolicySettingsPatch", "CategorySettings", "PolicySettings",
+    "DiscussionPremoderation", "DiscussionSort", "DiscussionThreadStatus", "DiscussionThreadVisibility", "DiscussionPostStatus", "DiscussionImportStatus", "PostAttachmentType", "SiteColorScheme", "SiteThemePalette", "SiteTheme", "DiscussionSignIn", "DiscussionSettings", "CustomDomainStatus", "CustomDomainDnsRecord", "CustomDomain", "CustomDomainPage", "SharedPageStatus", "SharedPageSection", "SharedPageSectionParams", "SharedPageCollection", "SharedPageCollectionParams", "SharedPage", "SharedPagePage", "DiscussionSignInParams", "SiteThemePaletteParams", "SiteThemeParams", "DiscussionSettingsParams", "DiscussionSignInPatch", "DiscussionSettingsPatch", "SiteThemePalettePatch", "SiteThemePatch", "DiscussionImportThreadParams", "DiscussionImportAuthorParams", "DiscussionImportAttachmentParams", "DiscussionImportLineParams", "DiscussionImportFailure", "DiscussionImportResult", "DiscussionThread", "DiscussionThreadPage", "PostAuthor", "PostAttachment", "DiscussionPost", "DiscussionPostPage", "ExportedPost", "ExportedLike", "AuthorExport", "SignClientTokenReadOptions", "SignClientTokenUploadOptions", "SignClientTokenAuthorOptions", "PolicyPresetId", "CategoryPolicySettings", "ProfanityPolicySettings", "ProfanityPolicySettingsParams", "ProfanityPolicySettingsPatch", "CategorySettings", "PolicySettings",
     "PolicyPresetMode", "PolicyPreset", "Policy", "PolicyPage", "LensPage", "EvaluatedOcrResult",
     "CategoryPolicySettingsPatch", "CategorySettingsPatch", "PolicySettingsPatch", "HumanReviewSettingsPatch",
     "PublicProjectSettingsPatch",
@@ -2247,6 +2247,8 @@ class CustomDomain(CalmLensObject):
     #: Whether the domain also serves Cloudinary-style delivery paths
     #: (``/image/upload/w_400/folder/name.jpg``), finding each asset by its external ID.
     cloudinary_paths: bool
+    #: Whether the domain serves the project's shared pages instead of its assets.
+    shared_pages: bool
     #: When the domain's status was last checked; ``None`` before the first check.
     checked_at: Optional[int]
     created_at: int
@@ -2260,37 +2262,83 @@ class CustomDomainPage(ListObject[CustomDomain]):
     next_cursor: Optional[str]
 
 
-#: ``active`` while the link opens, ``expired`` once ``expires_at`` has passed.
-ShareLinkStatus = Literal["active", "expired"]
+#: ``active`` while the page opens, ``expired`` once ``expires_at`` has passed.
+SharedPageStatus = Literal["active", "expired"]
 
 
-class ShareLink(CalmLensObject):
-    """A page that shows a folder, or chosen assets, to anyone who has its ``url``. It shows only
-    content that passed moderation."""
+class SharedPageSection(CalmLensObject):
+    """A folder, or chosen assets, that a shared page shows."""
+    #: The section's heading; ``None`` to go by its folder's name, or have none.
+    title: Optional[str]
+    #: The folder shown, with what it holds when the page is opened; ``None`` for chosen assets.
+    folder_id: Optional[str]
+    #: Whether the folder's subfolders open too.
+    include_subfolders: bool
+    #: The assets shown; ``None`` for a folder.
+    asset_ids: Optional[List[str]]
+
+
+class SharedPageSectionParams(TypedDict, total=False):
+    """A folder, or chosen assets, to show: exactly one of ``folder_id`` and ``asset_ids``."""
+    title: Optional[str]
+    folder_id: Optional[str]
+    #: Whether the folder's subfolders open too; they do by default.
+    include_subfolders: bool
+    #: Up to 100 assets.
+    asset_ids: Optional[List[str]]
+
+
+class SharedPageCollection(CalmLensObject):
+    """Where the files people send through a shared page go."""
+    #: The folder the files go into; ``None`` for the project's root.
+    folder_id: Optional[str]
+    #: How many files people have sent.
+    file_count: int
+    #: When the last file arrived, in milliseconds since the Unix epoch; ``None`` if none has.
+    last_file_at: Optional[int]
+
+
+class SharedPageCollectionParams(TypedDict, total=False):
+    """Where to put the files people send."""
+    #: The project's root when left out.
+    folder_id: Optional[str]
+
+
+class SharedPage(CalmLensObject):
+    """A page that shows files to people without an account, collects files from them, or both. It
+    shows only content that passed moderation."""
     id: str
     project_id: str
-    #: The page to send to people.
+    #: The page to send to people, on your own domain when one serves the project's shared pages.
     url: str
-    status: Union[ShareLinkStatus, str]
+    #: The readable end of the page's address, such as ``press-kit``; ``None`` for a random one.
+    slug: Optional[str]
+    status: Union[SharedPageStatus, str]
     #: The page's heading.
     title: Optional[str]
     #: A message shown under the heading.
     message: Optional[str]
-    #: The shared folder, whose current contents the page shows; ``None`` for chosen assets.
-    folder_id: Optional[str]
-    #: Whether a shared folder's subfolders open too.
-    include_subfolders: bool
-    #: The shared assets; ``None`` for a folder.
-    asset_ids: Optional[List[str]]
+    #: The image across the top of the page; ``None`` for none.
+    cover_asset_id: Optional[str]
+    #: What the page shows, in order; empty for a page that only collects files.
+    sections: List[SharedPageSection]
+    #: Set when visitors can send files through the page. They stay private, unless they go into a
+    #: folder the page shows.
+    collect: Optional[SharedPageCollection]
     #: Whether visitors can download the uploaded files.
     allow_download: bool
-    #: How many downloads the link allows; ``None`` for no limit. The page still opens once they are used.
+    #: How many downloads the page allows; ``None`` for no limit. It still opens once they are used.
     max_downloads: Optional[int]
-    #: Whether the link's creator is emailed when it is first opened and first downloaded from; always
-    #: ``False`` for a link created with an API key.
+    #: Whether the page's creator is emailed when it is first opened, first downloaded from and first
+    #: sent a file; always ``False`` for a page created with an API key.
     notify_creator: bool
     #: Whether the page leaves out files flagged for the ``ai-safety`` category.
     exclude_ai_safety_flagged: bool
+    #: Who can open the page: email addresses, and domains such as ``@example.com``. Each visitor
+    #: confirms their address with a link sent to it. ``None`` for anyone with the link.
+    allowed_emails: Optional[List[str]]
+    #: Whether someone not in ``allowed_emails`` can ask for access in the page.
+    allow_access_requests: bool
     #: How many times the page has been opened.
     view_count: int
     #: How many downloads visitors have started.
@@ -2298,15 +2346,15 @@ class ShareLink(CalmLensObject):
     #: When the page was last opened, in milliseconds since the Unix epoch; ``None`` if it hasn't been.
     last_viewed_at: Optional[int]
     password_protected: bool
-    #: When the link stops opening, in milliseconds since the Unix epoch; ``None`` for never.
+    #: When the page stops opening, in milliseconds since the Unix epoch; ``None`` for never.
     expires_at: Optional[int]
     created_at: int
     updated_at: Optional[int]
 
 
-class ShareLinkPage(ListObject[ShareLink]):
-    """One page of the project's share links, newest first."""
-    items: List[ShareLink]
+class SharedPagePage(ListObject[SharedPage]):
+    """One page of the project's shared pages, newest first."""
+    items: List[SharedPage]
     has_more: bool
     next_cursor: Optional[str]
 

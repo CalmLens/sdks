@@ -198,12 +198,16 @@ error_codes! {
     CustomDomainLimitReached = "custom-domain/limit-reached", 409;
     /// `custom-domain/unavailable` (HTTP 503): Custom domains can't be set up right now. Try again later.
     CustomDomainUnavailable = "custom-domain/unavailable", 503;
-    /// `share-link/not-found` (HTTP 404): Share link not found. It may have been deleted.
-    ShareLinkNotFound = "share-link/not-found", 404;
-    /// `share-link/expiry-invalid` (HTTP 400): A share link's `expiresAt` must be in the future.
-    ShareLinkExpiryInvalid = "share-link/expiry-invalid", 400;
-    /// `share-link/limit-reached` (HTTP 409): This project has the most share links it can have. Delete ones you no longer use.
-    ShareLinkLimitReached = "share-link/limit-reached", 409;
+    /// `shared-page/not-found` (HTTP 404): Shared page not found. It may have been deleted.
+    SharedPageNotFound = "shared-page/not-found", 404;
+    /// `shared-page/empty` (HTTP 400): A shared page needs something to show or to collect. Send sections or collect.
+    SharedPageEmpty = "shared-page/empty", 400;
+    /// `shared-page/slug-taken` (HTTP 409): Another shared page of this project has this address. Choose another.
+    SharedPageSlugTaken = "shared-page/slug-taken", 409;
+    /// `shared-page/expiry-invalid` (HTTP 400): A shared page's `expiresAt` must be in the future.
+    SharedPageExpiryInvalid = "shared-page/expiry-invalid", 400;
+    /// `shared-page/limit-reached` (HTTP 409): This project has the most shared pages it can have. Delete ones you no longer use.
+    SharedPageLimitReached = "shared-page/limit-reached", 409;
     /// `project/origin-not-allowed` (HTTP 403): This page's origin isn't one of the project's origins, or the request came from an app and the project doesn't accept apps. Add the origin, or turn on native apps, under Platforms in the portal.
     ProjectOriginNotAllowed = "project/origin-not-allowed", 403;
     /// `client-token/required` (HTTP 401): This request needs a client token. Sign one on your server with clientTokens.sign and send it as `Authorization: Bearer <token>`.

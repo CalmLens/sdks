@@ -206,9 +206,9 @@ impl ServerClient {
     pub fn domains(&self) -> DomainsClient<'_> {
         DomainsClient(self)
     }
-    /// Share link operations. See [`crate::ShareLinksClient`].
-    pub fn share_links(&self) -> ShareLinksClient<'_> {
-        ShareLinksClient(self)
+    /// Shared page operations. See [`crate::SharedPagesClient`].
+    pub fn shared_pages(&self) -> SharedPagesClient<'_> {
+        SharedPagesClient(self)
     }
     /// Author thread operations. See [`crate::ThreadsClient`].
     pub fn threads(&self) -> ThreadsClient<'_> {
@@ -464,26 +464,26 @@ impl DomainsClient<'_> {
     }
 }
 
-/// Share link operations. See [`crate::ShareLinksClient`].
+/// Shared page operations. See [`crate::SharedPagesClient`].
 #[derive(Debug, Clone, Copy)]
-pub struct ShareLinksClient<'a>(&'a ServerClient);
-blocking_methods!(ShareLinksClient => share_links {
-    /// See [`crate::ShareLinksClient::list`].
-    fn list(options: ListShareLinks) -> Result<ShareLinkPage>;
-    /// See [`crate::ShareLinksClient::create`].
-    fn create(options: CreateShareLink) -> Result<ShareLink>;
-    /// See [`crate::ShareLinksClient::retrieve`].
-    fn retrieve(options: ShareLinkId) -> Result<ShareLink>;
-    /// See [`crate::ShareLinksClient::update`].
-    fn update(options: UpdateShareLink) -> Result<ShareLink>;
-    /// See [`crate::ShareLinksClient::delete`].
-    fn delete(options: ShareLinkId) -> Result<()>;
+pub struct SharedPagesClient<'a>(&'a ServerClient);
+blocking_methods!(SharedPagesClient => shared_pages {
+    /// See [`crate::SharedPagesClient::list`].
+    fn list(options: ListSharedPages) -> Result<SharedPagePage>;
+    /// See [`crate::SharedPagesClient::create`].
+    fn create(options: CreateSharedPage) -> Result<SharedPage>;
+    /// See [`crate::SharedPagesClient::retrieve`].
+    fn retrieve(options: SharedPageId) -> Result<SharedPage>;
+    /// See [`crate::SharedPagesClient::update`].
+    fn update(options: UpdateSharedPage) -> Result<SharedPage>;
+    /// See [`crate::SharedPagesClient::delete`].
+    fn delete(options: SharedPageId) -> Result<()>;
 });
-impl ShareLinksClient<'_> {
-    /// Every share link of the project from `options.cursor` on, fetching pages as the iterator
+impl SharedPagesClient<'_> {
+    /// Every shared page of the project from `options.cursor` on, fetching pages as the iterator
     /// is read.
-    pub fn iterate(&self, options: ListShareLinks) -> Iter<Result<ShareLink>> {
-        self.0.iter(self.0.client.share_links().iterate(options))
+    pub fn iterate(&self, options: ListSharedPages) -> Iter<Result<SharedPage>> {
+        self.0.iter(self.0.client.shared_pages().iterate(options))
     }
 }
 

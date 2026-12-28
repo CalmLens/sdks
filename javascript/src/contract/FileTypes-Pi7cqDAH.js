@@ -1,4 +1,4 @@
-import { t as getAssetTypeFromMimeType } from "./UploadMimeTypes-Csv8Mnmb.js";
+import { t as getAssetTypeFromMimeType } from "./UploadMimeTypes-DmrHiQrb.js";
 // packages/shared/src/FileTypes.ts
 /** The asset types a file can have, each usable as a file type. */
 const FILE_ASSET_TYPES = [

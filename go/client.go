@@ -164,8 +164,8 @@ type ServerClient struct {
 	Discussions *DiscussionsService
 	// Domains manages the project's custom domains: hostnames of your own that serve its assets.
 	Domains *DomainsService
-	// ShareLinks manages the project's share links: pages that show a folder or chosen assets.
-	ShareLinks *ShareLinksService
+	// SharedPages manages the project's shared pages: pages that show files, collect them, or both.
+	SharedPages *SharedPagesService
 	// Threads manages a project's discussion threads.
 	Threads *ThreadsService
 	// Posts moderates a project's discussion posts.
@@ -300,7 +300,7 @@ func (c *ServerClient) services() {
 	c.Lenses, c.Authors = &LensesService{c}, &AuthorsService{c}
 	c.Projects, c.Discussions, c.Threads, c.Posts = &ProjectsService{c}, &DiscussionsService{c}, &ThreadsService{c}, &PostsService{c}
 	c.Domains = &DomainsService{c}
-	c.ShareLinks = &ShareLinksService{c}
+	c.SharedPages = &SharedPagesService{c}
 	c.Uploaders, c.MetadataFields = &UploadersService{c}, &MetadataFieldsService{c}
 }
 

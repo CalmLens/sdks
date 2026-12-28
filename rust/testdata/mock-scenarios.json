@@ -5707,7 +5707,7 @@
       ]
     },
     {
-      "name": "share links open a folder or chosen assets, change, and stop once deleted",
+      "name": "shared pages show folders and chosen assets, change, and stop once deleted",
       "mock": {},
       "steps": [
         {
@@ -5735,15 +5735,19 @@
           }
         },
         {
-          "operation": "shareLinks.create",
+          "operation": "sharedPages.create",
           "args": {
-            "folderId": {
-              "$ref": "folder.id"
-            },
             "title": "  Sports day ",
+            "sections": [
+              {
+                "folderId": {
+                  "$ref": "folder.id"
+                }
+              }
+            ],
             "password": "relay-1932"
           },
-          "save": "folderLink",
+          "save": "folderPage",
           "expect": {
             "httpStatus": 201,
             "result": {
@@ -5751,18 +5755,25 @@
                 "$id": "shr"
               },
               "projectId": "project-1",
+              "slug": null,
               "status": "active",
               "title": "Sports day",
               "message": null,
-              "folderId": {
+              "coverAssetId": null,
+              "sections.length": 1,
+              "sections.0.title": null,
+              "sections.0.folderId": {
                 "$ref": "folder.id"
               },
-              "includeSubfolders": true,
-              "assetIds": null,
+              "sections.0.includeSubfolders": true,
+              "sections.0.assetIds": null,
+              "collect": null,
               "allowDownload": true,
               "maxDownloads": null,
               "notifyCreator": false,
               "excludeAiSafetyFlagged": false,
+              "allowedEmails": null,
+              "allowAccessRequests": false,
               "viewCount": 0,
               "downloadCount": 0,
               "lastViewedAt": null,
@@ -5771,30 +5782,54 @@
           }
         },
         {
-          "operation": "shareLinks.create",
+          "operation": "sharedPages.create",
           "args": {
-            "assetIds": [
+            "sections": [
               {
-                "$ref": "asset.id"
+                "title": " Winners ",
+                "assetIds": [
+                  {
+                    "$ref": "asset.id"
+                  },
+                  {
+                    "$ref": "asset.id"
+                  }
+                ]
               },
               {
-                "$ref": "asset.id"
+                "folderId": {
+                  "$ref": "folder.id"
+                },
+                "includeSubfolders": false
               }
             ],
+            "coverAssetId": {
+              "$ref": "asset.id"
+            },
+            "collect": null,
             "allowDownload": false,
             "expiresAt": null
           },
-          "save": "assetLink",
+          "save": "mixedPage",
           "expect": {
             "httpStatus": 201,
             "result": {
               "title": null,
-              "folderId": null,
-              "includeSubfolders": false,
-              "assetIds.length": 1,
-              "assetIds.0": {
+              "coverAssetId": {
                 "$ref": "asset.id"
               },
+              "sections.length": 2,
+              "sections.0.title": "Winners",
+              "sections.0.folderId": null,
+              "sections.0.includeSubfolders": false,
+              "sections.0.assetIds.length": 1,
+              "sections.0.assetIds.0": {
+                "$ref": "asset.id"
+              },
+              "sections.1.folderId": {
+                "$ref": "folder.id"
+              },
+              "sections.1.includeSubfolders": false,
               "allowDownload": false,
               "passwordProtected": false,
               "expiresAt": null
@@ -5802,17 +5837,38 @@
           }
         },
         {
-          "operation": "shareLinks.list",
+          "operation": "sharedPages.create",
+          "args": {
+            "title": "Your photos",
+            "collect": {},
+            "allowedEmails": null
+          },
+          "save": "collectPage",
+          "expect": {
+            "httpStatus": 201,
+            "result": {
+              "sections.length": 0,
+              "collect.folderId": null,
+              "collect.fileCount": 0,
+              "collect.lastFileAt": null
+            }
+          }
+        },
+        {
+          "operation": "sharedPages.list",
           "args": {},
           "expect": {
             "httpStatus": 200,
             "result": {
-              "items.length": 2,
+              "items.length": 3,
               "items.0.id": {
-                "$ref": "assetLink.id"
+                "$ref": "collectPage.id"
               },
               "items.1.id": {
-                "$ref": "folderLink.id"
+                "$ref": "mixedPage.id"
+              },
+              "items.2.id": {
+                "$ref": "folderPage.id"
               },
               "hasMore": false,
               "nextCursor": null
@@ -5820,7 +5876,28 @@
           }
         },
         {
-          "operation": "shareLinks.list",
+          "operation": "sharedPages.update",
+          "args": {
+            "sharedPageId": {
+              "$ref": "collectPage.id"
+            },
+            "collect": {
+              "folderId": {
+                "$ref": "folder.id"
+              }
+            }
+          },
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "collect.folderId": {
+                "$ref": "folder.id"
+              }
+            }
+          }
+        },
+        {
+          "operation": "sharedPages.list",
           "args": {
             "folderId": {
               "$ref": "folder.id"
@@ -5829,18 +5906,21 @@
           "expect": {
             "httpStatus": 200,
             "result": {
-              "items.length": 1,
+              "items.length": 2,
               "items.0.id": {
-                "$ref": "folderLink.id"
+                "$ref": "mixedPage.id"
+              },
+              "items.1.id": {
+                "$ref": "folderPage.id"
               }
             }
           }
         },
         {
-          "operation": "shareLinks.update",
+          "operation": "sharedPages.update",
           "args": {
-            "shareLinkId": {
-              "$ref": "folderLink.id"
+            "sharedPageId": {
+              "$ref": "folderPage.id"
             },
             "title": null,
             "message": "Photos from the afternoon.",
@@ -5851,23 +5931,26 @@
             "httpStatus": 200,
             "result": {
               "url": {
-                "$ref": "folderLink.url"
+                "$ref": "folderPage.url"
               },
               "title": null,
               "message": "Photos from the afternoon.",
+              "sections.0.folderId": {
+                "$ref": "folder.id"
+              },
               "allowDownload": false,
               "passwordProtected": false,
               "expiresAt": {
-                "$ref": "folderLink.expiresAt"
+                "$ref": "folderPage.expiresAt"
               }
             }
           }
         },
         {
-          "operation": "shareLinks.retrieve",
+          "operation": "sharedPages.retrieve",
           "args": {
-            "shareLinkId": {
-              "$ref": "folderLink.id"
+            "sharedPageId": {
+              "$ref": "folderPage.id"
             }
           },
           "expect": {
@@ -5879,15 +5962,91 @@
           }
         },
         {
-          "operation": "shareLinks.create",
+          "operation": "sharedPages.update",
           "args": {
-            "folderId": {
-              "$ref": "folder.id"
+            "sharedPageId": {
+              "$ref": "folderPage.id"
             },
+            "sections": []
+          },
+          "expect": {
+            "error": {
+              "code": "shared-page/empty",
+              "status": 400,
+              "kind": "bad-request"
+            }
+          }
+        },
+        {
+          "operation": "sharedPages.update",
+          "args": {
+            "sharedPageId": {
+              "$ref": "folderPage.id"
+            },
+            "sections": [],
+            "collect": {}
+          },
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "sections.length": 0,
+              "collect.fileCount": 0
+            }
+          }
+        },
+        {
+          "operation": "sharedPages.update",
+          "args": {
+            "sharedPageId": {
+              "$ref": "folderPage.id"
+            },
+            "collect": null
+          },
+          "expect": {
+            "error": {
+              "code": "shared-page/empty",
+              "status": 400,
+              "kind": "bad-request"
+            }
+          }
+        },
+        {
+          "operation": "sharedPages.update",
+          "args": {
+            "sharedPageId": {
+              "$ref": "folderPage.id"
+            },
+            "sections": [
+              {
+                "folderId": {
+                  "$ref": "folder.id"
+                }
+              }
+            ],
+            "collect": null
+          },
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "sections.length": 1,
+              "collect": null
+            }
+          }
+        },
+        {
+          "operation": "sharedPages.create",
+          "args": {
+            "sections": [
+              {
+                "folderId": {
+                  "$ref": "folder.id"
+                }
+              }
+            ],
             "maxDownloads": 25,
             "notifyCreator": true
           },
-          "save": "limitedLink",
+          "save": "limitedPage",
           "expect": {
             "httpStatus": 201,
             "result": {
@@ -5898,10 +6057,10 @@
           }
         },
         {
-          "operation": "shareLinks.update",
+          "operation": "sharedPages.update",
           "args": {
-            "shareLinkId": {
-              "$ref": "limitedLink.id"
+            "sharedPageId": {
+              "$ref": "limitedPage.id"
             },
             "maxDownloads": 1000000,
             "notifyCreator": true
@@ -5915,10 +6074,10 @@
           }
         },
         {
-          "operation": "shareLinks.update",
+          "operation": "sharedPages.update",
           "args": {
-            "shareLinkId": {
-              "$ref": "limitedLink.id"
+            "sharedPageId": {
+              "$ref": "limitedPage.id"
             },
             "title": "Sports day"
           },
@@ -5931,10 +6090,10 @@
           }
         },
         {
-          "operation": "shareLinks.update",
+          "operation": "sharedPages.update",
           "args": {
-            "shareLinkId": {
-              "$ref": "limitedLink.id"
+            "sharedPageId": {
+              "$ref": "limitedPage.id"
             },
             "maxDownloads": null
           },
@@ -5946,29 +6105,18 @@
           }
         },
         {
-          "operation": "shareLinks.retrieve",
+          "operation": "sharedPages.create",
           "args": {
-            "shareLinkId": {
-              "$ref": "limitedLink.id"
-            }
-          },
-          "expect": {
-            "httpStatus": 200,
-            "result": {
-              "maxDownloads": null,
-              "notifyCreator": false
-            }
-          }
-        },
-        {
-          "operation": "shareLinks.create",
-          "args": {
-            "folderId": {
-              "$ref": "folder.id"
-            },
+            "sections": [
+              {
+                "folderId": {
+                  "$ref": "folder.id"
+                }
+              }
+            ],
             "excludeAiSafetyFlagged": true
           },
-          "save": "agentLink",
+          "save": "agentPage",
           "expect": {
             "httpStatus": 201,
             "result": {
@@ -5977,26 +6125,10 @@
           }
         },
         {
-          "operation": "shareLinks.update",
+          "operation": "sharedPages.update",
           "args": {
-            "shareLinkId": {
-              "$ref": "agentLink.id"
-            },
-            "title": "For the assistant"
-          },
-          "expect": {
-            "httpStatus": 200,
-            "result": {
-              "title": "For the assistant",
-              "excludeAiSafetyFlagged": true
-            }
-          }
-        },
-        {
-          "operation": "shareLinks.update",
-          "args": {
-            "shareLinkId": {
-              "$ref": "agentLink.id"
+            "sharedPageId": {
+              "$ref": "agentPage.id"
             },
             "excludeAiSafetyFlagged": false
           },
@@ -6008,26 +6140,26 @@
           }
         },
         {
-          "operation": "shareLinks.update",
+          "operation": "sharedPages.update",
           "args": {
-            "shareLinkId": {
-              "$ref": "folderLink.id"
+            "sharedPageId": {
+              "$ref": "folderPage.id"
             },
             "expiresAt": 1
           },
           "expect": {
             "error": {
-              "code": "share-link/expiry-invalid",
+              "code": "shared-page/expiry-invalid",
               "status": 400,
               "kind": "bad-request"
             }
           }
         },
         {
-          "operation": "shareLinks.delete",
+          "operation": "sharedPages.delete",
           "args": {
-            "shareLinkId": {
-              "$ref": "folderLink.id"
+            "sharedPageId": {
+              "$ref": "folderPage.id"
             }
           },
           "expect": {
@@ -6035,45 +6167,45 @@
           }
         },
         {
-          "operation": "shareLinks.retrieve",
+          "operation": "sharedPages.retrieve",
           "args": {
-            "shareLinkId": {
-              "$ref": "folderLink.id"
+            "sharedPageId": {
+              "$ref": "folderPage.id"
             }
           },
           "expect": {
             "error": {
-              "code": "share-link/not-found",
+              "code": "shared-page/not-found",
               "status": 404,
               "kind": "not-found"
             }
           }
         },
         {
-          "operation": "shareLinks.update",
+          "operation": "sharedPages.update",
           "args": {
-            "shareLinkId": {
-              "$ref": "folderLink.id"
+            "sharedPageId": {
+              "$ref": "folderPage.id"
             }
           },
           "expect": {
             "error": {
-              "code": "share-link/not-found",
+              "code": "shared-page/not-found",
               "status": 404,
               "kind": "not-found"
             }
           }
         },
         {
-          "operation": "shareLinks.delete",
+          "operation": "sharedPages.delete",
           "args": {
-            "shareLinkId": {
-              "$ref": "folderLink.id"
+            "sharedPageId": {
+              "$ref": "folderPage.id"
             }
           },
           "expect": {
             "error": {
-              "code": "share-link/not-found",
+              "code": "shared-page/not-found",
               "status": 404,
               "kind": "not-found"
             }
@@ -6082,13 +6214,175 @@
       ]
     },
     {
-      "name": "share links refuse unknown content, a past expiry and requests that don't fit the API's schema",
+      "name": "shared pages keep a readable address to themselves, and who may open them",
       "mock": {},
       "steps": [
         {
-          "operation": "shareLinks.create",
+          "operation": "folders.create",
           "args": {
-            "folderId": "fldr_00000000000000000000"
+            "name": "Press"
+          },
+          "save": "folder",
+          "expect": {
+            "httpStatus": 201
+          }
+        },
+        {
+          "operation": "sharedPages.create",
+          "args": {
+            "sections": [
+              {
+                "folderId": {
+                  "$ref": "folder.id"
+                }
+              }
+            ],
+            "slug": " Press-Kit ",
+            "allowedEmails": [
+              "Robbie@DailyBugle.example",
+              "robbie@dailybugle.example",
+              " @dailybugle.example "
+            ],
+            "allowAccessRequests": true
+          },
+          "save": "page",
+          "expect": {
+            "httpStatus": 201,
+            "result": {
+              "slug": "press-kit",
+              "allowedEmails.length": 2,
+              "allowedEmails.0": "robbie@dailybugle.example",
+              "allowedEmails.1": "@dailybugle.example",
+              "allowAccessRequests": true
+            }
+          }
+        },
+        {
+          "operation": "sharedPages.create",
+          "args": {
+            "sections": [
+              {
+                "folderId": {
+                  "$ref": "folder.id"
+                }
+              }
+            ],
+            "slug": "press-kit"
+          },
+          "expect": {
+            "error": {
+              "code": "shared-page/slug-taken",
+              "status": 409,
+              "details": {
+                "slug": "press-kit"
+              },
+              "kind": "conflict"
+            }
+          }
+        },
+        {
+          "operation": "sharedPages.create",
+          "args": {
+            "sections": [
+              {
+                "folderId": {
+                  "$ref": "folder.id"
+                }
+              }
+            ],
+            "slug": "press-kit-2"
+          },
+          "save": "second",
+          "expect": {
+            "httpStatus": 201
+          }
+        },
+        {
+          "operation": "sharedPages.update",
+          "args": {
+            "sharedPageId": {
+              "$ref": "second.id"
+            },
+            "slug": "press-kit"
+          },
+          "expect": {
+            "error": {
+              "code": "shared-page/slug-taken",
+              "status": 409,
+              "details": {
+                "slug": "press-kit"
+              },
+              "kind": "conflict"
+            }
+          }
+        },
+        {
+          "operation": "sharedPages.update",
+          "args": {
+            "sharedPageId": {
+              "$ref": "page.id"
+            },
+            "slug": "press-kit",
+            "allowedEmails": null
+          },
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "slug": "press-kit",
+              "url": {
+                "$ref": "page.url"
+              },
+              "allowedEmails": null
+            }
+          }
+        },
+        {
+          "operation": "sharedPages.update",
+          "args": {
+            "sharedPageId": {
+              "$ref": "page.id"
+            },
+            "slug": null
+          },
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "slug": null
+            }
+          }
+        },
+        {
+          "operation": "sharedPages.update",
+          "args": {
+            "sharedPageId": {
+              "$ref": "second.id"
+            },
+            "slug": "press-kit"
+          },
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "slug": "press-kit",
+              "url": {
+                "$ref": "page.url"
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "shared pages refuse unknown content, a past expiry and requests that don't fit the API's schema",
+      "mock": {},
+      "steps": [
+        {
+          "operation": "sharedPages.create",
+          "args": {
+            "sections": [
+              {
+                "folderId": "fldr_00000000000000000000"
+              }
+            ]
           },
           "expect": {
             "error": {
@@ -6099,10 +6393,14 @@
           }
         },
         {
-          "operation": "shareLinks.create",
+          "operation": "sharedPages.create",
           "args": {
-            "assetIds": [
-              "asset_00000000000000000000"
+            "sections": [
+              {
+                "assetIds": [
+                  "asset_00000000000000000000"
+                ]
+              }
             ]
           },
           "expect": {
@@ -6119,7 +6417,41 @@
           }
         },
         {
-          "operation": "shareLinks.list",
+          "operation": "sharedPages.create",
+          "args": {
+            "collect": {},
+            "coverAssetId": "asset_00000000000000000000"
+          },
+          "expect": {
+            "error": {
+              "code": "asset/not-found",
+              "status": 404,
+              "details": {
+                "assetIds": [
+                  "asset_00000000000000000000"
+                ]
+              },
+              "kind": "not-found"
+            }
+          }
+        },
+        {
+          "operation": "sharedPages.create",
+          "args": {
+            "collect": {
+              "folderId": "fldr_00000000000000000000"
+            }
+          },
+          "expect": {
+            "error": {
+              "code": "uploader/invalid-folder",
+              "status": 400,
+              "kind": "bad-request"
+            }
+          }
+        },
+        {
+          "operation": "sharedPages.list",
           "args": {
             "folderId": "fldr_00000000000000000000"
           },
@@ -6142,61 +6474,59 @@
           }
         },
         {
-          "operation": "shareLinks.create",
+          "operation": "sharedPages.create",
           "args": {
-            "folderId": {
-              "$ref": "folder.id"
-            },
+            "sections": [
+              {
+                "folderId": {
+                  "$ref": "folder.id"
+                }
+              }
+            ],
             "expiresAt": 1
           },
           "expect": {
             "error": {
-              "code": "share-link/expiry-invalid",
+              "code": "shared-page/expiry-invalid",
               "status": 400,
               "kind": "bad-request"
             }
           }
         },
         {
-          "operation": "shareLinks.create",
+          "operation": "sharedPages.create",
           "args": {
-            "title": "Nothing to share"
+            "title": "Nothing to show"
           },
           "expect": {
             "error": {
-              "code": "validation/invalid-request",
+              "code": "shared-page/empty",
               "status": 400,
-              "message": "Send either folderId or assetIds",
-              "details": {
-                "issues": [
-                  {
-                    "path": "",
-                    "message": "Send either folderId or assetIds",
-                    "code": "validation/invalid-value"
-                  }
-                ]
-              },
               "kind": "bad-request"
             }
           }
         },
         {
-          "operation": "shareLinks.create",
+          "operation": "sharedPages.create",
           "args": {
-            "folderId": "fldr_7Nc4Wq2Lm8Xt5Rk9Bv3P",
-            "assetIds": [
-              "asset_e5Gm2Rk8XqT3wLp9VbN4"
+            "sections": [
+              {
+                "folderId": "fldr_7Nc4Wq2Lm8Xt5Rk9Bv3P",
+                "assetIds": [
+                  "asset_e5Gm2Rk8XqT3wLp9VbN4"
+                ]
+              }
             ]
           },
           "expect": {
             "error": {
               "code": "validation/invalid-request",
               "status": 400,
-              "message": "Send either folderId or assetIds",
+              "message": "sections.0: Send either folderId or assetIds",
               "details": {
                 "issues": [
                   {
-                    "path": "",
+                    "path": "sections.0",
                     "message": "Send either folderId or assetIds",
                     "code": "validation/invalid-value"
                   }
@@ -6207,9 +6537,126 @@
           }
         },
         {
-          "operation": "shareLinks.create",
+          "operation": "sharedPages.create",
           "args": {
-            "folderId": "fldr_7Nc4Wq2Lm8Xt5Rk9Bv3P",
+            "sections": [
+              {
+                "title": "Relay"
+              }
+            ]
+          },
+          "expect": {
+            "error": {
+              "code": "validation/invalid-request",
+              "status": 400,
+              "message": "sections.0: Send either folderId or assetIds",
+              "details": {
+                "issues": [
+                  {
+                    "path": "sections.0",
+                    "message": "Send either folderId or assetIds",
+                    "code": "validation/invalid-value"
+                  }
+                ]
+              },
+              "kind": "bad-request"
+            }
+          }
+        },
+        {
+          "operation": "sharedPages.create",
+          "args": {
+            "sections": [
+              {
+                "assetIds": []
+              }
+            ]
+          },
+          "expect": {
+            "error": {
+              "code": "validation/invalid-request",
+              "status": 400,
+              "message": "sections.0.assetIds: Too small: expected array to have >=1 items",
+              "details": {
+                "issues": [
+                  {
+                    "path": "sections.0.assetIds",
+                    "message": "Too small: expected array to have >=1 items",
+                    "code": "validation/too-small"
+                  }
+                ]
+              },
+              "kind": "bad-request"
+            }
+          }
+        },
+        {
+          "operation": "sharedPages.create",
+          "args": {
+            "sections": [
+              {
+                "folderId": "fldr_7Nc4Wq2Lm8Xt5Rk9Bv3P"
+              },
+              {
+                "folderId": "fldr_7Nc4Wq2Lm8Xt5Rk9Bv3P"
+              },
+              {
+                "folderId": "fldr_7Nc4Wq2Lm8Xt5Rk9Bv3P"
+              },
+              {
+                "folderId": "fldr_7Nc4Wq2Lm8Xt5Rk9Bv3P"
+              },
+              {
+                "folderId": "fldr_7Nc4Wq2Lm8Xt5Rk9Bv3P"
+              },
+              {
+                "folderId": "fldr_7Nc4Wq2Lm8Xt5Rk9Bv3P"
+              },
+              {
+                "folderId": "fldr_7Nc4Wq2Lm8Xt5Rk9Bv3P"
+              },
+              {
+                "folderId": "fldr_7Nc4Wq2Lm8Xt5Rk9Bv3P"
+              },
+              {
+                "folderId": "fldr_7Nc4Wq2Lm8Xt5Rk9Bv3P"
+              },
+              {
+                "folderId": "fldr_7Nc4Wq2Lm8Xt5Rk9Bv3P"
+              },
+              {
+                "folderId": "fldr_7Nc4Wq2Lm8Xt5Rk9Bv3P"
+              },
+              {
+                "folderId": "fldr_7Nc4Wq2Lm8Xt5Rk9Bv3P"
+              },
+              {
+                "folderId": "fldr_7Nc4Wq2Lm8Xt5Rk9Bv3P"
+              }
+            ]
+          },
+          "expect": {
+            "error": {
+              "code": "validation/invalid-request",
+              "status": 400,
+              "message": "sections: Too big: expected array to have <=12 items",
+              "details": {
+                "issues": [
+                  {
+                    "path": "sections",
+                    "message": "Too big: expected array to have <=12 items",
+                    "code": "validation/too-big"
+                  }
+                ]
+              },
+              "kind": "bad-request"
+            }
+          }
+        },
+        {
+          "operation": "sharedPages.create",
+          "args": {
+            "collect": {},
             "password": "short"
           },
           "expect": {
@@ -6231,9 +6678,83 @@
           }
         },
         {
-          "operation": "shareLinks.create",
+          "operation": "sharedPages.create",
           "args": {
-            "folderId": "fldr_7Nc4Wq2Lm8Xt5Rk9Bv3P",
+            "collect": {},
+            "slug": "pr"
+          },
+          "expect": {
+            "error": {
+              "code": "validation/invalid-request",
+              "status": 400,
+              "message": "slug: Use 3 to 60 lowercase letters and numbers, with hyphens between words",
+              "details": {
+                "issues": [
+                  {
+                    "path": "slug",
+                    "message": "Use 3 to 60 lowercase letters and numbers, with hyphens between words",
+                    "code": "validation/invalid-value"
+                  }
+                ]
+              },
+              "kind": "bad-request"
+            }
+          }
+        },
+        {
+          "operation": "sharedPages.create",
+          "args": {
+            "collect": {},
+            "slug": "press kit"
+          },
+          "expect": {
+            "error": {
+              "code": "validation/invalid-request",
+              "status": 400,
+              "message": "slug: Use 3 to 60 lowercase letters and numbers, with hyphens between words",
+              "details": {
+                "issues": [
+                  {
+                    "path": "slug",
+                    "message": "Use 3 to 60 lowercase letters and numbers, with hyphens between words",
+                    "code": "validation/invalid-value"
+                  }
+                ]
+              },
+              "kind": "bad-request"
+            }
+          }
+        },
+        {
+          "operation": "sharedPages.create",
+          "args": {
+            "collect": {},
+            "allowedEmails": [
+              "robbie"
+            ]
+          },
+          "expect": {
+            "error": {
+              "code": "validation/invalid-request",
+              "status": 400,
+              "message": "allowedEmails.0: Use an email address, or @example.com for everyone at a domain",
+              "details": {
+                "issues": [
+                  {
+                    "path": "allowedEmails.0",
+                    "message": "Use an email address, or @example.com for everyone at a domain",
+                    "code": "validation/invalid-value"
+                  }
+                ]
+              },
+              "kind": "bad-request"
+            }
+          }
+        },
+        {
+          "operation": "sharedPages.create",
+          "args": {
+            "collect": {},
             "maxDownloads": 0
           },
           "expect": {
@@ -6255,9 +6776,9 @@
           }
         },
         {
-          "operation": "shareLinks.create",
+          "operation": "sharedPages.create",
           "args": {
-            "folderId": "fldr_7Nc4Wq2Lm8Xt5Rk9Bv3P",
+            "collect": {},
             "maxDownloads": 1000001
           },
           "expect": {
@@ -23873,35 +24394,35 @@
           "operation": "mock.failNext",
           "args": {
             "failure": "transport-error",
-            "operation": "shareLinks.list"
+            "operation": "sharedPages.list"
           }
         },
         {
           "operation": "mock.failNext",
           "args": {
             "failure": "transport-error",
-            "operation": "shareLinks.create"
+            "operation": "sharedPages.create"
           }
         },
         {
           "operation": "mock.failNext",
           "args": {
             "failure": "transport-error",
-            "operation": "shareLinks.retrieve"
+            "operation": "sharedPages.retrieve"
           }
         },
         {
           "operation": "mock.failNext",
           "args": {
             "failure": "transport-error",
-            "operation": "shareLinks.update"
+            "operation": "sharedPages.update"
           }
         },
         {
           "operation": "mock.failNext",
           "args": {
             "failure": "transport-error",
-            "operation": "shareLinks.delete"
+            "operation": "sharedPages.delete"
           }
         },
         {

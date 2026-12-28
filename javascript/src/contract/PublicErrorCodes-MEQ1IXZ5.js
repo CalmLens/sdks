@@ -780,19 +780,29 @@ const PUBLIC_ERROR_CODES = {
 		defaultMessage: "Custom domains can't be set up right now. Try again later.",
 		status: 503
 	}),
-	SHARE_LINK_NOT_FOUND: new ErrorCode({
-		id: "share-link/not-found",
-		defaultMessage: "Share link not found. It may have been deleted.",
+	SHARED_PAGE_NOT_FOUND: new ErrorCode({
+		id: "shared-page/not-found",
+		defaultMessage: "Shared page not found. It may have been deleted.",
 		status: 404
 	}),
-	SHARE_LINK_EXPIRY_INVALID: new ErrorCode({
-		id: "share-link/expiry-invalid",
-		defaultMessage: "A share link's `expiresAt` must be in the future.",
+	SHARED_PAGE_EMPTY: new ErrorCode({
+		id: "shared-page/empty",
+		defaultMessage: "A shared page needs something to show or to collect. Send sections or collect.",
 		status: 400
 	}),
-	SHARE_LINK_LIMIT_REACHED: new ErrorCode({
-		id: "share-link/limit-reached",
-		defaultMessage: "This project has the most share links it can have. Delete ones you no longer use.",
+	SHARED_PAGE_SLUG_TAKEN: new ErrorCode({
+		id: "shared-page/slug-taken",
+		defaultMessage: "Another shared page of this project has this address. Choose another.",
+		status: 409
+	}),
+	SHARED_PAGE_EXPIRY_INVALID: new ErrorCode({
+		id: "shared-page/expiry-invalid",
+		defaultMessage: "A shared page's `expiresAt` must be in the future.",
+		status: 400
+	}),
+	SHARED_PAGE_LIMIT_REACHED: new ErrorCode({
+		id: "shared-page/limit-reached",
+		defaultMessage: "This project has the most shared pages it can have. Delete ones you no longer use.",
 		status: 409
 	}),
 	PROJECT_ORIGIN_NOT_ALLOWED: new ErrorCode({
