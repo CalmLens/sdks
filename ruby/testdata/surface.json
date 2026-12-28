@@ -133,7 +133,7 @@
     {
       "id": "assets.list",
       "kind": "method",
-      "description": "List a page of the project's assets, optionally in one folder or matching a filter. Also accepts a signed `clct_…` client token with `read` capability from an allowed project origin (returning allowed, stored client asset projections).",
+      "description": "List a page of the project's assets, optionally in one folder or matching a filter. Also accepts a signed `clct_…` client token with `read` capability from an allowed project origin (returning allowed, stored client asset projections). One signed with `read.includeUnavailable` can add `includeUnavailable=true` to also list files that are still being checked or unavailable, each with its `status`.",
       "names": {
         "javascript": "assets.list",
         "python": "assets.list",
@@ -148,7 +148,7 @@
     {
       "id": "assets.search",
       "kind": "method",
-      "description": "Search accessible assets by keyword or natural language. Images are indexed automatically; enable audio and video search in project settings to include those media types. Results are at most `pageSize` matches (at most 20): in hybrid mode, exact ID, external ID or name matches come first, then keyword and semantic matches in turn, since their scores are on different scales. Pass `nextCursor` as `cursor` with the same query and filters to load the next page. Also accepts a signed `clct_…` client token with `read` capability from an allowed project origin (returning allowed, stored client asset projections).",
+      "description": "Search accessible assets by keyword or natural language. Images are indexed automatically; enable audio and video search in project settings to include those media types. Results are at most `pageSize` matches (at most 20): in hybrid mode, exact ID, external ID or name matches come first, then keyword and semantic matches in turn, since their scores are on different scales. Pass `nextCursor` as `cursor` with the same query and filters to load the next page. Also accepts a signed `clct_…` client token with `read` capability from an allowed project origin (returning allowed, stored client asset projections). One signed with `read.includeUnavailable` can add `includeUnavailable=true` to also list files that are still being checked or unavailable, each with its `status`.",
       "names": {
         "javascript": "assets.search",
         "python": "assets.search",

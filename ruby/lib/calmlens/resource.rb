@@ -26,7 +26,7 @@ module CalmLens
       'cdn.getAssetUrl' => %w[assetId externalId lens projectId resource transform viewerClaims].freeze,
       'cdn.signTransformUrl' => %w[assetId externalId lens projectId resource transform viewerClaims].freeze,
       'cdn.serve' => %w[assetId externalId init lens projectId resource transform viewerClaims].freeze,
-      'clientTokens.sign' => %w[author expiresIn read skipHumanCheck upload].freeze
+      'clientTokens.sign' => %w[author delete expiresIn read skipHumanCheck update upload].freeze
     }.freeze
     # What a multipart upload's first part takes beside the API's own options.
     MULTIPART_OPTION_KEYS = %w[totalSha256 parallelParts].freeze

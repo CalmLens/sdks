@@ -642,7 +642,26 @@
           "type": "string"
         },
         "uploaderId": {
-          "type": "string"
+          "type": "string",
+          "notApplicable": {
+            "web": "The token's upload grant names the uploader."
+          }
+        },
+        "crop": {
+          "type": "boolean | CropOptions",
+          "notApplicable": {
+            "swift": "The native picker returns whole files; CalmLensCropper crops them.",
+            "android": "The native picker returns whole files; CalmLensCropper crops them.",
+            "react-native": "The native picker returns whole files; CalmLensCropper crops them."
+          }
+        },
+        "defaultSelected": {
+          "type": "{ id: string; crop?: ImageCrop }[]",
+          "notApplicable": {
+            "swift": "The native picker starts with nothing chosen.",
+            "android": "The native picker starts with nothing chosen.",
+            "react-native": "The native picker starts with nothing chosen."
+          }
         },
         "baseUrl": {
           "type": "string"

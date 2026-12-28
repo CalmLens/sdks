@@ -51,6 +51,7 @@ export const WIDGET_STYLES = `
   [data-cl-widget] [data-cl-part="composer-input"],
   [data-cl-widget] [data-cl-part="composer-box"],
   [data-cl-widget] [data-cl-part="picker-search"],
+  [data-cl-widget] [data-cl-part="picker-input"],
   [data-cl-widget] [data-cl-part="viewer-page-field"]
 ) {
   font-size: inherit; line-height: inherit;
@@ -61,6 +62,7 @@ export const WIDGET_STYLES = `
 :where([data-cl-widget]) [data-cl-part="composer-input"],
 :where([data-cl-widget]) [data-cl-part="composer-box"],
 :where([data-cl-widget]) [data-cl-part="picker-search"],
+:where([data-cl-widget]) [data-cl-part="picker-input"],
 :where([data-cl-widget]) [data-cl-part="viewer-page-field"] {
   font-family: inherit; font-weight: inherit; font-style: inherit; color: inherit; background: var(--calmlens-surface);
   border: 1px solid var(--calmlens-control-border); border-radius: var(--calmlens-control-radius);
@@ -90,7 +92,7 @@ export const WIDGET_STYLES = `
 ${BUTTON_STYLES}
 :where([data-cl-widget="comments"], [data-cl-widget="composer"]) :where(:focus-visible),
 [data-cl-button]:focus-visible,
-[data-cl-part="picker-search"]:focus-visible, [data-cl-part="picker-crumb"]:focus-visible,
+[data-cl-part="picker-search"]:focus-visible, [data-cl-part="picker-input"]:focus-visible, [data-cl-part="picker-crumb"]:focus-visible,
 [data-cl-part="picker-folder"]:focus-visible, [data-cl-part="picker-item"]:focus-visible,
 [data-cl-part="comments-account-toggle"]:focus-visible,
 [data-cl-part="comments-select"]:focus-visible, [data-cl-part="comments-input"]:focus-visible,

@@ -378,10 +378,13 @@ class AsyncClientTokens:
              author: SignClientTokenAuthorOptions = _UNSET,
              expires_in: int = _UNSET,
              skip_human_check: bool = _UNSET,
+             update: bool = _UNSET,
+             delete: bool = _UNSET,
              options: RequestOptions | None = None) -> SignedClientToken:
         """:meth:`calmlens.client.ClientTokens.sign`; it sends nothing, so it isn't awaited."""
         return self._sync.sign(read=read, upload=upload, author=author, expires_in=expires_in,
-                               skip_human_check=skip_human_check, options=options)
+                               skip_human_check=skip_human_check, update=update, delete=delete,
+                               options=options)
 
 
 class AsyncProjects:

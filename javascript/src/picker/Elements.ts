@@ -27,6 +27,8 @@ const PICKER_PROPERTIES = [
   "maxSelected",
   "accept",
   "folderId",
+  "crop",
+  "defaultSelected",
   "initialPage",
   "baseUrl",
   "cancelable",
@@ -43,8 +45,8 @@ const PICKER_PROPERTIES = [
  * `<calmlens-media-picker project-id="proj_…" token-url="/api/client-token">` lists a project's folders
  * and assets for your users to choose from, and dispatches `calmlens-select` with the chosen
  * assets (`{ id, url, … }[]`). Attributes: `project-id`, `token`, `token-url`, `multiple`,
- * `max-selected`, `accept`, `folder-id`, `base-url`, and `name` (form-associated). Properties:
- * `getToken`, `messages`, `theme`, `fetch` and `selected`. Also dispatches `calmlens-cancel`
+ * `max-selected`, `accept`, `folder-id`, `crop`, `base-url`, and `name` (form-associated).
+ * Properties: `getToken`, `crop` (also its options), `defaultSelected`, `messages`, `theme`, `fetch` and `selected`. Also dispatches `calmlens-cancel`
  * (from the cancel button, shown when `cancelable` is set) and `calmlens-selection-change`.
  */
 export class CalmLensMediaPickerElement extends BaseElement {
@@ -58,6 +60,7 @@ export class CalmLensMediaPickerElement extends BaseElement {
     "max-selected",
     "accept",
     "folder-id",
+    "crop",
     "base-url",
     "cancelable",
     "name",
@@ -70,6 +73,9 @@ export class CalmLensMediaPickerElement extends BaseElement {
   #picker?: MediaPicker;
   /** Set before connection. The first mount consumes this page. */
   declare initialPage?: PickerPage;
+  /** Set before connection. The first mount chooses these. */
+  declare defaultSelected?: MediaPickerOptions["defaultSelected"];
+  #crop?: Exclude<MediaPickerOptions["crop"], boolean>;
   #getToken?: PickerTokenSource;
   #icons?: WidgetIcons;
   #messages?: Partial<CalmLensMessages>;
@@ -141,6 +147,15 @@ export class CalmLensMediaPickerElement extends BaseElement {
   }
   set folderId(value: string | undefined) {
     setStringAttr(this, "folder-id", value);
+  }
+
+  get crop(): MediaPickerOptions["crop"] {
+    return this.#crop ?? this.hasAttribute("crop");
+  }
+  set crop(value: MediaPickerOptions["crop"]) {
+    this.#crop = typeof value === "object" ? value : undefined;
+    setBooleanAttr(this, "crop", Boolean(value));
+    if (!this.#upgrading) this.#update();
   }
 
   get baseUrl(): string | undefined {
@@ -235,6 +250,8 @@ export class CalmLensMediaPickerElement extends BaseElement {
       maxSelected: this.maxSelected,
       accept: this.accept,
       folderId: this.folderId,
+      crop: this.crop,
+      defaultSelected: this.defaultSelected,
       baseUrl: this.baseUrl,
       icons: this.#icons,
       messages: this.#messages,

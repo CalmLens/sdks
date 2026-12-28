@@ -8,6 +8,7 @@ export type {
   PickerFetch,
   PickerFolder,
   PickerPage,
+  PickerPermissions,
   PickerQuery,
   PickerTokenSource,
 } from "./Api";

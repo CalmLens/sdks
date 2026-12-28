@@ -45,6 +45,9 @@ type ClientTokenReadOptions struct {
 	// Accept limits reading to these file types, comma-separated (such as "image,video/mp4,.pdf"): asset
 	// types, MIME types or extensions, at most 20.
 	Accept *string
+	// IncludeUnavailable also lists files that are still being checked or unavailable, with their
+	// status but without a preview, for someone who manages the files.
+	IncludeUnavailable bool
 }
 
 // ClientTokenUploadOptions configures upload access through one configured uploader.
@@ -181,6 +184,10 @@ type SignClientTokenOptions struct {
 	// SkipHumanCheck lets uploads with the token, and posts by the author it signs in, skip the
 	// project's human check. For automated tests only: never set it on tokens for real visitors.
 	SkipHumanCheck bool
+	// Update allows renaming the files Read lists and changing their alt text. The API key needs assets:update.
+	Update bool
+	// Delete allows deleting the files Read lists. The API key needs assets:delete.
+	Delete bool
 }
 
 // SignedClientToken is a signed client token and when it stops being accepted.
@@ -237,6 +244,9 @@ func signClientToken(apiKey, projectID string, options SignClientTokenOptions, n
 		if options.Read.Accept != nil && !validClientTokenAccept(*options.Read.Accept) {
 			return nil, invalid(CodeSDKInvalidArgument, "Read.Accept must be comma-separated file types such as image, video/mp4 or .pdf")
 		}
+	}
+	if options.Read == nil && (options.Update || options.Delete) {
+		return nil, invalid(CodeSDKInvalidArgument, "Update and Delete need Read, which sets the files they reach")
 	}
 	var uploadNonce, fixedClaims string
 	if options.Upload != nil {
@@ -303,19 +313,17 @@ func signClientToken(apiKey, projectID string, options SignClientTokenOptions, n
 	var claims strings.Builder
 	claims.WriteString(`{"v":1,"p":` + jsonString(projectID) + `,"k":` + jsonString(apiKey[:prefixLength]) + `,"e":` + strconv.FormatInt(expiresAt, 10))
 	if options.Read != nil {
-		claims.WriteString(`,"r":{`)
-		first := true
+		var read []string
 		if options.Read.FolderID != nil {
-			claims.WriteString(`"f":` + jsonString(*options.Read.FolderID))
-			first = false
+			read = append(read, `"f":`+jsonString(*options.Read.FolderID))
 		}
 		if options.Read.Accept != nil {
-			if !first {
-				claims.WriteByte(',')
-			}
-			claims.WriteString(`"t":` + jsonString(*options.Read.Accept))
+			read = append(read, `"t":`+jsonString(*options.Read.Accept))
 		}
-		claims.WriteByte('}')
+		if options.Read.IncludeUnavailable {
+			read = append(read, `"s":true`)
+		}
+		claims.WriteString(`,"r":{` + strings.Join(read, ",") + "}")
 	}
 	if options.Upload != nil {
 		claims.WriteString(`,"u":{"u":` + jsonString(options.Upload.UploaderID))
@@ -365,6 +373,12 @@ func signClientToken(apiKey, projectID string, options SignClientTokenOptions, n
 	}
 	if options.SkipHumanCheck {
 		claims.WriteString(`,"h":true`)
+	}
+	if options.Update {
+		claims.WriteString(`,"w":true`)
+	}
+	if options.Delete {
+		claims.WriteString(`,"d":true`)
 	}
 	claims.WriteByte('}')
 

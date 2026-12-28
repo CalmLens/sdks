@@ -44,8 +44,12 @@ final class ClientTokens
      * `skipHumanCheck` lets uploads with the token, and posts by the author it signs in, skip the
      * project's human check. For automated tests only: never set it on tokens for real visitors.
      *
+     * `update` allows renaming the files `read` lists and changing their alt text, and `delete` deleting
+     * them: the API key needs `assets:update` and `assets:delete`. With `includeUnavailable`, `read` also
+     * lists files that are still being checked or unavailable, with their status but without a preview.
+     *
      * @param array{
-     *     read?: bool|array{folderId?: ?string, accept?: ?string},
+     *     read?: bool|array{folderId?: ?string, accept?: ?string, includeUnavailable?: ?bool},
      *     upload?: array{uploaderId: string, singleUse?: ?bool, externalId?: ?string, parentId?: ?string,
      *         name?: ?string, visibility?: 'public'|'private'|null, processingOptions?: ProcessingOptionsParams|null,
      *         maxSizeInBytes?: ?int, allowedContentTypes?: list<string>|null, metadata?: array<string, MetadataValue>|null,
@@ -53,6 +57,8 @@ final class ClientTokens
      *     author?: array{id: string, name?: ?string, avatarUrl?: ?string, email?: ?string, ageConfirmed?: bool},
      *     expiresIn?: int,
      *     skipHumanCheck?: bool,
+     *     update?: bool,
+     *     delete?: bool,
      * } $params
      */
     public function sign(array $params): ClientToken

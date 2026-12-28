@@ -91,7 +91,7 @@ export const signClientTokenWithApiKey = async (
 ): Promise<SignedClientToken> => {
   if (!options || typeof options !== "object") throw invalidArgument("Options are required");
   const { projectId, read, upload, author, expiresIn = CLIENT_TOKEN_DEFAULT_TTL_SECONDS } = options;
-  const { skipHumanCheck } = options;
+  const { update, delete: canDelete, skipHumanCheck } = options;
   if (typeof projectId !== "string" || !projectId) throw invalidArgument("projectId is required");
   if (!Number.isInteger(expiresIn) || expiresIn < 1 || expiresIn > CLIENT_TOKEN_MAX_TTL_SECONDS) {
     throw invalidArgument(
@@ -116,13 +116,25 @@ export const signClientTokenWithApiKey = async (
           "read.accept must be comma-separated file types such as image, video/mp4 or .pdf",
         );
       }
+      if (read.includeUnavailable !== undefined && typeof read.includeUnavailable !== "boolean") {
+        throw invalidArgument("read.includeUnavailable must be a boolean");
+      }
       readClaims = {
         ...(read.folderId !== undefined ? { f: read.folderId } : {}),
         ...(read.accept !== undefined ? { t: read.accept } : {}),
+        ...(read.includeUnavailable ? { s: true } : {}),
       };
     } else {
       throw invalidArgument("read must be true or an options object");
     }
+  }
+
+  for (const [name, value] of Object.entries({ update, delete: canDelete })) {
+    if (value !== undefined && typeof value !== "boolean") {
+      throw invalidArgument(`${name} must be a boolean`);
+    }
+    if (value && !readClaims)
+      throw invalidArgument(`${name} needs read, which sets the files it reaches`);
   }
 
   let uploadClaims: ClientTokenClaims["u"];
@@ -218,6 +230,8 @@ export const signClientTokenWithApiKey = async (
       ...(uploadClaims !== undefined ? { u: uploadClaims } : {}),
       ...(authorClaims !== undefined ? { a: authorClaims } : {}),
       ...(skipHumanCheck ? { h: true } : {}),
+      ...(update ? { w: true } : {}),
+      ...(canDelete ? { d: true } : {}),
     },
     apiKey,
   );

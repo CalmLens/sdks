@@ -421,11 +421,13 @@ final class MockServerClient
      *
      * @param array{
      *     projectId: string,
-     *     read?: bool|array{folderId?: ?string, accept?: ?string},
+     *     read?: bool|array{folderId?: ?string, accept?: ?string, includeUnavailable?: ?bool},
      *     upload?: array{uploaderId: string, singleUse?: ?bool, externalId?: ?string, parentId?: ?string},
      *     author?: array{id: string, name?: ?string, avatarUrl?: ?string, email?: ?string, ageConfirmed?: bool},
      *     expiresIn?: int,
      *     skipHumanCheck?: bool,
+     *     update?: bool,
+     *     delete?: bool,
      * } $options
      */
     public static function signClientToken(#[\SensitiveParameter] string $apiKey, array $options, int $now, ?string $nonce = null): ClientToken

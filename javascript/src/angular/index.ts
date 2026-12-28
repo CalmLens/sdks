@@ -446,6 +446,8 @@ export class CalmLensMediaPicker extends CalmLensWidget<MediaPickerOptions, Medi
   readonly maxSelected = input<MediaPickerOptions["maxSelected"]>();
   readonly accept = input<MediaPickerOptions["accept"]>();
   readonly folderId = input<MediaPickerOptions["folderId"]>();
+  readonly crop = input<MediaPickerOptions["crop"]>();
+  readonly defaultSelected = input<MediaPickerOptions["defaultSelected"]>();
   readonly baseUrl = input<MediaPickerOptions["baseUrl"]>();
   readonly messages = input<MediaPickerOptions["messages"]>();
   readonly icons = input<MediaPickerOptions["icons"]>();

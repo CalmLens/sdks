@@ -4198,6 +4198,11 @@ pub(crate) fn sign_client_token(
         ));
     }
 
+    if options.read.is_none() && (options.update == Some(true) || options.delete == Some(true)) {
+        return Err(invalid_argument(
+            "update and delete need read, which sets the files they reach",
+        ));
+    }
     if let Some(read) = &options.read {
         if let Some(folder_id) = &read.folder_id {
             id(folder_id)?;
@@ -4269,6 +4274,8 @@ pub(crate) fn sign_client_token(
         f: Option<&'a str>,
         #[serde(skip_serializing_if = "Option::is_none")]
         t: Option<&'a str>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        s: Option<bool>,
     }
     #[derive(Serialize)]
     struct UploadClaims<'a> {
@@ -4324,6 +4331,10 @@ pub(crate) fn sign_client_token(
         a: Option<AuthorClaims<'a>>,
         #[serde(skip_serializing_if = "Option::is_none")]
         h: Option<bool>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        w: Option<bool>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        d: Option<bool>,
     }
 
     let claims = Claims {
@@ -4334,6 +4345,7 @@ pub(crate) fn sign_client_token(
         r: options.read.as_ref().map(|read| ReadClaims {
             f: read.folder_id.as_deref(),
             t: read.accept.as_deref(),
+            s: read.include_unavailable.filter(|include| *include),
         }),
         u: options.upload.as_ref().map(|upload| UploadClaims {
             u: &upload.uploader_id,
@@ -4361,6 +4373,8 @@ pub(crate) fn sign_client_token(
             v: author.verified.as_ref(),
         }),
         h: options.skip_human_check.filter(|skip| *skip),
+        w: options.update.filter(|allowed| *allowed),
+        d: options.delete.filter(|allowed| *allowed),
     };
     let body = base64::engine::general_purpose::URL_SAFE_NO_PAD
         .encode(serde_json::to_vec(&claims).map_err(|e| invalid_argument(e.to_string()))?);

@@ -113,7 +113,7 @@ export const ENTRY_RUNTIME_PACKAGES = {
   "esm/svelte/uploader.js": ["svelte", "@floating-ui/dom"],
   "esm/svelte/comments.js": ["svelte", "@floating-ui/dom"],
   "esm/svelte/reviews.js": ["svelte", "@floating-ui/dom"],
-  "esm/svelte/picker.js": ["svelte"],
+  "esm/svelte/picker.js": ["svelte", "@floating-ui/dom"],
   "esm/svelte/media.js": ["svelte"],
   "esm/svelte/viewers.js": ["svelte"],
   "esm/svelte/chat.js": ["svelte", "@floating-ui/dom"],

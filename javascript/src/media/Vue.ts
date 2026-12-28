@@ -233,6 +233,13 @@ export const CalmLensMediaPicker = /* @__PURE__ */ defineComponent({
     maxSelected: /* @__PURE__ */ optional(Number),
     accept: /* @__PURE__ */ optional(String),
     folderId: /* @__PURE__ */ optional(String),
+    crop: {
+      type: [Boolean, Object] as PropType<NonNullable<MediaPickerOptions["crop"]>>,
+      default: false,
+    },
+    defaultSelected: /* @__PURE__ */ optional(
+      Array as unknown as PropType<NonNullable<MediaPickerOptions["defaultSelected"]>>,
+    ),
     baseUrl: /* @__PURE__ */ optional(String),
     icons: /* @__PURE__ */ optional(Object as PropType<WidgetIcons>),
     messages: /* @__PURE__ */ optional(Object as PropType<Partial<CalmLensMessages>>),

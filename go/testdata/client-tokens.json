@@ -398,6 +398,71 @@
       }
     },
     {
+      "name": "read that includes unavailable files, with renaming and deleting",
+      "apiKey": "clsk_use_abcdefghijklmnopqrstuvwxyz0123456789ABCDEFGHabcdef",
+      "projectId": "proj_8fK2mQx7Lp4NvB3tRz9Y",
+      "options": {
+        "read": {
+          "folderId": "fldr_7Nc4Wq2Lm8Xt5Rk9Bv3P",
+          "includeUnavailable": true
+        },
+        "update": true,
+        "delete": true
+      },
+      "now": 1700000000000,
+      "nonce": "00000000-0000-4000-8000-000000000001",
+      "expected": {
+        "token": "clct_eyJ2IjoxLCJwIjoicHJval84ZksybVF4N0xwNE52QjN0Uno5WSIsImsiOiJjbHNrX3VzZV9hYmNkIiwiZSI6MTcwMDAwMDYwMDAwMCwiciI6eyJmIjoiZmxkcl83TmM0V3EyTG04WHQ1Ums5QnYzUCIsInMiOnRydWV9LCJ3Ijp0cnVlLCJkIjp0cnVlfQ.73b2a3a0f93bbe6bcd84a2f3fb8ff6099638550c4a4ebd514fc7bd386644ea55",
+        "expiresAt": 1700000600000,
+        "claims": {
+          "v": 1,
+          "p": "proj_8fK2mQx7Lp4NvB3tRz9Y",
+          "k": "clsk_use_abcd",
+          "e": 1700000600000,
+          "r": {
+            "f": "fldr_7Nc4Wq2Lm8Xt5Rk9Bv3P",
+            "s": true
+          },
+          "w": true,
+          "d": true
+        },
+        "body": "eyJ2IjoxLCJwIjoicHJval84ZksybVF4N0xwNE52QjN0Uno5WSIsImsiOiJjbHNrX3VzZV9hYmNkIiwiZSI6MTcwMDAwMDYwMDAwMCwiciI6eyJmIjoiZmxkcl83TmM0V3EyTG04WHQ1Ums5QnYzUCIsInMiOnRydWV9LCJ3Ijp0cnVlLCJkIjp0cnVlfQ",
+        "bodyJson": "{\"v\":1,\"p\":\"proj_8fK2mQx7Lp4NvB3tRz9Y\",\"k\":\"clsk_use_abcd\",\"e\":1700000600000,\"r\":{\"f\":\"fldr_7Nc4Wq2Lm8Xt5Rk9Bv3P\",\"s\":true},\"w\":true,\"d\":true}",
+        "signingSecret": "0f0cf99015b87fb626aac8b5174a54ffa8b571f61419a1e692d59022105218d1",
+        "signature": "73b2a3a0f93bbe6bcd84a2f3fb8ff6099638550c4a4ebd514fc7bd386644ea55"
+      }
+    },
+    {
+      "name": "deleting only, across the project",
+      "apiKey": "clsk_use_abcdefghijklmnopqrstuvwxyz0123456789ABCDEFGHabcdef",
+      "projectId": "proj_8fK2mQx7Lp4NvB3tRz9Y",
+      "options": {
+        "read": {
+          "includeUnavailable": false
+        },
+        "update": false,
+        "delete": true
+      },
+      "now": 1700000000000,
+      "nonce": "00000000-0000-4000-8000-000000000001",
+      "expected": {
+        "token": "clct_eyJ2IjoxLCJwIjoicHJval84ZksybVF4N0xwNE52QjN0Uno5WSIsImsiOiJjbHNrX3VzZV9hYmNkIiwiZSI6MTcwMDAwMDYwMDAwMCwiciI6e30sImQiOnRydWV9.cbe237749b9d8545b5848d8a4ab4a7ff7afc07ec90a3c832e0832f794e9c1959",
+        "expiresAt": 1700000600000,
+        "claims": {
+          "v": 1,
+          "p": "proj_8fK2mQx7Lp4NvB3tRz9Y",
+          "k": "clsk_use_abcd",
+          "e": 1700000600000,
+          "r": {},
+          "d": true
+        },
+        "body": "eyJ2IjoxLCJwIjoicHJval84ZksybVF4N0xwNE52QjN0Uno5WSIsImsiOiJjbHNrX3VzZV9hYmNkIiwiZSI6MTcwMDAwMDYwMDAwMCwiciI6e30sImQiOnRydWV9",
+        "bodyJson": "{\"v\":1,\"p\":\"proj_8fK2mQx7Lp4NvB3tRz9Y\",\"k\":\"clsk_use_abcd\",\"e\":1700000600000,\"r\":{},\"d\":true}",
+        "signingSecret": "0f0cf99015b87fb626aac8b5174a54ffa8b571f61419a1e692d59022105218d1",
+        "signature": "cbe237749b9d8545b5848d8a4ab4a7ff7afc07ec90a3c832e0832f794e9c1959"
+      }
+    },
+    {
       "name": "combined read, upload, and author capabilities",
       "apiKey": "clsk_use_abcdefghijklmnopqrstuvwxyz0123456789ABCDEFGHabcdef",
       "projectId": "proj_8fK2mQx7Lp4NvB3tRz9Y",

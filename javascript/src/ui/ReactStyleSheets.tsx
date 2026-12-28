@@ -40,7 +40,11 @@ export const uploaderSheets = [base, { id: "uploader", css: UPLOADER_STYLES }];
 export const composerSheets = [base, composer];
 export const commentSheets = [base, composer, { id: "comments", css: COMMENT_RULES }];
 export const reviewSheets = [base, composer, { id: "reviews", css: REVIEW_RULES }];
-export const pickerSheets = [base, { id: "picker", css: PICKER_STYLES }];
+export const pickerSheets = [
+  base,
+  { id: "cropper", css: CROP_RULES },
+  { id: "picker", css: PICKER_STYLES },
+];
 export const chatSheets = [base, composer, { id: "chat", css: CHAT_RULES }];
 export const reportSheets = [base, { id: "report", css: REPORT_RULES }];
 export const cropperSheets = [base, { id: "cropper", css: CROP_RULES }];

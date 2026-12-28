@@ -148,7 +148,7 @@ const output = (dir, format) => ({
       {
         name: "styles",
         test: codeChunk(
-          /\/src\/ui\/(?:Styles|(?:chat|comments|composer|photos|queue|report|reviews|waveform|filmstrip|timeline|cropper|pages)\/Styles|viewers\/ViewerStyles)\.ts$/,
+          /\/src\/ui\/(?:Styles|(?:chat|comments|composer|photos|queue|report|reviews|waveform|filmstrip|timeline|cropper|pages|picker)\/Styles|viewers\/ViewerStyles)\.ts$/,
         ),
         priority: 15,
       },

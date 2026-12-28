@@ -44,10 +44,18 @@ final class ClientTokenSigner
         if (!is_bool($skipHumanCheck)) {
             Values::invalid('skipHumanCheck must be a boolean');
         }
+        $update = $options['update'] ?? false;
+        $delete = $options['delete'] ?? false;
+        if (!is_bool($update) || !is_bool($delete)) {
+            Values::invalid('update and delete must be booleans');
+        }
 
         $readClaims = null;
         if (array_key_exists('read', $options) && $options['read'] !== null && $options['read'] !== false) {
             $readClaims = self::buildReadClaims($options['read']);
+        }
+        if ($readClaims === null && ($update || $delete)) {
+            Values::invalid('update and delete need read, which sets the files they reach');
         }
 
         $uploadClaims = null;
@@ -83,6 +91,12 @@ final class ClientTokenSigner
         if ($skipHumanCheck) {
             $claims['h'] = true;
         }
+        if ($update) {
+            $claims['w'] = true;
+        }
+        if ($delete) {
+            $claims['d'] = true;
+        }
 
         // As JSON.stringify writes it: raw UTF-8, with `/`, `<>&` and the line separators unescaped.
         try {
@@ -114,6 +128,12 @@ final class ClientTokenSigner
                 Values::invalid('read.accept must be comma-separated file types such as image, video/mp4 or .pdf');
             }
             $claims['t'] = $read['accept'];
+        }
+        if (!is_bool($read['includeUnavailable'] ?? false)) {
+            Values::invalid('read.includeUnavailable must be a boolean');
+        }
+        if ($read['includeUnavailable'] ?? false) {
+            $claims['s'] = true;
         }
         return $claims;
     }

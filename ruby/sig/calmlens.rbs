@@ -433,7 +433,7 @@ module CalmLens
     MAX_AUTHOR_ID_LENGTH: Integer
     MAX_EMAIL_LENGTH: Integer
     private def initialize: (untyped session, String api_key) -> void
-    def sign: (?read: bool | sign_client_token_read_options, ?upload: sign_client_token_upload_options, ?author: sign_client_token_author_options, ?expires_in: Integer, ?skip_human_check: bool, ?request_options: request_options) -> SignedClientToken
+    def sign: (?read: bool | sign_client_token_read_options, ?upload: sign_client_token_upload_options, ?author: sign_client_token_author_options, ?expires_in: Integer, ?skip_human_check: bool, ?update: bool, ?delete: bool, ?request_options: request_options) -> SignedClientToken
   end
 
   class Text < Resource

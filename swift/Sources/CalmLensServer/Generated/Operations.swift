@@ -3,7 +3,7 @@ import CalmLens
 import Foundation
 
 extension CalmLensServerClient.Assets {
-  /// List a page of the project's assets, optionally in one folder or matching a filter. Also accepts a signed `clct_…` client token with `read` capability from an allowed project origin (returning allowed, stored client asset projections).
+  /// List a page of the project's assets, optionally in one folder or matching a filter. Also accepts a signed `clct_…` client token with `read` capability from an allowed project origin (returning allowed, stored client asset projections). One signed with `read.includeUnavailable` can add `includeUnavailable=true` to also list files that are still being checked or unavailable, each with its `status`.
   /// `GET /assets`
   public func list(_ options: AssetsListOptions = .init(), requestOptions: RequestOptions = .init()) async throws -> AssetPage {
     try await client.send(
@@ -22,7 +22,7 @@ extension CalmLensServerClient.Assets {
     }
   }
 
-  /// Search accessible assets by keyword or natural language. Images are indexed automatically; enable audio and video search in project settings to include those media types. Results are at most `pageSize` matches (at most 20): in hybrid mode, exact ID, external ID or name matches come first, then keyword and semantic matches in turn, since their scores are on different scales. Pass `nextCursor` as `cursor` with the same query and filters to load the next page. Also accepts a signed `clct_…` client token with `read` capability from an allowed project origin (returning allowed, stored client asset projections).
+  /// Search accessible assets by keyword or natural language. Images are indexed automatically; enable audio and video search in project settings to include those media types. Results are at most `pageSize` matches (at most 20): in hybrid mode, exact ID, external ID or name matches come first, then keyword and semantic matches in turn, since their scores are on different scales. Pass `nextCursor` as `cursor` with the same query and filters to load the next page. Also accepts a signed `clct_…` client token with `read` capability from an allowed project origin (returning allowed, stored client asset projections). One signed with `read.includeUnavailable` can add `includeUnavailable=true` to also list files that are still being checked or unavailable, each with its `status`.
   /// `GET /assets/search`
   public func search(_ options: AssetsSearchOptions, requestOptions: RequestOptions = .init()) async throws -> AssetSearchResult {
     try await client.send(

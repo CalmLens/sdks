@@ -2629,6 +2629,9 @@ class SignClientTokenReadOptions(TypedDict, total=False):
     folder_id: str
     #: Limit reading to these file types, comma-separated (e.g. ``image,video/mp4,.pdf``).
     accept: str
+    #: Also list files that are still being checked or unavailable, with their ``status`` but without a
+    #: preview, for someone who manages the files.
+    include_unavailable: bool
 
 
 class _SignClientTokenUploadOptionsRequired(TypedDict):

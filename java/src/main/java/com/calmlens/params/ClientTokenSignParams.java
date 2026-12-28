@@ -15,6 +15,8 @@ public final class ClientTokenSignParams extends ApiParams {
   private final @Nullable AuthorOptions author;
   private final @Nullable Integer expiresIn;
   private final @Nullable Boolean skipHumanCheck;
+  private final @Nullable Boolean update;
+  private final @Nullable Boolean delete;
 
   private ClientTokenSignParams(Builder builder) {
     super(builder);
@@ -23,6 +25,8 @@ public final class ClientTokenSignParams extends ApiParams {
     this.author = builder.author;
     this.expiresIn = builder.expiresIn;
     this.skipHumanCheck = builder.skipHumanCheck;
+    this.update = builder.update;
+    this.delete = builder.delete;
   }
 
   /** @return a builder with nothing set */
@@ -43,6 +47,12 @@ public final class ClientTokenSignParams extends ApiParams {
   /** @return whether the token's holder skips the project's human check, for automated tests; empty when unset */
   public java.util.Optional<Boolean> getSkipHumanCheck() { return java.util.Optional.ofNullable(skipHumanCheck); }
 
+  /** @return whether the token's holder may rename the files it lists and change their alt text; empty when unset */
+  public java.util.Optional<Boolean> getUpdate() { return java.util.Optional.ofNullable(update); }
+
+  /** @return whether the token's holder may delete the files it lists; empty when unset */
+  public java.util.Optional<Boolean> getDelete() { return java.util.Optional.ofNullable(delete); }
+
   /** Builds {@link ClientTokenSignParams}. */
   public static final class Builder extends ApiParams.Builder<Builder> {
     private @Nullable ReadOptions read;
@@ -50,6 +60,8 @@ public final class ClientTokenSignParams extends ApiParams {
     private @Nullable AuthorOptions author;
     private @Nullable Integer expiresIn;
     private @Nullable Boolean skipHumanCheck;
+    private @Nullable Boolean update;
+    private @Nullable Boolean delete;
 
     private Builder() {}
 
@@ -100,6 +112,23 @@ public final class ClientTokenSignParams extends ApiParams {
      */
     public Builder setSkipHumanCheck(@Nullable Boolean value) { this.skipHumanCheck = value; return this; }
 
+    /**
+     * Allows renaming the files {@code read} lists and changing their alt text. The API key needs
+     * {@code assets:update}.
+     *
+     * @param value true to allow it; false or null doesn't
+     * @return this builder
+     */
+    public Builder setUpdate(@Nullable Boolean value) { this.update = value; return this; }
+
+    /**
+     * Allows deleting the files {@code read} lists. The API key needs {@code assets:delete}.
+     *
+     * @param value true to allow it; false or null doesn't
+     * @return this builder
+     */
+    public Builder setDelete(@Nullable Boolean value) { this.delete = value; return this; }
+
     /** @return the params */
     public ClientTokenSignParams build() { return checkRequired(new ClientTokenSignParams(this)); }
   }
@@ -108,11 +137,13 @@ public final class ClientTokenSignParams extends ApiParams {
   public static final class ReadOptions extends ApiParams {
     private final @Nullable String folderId;
     private final @Nullable String accept;
+    private final @Nullable Boolean includeUnavailable;
 
     private ReadOptions(Builder builder) {
       super(builder);
       this.folderId = builder.folderId;
       this.accept = builder.accept;
+      this.includeUnavailable = builder.includeUnavailable;
     }
 
     /** @return a builder with nothing set */
@@ -124,10 +155,14 @@ public final class ClientTokenSignParams extends ApiParams {
     /** @return comma-separated file types: asset types, MIME types or extensions (e.g. {@code image,video/mp4,.pdf}); empty when unset */
     public java.util.Optional<String> getAccept() { return java.util.Optional.ofNullable(accept); }
 
+    /** @return whether files that are still being checked or unavailable are listed too; empty when unset */
+    public java.util.Optional<Boolean> getIncludeUnavailable() { return java.util.Optional.ofNullable(includeUnavailable); }
+
     /** Builds {@link ReadOptions}. */
     public static final class Builder extends ApiParams.Builder<Builder> {
       private @Nullable String folderId;
       private @Nullable String accept;
+      private @Nullable Boolean includeUnavailable;
 
       private Builder() {}
 
@@ -143,6 +178,13 @@ public final class ClientTokenSignParams extends ApiParams {
        * @return this builder
        */
       public Builder setAccept(@Nullable String value) { this.accept = value; return this; }
+
+      /**
+       * @param value true to also list files that are still being checked or unavailable, with their status but
+       *     without a preview, for someone who manages the files; null unsets it
+       * @return this builder
+       */
+      public Builder setIncludeUnavailable(@Nullable Boolean value) { this.includeUnavailable = value; return this; }
 
       /** @return the read options */
       public ReadOptions build() { return checkRequired(new ReadOptions(this)); }

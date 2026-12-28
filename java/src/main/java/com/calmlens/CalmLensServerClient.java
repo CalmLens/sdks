@@ -2204,6 +2204,9 @@ public final class CalmLensServerClient implements AutoCloseable {
       if (readAccept != null && FileTypes.parseAccept(readAccept) == null)
         throw argument("read.accept must be comma-separated file types such as image, video/mp4 or .pdf");
     }
+    boolean update = options.getUpdate().orElse(false);
+    boolean delete = options.getDelete().orElse(false);
+    if (read == null && (update || delete)) throw argument("update and delete need read, which sets the files they reach");
 
     ClientTokenSignParams.UploadOptions upload = options.getUpload().orElse(null);
     String uploaderId = null;
@@ -2270,7 +2273,9 @@ public final class CalmLensServerClient implements AutoCloseable {
       if (readAccept != null) {
         if (!first) claims.append(',');
         claims.append("\"t\":").append(jsonString(readAccept));
+        first = false;
       }
+      if (read.getIncludeUnavailable().orElse(false)) claims.append(first ? "\"s\":true" : ",\"s\":true");
       claims.append('}');
     }
     if (upload != null) {
@@ -2300,6 +2305,8 @@ public final class CalmLensServerClient implements AutoCloseable {
       claims.append('}');
     }
     if (options.getSkipHumanCheck().orElse(false)) claims.append(",\"h\":true");
+    if (update) claims.append(",\"w\":true");
+    if (delete) claims.append(",\"d\":true");
     claims.append('}');
     String body = Base64.getUrlEncoder().withoutPadding().encodeToString(claims.toString().getBytes(StandardCharsets.UTF_8));
     JsonObject token = new JsonObject();

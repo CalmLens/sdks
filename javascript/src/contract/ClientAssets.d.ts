@@ -28,6 +28,11 @@ declare const CLIENT_ASSET_SCHEMA: zod.ZodObject<{
   url: zod.ZodString;
   previewUrl: zod.ZodNullable<zod.ZodString>;
   altText: zod.ZodNullable<zod.ZodString>;
+  status: zod.ZodOptional<zod.ZodEnum<{
+    available: "available";
+    checking: "checking";
+    unavailable: "unavailable";
+  }>>;
 }, zod.core.$strip>;
 type ClientAsset = zod.infer<typeof CLIENT_ASSET_SCHEMA>;
 export type { ClientAsset, ClientAssetKind };

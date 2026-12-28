@@ -52,8 +52,9 @@ const decodeClientToken = (token) => {
 		if (!isPlainObject(claims) || claims.v !== 1 || typeof claims.p !== "string" || !claims.p || typeof claims.k !== "string" || !claims.k || typeof claims.e !== "number" || !Number.isFinite(claims.e)) return;
 		if (claims.r === void 0 && claims.u === void 0 && claims.a === void 0) return;
 		if (claims.h !== void 0 && claims.h !== true) return void 0;
+		for (const grant of [claims.w, claims.d]) if (grant !== void 0 && (grant !== true || claims.r === void 0)) return void 0;
 		if (claims.r !== void 0) {
-			if (!isPlainObject(claims.r) || !isOptionalString(claims.r.f) || claims.r.f !== void 0 && !claims.r.f || claims.r.t !== void 0 && (typeof claims.r.t !== "string" || !parseClientTokenAccept(claims.r.t))) return;
+			if (!isPlainObject(claims.r) || !isOptionalString(claims.r.f) || claims.r.f !== void 0 && !claims.r.f || claims.r.t !== void 0 && (typeof claims.r.t !== "string" || !parseClientTokenAccept(claims.r.t)) || claims.r.s !== void 0 && claims.r.s !== true) return;
 		}
 		if (claims.u !== void 0) {
 			if (!isPlainObject(claims.u) || typeof claims.u.u !== "string" || !claims.u.u || !isOptionalString(claims.u.n) || claims.u.n !== void 0 && !claims.u.n || !isOptionalString(claims.u.x) || !isOptionalString(claims.u.p) || !isUploadMetadata(claims.u.m) || !isUploadTags(claims.u.g) || !isOptionalString(claims.u.l) || claims.u.l !== void 0 && (!claims.u.l.trim() || claims.u.l.length > 1024) || claims.u.v !== void 0 && claims.u.v !== "public" && claims.u.v !== "private" || claims.u.o !== void 0 && !isPlainObject(claims.u.o) || claims.u.s !== void 0 && !(Number.isSafeInteger(claims.u.s) && claims.u.s > 0) || claims.u.c !== void 0 && (typeof claims.u.c !== "string" || !parseClientTokenAccept(claims.u.c)) || claims.u.t !== void 0 && (typeof claims.u.t !== "string" || !parseClientTokenAccept(claims.u.t)) || !isOptionalString(claims.u.y) || claims.u.y !== void 0 && (!claims.u.y || claims.u.y.length > 64)) return;

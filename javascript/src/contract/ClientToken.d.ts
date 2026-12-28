@@ -6,6 +6,8 @@ interface ClientTokenReadClaims {
   f?: string;
   /** Comma-separated MIME types or patterns (`image/*`, `video/mp4`). */
   t?: string;
+  /** Set when the holder may also list files that aren't available to everyone, with their status. */
+  s?: true;
 }
 /** Upload capability through one configured uploader. */
 interface ClientTokenUploadClaims {
@@ -70,6 +72,10 @@ interface ClientTokenClaims {
   u?: ClientTokenUploadClaims;
   /** Author identity grant. */
   a?: ClientTokenAuthorClaims;
+  /** Set when the holder may rename and describe the files its read grant lists. */
+  w?: true;
+  /** Set when the holder may delete the files its read grant lists. */
+  d?: true;
   /** Set when the holder skips the project's human check, for automated tests. */
   h?: true;
 }

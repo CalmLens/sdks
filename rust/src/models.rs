@@ -9506,6 +9506,10 @@ pub struct ClientTokenRead {
     /// MIME types or extensions, at most 20.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub accept: Option<String>,
+    /// Also list files that are still being checked or unavailable, with their status but without a
+    /// preview, for someone who manages the files.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub include_unavailable: Option<bool>,
 }
 impl ClientTokenRead {
     /// Whole-project read/browse access; narrow it with `folder_id` and `accept`.
@@ -9521,6 +9525,12 @@ impl ClientTokenRead {
     /// MIME types or extensions, at most 20.
     pub fn accept(mut self, value: impl Into<String>) -> Self {
         self.accept = Some(value.into());
+        self
+    }
+    /// Also list files that are still being checked or unavailable, with their status but without a
+    /// preview, for someone who manages the files.
+    pub fn include_unavailable(mut self, value: bool) -> Self {
+        self.include_unavailable = Some(value);
         self
     }
 }
@@ -9764,6 +9774,13 @@ pub struct SignClientToken {
     /// check. For automated tests only: never set it on tokens for real visitors.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub skip_human_check: Option<bool>,
+    /// Allow renaming the files `read` lists and changing their alt text. The API key needs
+    /// `assets:update`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub update: Option<bool>,
+    /// Allow deleting the files `read` lists. The API key needs `assets:delete`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub delete: Option<bool>,
 }
 impl SignClientToken {
     /// Empty options; add at least one of `read`, `upload`, or `author`.
@@ -9794,6 +9811,17 @@ impl SignClientToken {
     /// check. For automated tests only: never set it on tokens for real visitors.
     pub fn skip_human_check(mut self, value: bool) -> Self {
         self.skip_human_check = Some(value);
+        self
+    }
+    /// Allow renaming the files `read` lists and changing their alt text. The API key needs
+    /// `assets:update`.
+    pub fn update(mut self, value: bool) -> Self {
+        self.update = Some(value);
+        self
+    }
+    /// Allow deleting the files `read` lists. The API key needs `assets:delete`.
+    pub fn delete(mut self, value: bool) -> Self {
+        self.delete = Some(value);
         self
     }
 }

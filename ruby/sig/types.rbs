@@ -553,7 +553,7 @@ module CalmLens
   type sign_client_token_author_options = { id: String, ?name: String, ?avatar_url: String, ?email: String, ?verified: bool | Array[String], ?age_confirmed: bool }
   # Scoped read/browse capability for {ClientTokens#sign}; `accept` is comma-separated file types,
   # such as `image,video/mp4,.pdf`.
-  type sign_client_token_read_options = { ?folder_id: String, ?accept: String }
+  type sign_client_token_read_options = { ?folder_id: String, ?accept: String, ?include_unavailable: bool }
   # Upload capability for {ClientTokens#sign}.
   type sign_client_token_upload_options = { uploader_id: String, ?single_use: bool, ?external_id: String, ?parent_id: String, ?name: String, ?visibility: asset_visibility, ?processing_options: processing_options_input, ?max_size_in_bytes: Integer, ?allowed_content_types: Array[String], ?metadata: Hash[String | Symbol, json_input], ?tags: Array[String], ?policy_id: String }
 
@@ -636,6 +636,8 @@ module CalmLens
     ?expires_in: Integer,
     # Skips the project's human check, for automated tests only.
     ?skip_human_check: bool,
+    ?update: bool,
+    ?delete: bool,
     ?request_options: request_options
   }
 

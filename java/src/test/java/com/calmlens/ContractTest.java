@@ -430,6 +430,7 @@ class ContractTest {
         ClientTokenSignParams.ReadOptions.Builder readBuilder = ClientTokenSignParams.ReadOptions.builder();
         if (r.has("folderId")) readBuilder.setFolderId(r.get("folderId").getAsString());
         if (r.has("accept")) readBuilder.setAccept(r.get("accept").getAsString());
+        if (r.has("includeUnavailable")) readBuilder.setIncludeUnavailable(r.get("includeUnavailable").getAsBoolean());
         typed.setRead(readBuilder.build());
       }
     }
@@ -454,6 +455,8 @@ class ContractTest {
     }
     if (options.has("expiresIn")) typed.setExpiresIn(options.get("expiresIn").getAsInt());
     if (options.has("skipHumanCheck")) typed.setSkipHumanCheck(options.get("skipHumanCheck").getAsBoolean());
+    if (options.has("update")) typed.setUpdate(options.get("update").getAsBoolean());
+    if (options.has("delete")) typed.setDelete(options.get("delete").getAsBoolean());
     return typed.build();
   }
 

@@ -1956,6 +1956,10 @@ def _sign_client_token(api_key: str, options: Mapping[str, Any], now: int, nonce
     skip_human_check = options.get("skipHumanCheck")
     if skip_human_check is not None and not isinstance(skip_human_check, bool):
         raise _invalid("skip_human_check must be a boolean")
+    update, delete = options.get("update"), options.get("delete")
+    for name, value in (("update", update), ("delete", delete)):
+        if value is not None and not isinstance(value, bool):
+            raise _invalid(f"{name} must be a boolean")
 
     read_claims: dict[str, Any] | None = None
     read = options.get("read", _UNSET)
@@ -1972,8 +1976,15 @@ def _sign_client_token(api_key: str, options: Mapping[str, Any], now: int, nonce
                 if not isinstance(accept, str) or _parse_client_token_accept(accept) is None:
                     raise _invalid("read.accept must be comma-separated file types such as image, video/mp4 or .pdf")
                 read_claims["t"] = accept
+            include_unavailable = read.get("includeUnavailable")
+            if include_unavailable is not None and not isinstance(include_unavailable, bool):
+                raise _invalid("read.include_unavailable must be a boolean")
+            if include_unavailable:
+                read_claims["s"] = True
         else:
             raise _invalid("read must be True or a mapping")
+    if read_claims is None and (update or delete):
+        raise _invalid("update and delete need read, which sets the files they reach")
 
     upload_claims: dict[str, Any] | None = None
     upload = options.get("upload", _UNSET)
@@ -2056,6 +2067,10 @@ def _sign_client_token(api_key: str, options: Mapping[str, Any], now: int, nonce
         claims["a"] = author_claims
     if skip_human_check:
         claims["h"] = True
+    if update:
+        claims["w"] = True
+    if delete:
+        claims["d"] = True
     return SignedClientToken({"token": _signed_claims(_CLIENT_TOKEN_PREFIX, _CLIENT_TOKEN_CONTEXT, api_key, claims),
                               "expiresAt": expires_at})
 
@@ -2072,6 +2087,8 @@ class ClientTokens:
              author: SignClientTokenAuthorOptions = _UNSET,
              expires_in: int = _UNSET,
              skip_human_check: bool = _UNSET,
+             update: bool = _UNSET,
+             delete: bool = _UNSET,
              options: RequestOptions | None = None) -> SignedClientToken:
         """Sign a client token (``clct_…``) scoped to ``read``, ``upload``, and/or ``author``
         for this project. Makes no request.
@@ -2080,9 +2097,12 @@ class ClientTokens:
         skip the project's human check. For automated tests only: never set it on tokens for real
         visitors.
 
+        ``update=True`` allows renaming the files ``read`` lists and changing their alt text, and
+        ``delete=True`` deleting them. The API key needs ``assets:update`` and ``assets:delete``.
+
         Returns ``{"token": ..., "expiresAt": <ms since epoch>}``."""
         merged = _merge("clientTokens.sign", read=read, upload=upload, author=author, expires_in=expires_in,
-                        skip_human_check=skip_human_check)
+                        skip_human_check=skip_human_check, update=update, delete=delete)
         return _sign_client_token(self._c.api_key, {**merged, "projectId": self._c.project_id},
                                   int(time.time() * 1000), str(uuid.uuid4()))
 

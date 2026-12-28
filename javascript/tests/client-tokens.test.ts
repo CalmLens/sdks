@@ -49,6 +49,24 @@ describe("clientTokens.sign", () => {
     ).toBe(false);
   });
 
+  it("refuses to let a token change files it can't read", async () => {
+    const client = new CalmLensServerClient({ apiKey: API_KEY, projectId: "project-1" });
+    const refused = expect.objectContaining({ code: "sdk/invalid-argument" });
+    for (const options of [
+      { update: true },
+      { delete: true },
+      { upload: { uploaderId: UPLOADER_ID }, delete: true },
+      { read: true, update: "yes" },
+      { read: { includeUnavailable: 1 } },
+    ]) {
+      await expect((async () => client.clientTokens.sign(options as never))()).rejects.toEqual(
+        refused,
+      );
+    }
+    const { token } = await client.clientTokens.sign({ read: true, update: false, delete: false });
+    expect(decodeClientToken(token)?.claims).not.toContainAnyKeys(["w", "d"]);
+  });
+
   it("gives every single-use upload token its own nonce and omits it when reusable", async () => {
     const client = new CalmLensServerClient({ apiKey: API_KEY, projectId: "project-1" });
     const first = await client.clientTokens.sign({ upload: { uploaderId: UPLOADER_ID } });

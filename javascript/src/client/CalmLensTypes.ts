@@ -802,6 +802,11 @@ export interface SignClientTokenReadOptions {
   folderId?: string;
   /** Limit reading to these MIME types or patterns (e.g. `image/*,video/mp4`). */
   accept?: string;
+  /**
+   * Also list files that are still being checked or unavailable, with their `status` but without a
+   * preview, for someone who manages the files.
+   */
+  includeUnavailable?: boolean;
 }
 
 export interface SignClientTokenUploadOptions {
@@ -865,6 +870,10 @@ export interface SignClientTokenOptions {
   read?: boolean | SignClientTokenReadOptions;
   /** Grant upload access through one configured uploader. */
   upload?: SignClientTokenUploadOptions;
+  /** Allow renaming the files `read` lists and changing their alt text. The API key needs `assets:update`. */
+  update?: boolean;
+  /** Allow deleting the files `read` lists. The API key needs `assets:delete`. */
+  delete?: boolean;
   /** Attach your signed-in user's identity for Discussions SSO and upload `authorId` attribution. */
   author?: SignClientTokenAuthorOptions;
   /** How long the token lasts, in seconds (1 to 3600). Defaults to 600 (10 minutes). */

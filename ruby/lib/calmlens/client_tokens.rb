@@ -41,8 +41,10 @@ module CalmLens
     private :now_ms
 
     # Signs a client token (`clct_…`) scoped to `read`, `upload`, and/or `author` for this project.
-    # @option options [Boolean, Hash] :read grant read/browse access (`true`, or `{folder_id:, accept:}`,
-    #   with `accept` comma-separated file types such as `image,video/mp4,.pdf`)
+    # @option options [Boolean, Hash] :read grant read/browse access (`true`, or `{folder_id:, accept:,
+    #   include_unavailable:}`, with `accept` comma-separated file types such as `image,video/mp4,.pdf`;
+    #   `include_unavailable: true` also lists files that are still being checked or unavailable, with
+    #   their status but without a preview)
     # @option options [Hash] :upload grant upload access (`{uploader_id:, single_use:, external_id:, parent_id:}`).
     #   What the token fixes for its asset, whatever the app sends: `name:`, `visibility:`,
     #   `processing_options:` (overriding the uploader's), `policy_id:` (the moderation policy, instead of
@@ -55,6 +57,9 @@ module CalmLens
     # @option options [Boolean] :skip_human_check let uploads with the token, and posts by the author it
     #   signs in, skip the project's human check. For automated tests only: never set it on tokens for
     #   real visitors
+    # @option options [Boolean] :update allow renaming the files `read` lists and changing their alt text;
+    #   the API key needs `assets:update`
+    # @option options [Boolean] :delete allow deleting the files `read` lists; the API key needs `assets:delete`
     # @return [SignedClientToken] `token` and `expires_at` (milliseconds since the Unix epoch)
     def sign(**options)
       call(options, __method__) do
@@ -101,17 +106,22 @@ module CalmLens
       }.compact
       raise Internal.invalid('Pass at least one capability: read, upload, or author') if capabilities.empty?
 
+      changes = { 'w' => flag?(api, 'update'), 'd' => flag?(api, 'delete') }.select { |_, allowed| allowed }
+      if changes.any? && !capabilities.key?('r')
+        raise Internal.invalid('update and delete need read, which sets the files they reach')
+      end
+
       { 'v' => 1, 'p' => project_id, 'k' => key_prefix(api_key), 'e' => now + (ttl * 1000) }
-        .merge(capabilities, skip_human_check?(api) ? { 'h' => true } : {})
+        .merge(capabilities, flag?(api, 'skipHumanCheck') ? { 'h' => true } : {}, changes.transform_values { true })
     end
 
-    # Whether the token's holder skips the project's human check.
+    # Whether a boolean option is on.
     # @api private
-    def self.skip_human_check?(api)
-      skip = api['skipHumanCheck']
-      return skip == true if [true, false, nil].include?(skip)
+    def self.flag?(options, name)
+      value = options[name]
+      return value == true if [true, false, nil].include?(value)
 
-      raise Internal.invalid('skipHumanCheck must be a boolean')
+      raise Internal.invalid("#{name} must be a boolean")
     end
 
     # @api private
@@ -132,6 +142,7 @@ module CalmLens
 
         claims['t'] = accept
       end
+      claims['s'] = true if flag?(read, 'includeUnavailable')
       claims
     end
 
