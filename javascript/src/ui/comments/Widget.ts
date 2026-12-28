@@ -1633,6 +1633,8 @@ class CommentsWidgetView implements CommentsWidget {
     const mode = this.#thread?.settings.humanCheck;
     if (!mode || mode === "off" || !this.#session || this.#passing || this.#api.hasHumanPass())
       return;
+    // Signed in with a token whose signer let it skip the check, for automated tests.
+    if (this.#session.skipHumanCheck) return;
     this.#passHumanCheck({ mode, action: "discussion-post" }, key).catch(() => undefined);
   }
 

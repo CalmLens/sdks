@@ -311,6 +311,18 @@
       #expect(try await app.system.next().request.value(forHTTPHeaderField: "x-calmlens-human-pass") == "clhp_1")
     }
 
+    @Test func aTokenSignedToSkipTheHumanCheckUploadsWithoutIt() async throws {
+      let claims = Data(#"{"v":1,"p":"proj_1","k":"clsk_test","e":4102444800000,"u":{"u":"upl_checked"},"h":true}"#.utf8).base64EncodedString()
+        .replacingOccurrences(of: "=", with: "")
+      let app = try App(tokens: ["clct_\(claims).signature"], uploaderId: "upl_checked", humanCheck: HumanCheckClosure { _ in
+        Issue.record("The check ran")
+        return "turnstile"
+      })
+      let uploads = try app.launch()
+      try await uploads.enqueue(.data(Data("a".utf8), name: "a.jpg", contentType: "image/jpeg"))
+      #expect(try await app.system.next().request.value(forHTTPHeaderField: "x-calmlens-human-pass") == nil)
+    }
+
     #if os(macOS)
     /// The real background session, which runs in a system process, against a server on this machine.
     @Test func theSystemSendsTheFileInTheBackground() async throws {

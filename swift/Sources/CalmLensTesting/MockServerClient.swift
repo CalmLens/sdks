@@ -138,16 +138,17 @@ public final class MockServerClient: @unchecked Sendable {
     return J(grants.items.filter(\.isObject))
   }
 
-  /// Signs a client token like ``CalmLensServerClient/ClientTokens/sign(read:upload:author:expiresIn:)``,
+  /// Signs a client token like ``CalmLensServerClient/ClientTokens/sign(read:upload:author:expiresIn:skipHumanCheck:)``,
   /// with the same checks, at a fixed time (epoch milliseconds) and with a fixed nonce, so tests can
   /// compare exact tokens.
   public static func signClientToken(
     apiKey: String, projectId: String, read: ClientTokenReadOptions? = nil, upload: ClientTokenUploadOptions? = nil,
-    author: ClientTokenAuthorOptions? = nil, expiresIn: Int = CalmLensServerClient.ClientTokens.defaultTtlSeconds, now: Int64,
-    nonce: String = UUID().uuidString.lowercased()
+    author: ClientTokenAuthorOptions? = nil, expiresIn: Int = CalmLensServerClient.ClientTokens.defaultTtlSeconds,
+    skipHumanCheck: Bool = false, now: Int64, nonce: String = UUID().uuidString.lowercased()
   ) throws -> SignedToken {
     try CalmLensServerClient.ClientTokens.sign(
-      apiKey: apiKey, projectId: projectId, read: read, upload: upload, author: author, expiresIn: expiresIn, now: now, nonce: nonce)
+      apiKey: apiKey, projectId: projectId, read: read, upload: upload, author: author, expiresIn: expiresIn,
+      skipHumanCheck: skipHumanCheck, now: now, nonce: nonce)
   }
 
   /// Signs an asset URL like ``CalmLensServerClient/Cdn/signAssetUrl(_:expiresIn:)``, with the same

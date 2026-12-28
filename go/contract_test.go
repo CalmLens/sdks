@@ -615,7 +615,8 @@ type clientTokenOptions struct {
 		Email        string  `json:"email"`
 		AgeConfirmed bool    `json:"ageConfirmed"`
 	} `json:"author"`
-	ExpiresIn *float64 `json:"expiresIn"`
+	ExpiresIn      *float64 `json:"expiresIn"`
+	SkipHumanCheck bool     `json:"skipHumanCheck"`
 }
 
 // typed converts fixture client token options. reason names a lifetime Go's int field cannot
@@ -653,6 +654,7 @@ func (o clientTokenOptions) typed(t *testing.T) (options SignClientTokenOptions,
 			AgeConfirmed: o.Author.AgeConfirmed,
 		}
 	}
+	options.SkipHumanCheck = o.SkipHumanCheck
 	if o.ExpiresIn != nil {
 		switch seconds := *o.ExpiresIn; {
 		case seconds != float64(int(seconds)):

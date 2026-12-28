@@ -453,6 +453,7 @@ class ContractTest {
       typed.setAuthor(authorBuilder.build());
     }
     if (options.has("expiresIn")) typed.setExpiresIn(options.get("expiresIn").getAsInt());
+    if (options.has("skipHumanCheck")) typed.setSkipHumanCheck(options.get("skipHumanCheck").getAsBoolean());
     return typed.build();
   }
 

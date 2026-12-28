@@ -182,7 +182,7 @@ const LOCAL_OPTION_KEYS: Readonly<Record<string, readonly string[]>> = {
   "cdn.getAssetUrl": CDN_LOCATION_KEYS,
   "cdn.signTransformUrl": CDN_LOCATION_KEYS,
   "cdn.serve": [...CDN_LOCATION_KEYS, "init"],
-  "clientTokens.sign": ["author", "expiresIn", "projectId", "read", "upload"],
+  "clientTokens.sign": ["author", "expiresIn", "projectId", "read", "skipHumanCheck", "upload"],
 };
 /** Options of uploads started with `part` that the SDK sends in the query. */
 const MULTIPART_START_KEYS = ["parallelParts", "totalSha256"];

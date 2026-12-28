@@ -69,7 +69,7 @@ import Testing
       read: Self.readOptions(options["read"]), upload: Self.uploadOptions(options["upload"]),
       author: Self.authorOptions(options["author"]),
       expiresIn: options["expiresIn"]?.int ?? Self.clientTokens["defaultExpiresInSeconds"]!.int!,
-      now: Int64(entry["now"]!.int!), nonce: entry["nonce"]!.string!)
+      skipHumanCheck: options["skipHumanCheck"]?.bool ?? false, now: Int64(entry["now"]!.int!), nonce: entry["nonce"]!.string!)
     #expect(signed.token == entry["expected"]!["token"]!.string!, "\(entry["name"]!)")
     #expect(signed.expiresAt == Int64(entry["expected"]!["expiresAt"]!.int!), "\(entry["name"]!)")
   }

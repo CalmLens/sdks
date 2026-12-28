@@ -52,6 +52,9 @@ module CalmLens
     #   20 file types such as `image` or `image/jpeg`
     # @option options [Hash] :author attach signed-in user identity (`{id:, name:, avatar_url:, email:}`)
     # @option options [Integer] :expires_in lifetime in seconds, 1 to 3600 (default 600)
+    # @option options [Boolean] :skip_human_check let uploads with the token, and posts by the author it
+    #   signs in, skip the project's human check. For automated tests only: never set it on tokens for
+    #   real visitors
     # @return [SignedClientToken] `token` and `expires_at` (milliseconds since the Unix epoch)
     def sign(**options)
       call(options, __method__) do
@@ -98,7 +101,17 @@ module CalmLens
       }.compact
       raise Internal.invalid('Pass at least one capability: read, upload, or author') if capabilities.empty?
 
-      { 'v' => 1, 'p' => project_id, 'k' => key_prefix(api_key), 'e' => now + (ttl * 1000) }.merge(capabilities)
+      { 'v' => 1, 'p' => project_id, 'k' => key_prefix(api_key), 'e' => now + (ttl * 1000) }
+        .merge(capabilities, skip_human_check?(api) ? { 'h' => true } : {})
+    end
+
+    # Whether the token's holder skips the project's human check.
+    # @api private
+    def self.skip_human_check?(api)
+      skip = api['skipHumanCheck']
+      return skip == true if [true, false, nil].include?(skip)
+
+      raise Internal.invalid('skipHumanCheck must be a boolean')
     end
 
     # @api private

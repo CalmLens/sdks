@@ -395,6 +395,10 @@ export type SendingStep<F extends UploadFile = UploadFile> = (
   file: F,
 ) => ((assetId: string) => void) | undefined;
 
+/** Whether a client token was signed to skip the project's human check. */
+const skipsHumanCheck = (token: unknown): boolean =>
+  typeof token === "string" && decodeClientToken(token)?.claims.h === true;
+
 export class UploadController<F extends UploadFile = UploadFile> {
   #options: UploadControllerOptions<F>;
   readonly #defaultHumanCheck?: DefaultHumanCheckFactory<F>;
@@ -625,6 +629,8 @@ export class UploadController<F extends UploadFile = UploadFile> {
     const { upload, uploaderId, createClient, baseUrl, fetch: customFetch } = this.#options;
     const projectId = this.#resolvedProjectId();
     if (this.#humanCheckRun || !mode || mode === "off" || upload || !uploaderId) return;
+    // A fetched token's claims aren't known yet: its upload finds out (see #clientFor).
+    if (skipsHumanCheck(this.#options.token)) return;
     const abort = new AbortController();
     const baseHumanCheck = this.#humanCheckRunner(abort.signal, () =>
       this.#setPreparedHumanCheck("interactive"),
@@ -1006,10 +1012,14 @@ export class UploadController<F extends UploadFile = UploadFile> {
           }
         }
       : undefined;
+    const token = await this.#tokenFor(file, signal);
+    const skipHumanCheck = skipsHumanCheck(token);
+    // The check started when the files were picked isn't needed after all.
+    if (skipHumanCheck) this.#humanCheckAbort?.abort();
     const clientOptions: CalmLensAppClientOptions = {
       uploaderId,
       projectId: this.#resolvedProjectId(),
-      token: await this.#tokenFor(file, signal),
+      token,
       baseUrl,
       humanCheck,
       signal,
@@ -1025,7 +1035,9 @@ export class UploadController<F extends UploadFile = UploadFile> {
     return {
       create: async () => {
         // A check started when the files were picked finishes first, so this upload isn't refused.
-        if (this.#humanCheckRun) {
+        if (skipHumanCheck) {
+          // Its token's signer let it skip the check, for automated tests.
+        } else if (this.#humanCheckRun) {
           this.#update(key, {
             humanCheck: this.#humanCheckState ?? "waiting",
             progress: null,

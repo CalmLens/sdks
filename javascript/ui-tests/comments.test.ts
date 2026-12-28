@@ -1053,6 +1053,25 @@ describe("<calmlens-comments>", () => {
       ]);
     });
 
+    it("never starts the check for a session signed in with a token that skips it", async () => {
+      localStorage.setItem(
+        `calmlens-comments:${PROJECT}`,
+        JSON.stringify({ ...session("Test user", "test-user"), skipHumanCheck: true }),
+      );
+      const api = serve({
+        "GET /posts": () => page([], null, [{}, { humanCheck: "always" }]),
+        "POST /posts": ({ body }) =>
+          comment(`cmt_${(body as { body: string }).body}`, { own: true }),
+      });
+      const element = mountElement(api, { "cdn-base-url": "https://cdn.test/v1" });
+      const field = await within(element).findByRole("textbox", { name: "msg:composer" });
+      fireEvent.input(field, { target: { value: "automated" } });
+      expect(within(document.body).queryByTitle("msg:human-check")).toBeNull();
+      fireEvent.click(within(field.closest("form")!).getByRole("button", { name: "msg:post" }));
+      await waitFor(() => expect(articles(element)).toEqual(["cmt_automated"]));
+      expect(api.find("POST /human-check")).toHaveLength(0);
+    });
+
     it("surfaces a waiting state and lets the reader cancel or handle a timeout during composer human check", async () => {
       const api = serve({
         "GET /posts": () => page([], null, [{}, { humanCheck: "invisible" }]),

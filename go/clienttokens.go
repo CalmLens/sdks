@@ -178,6 +178,9 @@ type SignClientTokenOptions struct {
 	Author *ClientTokenAuthorOptions
 	// ExpiresIn is how long the token lasts, in seconds, 1 to 3600. Zero means 600 (10 minutes).
 	ExpiresIn int
+	// SkipHumanCheck lets uploads with the token, and posts by the author it signs in, skip the
+	// project's human check. For automated tests only: never set it on tokens for real visitors.
+	SkipHumanCheck bool
 }
 
 // SignedClientToken is a signed client token and when it stops being accepted.
@@ -359,6 +362,9 @@ func signClientToken(apiKey, projectID string, options SignClientTokenOptions, n
 			claims.WriteByte(']')
 		}
 		claims.WriteByte('}')
+	}
+	if options.SkipHumanCheck {
+		claims.WriteString(`,"h":true`)
 	}
 	claims.WriteByte('}')
 

@@ -197,8 +197,8 @@
       do {
         try store.prepare(record, upload)
         // While the app is in front: neither can be counted on once it isn't.
-        try await client.passHumanCheckAhead()
         if record.token == nil { try await renewToken(&record) }
+        if !ClientTokenCodec.skipsHumanCheck(record.token) { try await client.passHumanCheckAhead() }
       } catch {
         store.deleteFiles(record)
         if records[id]?.folder == record.folder { records[id] = earlier }

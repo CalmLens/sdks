@@ -41,6 +41,9 @@ final class ClientTokens
      * `allowedContentTypes` (1 to 20 file types, such as `image` or `image/jpeg`) limit it further than
      * the uploader does.
      *
+     * `skipHumanCheck` lets uploads with the token, and posts by the author it signs in, skip the
+     * project's human check. For automated tests only: never set it on tokens for real visitors.
+     *
      * @param array{
      *     read?: bool|array{folderId?: ?string, accept?: ?string},
      *     upload?: array{uploaderId: string, singleUse?: ?bool, externalId?: ?string, parentId?: ?string,
@@ -49,6 +52,7 @@ final class ClientTokens
      *         tags?: list<string>|null, policyId?: ?string},
      *     author?: array{id: string, name?: ?string, avatarUrl?: ?string, email?: ?string, ageConfirmed?: bool},
      *     expiresIn?: int,
+     *     skipHumanCheck?: bool,
      * } $params
      */
     public function sign(array $params): ClientToken

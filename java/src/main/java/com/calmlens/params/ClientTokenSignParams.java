@@ -14,6 +14,7 @@ public final class ClientTokenSignParams extends ApiParams {
   private final @Nullable UploadOptions upload;
   private final @Nullable AuthorOptions author;
   private final @Nullable Integer expiresIn;
+  private final @Nullable Boolean skipHumanCheck;
 
   private ClientTokenSignParams(Builder builder) {
     super(builder);
@@ -21,6 +22,7 @@ public final class ClientTokenSignParams extends ApiParams {
     this.upload = builder.upload;
     this.author = builder.author;
     this.expiresIn = builder.expiresIn;
+    this.skipHumanCheck = builder.skipHumanCheck;
   }
 
   /** @return a builder with nothing set */
@@ -38,12 +40,16 @@ public final class ClientTokenSignParams extends ApiParams {
   /** @return lifetime in seconds, from 1 to 3600 (default 600); empty when unset */
   public java.util.Optional<Integer> getExpiresIn() { return java.util.Optional.ofNullable(expiresIn); }
 
+  /** @return whether the token's holder skips the project's human check, for automated tests; empty when unset */
+  public java.util.Optional<Boolean> getSkipHumanCheck() { return java.util.Optional.ofNullable(skipHumanCheck); }
+
   /** Builds {@link ClientTokenSignParams}. */
   public static final class Builder extends ApiParams.Builder<Builder> {
     private @Nullable ReadOptions read;
     private @Nullable UploadOptions upload;
     private @Nullable AuthorOptions author;
     private @Nullable Integer expiresIn;
+    private @Nullable Boolean skipHumanCheck;
 
     private Builder() {}
 
@@ -84,6 +90,15 @@ public final class ClientTokenSignParams extends ApiParams {
      * @return this builder
      */
     public Builder setExpiresIn(@Nullable Integer value) { this.expiresIn = value; return this; }
+
+    /**
+     * Lets uploads with the token, and posts by the author it signs in, skip the project's human check. For
+     * automated tests only: never set it on tokens for real visitors.
+     *
+     * @param value true to skip the check; false or null keeps it
+     * @return this builder
+     */
+    public Builder setSkipHumanCheck(@Nullable Boolean value) { this.skipHumanCheck = value; return this; }
 
     /** @return the params */
     public ClientTokenSignParams build() { return checkRequired(new ClientTokenSignParams(this)); }

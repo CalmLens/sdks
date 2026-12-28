@@ -869,6 +869,11 @@ export interface SignClientTokenOptions {
   author?: SignClientTokenAuthorOptions;
   /** How long the token lasts, in seconds (1 to 3600). Defaults to 600 (10 minutes). */
   expiresIn?: number;
+  /**
+   * Lets uploads with the token, and posts by the author it signs in, skip the project's human
+   * check. For automated tests only: never set it on tokens for real visitors.
+   */
+  skipHumanCheck?: boolean;
 }
 
 export interface SignedClientToken {

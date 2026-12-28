@@ -2299,6 +2299,7 @@ public final class CalmLensServerClient implements AutoCloseable {
       }
       claims.append('}');
     }
+    if (options.getSkipHumanCheck().orElse(false)) claims.append(",\"h\":true");
     claims.append('}');
     String body = Base64.getUrlEncoder().withoutPadding().encodeToString(claims.toString().getBytes(StandardCharsets.UTF_8));
     JsonObject token = new JsonObject();

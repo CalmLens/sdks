@@ -4322,6 +4322,8 @@ pub(crate) fn sign_client_token(
         u: Option<UploadClaims<'a>>,
         #[serde(skip_serializing_if = "Option::is_none")]
         a: Option<AuthorClaims<'a>>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        h: Option<bool>,
     }
 
     let claims = Claims {
@@ -4358,6 +4360,7 @@ pub(crate) fn sign_client_token(
             g: author.age_confirmed.filter(|confirmed| *confirmed),
             v: author.verified.as_ref(),
         }),
+        h: options.skip_human_check.filter(|skip| *skip),
     };
     let body = base64::engine::general_purpose::URL_SAFE_NO_PAD
         .encode(serde_json::to_vec(&claims).map_err(|e| invalid_argument(e.to_string()))?);

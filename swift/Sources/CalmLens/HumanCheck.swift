@@ -77,6 +77,11 @@ package enum ClientTokenCodec {
     decodeClaims(token)?["p"]?.string
   }
 
+  /// Whether the token was signed to skip the project's human check, for automated tests.
+  package static func skipsHumanCheck(_ token: String?) -> Bool {
+    decodeClaims(token)?["h"]?.bool == true
+  }
+
   package static func rootFolderId(from token: String?) -> String? {
     decodeClaims(token)?["r"]?["f"]?.string
   }

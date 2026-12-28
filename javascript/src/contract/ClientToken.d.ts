@@ -70,6 +70,8 @@ interface ClientTokenClaims {
   u?: ClientTokenUploadClaims;
   /** Author identity grant. */
   a?: ClientTokenAuthorClaims;
+  /** Set when the holder skips the project's human check, for automated tests. */
+  h?: true;
 }
 /**
  * The file types of an `accept` list, lower-cased (`image`, `video/mp4`, `.pdf`, comma-separated).

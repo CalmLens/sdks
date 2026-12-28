@@ -9760,6 +9760,10 @@ pub struct SignClientToken {
     /// How long the token lasts, in seconds, from 1 to 3600. Defaults to 600 (10 minutes).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub expires_in: Option<u32>,
+    /// Let uploads with the token, and posts by the author it signs in, skip the project's human
+    /// check. For automated tests only: never set it on tokens for real visitors.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub skip_human_check: Option<bool>,
 }
 impl SignClientToken {
     /// Empty options; add at least one of `read`, `upload`, or `author`.
@@ -9784,6 +9788,12 @@ impl SignClientToken {
     /// How long the token lasts, in seconds, from 1 to 3600. Defaults to 600.
     pub fn expires_in(mut self, value: u32) -> Self {
         self.expires_in = Some(value);
+        self
+    }
+    /// Let uploads with the token, and posts by the author it signs in, skip the project's human
+    /// check. For automated tests only: never set it on tokens for real visitors.
+    pub fn skip_human_check(mut self, value: bool) -> Self {
+        self.skip_human_check = Some(value);
         self
     }
 }

@@ -102,6 +102,7 @@ declare const AUTHOR_SESSION_SCHEMA: zod.ZodObject<{
     createdAt: zod.ZodNumber;
     lastSeenAt: zod.ZodNumber;
   }, zod.core.$strip>;
+  skipHumanCheck: zod.ZodOptional<zod.ZodLiteral<true>>;
 }, zod.core.$strip>;
 type AuthorSession = zod.infer<typeof AUTHOR_SESSION_SCHEMA>;
 type WidgetAuthorSession = AuthorSession;

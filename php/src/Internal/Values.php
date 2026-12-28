@@ -16,7 +16,7 @@ final class Values
         'cdn.getAssetInfo' => ['viewerClaims'],
         'cdn.getAssetUrl' => ['assetId', 'externalId', 'lens', 'projectId', 'resource', 'transform', 'viewerClaims'],
         'cdn.serve' => ['assetId', 'externalId', 'init', 'lens', 'projectId', 'resource', 'transform', 'viewerClaims'],
-        'clientTokens.sign' => ['author', 'expiresIn', 'read', 'upload'],
+        'clientTokens.sign' => ['author', 'expiresIn', 'read', 'skipHumanCheck', 'upload'],
     ];
 
     /** What a multipart upload's first part takes beside the API's own options. */

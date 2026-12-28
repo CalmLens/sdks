@@ -91,11 +91,15 @@ export const signClientTokenWithApiKey = async (
 ): Promise<SignedClientToken> => {
   if (!options || typeof options !== "object") throw invalidArgument("Options are required");
   const { projectId, read, upload, author, expiresIn = CLIENT_TOKEN_DEFAULT_TTL_SECONDS } = options;
+  const { skipHumanCheck } = options;
   if (typeof projectId !== "string" || !projectId) throw invalidArgument("projectId is required");
   if (!Number.isInteger(expiresIn) || expiresIn < 1 || expiresIn > CLIENT_TOKEN_MAX_TTL_SECONDS) {
     throw invalidArgument(
       `expiresIn must be a whole number of seconds, 1 to ${CLIENT_TOKEN_MAX_TTL_SECONDS}`,
     );
+  }
+  if (skipHumanCheck !== undefined && typeof skipHumanCheck !== "boolean") {
+    throw invalidArgument("skipHumanCheck must be a boolean");
   }
 
   let readClaims: ClientTokenClaims["r"];
@@ -213,6 +217,7 @@ export const signClientTokenWithApiKey = async (
       ...(readClaims !== undefined ? { r: readClaims } : {}),
       ...(uploadClaims !== undefined ? { u: uploadClaims } : {}),
       ...(authorClaims !== undefined ? { a: authorClaims } : {}),
+      ...(skipHumanCheck ? { h: true } : {}),
     },
     apiKey,
   );

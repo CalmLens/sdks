@@ -322,7 +322,7 @@ extension CalmLensServerClient {
   }
 }
 
-/// Read capability options for ``CalmLensServerClient/ClientTokens/sign(read:upload:author:expiresIn:)``.
+/// Read capability options for ``CalmLensServerClient/ClientTokens/sign(read:upload:author:expiresIn:skipHumanCheck:)``.
 /// Pass `true` (or `.all`) to allow reading across the project, or pass a folder ID and/or accept filter.
 public struct ClientTokenReadOptions: Sendable, Hashable, ExpressibleByBooleanLiteral {
   public var folderId: String?
@@ -346,7 +346,7 @@ public struct ClientTokenReadOptions: Sendable, Hashable, ExpressibleByBooleanLi
   public static let all = ClientTokenReadOptions()
 }
 
-/// Upload capability options for ``CalmLensServerClient/ClientTokens/sign(read:upload:author:expiresIn:)``.
+/// Upload capability options for ``CalmLensServerClient/ClientTokens/sign(read:upload:author:expiresIn:skipHumanCheck:)``.
 public struct ClientTokenUploadOptions: Sendable, Hashable {
   public var uploaderId: String
   public var singleUse: Bool?
@@ -443,7 +443,7 @@ public enum ClientTokenAuthorVerified: Sendable, Hashable {
   case threads([String])
 }
 
-/// Author identity options for ``CalmLensServerClient/ClientTokens/sign(read:upload:author:expiresIn:)``.
+/// Author identity options for ``CalmLensServerClient/ClientTokens/sign(read:upload:author:expiresIn:skipHumanCheck:)``.
 public struct ClientTokenAuthorOptions: Sendable, Hashable {
   /// Your ID for the user, 1 to 256 characters.
   public var id: String
@@ -476,18 +476,20 @@ extension CalmLensServerClient.ClientTokens {
   ///   - upload: allow uploading through an uploader (``ClientTokenUploadOptions``).
   ///   - author: sign the user in as a discussion author (``ClientTokenAuthorOptions``).
   ///   - expiresIn: whole seconds, 1 to 3600 (600 by default).
+  ///   - skipHumanCheck: let uploads with the token, and posts by the author it signs in, skip the project's human
+  ///     check. For automated tests only: never set it on tokens for real visitors.
   public func sign(
     read: ClientTokenReadOptions? = nil, upload: ClientTokenUploadOptions? = nil, author: ClientTokenAuthorOptions? = nil,
-    expiresIn: Int = defaultTtlSeconds
+    expiresIn: Int = defaultTtlSeconds, skipHumanCheck: Bool = false
   ) throws -> SignedToken {
     try Self.sign(
       apiKey: client.signingKey, projectId: client.projectId, read: read, upload: upload, author: author, expiresIn: expiresIn,
-      now: client.clock.epochMilliseconds(), nonce: UUID().uuidString.lowercased())
+      skipHumanCheck: skipHumanCheck, now: client.clock.epochMilliseconds(), nonce: UUID().uuidString.lowercased())
   }
 
   package static func sign(
     apiKey: String, projectId: String, read: ClientTokenReadOptions? = nil, upload: ClientTokenUploadOptions? = nil,
-    author: ClientTokenAuthorOptions? = nil, expiresIn: Int = defaultTtlSeconds, now: Int64, nonce: String
+    author: ClientTokenAuthorOptions? = nil, expiresIn: Int = defaultTtlSeconds, skipHumanCheck: Bool = false, now: Int64, nonce: String
   ) throws -> SignedToken {
     guard !projectId.isEmpty else { throw CalmLensError.argument("projectId is required") }
     guard (1...maxTtlSeconds).contains(expiresIn) else {
@@ -567,6 +569,7 @@ extension CalmLensServerClient.ClientTokens {
     if let readClaims { claims.append(("r", .object(readClaims))) }
     if let uploadClaims { claims.append(("u", .object(uploadClaims))) }
     if let authorClaims { claims.append(("a", .object(authorClaims))) }
+    if skipHumanCheck { claims.append(("h", .value(.bool(true)))) }
     return SignedToken(
       token: Signing.seal(apiKey: apiKey, prefix: "clct_", context: "calmlens-client-token:v1:", claims: claims), expiresAt: expiresAt)
   }

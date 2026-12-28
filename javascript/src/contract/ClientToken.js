@@ -51,6 +51,7 @@ const decodeClientToken = (token) => {
 		const claims = JSON.parse(fromBase64Url(body));
 		if (!isPlainObject(claims) || claims.v !== 1 || typeof claims.p !== "string" || !claims.p || typeof claims.k !== "string" || !claims.k || typeof claims.e !== "number" || !Number.isFinite(claims.e)) return;
 		if (claims.r === void 0 && claims.u === void 0 && claims.a === void 0) return;
+		if (claims.h !== void 0 && claims.h !== true) return void 0;
 		if (claims.r !== void 0) {
 			if (!isPlainObject(claims.r) || !isOptionalString(claims.r.f) || claims.r.f !== void 0 && !claims.r.f || claims.r.t !== void 0 && (typeof claims.r.t !== "string" || !parseClientTokenAccept(claims.r.t))) return;
 		}

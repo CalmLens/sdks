@@ -407,7 +407,8 @@ def sign_client_token(api_key: str, *, project_id: str, now: int, nonce: str | N
                       read: bool | SignClientTokenReadOptions = _UNSET,
                       upload: SignClientTokenUploadOptions = _UNSET,
                       author: SignClientTokenAuthorOptions = _UNSET,
-                      expires_in: int = _UNSET) -> SignedClientToken:
+                      expires_in: int = _UNSET,
+                      skip_human_check: bool = _UNSET) -> SignedClientToken:
     """Sign a client token like ``client.client_tokens.sign``, with the same validation, at a
     fixed ``now`` (milliseconds since the epoch) with a fixed ``nonce``, so the token is the
     same every time, for comparing with known tokens in tests. ``project_id`` is the client's
@@ -418,7 +419,8 @@ def sign_client_token(api_key: str, *, project_id: str, now: int, nonce: str | N
         nonce = str(uuid.uuid4())
     elif not isinstance(nonce, str):
         raise _invalid("nonce must be a string")
-    merged = _merge("clientTokens.sign", read=read, upload=upload, author=author, expires_in=expires_in)
+    merged = _merge("clientTokens.sign", read=read, upload=upload, author=author, expires_in=expires_in,
+                    skip_human_check=skip_human_check)
     return _sign_client_token(api_key, {**merged, "projectId": project_id}, now, nonce)
 
 

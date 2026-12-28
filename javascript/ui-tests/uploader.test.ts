@@ -758,6 +758,8 @@ for (const binding of BINDINGS) {
   });
 }
 
+const PROJECT_ID_SKIPPING = "proj_skipsHumanCheck";
+
 /** An uploader theme whose site checks uploads with `humanCheck`. */
 const themeChecking = (humanCheck: "off" | "invisible" | "always") => ({
   theme: {
@@ -855,6 +857,46 @@ describe("the site's human check", () => {
 });
 
 describe("a site whose theme says it checks uploads", () => {
+  for (const source of ["token", "getToken"] as const) {
+    it(`uploads without the check when ${source} gives a token signed to skip it`, async () => {
+      const claims = {
+        v: 1,
+        p: PROJECT_ID_SKIPPING,
+        k: "clsk_test",
+        e: 1,
+        u: { u: PRESET_ID },
+        h: true,
+      };
+      const token = `clct_${btoa(JSON.stringify(claims)).replace(/=+$/, "")}.${"0".repeat(64)}`;
+      const paths: string[] = [];
+      const api = (async (input: RequestInfo | URL) => {
+        const path = new URL(input instanceof Request ? input.url : String(input)).pathname;
+        paths.push(path);
+        if (path.endsWith("/theme")) return Response.json(themeChecking("always"));
+        return Response.json({
+          id: "ast_1",
+          upload: { status: "completed" },
+          classification: { status: "completed", moderation: { decision: "allowed" } },
+        });
+      }) as typeof fetch;
+      const controller = createUploadController({
+        projectId: PROJECT_ID_SKIPPING,
+        uploaderId: PRESET_ID,
+        baseUrl: "https://api.test/v1",
+        fetch: api,
+        ...(source === "token" ? { token } : { getToken: async () => token }),
+      });
+      await controller.loadTheme();
+      controller.addFiles([photo("a.png")]);
+      await waitFor(() =>
+        expect(controller.getSnapshot().items.map((item) => item.status)).toEqual(["allowed"]),
+      );
+      expect(paths.filter((path) => path.endsWith("/human-check"))).toEqual([]);
+      expect(within(document.body).queryByRole("dialog")).toBeNull();
+      controller.clear();
+    });
+  }
+
   it("runs the check as files are picked, so no upload is refused first", async () => {
     const PROJECT = "proj_checksUpFront";
     const UPLOADER = "upl_checksUpFront";

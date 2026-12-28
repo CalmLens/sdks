@@ -1953,6 +1953,10 @@ def _sign_client_token(api_key: str, options: Mapping[str, Any], now: int, nonce
     if isinstance(ttl, bool) or not isinstance(ttl, int) or not 1 <= ttl <= MAX_CLIENT_TOKEN_EXPIRES_IN:
         raise _invalid(f"expires_in must be a whole number of seconds, 1 to {MAX_CLIENT_TOKEN_EXPIRES_IN}")
 
+    skip_human_check = options.get("skipHumanCheck")
+    if skip_human_check is not None and not isinstance(skip_human_check, bool):
+        raise _invalid("skip_human_check must be a boolean")
+
     read_claims: dict[str, Any] | None = None
     read = options.get("read", _UNSET)
     if read is not _UNSET and read is not None and read is not False:
@@ -2050,6 +2054,8 @@ def _sign_client_token(api_key: str, options: Mapping[str, Any], now: int, nonce
         claims["u"] = upload_claims
     if author_claims is not None:
         claims["a"] = author_claims
+    if skip_human_check:
+        claims["h"] = True
     return SignedClientToken({"token": _signed_claims(_CLIENT_TOKEN_PREFIX, _CLIENT_TOKEN_CONTEXT, api_key, claims),
                               "expiresAt": expires_at})
 
@@ -2065,12 +2071,18 @@ class ClientTokens:
              upload: SignClientTokenUploadOptions = _UNSET,
              author: SignClientTokenAuthorOptions = _UNSET,
              expires_in: int = _UNSET,
+             skip_human_check: bool = _UNSET,
              options: RequestOptions | None = None) -> SignedClientToken:
         """Sign a client token (``clct_…``) scoped to ``read``, ``upload``, and/or ``author``
         for this project. Makes no request.
 
+        ``skip_human_check=True`` lets uploads with the token, and posts by the author it signs in,
+        skip the project's human check. For automated tests only: never set it on tokens for real
+        visitors.
+
         Returns ``{"token": ..., "expiresAt": <ms since epoch>}``."""
-        merged = _merge("clientTokens.sign", read=read, upload=upload, author=author, expires_in=expires_in)
+        merged = _merge("clientTokens.sign", read=read, upload=upload, author=author, expires_in=expires_in,
+                        skip_human_check=skip_human_check)
         return _sign_client_token(self._c.api_key, {**merged, "projectId": self._c.project_id},
                                   int(time.time() * 1000), str(uuid.uuid4()))
 

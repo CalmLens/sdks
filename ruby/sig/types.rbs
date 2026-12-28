@@ -634,6 +634,8 @@ module CalmLens
     ?author: sign_client_token_author_options,
     # Seconds the token lasts, 1 to 3600; 600 by default.
     ?expires_in: Integer,
+    # Skips the project's human check, for automated tests only.
+    ?skip_human_check: bool,
     ?request_options: request_options
   }
 

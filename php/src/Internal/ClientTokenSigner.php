@@ -40,6 +40,11 @@ final class ClientTokenSigner
             Values::invalid('expiresIn must be a whole number of seconds, 1 to ' . ClientTokens::MAX_EXPIRES_IN);
         }
 
+        $skipHumanCheck = $options['skipHumanCheck'] ?? false;
+        if (!is_bool($skipHumanCheck)) {
+            Values::invalid('skipHumanCheck must be a boolean');
+        }
+
         $readClaims = null;
         if (array_key_exists('read', $options) && $options['read'] !== null && $options['read'] !== false) {
             $readClaims = self::buildReadClaims($options['read']);
@@ -74,6 +79,9 @@ final class ClientTokenSigner
         }
         if ($authorClaims !== null) {
             $claims['a'] = $authorClaims;
+        }
+        if ($skipHumanCheck) {
+            $claims['h'] = true;
         }
 
         // As JSON.stringify writes it: raw UTF-8, with `/`, `<>&` and the line separators unescaped.
