@@ -1543,7 +1543,8 @@ type T_shared_101 = {
   id: string;
   title: string;
   description?: string;
-  type: "string" | "number" | "boolean" | "date" | "url";
+  type: "string" | "number" | "boolean" | "date" | "url" | "select";
+  allowedValues?: string[];
   icon: "tag" | "hash" | "user" | "folder" | "layers" | "photo" | "link";
   color: string;
 };
@@ -5427,7 +5428,8 @@ export function checkTypes(): void {
         id: string;
         title: string;
         description?: string;
-        type: "string" | "number" | "boolean" | "date" | "url";
+        type: "string" | "number" | "boolean" | "date" | "url" | "select";
+        allowedValues?: string[];
         icon?: "tag" | "hash" | "user" | "folder" | "layers" | "photo" | "link";
         color?: string;
         revision?: number;
@@ -5450,7 +5452,8 @@ export function checkTypes(): void {
         revision?: number;
         title?: string;
         description?: string | null;
-        type?: "string" | "number" | "boolean" | "date" | "url";
+        type?: "string" | "number" | "boolean" | "date" | "url" | "select";
+        allowedValues?: string[];
         icon?: "tag" | "hash" | "user" | "folder" | "layers" | "photo" | "link";
         color?: string;
       },
@@ -5473,7 +5476,8 @@ export function checkTypes(): void {
           id: string;
           title: string;
           description?: string;
-          type: "string" | "number" | "boolean" | "date" | "url";
+          type: "string" | "number" | "boolean" | "date" | "url" | "select";
+          allowedValues?: string[];
           icon?: "tag" | "hash" | "user" | "folder" | "layers" | "photo" | "link";
           color?: string;
         }[];

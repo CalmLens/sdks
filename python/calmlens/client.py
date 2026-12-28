@@ -3880,22 +3880,27 @@ class MetadataFields:
         return _load(MetadataField, self._c._request("GET", path))
 
     def create(self, *, id: str, title: str, type: MetadataFieldType,
-               description: str = _UNSET, icon: MetadataFieldIcon = _UNSET,
+               description: str = _UNSET, allowed_values: List[str] = _UNSET,
+               icon: MetadataFieldIcon = _UNSET,
                color: str = _UNSET, revision: int = _UNSET,
                options: RequestOptions | None = None) -> MetadataField:
         """Create a metadata field definition. Raises ``metadata-field/already-exists`` if a field
-        with ``id`` already exists."""
+        with ``id`` already exists. A ``select`` field needs ``allowed_values``, the values it takes."""
         merged = _merge("metadataFields.create", id=id, title=title, type=type,
-                        description=description, icon=icon, color=color, revision=revision)
+                        description=description, allowed_values=allowed_values, icon=icon, color=color,
+                        revision=revision)
         return _load(MetadataField, self._c._request("POST", self._c._project("metadata-fields"), body=merged))
 
     def update(self, *, field_id: str, revision: int = _UNSET, title: str = _UNSET,
                description: str | None = _UNSET, type: MetadataFieldType = _UNSET,
+               allowed_values: List[str] = _UNSET,
                icon: MetadataFieldIcon = _UNSET, color: str = _UNSET,
                options: RequestOptions | None = None) -> MetadataField:
-        """Update an existing metadata field definition."""
+        """Update an existing metadata field definition. ``allowed_values`` replaces the values a
+        ``select`` field takes; assets keep the values they hold."""
         merged = _merge("metadataFields.update", field_id=field_id, revision=revision, title=title,
-                        description=description, type=type, icon=icon, color=color)
+                        description=description, type=type, allowed_values=allowed_values, icon=icon,
+                        color=color)
         path = self._c._project("metadata-fields/" + _id(merged.get("fieldId"), "fieldId"))
         return _load(MetadataField, self._c._request("PATCH", path, body=_without(merged, "fieldId")))
 

@@ -23657,8 +23657,18 @@
                 "number",
                 "boolean",
                 "date",
-                "url"
+                "url",
+                "select"
               ]
+            }
+          },
+          "allowedValues": {
+            "location": "body",
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
             }
           },
           "icon": {
@@ -23755,8 +23765,18 @@
                 "number",
                 "boolean",
                 "date",
-                "url"
+                "url",
+                "select"
               ]
+            }
+          },
+          "allowedValues": {
+            "location": "body",
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
             }
           },
           "icon": {
@@ -23834,8 +23854,15 @@
                       "number",
                       "boolean",
                       "date",
-                      "url"
+                      "url",
+                      "select"
                     ]
+                  },
+                  "allowedValues": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
                   },
                   "icon": {
                     "type": "string",
@@ -30613,8 +30640,15 @@
             "number",
             "boolean",
             "date",
-            "url"
+            "url",
+            "select"
           ]
+        },
+        "allowedValues": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
         },
         "icon": {
           "type": "string",

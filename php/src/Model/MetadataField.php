@@ -11,6 +11,7 @@ use CalmLens\CalmLensObject;
  * @property-read string $title
  * @property-read null|string $description
  * @property-read self::TYPE_* $type
+ * @property-read null|list<string> $allowedValues the values a `select` field takes, in display order; null for other types
  * @property-read self::ICON_* $icon
  * @property-read string $color
  */
@@ -21,6 +22,7 @@ final class MetadataField extends CalmLensObject
     public const TYPE_BOOLEAN = 'boolean';
     public const TYPE_DATE = 'date';
     public const TYPE_URL = 'url';
+    public const TYPE_SELECT = 'select';
 
     public const ICON_TAG = 'tag';
     public const ICON_HASH = 'hash';

@@ -468,7 +468,7 @@ module CalmLens
 
   type uploader_access = "token" | "anyone"
 
-  type metadata_field_type = "string" | "number" | "boolean" | "date" | "url"
+  type metadata_field_type = "string" | "number" | "boolean" | "date" | "url" | "select"
   type metadata_field_icon = "tag" | "hash" | "user" | "folder" | "layers" | "photo" | "link"
 
   # ---- Folders (Folder.ts) --------------------------------------------------------------------
@@ -855,6 +855,7 @@ module CalmLens
     title: String,
     ?description: String,
     type: metadata_field_type,
+    ?allowed_values: Array[String],
     ?icon: metadata_field_icon,
     ?color: String
   }

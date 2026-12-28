@@ -73,7 +73,7 @@ namespace CalmLens;
  *     |'connection.connected'|'connection.disconnected'|'connection.action-taken'
  * @phpstan-type PresetId 'general-community'|'children-platform'|'education-support'|'wholesome-community'
  *     |'dating-app'
- * @phpstan-type MetadataFieldType 'string'|'number'|'boolean'|'date'|'url'
+ * @phpstan-type MetadataFieldType 'string'|'number'|'boolean'|'date'|'url'|'select'
  * @phpstan-type MetadataFieldIcon 'tag'|'hash'|'user'|'folder'|'layers'|'photo'|'link'
  * @phpstan-type QualifierKey 'sexual-pornographic-media'|'hate-nazi-symbols-public-display'|'hate-nazi-insignia-public-display'
  *     |'hate-nazi-genocide-public-peace'|'hate-nazi-genocide-denial-or-approval'

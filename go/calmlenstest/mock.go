@@ -2219,6 +2219,18 @@ func (m *MockServerClient) assertValidMetadata(metadata any) error {
 			} else if !parseISODate(s) {
 				issues = append(issues, calmlens.JSON{"path": path, "message": "Expected a valid ISO-8601 date for " + key, "code": string(calmlens.CodeValidationInvalidValue)})
 			}
+		case "select":
+			s, ok := val.(string)
+			allowed, _ := fieldDef["allowedValues"].([]any)
+			if !ok {
+				issues = append(issues, calmlens.JSON{"path": path, "message": "Expected a string for " + key, "code": string(calmlens.CodeValidationInvalidType)})
+			} else if !slices.Contains(allowed, any(s)) {
+				names := make([]string, len(allowed))
+				for i, item := range allowed {
+					names[i] = text(item)
+				}
+				issues = append(issues, calmlens.JSON{"path": path, "message": "Expected one of the allowed values for " + key + ": " + strings.Join(names, ", "), "code": string(calmlens.CodeValidationInvalidValue)})
+			}
 		case "url":
 			s, ok := val.(string)
 			if !ok {

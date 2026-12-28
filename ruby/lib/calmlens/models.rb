@@ -854,6 +854,7 @@ module CalmLens
     title: ["title", nil],
     description: ["description", nil],
     type: ["type", nil],
+    allowed_values: ["allowedValues", [:array, nil]],
     icon: ["icon", nil],
     color: ["color", nil]
   )

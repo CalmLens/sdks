@@ -673,13 +673,13 @@ class AsyncMetadataFields:
         """Like :meth:`calmlens.client.MetadataFields.retrieve`, awaitable."""
         return await _run(lambda: self._sync.retrieve(field_id=field_id, options=options))
 
-    async def create(self, *, id: str, title: str, type: MetadataFieldType, description: str = _UNSET, icon: MetadataFieldIcon = _UNSET, color: str = _UNSET, revision: int = _UNSET, options: RequestOptions | None = None) -> MetadataField:
+    async def create(self, *, id: str, title: str, type: MetadataFieldType, description: str = _UNSET, allowed_values: List[str] = _UNSET, icon: MetadataFieldIcon = _UNSET, color: str = _UNSET, revision: int = _UNSET, options: RequestOptions | None = None) -> MetadataField:
         """Like :meth:`calmlens.client.MetadataFields.create`, awaitable."""
-        return await _run(lambda: self._sync.create(id=id, title=title, type=type, description=description, icon=icon, color=color, revision=revision, options=options))
+        return await _run(lambda: self._sync.create(id=id, title=title, type=type, description=description, allowed_values=allowed_values, icon=icon, color=color, revision=revision, options=options))
 
-    async def update(self, *, field_id: str, revision: int = _UNSET, title: str = _UNSET, description: str | None = _UNSET, type: MetadataFieldType = _UNSET, icon: MetadataFieldIcon = _UNSET, color: str = _UNSET, options: RequestOptions | None = None) -> MetadataField:
+    async def update(self, *, field_id: str, revision: int = _UNSET, title: str = _UNSET, description: str | None = _UNSET, type: MetadataFieldType = _UNSET, allowed_values: List[str] = _UNSET, icon: MetadataFieldIcon = _UNSET, color: str = _UNSET, options: RequestOptions | None = None) -> MetadataField:
         """Like :meth:`calmlens.client.MetadataFields.update`, awaitable."""
-        return await _run(lambda: self._sync.update(field_id=field_id, revision=revision, title=title, description=description, type=type, icon=icon, color=color, options=options))
+        return await _run(lambda: self._sync.update(field_id=field_id, revision=revision, title=title, description=description, type=type, allowed_values=allowed_values, icon=icon, color=color, options=options))
 
     async def ensure(self, *, fields: List[MetadataFieldDefinition], revision: int = _UNSET, options: RequestOptions | None = None) -> MetadataFieldsResource:
         """Like :meth:`calmlens.client.MetadataFields.ensure`, awaitable."""

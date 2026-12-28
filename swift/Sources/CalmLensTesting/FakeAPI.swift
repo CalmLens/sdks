@@ -1092,6 +1092,16 @@ final class FakeAPI: @unchecked Sendable {
         } else if !isValidIsoDate(value.string ?? "") {
           issues.append(["path": J(path), "message": J("Expected a valid ISO-8601 date for \(key)"), "code": "validation/invalid-value"])
         }
+      case "select":
+        let allowed = field["allowedValues"].items
+        if !value.isString {
+          issues.append(["path": J(path), "message": J("Expected a string for \(key)"), "code": "validation/invalid-type"])
+        } else if !allowed.contains(where: { $0.string == value.string }) {
+          let names = allowed.compactMap(\.string).joined(separator: ", ")
+          issues.append([
+            "path": J(path), "message": J("Expected one of the allowed values for \(key): \(names)"), "code": "validation/invalid-value",
+          ])
+        }
       case "url":
         if !value.isString {
           issues.append(["path": J(path), "message": J("Expected a URL string for \(key)"), "code": "validation/invalid-type"])

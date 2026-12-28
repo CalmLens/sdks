@@ -3222,7 +3222,7 @@ class ProjectUsage(CalmLensObject):
     meters: List[ProjectUsageMeter]
 
 
-MetadataFieldType = Literal["string", "number", "boolean", "date", "url"]
+MetadataFieldType = Literal["string", "number", "boolean", "date", "url", "select"]
 MetadataFieldIcon = Literal["tag", "hash", "user", "folder", "layers", "photo", "link"]
 
 
@@ -3231,6 +3231,8 @@ class MetadataField(CalmLensObject):
     id: str
     title: str
     type: Union[MetadataFieldType, str]
+    #: The values a ``select`` field takes, in display order; ``None`` for other types.
+    allowed_values: Optional[List[str]]
     icon: Union[MetadataFieldIcon, str]
     color: str
     description: Optional[str]
@@ -3245,6 +3247,8 @@ class _MetadataFieldDefinitionRequired(TypedDict):
 class MetadataFieldDefinition(_MetadataFieldDefinitionRequired, total=False):
     """A metadata field to create or replace, by ``id``."""
     description: str
+    #: The values a ``select`` field takes, in display order. Only ``select`` fields take it, and need it.
+    allowed_values: List[str]
     icon: MetadataFieldIcon
     #: A hex colour such as ``#2563eb``.
     color: str

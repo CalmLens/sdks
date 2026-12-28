@@ -8,7 +8,7 @@ export type MockSort = Array<{ field: string; direction: "asc" | "desc" }>;
 
 export interface MockMetadataField {
   id: string;
-  type: "string" | "number" | "boolean" | "date" | "url";
+  type: "string" | "number" | "boolean" | "date" | "url" | "select";
 }
 
 export const METADATA_SELECTOR_PREFIX = "metadata.";
@@ -503,7 +503,7 @@ const matchesMetadataComparison = (
     if (operator === "=in=") return values.includes(null);
     return false;
   }
-  const isStringLike = field.type === "string" || field.type === "date" || field.type === "url";
+  const isStringLike = field.type !== "number" && field.type !== "boolean";
   if (
     (operator === "==" || operator === "!=") &&
     isStringLike &&

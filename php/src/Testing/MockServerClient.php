@@ -1532,7 +1532,7 @@ final class MockServerClient
         return array_filter(self::normalizeMetadata($metadata), static fn (mixed $value): bool => $value !== null);
     }
 
-    /** Validates asset metadata structure and enforces declared field types (`string`, `number`, `boolean`, `date`, `url`). */
+    /** Validates asset metadata structure and enforces declared field types (`string`, `number`, `boolean`, `date`, `url`, `select`). */
     private function assertValidMetadata(mixed $metadata): void
     {
         self::checkMetadata($metadata);
@@ -1575,6 +1575,14 @@ final class MockServerClient
                             || strtotime($value) === false || ($parsed['error_count'] ?? 1) > 0 || ($parsed['warning_count'] ?? 1) > 0) {
                             $issues[] = ['path' => $path, 'message' => "Expected a valid ISO-8601 date for $key", 'code' => ErrorCodes::VALIDATION_INVALID_VALUE];
                         }
+                    }
+                    break;
+                case 'select':
+                    if (!is_string($value)) {
+                        $issues[] = ['path' => $path, 'message' => "Expected a string for $key", 'code' => 'validation/invalid-type'];
+                    } elseif (!in_array($value, $field['allowedValues'], true)) {
+                        $allowed = implode(', ', $field['allowedValues']);
+                        $issues[] = ['path' => $path, 'message' => "Expected one of the allowed values for $key: $allowed", 'code' => ErrorCodes::VALIDATION_INVALID_VALUE];
                     }
                     break;
                 case 'url':
@@ -7226,7 +7234,7 @@ final class MockServerClient
         if ($id === '') {
             self::invalid('validation/too-small', $fieldPath('id'), $id);
         }
-        if (mb_strlen($id) > 64) {
+        if (mb_strlen($id) > 128) {
             self::invalid('validation/too-big', $fieldPath('id'), $id);
         }
         if (!preg_match('/^[a-zA-Z][a-zA-Z0-9._-]*$/D', $id)) {
@@ -7236,7 +7244,10 @@ final class MockServerClient
         $description = ($field['description'] ?? null) === null
             ? null
             : self::checkString($field['description'], $fieldPath('description'), 0, 500);
-        $type = self::checkEnum(self::member($field, 'type'), $fieldPath('type'), ['string', 'number', 'boolean', 'date', 'url']);
+        $type = self::checkEnum(self::member($field, 'type'), $fieldPath('type'), ['string', 'number', 'boolean', 'date', 'url', 'select']);
+        $allowedValues = ($field['allowedValues'] ?? null) === null
+            ? null
+            : self::checkAllowedValues($field['allowedValues'], $fieldPath('allowedValues'));
         $icon = self::checkEnum($field['icon'] ?? 'tag', $fieldPath('icon'), ['tag', 'hash', 'user', 'folder', 'layers', 'photo', 'link']);
         $color = $field['color'] ?? '#64748b';
         if (!is_string($color)) {
@@ -7245,9 +7256,41 @@ final class MockServerClient
         if (!preg_match('/^#[0-9a-fA-F]{6}$/D', $color)) {
             self::invalid(ErrorCodes::VALIDATION_INVALID_FORMAT, $fieldPath('color'), $color);
         }
+        // Only a `select` field lists its allowed values, and it must.
+        if (($type === 'select') !== ($allowedValues !== null)) {
+            self::invalid(ErrorCodes::VALIDATION_INVALID_VALUE, $fieldPath('allowedValues'), $allowedValues);
+        }
         return ['id' => $id, 'title' => $title]
             + ($description !== null ? ['description' => $description] : [])
-            + ['type' => $type, 'icon' => $icon, 'color' => $color];
+            + ['type' => $type]
+            + ($allowedValues !== null ? ['allowedValues' => $allowedValues] : [])
+            + ['icon' => $icon, 'color' => $color];
+    }
+
+    /**
+     * The values a `select` metadata field takes: 1 to 100, each once.
+     *
+     * @return list<string>
+     */
+    private static function checkAllowedValues(mixed $value, string $path): array
+    {
+        if (!is_array($value) || !array_is_list($value)) {
+            self::invalid('validation/invalid-type', $path, $value);
+        }
+        $values = [];
+        foreach ($value as $index => $item) {
+            $values[] = self::checkString($item, "$path.$index", 1, 100);
+        }
+        if ($values === []) {
+            self::invalid('validation/too-small', $path, $values);
+        }
+        if (count($values) > 100) {
+            self::invalid('validation/too-big', $path, $values);
+        }
+        if (count(array_unique($values, SORT_STRING)) !== count($values)) {
+            self::invalid(ErrorCodes::VALIDATION_INVALID_VALUE, $path, $values);
+        }
+        return $values;
     }
 
     private function getMetadataField(string $fieldId): array
@@ -7262,7 +7305,7 @@ final class MockServerClient
 
     private function createMetadataField(array $json): array
     {
-        self::rejectUnknownKeys($json, '', ['revision', 'id', 'title', 'description', 'type', 'icon', 'color']);
+        self::rejectUnknownKeys($json, '', ['revision', 'id', 'title', 'description', 'type', 'allowedValues', 'icon', 'color']);
         $this->checkSettingsRevision($json['revision'] ?? null);
         $created = self::normalizeMetadataField($json);
         if (in_array($created['id'], array_column($this->metadataFieldList, 'id'), true)) {
@@ -7276,7 +7319,7 @@ final class MockServerClient
 
     private function updateMetadataField(string $fieldId, array $json): array
     {
-        self::rejectUnknownKeys($json, '', ['revision', 'title', 'description', 'type', 'icon', 'color']);
+        self::rejectUnknownKeys($json, '', ['revision', 'title', 'description', 'type', 'allowedValues', 'icon', 'color']);
         $index = null;
         foreach ($this->metadataFieldList as $idx => $entry) {
             if ($entry['id'] === $fieldId) {
@@ -7290,7 +7333,11 @@ final class MockServerClient
         $this->checkSettingsRevision($json['revision'] ?? null);
         $existing = $this->metadataFieldList[$index];
         $input = $existing;
-        foreach (['title', 'type', 'icon', 'color'] as $key) {
+        // A field that stops being a `select` loses its list.
+        if (($json['type'] ?? $existing['type']) !== 'select') {
+            unset($input['allowedValues']);
+        }
+        foreach (['title', 'type', 'allowedValues', 'icon', 'color'] as $key) {
             if (array_key_exists($key, $json)) {
                 $input[$key] = $json[$key];
             }

@@ -1,5 +1,5 @@
 import { n as HashListEntry, t as HashList } from "./HashList-B-tYWgXP.js";
-import { o as PUBLIC_UPLOADER_SCHEMA } from "./ProjectConfiguration-CAR4uE57.js";
+import { o as PUBLIC_UPLOADER_SCHEMA } from "./ProjectConfiguration-ffgGbeh8.js";
 import { l as AssetMetadata } from "./Asset-C3O4Pg52.js";
 import { t as Folder } from "./Folder-D1CVstEY.js";
 import { t as Author } from "./Author-BXvzMz-B.js";

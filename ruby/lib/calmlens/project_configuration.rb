@@ -101,6 +101,7 @@ module CalmLens
     # @option options [String] :title
     # @option options [String] :description
     # @option options [String] :type
+    # @option options [Array<String>] :allowed_values the values a `select` field takes; only `select` fields take it
     # @option options [String] :icon
     # @option options [String] :color
     # @return [MetadataFieldsResource::Field]
@@ -125,7 +126,7 @@ module CalmLens
     # Creates each field, or replaces it by ID. Other fields are kept; new ones are added at the end.
     # `icon` defaults to `'tag'` and `color` to `'#64748b'`.
     # @option options [Integer] :revision the revision you read
-    # @option options [Array<Hash>] :fields `[{id:, title:, type:, icon:, color:, description:}]`
+    # @option options [Array<Hash>] :fields `[{id:, title:, type:, allowed_values:, icon:, color:, description:}]`
     # @return [MetadataFieldsResource] `project_id`, `revision` and `fields`.
     def ensure(**options)
       call(options, __method__) do |api, request|

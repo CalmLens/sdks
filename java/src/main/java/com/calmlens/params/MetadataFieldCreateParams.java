@@ -3,6 +3,7 @@ package com.calmlens.params;
 import com.calmlens.internal.Required;
 import com.calmlens.models.MetadataFieldIcon;
 import com.calmlens.models.MetadataFieldType;
+import java.util.List;
 import org.jspecify.annotations.Nullable;
 
 /** Options for {@code metadataFields().create}. */
@@ -12,6 +13,7 @@ public final class MetadataFieldCreateParams extends ApiParams {
   @Required private final @Nullable String title;
   private final @Nullable String description;
   @Required private final @Nullable MetadataFieldType type;
+  private final @Nullable List<String> allowedValues;
   private final @Nullable MetadataFieldIcon icon;
   private final @Nullable String color;
 
@@ -22,6 +24,7 @@ public final class MetadataFieldCreateParams extends ApiParams {
     this.title = builder.title;
     this.description = builder.description;
     this.type = builder.type;
+    this.allowedValues = builder.allowedValues;
     this.icon = builder.icon;
     this.color = builder.color;
   }
@@ -44,6 +47,9 @@ public final class MetadataFieldCreateParams extends ApiParams {
   /** @return the value type; empty when unset */
   public java.util.Optional<MetadataFieldType> getType() { return java.util.Optional.ofNullable(type); }
 
+  /** @return the values a {@code select} field takes, in display order; only {@code select} fields take it; empty when unset */
+  public java.util.Optional<List<String>> getAllowedValues() { return java.util.Optional.ofNullable(allowedValues); }
+
   /** @return the icon (defaults to {@code tag}); empty when unset */
   public java.util.Optional<MetadataFieldIcon> getIcon() { return java.util.Optional.ofNullable(icon); }
 
@@ -57,6 +63,7 @@ public final class MetadataFieldCreateParams extends ApiParams {
     private @Nullable String title;
     private @Nullable String description;
     private @Nullable MetadataFieldType type;
+    private @Nullable List<String> allowedValues;
     private @Nullable MetadataFieldIcon icon;
     private @Nullable String color;
 
@@ -91,6 +98,12 @@ public final class MetadataFieldCreateParams extends ApiParams {
      * @return this builder
      */
     public Builder setType(@Nullable MetadataFieldType value) { this.type = value; return this; }
+
+    /**
+     * @param value the values a {@code select} field takes, in display order; only {@code select} fields take it; null unsets it
+     * @return this builder
+     */
+    public Builder setAllowedValues(@Nullable List<String> value) { this.allowedValues = value == null ? null : java.util.Collections.unmodifiableList(new java.util.ArrayList<>(value)); return this; }
 
     /**
      * @param value the icon (defaults to {@code tag}); null unsets it

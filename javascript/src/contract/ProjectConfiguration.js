@@ -76,6 +76,18 @@ const validateAssetMetadataAgainstFields = (metadata, fields) => {
 					code: "validation/invalid-value"
 				});
 				break;
+			case "select":
+				if (typeof value !== "string") issues.push({
+					path,
+					message: `Expected a string for ${key}`,
+					code: "validation/invalid-type"
+				});
+				else if (!field.allowedValues?.includes(value)) issues.push({
+					path,
+					message: `Expected one of the allowed values for ${key}: ${(field.allowedValues ?? []).join(", ")}`,
+					code: "validation/invalid-value"
+				});
+				break;
 			case "url": if (typeof value !== "string") issues.push({
 				path,
 				message: `Expected a URL string for ${key}`,

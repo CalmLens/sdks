@@ -1005,8 +1005,11 @@ type MetadataField struct {
 	ID          string `json:"id"`
 	Title       string `json:"title"`
 	Description string `json:"description,omitempty"`
-	// Type is "string", "number", "boolean", "date" or "url".
+	// Type is "string", "number", "boolean", "date", "url" or "select".
 	Type MetadataFieldType `json:"type"`
+	// AllowedValues are the values a "select" field takes, in display order. Only "select" fields
+	// take it, and need it.
+	AllowedValues []string `json:"allowedValues,omitempty"`
 	// Icon is "tag", "hash", "user", "folder", "layers", "photo" or "link" (defaults to "tag").
 	Icon MetadataFieldIcon `json:"icon"`
 	// Color is a hex color such as "#2563eb" (defaults to "#64748b").
@@ -1014,7 +1017,7 @@ type MetadataField struct {
 	APIResource
 }
 
-// MarshalJSON omits unset Description, Icon and Color so create and ensure apply defaults.
+// MarshalJSON omits unset Description, AllowedValues, Icon and Color so create and ensure apply defaults.
 func (f MetadataField) MarshalJSON() ([]byte, error) {
 	body := map[string]any{
 		"id":    f.ID,
@@ -1023,6 +1026,9 @@ func (f MetadataField) MarshalJSON() ([]byte, error) {
 	}
 	if f.Description != "" {
 		body["description"] = f.Description
+	}
+	if f.AllowedValues != nil {
+		body["allowedValues"] = f.AllowedValues
 	}
 	if f.Icon != "" {
 		body["icon"] = f.Icon
@@ -1059,9 +1065,12 @@ type CreateMetadataFieldOptions struct {
 	Title       string            `json:"title"`
 	Description string            `json:"description,omitempty"`
 	Type        MetadataFieldType `json:"type"`
-	Icon        MetadataFieldIcon `json:"icon,omitempty"`
-	Color       string            `json:"color,omitempty"`
-	Params      `json:"-"`
+	// AllowedValues are the values a "select" field takes, in display order. Only "select" fields
+	// take it, and need it.
+	AllowedValues []string          `json:"allowedValues,omitzero"`
+	Icon          MetadataFieldIcon `json:"icon,omitempty"`
+	Color         string            `json:"color,omitempty"`
+	Params        `json:"-"`
 }
 
 // UpdateMetadataFieldOptions updates a metadata field definition. Fields left unset are unchanged;
@@ -1072,9 +1081,11 @@ type UpdateMetadataFieldOptions struct {
 	Title       *string
 	Description Patch[string]
 	Type        MetadataFieldType
-	Icon        MetadataFieldIcon
-	Color       *string
-	Params      `json:"-"`
+	// AllowedValues replaces the values a "select" field takes. Assets keep the values they hold.
+	AllowedValues []string
+	Icon          MetadataFieldIcon
+	Color         *string
+	Params        `json:"-"`
 }
 
 // MarshalJSON encodes only the fields that are set, without FieldID.
@@ -1089,6 +1100,9 @@ func (o UpdateMetadataFieldOptions) MarshalJSON() ([]byte, error) {
 	o.Description.put(body, "description")
 	if o.Type != "" {
 		body["type"] = o.Type
+	}
+	if o.AllowedValues != nil {
+		body["allowedValues"] = o.AllowedValues
 	}
 	if o.Icon != "" {
 		body["icon"] = o.Icon
@@ -1234,6 +1248,7 @@ const (
 	MetadataFieldTypeBoolean MetadataFieldType = "boolean"
 	MetadataFieldTypeDate    MetadataFieldType = "date"
 	MetadataFieldTypeURL     MetadataFieldType = "url"
+	MetadataFieldTypeSelect  MetadataFieldType = "select"
 )
 
 // MetadataFieldIcon is the icon the portal shows for a metadata field.

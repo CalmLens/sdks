@@ -8,9 +8,11 @@ declare const METADATA_FIELD_DEFINITION_SCHEMA: zod.ZodObject<{
     boolean: "boolean";
     date: "date";
     number: "number";
+    select: "select";
     string: "string";
     url: "url";
   }>;
+  allowedValues: zod.ZodOptional<zod.ZodArray<zod.ZodString>>;
   icon: zod.ZodDefault<zod.ZodEnum<{
     folder: "folder";
     hash: "hash";
@@ -813,9 +815,11 @@ declare const METADATA_FIELDS_RESOURCE_SCHEMA: zod.ZodObject<{
       boolean: "boolean";
       date: "date";
       number: "number";
+      select: "select";
       string: "string";
       url: "url";
     }>;
+    allowedValues: zod.ZodOptional<zod.ZodArray<zod.ZodString>>;
     icon: zod.ZodDefault<zod.ZodEnum<{
       folder: "folder";
       hash: "hash";
@@ -839,9 +843,11 @@ declare const ENSURE_METADATA_FIELDS_BODY_SCHEMA: zod.ZodObject<{
       boolean: "boolean";
       date: "date";
       number: "number";
+      select: "select";
       string: "string";
       url: "url";
     }>;
+    allowedValues: zod.ZodOptional<zod.ZodArray<zod.ZodString>>;
     icon: zod.ZodDefault<zod.ZodEnum<{
       folder: "folder";
       hash: "hash";
@@ -863,9 +869,11 @@ declare const CREATE_METADATA_FIELD_BODY_SCHEMA: zod.ZodObject<{
     boolean: "boolean";
     date: "date";
     number: "number";
+    select: "select";
     string: "string";
     url: "url";
   }>;
+  allowedValues: zod.ZodOptional<zod.ZodArray<zod.ZodString>>;
   icon: zod.ZodDefault<zod.ZodEnum<{
     folder: "folder";
     hash: "hash";
@@ -887,9 +895,11 @@ declare const UPDATE_METADATA_FIELD_BODY_SCHEMA: zod.ZodObject<{
     boolean: "boolean";
     date: "date";
     number: "number";
+    select: "select";
     string: "string";
     url: "url";
   }>>;
+  allowedValues: zod.ZodOptional<zod.ZodArray<zod.ZodString>>;
   icon: zod.ZodOptional<zod.ZodEnum<{
     folder: "folder";
     hash: "hash";

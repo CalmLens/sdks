@@ -427,7 +427,11 @@ extension FakeAPI {
     if raw.has("description") && !raw["description"].isNull {
       description = try checkText(raw["description"], fieldPath("description"), 0, 500)
     }
-    try checkEnum(MockValidation.at(raw, "type"), fieldPath("type"), ["string", "number", "boolean", "date", "url"])
+    try checkEnum(MockValidation.at(raw, "type"), fieldPath("type"), ["string", "number", "boolean", "date", "url", "select"])
+    var allowedValues: J?
+    if raw.has("allowedValues") && !raw["allowedValues"].isNull {
+      allowedValues = try checkAllowedValues(raw["allowedValues"], fieldPath("allowedValues"))
+    }
     let icon = raw.has("icon") && !raw["icon"].isNull ? raw["icon"] : J("tag")
     try checkEnum(icon, fieldPath("icon"), ["tag", "hash", "user", "folder", "layers", "photo", "link"])
     let colorVal = raw.has("color") && !raw["color"].isNull ? raw["color"] : J("#64748b")
@@ -435,11 +439,26 @@ extension FakeAPI {
     if !matches(color, #"\A#[0-9a-fA-F]{6}\z"#) {
       try invalid("validation/invalid-format", fieldPath("color"), colorVal)
     }
+    // Only a `select` field lists its allowed values, and it must.
+    if (raw["type"].string == "select") != (allowedValues != nil) {
+      try invalid("validation/invalid-value", fieldPath("allowedValues"), allowedValues)
+    }
     var entries: [(String, J)] = [
       ("id", J(id)), ("title", J(title)), ("type", raw["type"]), ("icon", icon), ("color", J(color)),
     ]
+    if let allowedValues { entries.insert(("allowedValues", allowedValues), at: 3) }
     if let description { entries.insert(("description", J(description)), at: 2) }
     return J(entries)
+  }
+
+  /// The values a `select` metadata field takes: 1 to 100, each once.
+  func checkAllowedValues(_ value: J, _ path: String) throws -> J {
+    if !value.isArray { try invalid("validation/invalid-type", path, value) }
+    let values = try value.items.enumerated().map { try checkText($1, "\(path).\($0)", 1, 100) }
+    if values.isEmpty { try invalid("validation/too-small", path, value) }
+    if values.count > 100 { try invalid("validation/too-big", path, value) }
+    if Set(values).count != values.count { try invalid("validation/invalid-value", path, value) }
+    return J(values.map { J($0) })
   }
 
   func showMetadataFields() -> J {
@@ -454,7 +473,7 @@ extension FakeAPI {
   }
 
   func createMetadataField(_ json: J) throws -> J {
-    try rejectUnknownKeys(json, "", ["revision", "id", "title", "description", "type", "icon", "color"])
+    try rejectUnknownKeys(json, "", ["revision", "id", "title", "description", "type", "allowedValues", "icon", "color"])
     try checkSettingsRevision(json["revision"])
     let created = try normalizeMetadataField(json)
     if metadataFields.items.contains(where: { $0["id"] == created["id"] }) {
@@ -466,14 +485,16 @@ extension FakeAPI {
   }
 
   func updateMetadataField(_ fieldId: String, _ json: J) throws -> J {
-    try rejectUnknownKeys(json, "", ["revision", "title", "description", "type", "icon", "color"])
+    try rejectUnknownKeys(json, "", ["revision", "title", "description", "type", "allowedValues", "icon", "color"])
     guard let index = metadataFields.items.firstIndex(where: { $0["id"].string == fieldId }) else {
       try fail(ErrorCodes.metadataFieldNotFound, details: ["fieldId": J(fieldId)])
     }
     try checkSettingsRevision(json["revision"])
     let existing = metadataFields.items[index]
     let mergedInput = existing.copy()
-    for key in ["title", "type", "icon", "color"] where json.has(key) {
+    // A field that stops being a `select` loses its list.
+    if (json.has("type") ? json["type"] : existing["type"]).string != "select" { mergedInput.delete("allowedValues") }
+    for key in ["title", "type", "allowedValues", "icon", "color"] where json.has(key) {
       mergedInput[key] = json[key]
     }
     if json.has("description") {

@@ -1638,6 +1638,17 @@ const checkString = (value: unknown, path: string, min: number, max: number): st
   return trimmed;
 };
 
+/** The values a `select` metadata field takes: 1 to 100, each once. */
+const checkAllowedValues = (value: unknown, path: string): string[] => {
+  if (!Array.isArray(value)) throw invalidField("validation/invalid-type", path, value);
+  const values = value.map((item, index) => checkString(item, `${path}.${index}`, 1, 100));
+  if (values.length < 1) throw invalidField("validation/too-small", path, values);
+  if (values.length > 100) throw invalidField("validation/too-big", path, values);
+  if (new Set(values).size !== values.length)
+    throw invalidField("validation/invalid-value", path, values);
+  return values;
+};
+
 /** An ID with the `prefix` of what it names. */
 const checkId = (value: unknown, prefix: IdPrefix, path: string) => {
   if (typeof value !== "string") throw invalidField("validation/invalid-type", path, value);
@@ -9529,7 +9540,18 @@ export class MockCalmLensApi {
       raw.description === undefined || raw.description === null
         ? undefined
         : checkString(raw.description, fieldPath("description"), 0, 500);
-    checkEnum(raw.type, fieldPath("type"), ["string", "number", "boolean", "date", "url"]);
+    checkEnum(raw.type, fieldPath("type"), [
+      "string",
+      "number",
+      "boolean",
+      "date",
+      "url",
+      "select",
+    ]);
+    const allowedValues =
+      raw.allowedValues === undefined
+        ? undefined
+        : checkAllowedValues(raw.allowedValues, fieldPath("allowedValues"));
     const icon = (raw.icon ?? "tag") as MetadataFieldsResource["fields"][number]["icon"];
     checkEnum(icon, fieldPath("icon"), [
       "tag",
@@ -9547,11 +9569,15 @@ export class MockCalmLensApi {
     if (!/^#[0-9a-fA-F]{6}$/.test(color)) {
       throw invalidField("validation/invalid-format", fieldPath("color"), color);
     }
+    // Only a `select` field lists its allowed values, and it must.
+    if ((raw.type === "select") !== Boolean(allowedValues))
+      throw invalidField("validation/invalid-value", fieldPath("allowedValues"), allowedValues);
     return {
       id,
       title,
       ...(description !== undefined && { description }),
       type: raw.type as MetadataFieldsResource["fields"][number]["type"],
+      ...(allowedValues && { allowedValues }),
       icon: icon as MetadataFieldsResource["fields"][number]["icon"],
       color,
     };
@@ -9580,6 +9606,7 @@ export class MockCalmLensApi {
       "title",
       "description",
       "type",
+      "allowedValues",
       "icon",
       "color",
     ]);
@@ -9599,7 +9626,15 @@ export class MockCalmLensApi {
     fieldId: string,
     body: Record<string, unknown>,
   ): MetadataFieldsResource["fields"][number] {
-    rejectUnknownKeys(body, "", ["revision", "title", "description", "type", "icon", "color"]);
+    rejectUnknownKeys(body, "", [
+      "revision",
+      "title",
+      "description",
+      "type",
+      "allowedValues",
+      "icon",
+      "color",
+    ]);
     const index = this.metadataFieldList.findIndex(({ id }) => id === fieldId);
     if (index < 0) throw fail(API_ERROR_CODES.METADATA_FIELD_NOT_FOUND, { details: { fieldId } });
     this.checkSettingsRevision(body.revision);
@@ -9608,6 +9643,9 @@ export class MockCalmLensApi {
       ...existing,
       ...(body.title !== undefined && { title: body.title }),
       ...(body.type !== undefined && { type: body.type }),
+      // A field that stops being a `select` loses its list.
+      ...((body.type ?? existing.type) !== "select" && { allowedValues: undefined }),
+      ...(body.allowedValues !== undefined && { allowedValues: body.allowedValues }),
       ...(body.icon !== undefined && { icon: body.icon }),
       ...(body.color !== undefined && { color: body.color }),
       description:

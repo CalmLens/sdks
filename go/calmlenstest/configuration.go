@@ -712,7 +712,7 @@ func mergePatch(target, patch any) any {
 var (
 	metadataFieldIDPattern    = regexp.MustCompile(`^[a-zA-Z][a-zA-Z0-9._-]*$`)
 	metadataFieldColorPattern = regexp.MustCompile(`^#[0-9a-fA-F]{6}$`)
-	metadataFieldTypes        = []string{"string", "number", "boolean", "date", "url"}
+	metadataFieldTypes        = []string{"string", "number", "boolean", "date", "url", "select"}
 	metadataFieldIcons        = []string{"tag", "hash", "user", "folder", "layers", "photo", "link"}
 )
 
@@ -748,6 +748,12 @@ func normalizeMetadataField(raw map[string]any, path string) (calmlens.JSON, err
 	if err := checkEnum(fieldType, fieldPath("type"), metadataFieldTypes); err != nil {
 		return nil, err
 	}
+	var allowedValues []any
+	if value := raw["allowedValues"]; value != nil {
+		if allowedValues, err = checkAllowedValues(value, fieldPath("allowedValues")); err != nil {
+			return nil, err
+		}
+	}
 	icon := orDefault(raw["icon"], "tag")
 	if err := checkEnum(icon, fieldPath("icon"), metadataFieldIcons); err != nil {
 		return nil, err
@@ -760,6 +766,10 @@ func normalizeMetadataField(raw map[string]any, path string) (calmlens.JSON, err
 	if !metadataFieldColorPattern.MatchString(color) {
 		return nil, validation("validation/invalid-format", fieldPath("color"), color)
 	}
+	// Only a "select" field lists its allowed values, and it must.
+	if (fieldType == "select") != (allowedValues != nil) {
+		return nil, validation("validation/invalid-value", fieldPath("allowedValues"), raw["allowedValues"])
+	}
 	normalized := calmlens.JSON{
 		"id":    id,
 		"title": title,
@@ -770,7 +780,37 @@ func normalizeMetadataField(raw map[string]any, path string) (calmlens.JSON, err
 	if description != nil {
 		normalized["description"] = description
 	}
+	if allowedValues != nil {
+		normalized["allowedValues"] = allowedValues
+	}
 	return normalized, nil
+}
+
+// checkAllowedValues checks the values a "select" metadata field takes: 1 to 100, each once.
+func checkAllowedValues(value any, path string) ([]any, error) {
+	items, ok := value.([]any)
+	if !ok {
+		return nil, validation("validation/invalid-type", path, value)
+	}
+	values := make([]any, 0, len(items))
+	unique := true
+	for i, item := range items {
+		trimmed, err := checkString(item, fmt.Sprintf("%s.%d", path, i), 1, 100)
+		if err != nil {
+			return nil, err
+		}
+		unique = unique && !slices.Contains(values, any(trimmed))
+		values = append(values, trimmed)
+	}
+	switch {
+	case len(values) == 0:
+		return nil, validation("validation/too-small", path, value)
+	case len(values) > 100:
+		return nil, validation("validation/too-big", path, value)
+	case !unique:
+		return nil, validation("validation/invalid-value", path, value)
+	}
+	return values, nil
 }
 
 // metadataFields is the metadata fields resource.
@@ -790,7 +830,7 @@ func (m *MockServerClient) getMetadataField(id string) (any, error) {
 }
 
 func (m *MockServerClient) createMetadataField(body calmlens.JSON) (any, error) {
-	if err := rejectUnknownKeys(body, "", []string{"revision", "id", "title", "description", "type", "icon", "color"}); err != nil {
+	if err := rejectUnknownKeys(body, "", []string{"revision", "id", "title", "description", "type", "allowedValues", "icon", "color"}); err != nil {
 		return nil, err
 	}
 	if err := m.checkSettingsRevision(body["revision"]); err != nil {
@@ -814,7 +854,7 @@ func (m *MockServerClient) createMetadataField(body calmlens.JSON) (any, error) 
 }
 
 func (m *MockServerClient) updateMetadataField(id string, body calmlens.JSON) (any, error) {
-	if err := rejectUnknownKeys(body, "", []string{"revision", "title", "description", "type", "icon", "color"}); err != nil {
+	if err := rejectUnknownKeys(body, "", []string{"revision", "title", "description", "type", "allowedValues", "icon", "color"}); err != nil {
 		return nil, err
 	}
 	index := slices.IndexFunc(m.config.fields, func(f calmlens.JSON) bool { return text(f["id"]) == id })
@@ -828,7 +868,11 @@ func (m *MockServerClient) updateMetadataField(id string, body calmlens.JSON) (a
 	}
 	existing := m.config.fields[index]
 	candidate := maps.Clone(existing)
-	for _, k := range []string{"title", "type", "icon", "color"} {
+	// A field that stops being a "select" loses its list.
+	if orDefault(body["type"], text(existing["type"])) != "select" {
+		delete(candidate, "allowedValues")
+	}
+	for _, k := range []string{"title", "type", "allowedValues", "icon", "color"} {
 		if v, ok := body[k]; ok {
 			candidate[k] = v
 		}

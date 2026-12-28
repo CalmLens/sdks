@@ -894,6 +894,10 @@ final class MockApi {
           throw Failure.validation("validation/invalid-value", path, value);
         }
       }
+      case "select" -> {
+        if (!value.isString()) throw Failure.validation("validation/invalid-type", path, value);
+        if (!field.getAsJsonArray("allowedValues").contains(value)) throw Failure.validation("validation/invalid-value", path, value);
+      }
       case "url" -> {
         if (!value.isString()) throw Failure.validation("validation/invalid-type", path, value);
         try {
@@ -6483,7 +6487,7 @@ final class MockApi {
   }
 
   private static final Pattern METADATA_FIELD_ID = Pattern.compile("^[a-zA-Z][a-zA-Z0-9._-]*$");
-  private static final List<String> METADATA_FIELD_TYPES = List.of("string", "number", "boolean", "date", "url");
+  private static final List<String> METADATA_FIELD_TYPES = List.of("string", "number", "boolean", "date", "url", "select");
   private static final List<String> METADATA_FIELD_ICONS = List.of("tag", "hash", "user", "folder", "layers", "photo", "link");
 
   private static JsonObject normalizeMetadataField(JsonObject raw, String prefix) throws Failure {
@@ -6493,6 +6497,8 @@ final class MockApi {
     JsonElement rawDesc = raw.get("description");
     String description = rawDesc == null || rawDesc.isJsonNull() ? null : checkString(rawDesc, prefix + "description", 0, 500);
     checkEnum(raw.get("type"), prefix + "type", METADATA_FIELD_TYPES);
+    JsonElement rawAllowed = raw.get("allowedValues");
+    JsonArray allowedValues = rawAllowed == null || rawAllowed.isJsonNull() ? null : checkAllowedValues(rawAllowed, prefix + "allowedValues");
     JsonElement rawIcon = raw.get("icon");
     String icon = rawIcon == null || rawIcon.isJsonNull() ? "tag" : str(raw, "icon");
     checkEnum(new JsonPrimitive(icon == null ? "" : icon), prefix + "icon", METADATA_FIELD_ICONS);
@@ -6505,14 +6511,34 @@ final class MockApi {
       color = rawColor.getAsString();
       if (!HEX_COLOR.matcher(color).matches()) throw Failure.validation("validation/invalid-format", prefix + "color", rawColor);
     }
+    // Only a `select` field lists its allowed values, and it must.
+    if ("select".equals(str(raw, "type")) != (allowedValues != null))
+      throw Failure.validation("validation/invalid-value", prefix + "allowedValues", allowedValues);
     JsonObject normalized = new JsonObject();
     normalized.addProperty("id", id);
     normalized.addProperty("title", title);
     if (description != null) normalized.addProperty("description", description);
     normalized.addProperty("type", str(raw, "type"));
+    if (allowedValues != null) normalized.add("allowedValues", allowedValues);
     normalized.addProperty("icon", icon);
     normalized.addProperty("color", color);
     return normalized;
+  }
+
+  /** The values a {@code select} metadata field takes: 1 to 100, each once. */
+  private static JsonArray checkAllowedValues(JsonElement value, String path) throws Failure {
+    if (!value.isJsonArray()) throw Failure.validation("validation/invalid-type", path, value);
+    JsonArray values = new JsonArray();
+    Set<String> seen = new HashSet<>();
+    for (JsonElement item : value.getAsJsonArray()) {
+      String text = checkString(item, path + "." + values.size(), 1, 100);
+      values.add(text);
+      seen.add(text);
+    }
+    if (values.isEmpty()) throw Failure.validation("validation/too-small", path, values);
+    if (values.size() > 100) throw Failure.validation("validation/too-big", path, values);
+    if (seen.size() != values.size()) throw Failure.validation("validation/invalid-value", path, values);
+    return values;
   }
 
   private JsonObject toMetadataFields() {
@@ -6532,7 +6558,7 @@ final class MockApi {
   }
 
   private JsonObject createMetadataField(JsonObject body) throws Failure {
-    rejectUnknownKeys(body, "", List.of("revision", "id", "title", "description", "type", "icon", "color"));
+    rejectUnknownKeys(body, "", List.of("revision", "id", "title", "description", "type", "allowedValues", "icon", "color"));
     checkSettingsRevision(body.get("revision"));
     JsonObject created = normalizeMetadataField(body, "");
     String id = str(created, "id");
@@ -6544,7 +6570,7 @@ final class MockApi {
   }
 
   private JsonObject updateMetadataField(String fieldId, JsonObject body) throws Failure {
-    rejectUnknownKeys(body, "", List.of("revision", "title", "description", "type", "icon", "color"));
+    rejectUnknownKeys(body, "", List.of("revision", "title", "description", "type", "allowedValues", "icon", "color"));
     int index = -1;
     for (int i = 0; i < metadataFieldList.size(); i++) {
       if (fieldId.equals(str(metadataFieldList.get(i), "id"))) { index = i; break; }
@@ -6553,7 +6579,9 @@ final class MockApi {
     checkSettingsRevision(body.get("revision"));
     JsonObject existing = metadataFieldList.get(index);
     JsonObject draft = existing.deepCopy();
-    for (String key : List.of("title", "type", "icon", "color")) {
+    // A field that stops being a `select` loses its list.
+    if (!"select".equals(str(body.has("type") ? body : existing, "type"))) draft.remove("allowedValues");
+    for (String key : List.of("title", "type", "allowedValues", "icon", "color")) {
       if (body.has(key)) draft.add(key, body.get(key).deepCopy());
     }
     if (body.has("description")) {

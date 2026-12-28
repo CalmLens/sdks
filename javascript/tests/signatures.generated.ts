@@ -712,6 +712,7 @@ export function checkSignatures(client: CalmLensServerClient): void {
   void client.metadataFields.create({"revision":4,"id":"example","title":"User","type":"string"});
   void client.metadataFields.create({"revision":4,"id":"userId","title":"example","type":"string"});
   void client.metadataFields.create({"revision":4,"id":"userId","title":"User","type":"string","description":"example"});
+  void client.metadataFields.create({"revision":4,"id":"userId","title":"User","type":"string","allowedValues":["example"]});
   void client.metadataFields.create({"revision":4,"id":"userId","title":"User","type":"string","icon":"tag"});
   void client.metadataFields.create({"revision":4,"id":"userId","title":"User","type":"string","icon":"hash"});
   void client.metadataFields.create({"revision":4,"id":"userId","title":"User","type":"string","icon":"user"});
@@ -728,6 +729,7 @@ export function checkSignatures(client: CalmLensServerClient): void {
   void client.metadataFields.update({"fieldId":"example","revision":1,"title":"User ID","description":null});
   void client.metadataFields.update({"fieldId":"example","revision":5,"title":"example","description":null});
   void client.metadataFields.update({"fieldId":"example","revision":5,"title":"User ID","description":"example"});
+  void client.metadataFields.update({"fieldId":"example","revision":5,"title":"User ID","description":null,"allowedValues":["example"]});
   void client.metadataFields.update({"fieldId":"example","revision":5,"title":"User ID","description":null,"icon":"tag"});
   void client.metadataFields.update({"fieldId":"example","revision":5,"title":"User ID","description":null,"icon":"hash"});
   void client.metadataFields.update({"fieldId":"example","revision":5,"title":"User ID","description":null,"icon":"user"});
@@ -745,8 +747,8 @@ export function checkSignatures(client: CalmLensServerClient): void {
   void client.metadataFields.ensure({"revision":4,"fields":[{"id":"example","title":"example","description":"example","type":"boolean","icon":"user","color":"#2563eb"}]});
   void client.metadataFields.ensure({"revision":4,"fields":[{"id":"example","title":"example","description":"example","type":"date","icon":"folder","color":"#2563eb"}]});
   void client.metadataFields.ensure({"revision":4,"fields":[{"id":"example","title":"example","description":"example","type":"url","icon":"layers","color":"#2563eb"}]});
-  void client.metadataFields.ensure({"revision":4,"fields":[{"id":"example","title":"example","description":"example","type":"string","icon":"photo","color":"#2563eb"}]});
-  void client.metadataFields.ensure({"revision":4,"fields":[{"id":"example","title":"example","description":"example","type":"number","icon":"link","color":"#2563eb"}]});
+  void client.metadataFields.ensure({"revision":4,"fields":[{"id":"example","title":"example","description":"example","type":"select","allowedValues":["example"],"icon":"photo","color":"#2563eb"}]});
+  void client.metadataFields.ensure({"revision":4,"fields":[{"id":"example","title":"example","description":"example","type":"string","icon":"link","color":"#2563eb"}]});
   void client.metadataFields.delete({"fieldId":"example"});
   // @ts-expect-error metadataFields.delete requires fieldId
   void client.metadataFields.delete({});

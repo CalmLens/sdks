@@ -3458,23 +3458,25 @@ public struct MetadataFieldsCreateOptions: CalmLensModel {
   public var title: String
   public var description: String?
   public var type: MetadataFieldsResource.Field.FieldType
+  public var allowedValues: [String]?
   public var icon: MetadataFieldsResource.Field.Icon?
   public var color: String?
   public var revision: Int?
   /// Fields this version of the SDK doesn't know, and fields the API sent as null, as the API sent them.
   public var additionalFields: [String: JSONValue] = [:]
 
-  public init(id: String, title: String, description: String? = nil, type: MetadataFieldsResource.Field.FieldType, icon: MetadataFieldsResource.Field.Icon? = nil, color: String? = nil, revision: Int? = nil) {
+  public init(id: String, title: String, description: String? = nil, type: MetadataFieldsResource.Field.FieldType, allowedValues: [String]? = nil, icon: MetadataFieldsResource.Field.Icon? = nil, color: String? = nil, revision: Int? = nil) {
     self.id = id
     self.title = title
     self.description = description
     self.type = type
+    self.allowedValues = allowedValues
     self.icon = icon
     self.color = color
     self.revision = revision
   }
 
-  public static let knownKeys: Set<String> = ["id", "title", "description", "type", "icon", "color", "revision"]
+  public static let knownKeys: Set<String> = ["id", "title", "description", "type", "allowedValues", "icon", "color", "revision"]
 
   public init(from decoder: any Decoder) throws {
     let container = try decoder.container(keyedBy: JSONKey.self)
@@ -3482,6 +3484,7 @@ public struct MetadataFieldsCreateOptions: CalmLensModel {
     self.title = try container.decode(String.self, forKey: "title")
     self.description = try container.decodeIfPresent(String.self, forKey: "description")
     self.type = try container.decode(MetadataFieldsResource.Field.FieldType.self, forKey: "type")
+    self.allowedValues = try container.decodeIfPresent([String].self, forKey: "allowedValues")
     self.icon = try container.decodeIfPresent(MetadataFieldsResource.Field.Icon.self, forKey: "icon")
     self.color = try container.decodeIfPresent(String.self, forKey: "color")
     self.revision = try container.decodeIfPresent(Int.self, forKey: "revision")
@@ -3494,6 +3497,7 @@ public struct MetadataFieldsCreateOptions: CalmLensModel {
     try container.encode(self.title, forKey: "title")
     try container.encodeIfPresent(self.description, forKey: "description")
     try container.encode(self.type, forKey: "type")
+    try container.encodeIfPresent(self.allowedValues, forKey: "allowedValues")
     try container.encodeIfPresent(self.icon, forKey: "icon")
     try container.encodeIfPresent(self.color, forKey: "color")
     try container.encodeIfPresent(self.revision, forKey: "revision")
@@ -3595,21 +3599,23 @@ public struct MetadataFieldsUpdateOptions: CalmLensModel {
   public var title: String?
   public var description: Nullable<String>?
   public var type: MetadataFieldsResource.Field.FieldType?
+  public var allowedValues: [String]?
   public var icon: MetadataFieldsResource.Field.Icon?
   public var color: String?
   /// Fields this version of the SDK doesn't know, and fields the API sent as null, as the API sent them.
   public var additionalFields: [String: JSONValue] = [:]
 
-  public init(revision: Int? = nil, title: String? = nil, description: Nullable<String>? = nil, type: MetadataFieldsResource.Field.FieldType? = nil, icon: MetadataFieldsResource.Field.Icon? = nil, color: String? = nil) {
+  public init(revision: Int? = nil, title: String? = nil, description: Nullable<String>? = nil, type: MetadataFieldsResource.Field.FieldType? = nil, allowedValues: [String]? = nil, icon: MetadataFieldsResource.Field.Icon? = nil, color: String? = nil) {
     self.revision = revision
     self.title = title
     self.description = description
     self.type = type
+    self.allowedValues = allowedValues
     self.icon = icon
     self.color = color
   }
 
-  public static let knownKeys: Set<String> = ["revision", "title", "description", "type", "icon", "color"]
+  public static let knownKeys: Set<String> = ["revision", "title", "description", "type", "allowedValues", "icon", "color"]
 
   public init(from decoder: any Decoder) throws {
     let container = try decoder.container(keyedBy: JSONKey.self)
@@ -3617,6 +3623,7 @@ public struct MetadataFieldsUpdateOptions: CalmLensModel {
     self.title = try container.decodeIfPresent(String.self, forKey: "title")
     self.description = try container.decodeNullable(String.self, forKey: "description")
     self.type = try container.decodeIfPresent(MetadataFieldsResource.Field.FieldType.self, forKey: "type")
+    self.allowedValues = try container.decodeIfPresent([String].self, forKey: "allowedValues")
     self.icon = try container.decodeIfPresent(MetadataFieldsResource.Field.Icon.self, forKey: "icon")
     self.color = try container.decodeIfPresent(String.self, forKey: "color")
     self.additionalFields = try container.unknownFields(known: Self.knownKeys)
@@ -3628,6 +3635,7 @@ public struct MetadataFieldsUpdateOptions: CalmLensModel {
     try container.encodeIfPresent(self.title, forKey: "title")
     try container.encodeNullable(self.description, forKey: "description")
     try container.encodeIfPresent(self.type, forKey: "type")
+    try container.encodeIfPresent(self.allowedValues, forKey: "allowedValues")
     try container.encodeIfPresent(self.icon, forKey: "icon")
     try container.encodeIfPresent(self.color, forKey: "color")
     try container.encodeUnknownFields(additionalFields, known: Self.knownKeys)
@@ -7086,21 +7094,23 @@ extension MetadataFieldsEnsureOptions {
     public var title: String
     public var description: String?
     public var type: MetadataFieldsResource.Field.FieldType
+    public var allowedValues: [String]?
     public var icon: MetadataFieldsResource.Field.Icon?
     public var color: String?
     /// Fields this version of the SDK doesn't know, and fields the API sent as null, as the API sent them.
     public var additionalFields: [String: JSONValue] = [:]
 
-    public init(id: String, title: String, description: String? = nil, type: MetadataFieldsResource.Field.FieldType, icon: MetadataFieldsResource.Field.Icon? = nil, color: String? = nil) {
+    public init(id: String, title: String, description: String? = nil, type: MetadataFieldsResource.Field.FieldType, allowedValues: [String]? = nil, icon: MetadataFieldsResource.Field.Icon? = nil, color: String? = nil) {
       self.id = id
       self.title = title
       self.description = description
       self.type = type
+      self.allowedValues = allowedValues
       self.icon = icon
       self.color = color
     }
 
-    public static let knownKeys: Set<String> = ["id", "title", "description", "type", "icon", "color"]
+    public static let knownKeys: Set<String> = ["id", "title", "description", "type", "allowedValues", "icon", "color"]
 
     public init(from decoder: any Decoder) throws {
       let container = try decoder.container(keyedBy: JSONKey.self)
@@ -7108,6 +7118,7 @@ extension MetadataFieldsEnsureOptions {
       self.title = try container.decode(String.self, forKey: "title")
       self.description = try container.decodeIfPresent(String.self, forKey: "description")
       self.type = try container.decode(MetadataFieldsResource.Field.FieldType.self, forKey: "type")
+      self.allowedValues = try container.decodeIfPresent([String].self, forKey: "allowedValues")
       self.icon = try container.decodeIfPresent(MetadataFieldsResource.Field.Icon.self, forKey: "icon")
       self.color = try container.decodeIfPresent(String.self, forKey: "color")
       self.additionalFields = try container.unknownFields(known: Self.knownKeys)
@@ -7119,6 +7130,7 @@ extension MetadataFieldsEnsureOptions {
       try container.encode(self.title, forKey: "title")
       try container.encodeIfPresent(self.description, forKey: "description")
       try container.encode(self.type, forKey: "type")
+      try container.encodeIfPresent(self.allowedValues, forKey: "allowedValues")
       try container.encodeIfPresent(self.icon, forKey: "icon")
       try container.encodeIfPresent(self.color, forKey: "color")
       try container.encodeUnknownFields(additionalFields, known: Self.knownKeys)
@@ -7132,6 +7144,7 @@ extension MetadataFieldsResource {
     public var title: String
     public var description: String?
     public var type: MetadataFieldsResource.Field.FieldType
+    public var allowedValues: [String]?
     public var icon: MetadataFieldsResource.Field.Icon
     public var color: String
     /// Fields this version of the SDK doesn't know, and fields the API sent as null, as the API sent them.
@@ -7139,16 +7152,17 @@ extension MetadataFieldsResource {
     /// What the API answered to the request that returned this value; it takes no part in comparisons.
     @ResponseMetadata public var lastResponse: LastResponse?
 
-    public init(id: String, title: String, description: String? = nil, type: MetadataFieldsResource.Field.FieldType, icon: MetadataFieldsResource.Field.Icon, color: String) {
+    public init(id: String, title: String, description: String? = nil, type: MetadataFieldsResource.Field.FieldType, allowedValues: [String]? = nil, icon: MetadataFieldsResource.Field.Icon, color: String) {
       self.id = id
       self.title = title
       self.description = description
       self.type = type
+      self.allowedValues = allowedValues
       self.icon = icon
       self.color = color
     }
 
-    public static let knownKeys: Set<String> = ["id", "title", "description", "type", "icon", "color"]
+    public static let knownKeys: Set<String> = ["id", "title", "description", "type", "allowedValues", "icon", "color"]
 
     public init(from decoder: any Decoder) throws {
       let container = try decoder.container(keyedBy: JSONKey.self)
@@ -7156,6 +7170,7 @@ extension MetadataFieldsResource {
       self.title = try container.decode(String.self, forKey: "title")
       self.description = try container.decodeIfPresent(String.self, forKey: "description")
       self.type = try container.decode(MetadataFieldsResource.Field.FieldType.self, forKey: "type")
+      self.allowedValues = try container.decodeIfPresent([String].self, forKey: "allowedValues")
       self.icon = try container.decode(MetadataFieldsResource.Field.Icon.self, forKey: "icon")
       self.color = try container.decode(String.self, forKey: "color")
       self.additionalFields = try container.unknownFields(known: Self.knownKeys)
@@ -7167,6 +7182,7 @@ extension MetadataFieldsResource {
       try container.encode(self.title, forKey: "title")
       try container.encodeIfPresent(self.description, forKey: "description", sentNull: additionalFields["description"] == .null)
       try container.encode(self.type, forKey: "type")
+      try container.encodeIfPresent(self.allowedValues, forKey: "allowedValues", sentNull: additionalFields["allowedValues"] == .null)
       try container.encode(self.icon, forKey: "icon")
       try container.encode(self.color, forKey: "color")
       try container.encodeUnknownFields(additionalFields, known: Self.knownKeys)
@@ -9365,8 +9381,9 @@ extension MetadataFieldsResource.Field {
     public static let boolean: Self = "boolean"
     public static let date: Self = "date"
     public static let url: Self = "url"
+    public static let select: Self = "select"
     /// Every value the API documents.
-    public static let allCases: [Self] = [.string, .number, .boolean, .date, .url]
+    public static let allCases: [Self] = [.string, .number, .boolean, .date, .url, .select]
   }
 
   /// One of the values below, or a value this version of the SDK doesn't know.

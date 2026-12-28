@@ -170,6 +170,7 @@ const METADATA_FIELD_KEYS = Object.keys({
   title: true,
   description: true,
   type: true,
+  allowedValues: true,
   icon: true,
   color: true,
 } satisfies Record<keyof MetadataFieldConfig, true>);

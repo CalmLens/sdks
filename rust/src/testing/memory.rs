@@ -5580,6 +5580,17 @@ impl Backend {
                         return Err(validation(IssueCode::InvalidValue, &path, Some(value)));
                     }
                 }
+                Some("select") => {
+                    if !value.is_string() {
+                        return Err(validation(IssueCode::InvalidType, &path, Some(value)));
+                    }
+                    if !field["allowedValues"]
+                        .as_array()
+                        .is_some_and(|allowed| allowed.contains(value))
+                    {
+                        return Err(validation(IssueCode::InvalidValue, &path, Some(value)));
+                    }
+                }
                 Some("url") => {
                     let Some(text) = value.as_str() else {
                         return Err(validation(IssueCode::InvalidType, &path, Some(value)));

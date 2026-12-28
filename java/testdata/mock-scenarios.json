@@ -22124,6 +22124,311 @@
       ]
     },
     {
+      "name": "a select metadata field takes only its allowed values",
+      "mock": {},
+      "steps": [
+        {
+          "operation": "metadataFields.create",
+          "args": {
+            "id": "stage",
+            "title": "Stage",
+            "type": "select",
+            "allowedValues": [
+              "draft",
+              "live"
+            ]
+          },
+          "expect": {
+            "httpStatus": 201,
+            "result": {
+              "id": "stage",
+              "type": "select",
+              "allowedValues": [
+                "draft",
+                "live"
+              ]
+            }
+          }
+        },
+        {
+          "operation": "metadataFields.create",
+          "args": {
+            "id": "other",
+            "title": "Other",
+            "type": "select"
+          },
+          "expect": {
+            "error": {
+              "code": "validation/invalid-request",
+              "status": 400,
+              "message": "allowedValues: A select field lists each of its allowed values once, and other types take none",
+              "details": {
+                "issues": [
+                  {
+                    "path": "allowedValues",
+                    "message": "A select field lists each of its allowed values once, and other types take none",
+                    "code": "validation/invalid-value"
+                  }
+                ]
+              },
+              "kind": "bad-request"
+            }
+          }
+        },
+        {
+          "operation": "metadataFields.create",
+          "args": {
+            "id": "other",
+            "title": "Other",
+            "type": "string",
+            "allowedValues": [
+              "a"
+            ]
+          },
+          "expect": {
+            "error": {
+              "code": "validation/invalid-request",
+              "status": 400,
+              "message": "allowedValues: A select field lists each of its allowed values once, and other types take none",
+              "details": {
+                "issues": [
+                  {
+                    "path": "allowedValues",
+                    "message": "A select field lists each of its allowed values once, and other types take none",
+                    "code": "validation/invalid-value"
+                  }
+                ]
+              },
+              "kind": "bad-request"
+            }
+          }
+        },
+        {
+          "operation": "metadataFields.create",
+          "args": {
+            "id": "other",
+            "title": "Other",
+            "type": "select",
+            "allowedValues": [
+              "a",
+              "a"
+            ]
+          },
+          "expect": {
+            "error": {
+              "code": "validation/invalid-request",
+              "status": 400,
+              "message": "allowedValues: A select field lists each of its allowed values once, and other types take none",
+              "details": {
+                "issues": [
+                  {
+                    "path": "allowedValues",
+                    "message": "A select field lists each of its allowed values once, and other types take none",
+                    "code": "validation/invalid-value"
+                  }
+                ]
+              },
+              "kind": "bad-request"
+            }
+          }
+        },
+        {
+          "operation": "metadataFields.create",
+          "args": {
+            "id": "other",
+            "title": "Other",
+            "type": "select",
+            "allowedValues": []
+          },
+          "expect": {
+            "error": {
+              "code": "validation/invalid-request",
+              "status": 400,
+              "message": "allowedValues: Too small: expected array to have >=1 items",
+              "details": {
+                "issues": [
+                  {
+                    "path": "allowedValues",
+                    "message": "Too small: expected array to have >=1 items",
+                    "code": "validation/too-small"
+                  }
+                ]
+              },
+              "kind": "bad-request"
+            }
+          }
+        },
+        {
+          "operation": "metadataFields.create",
+          "args": {
+            "id": "other",
+            "title": "Other",
+            "type": "select",
+            "allowedValues": [
+              "a",
+              ""
+            ]
+          },
+          "expect": {
+            "error": {
+              "code": "validation/invalid-request",
+              "status": 400,
+              "message": "allowedValues.1: Too small: expected string to have >=1 characters",
+              "details": {
+                "issues": [
+                  {
+                    "path": "allowedValues.1",
+                    "message": "Too small: expected string to have >=1 characters",
+                    "code": "validation/too-small"
+                  }
+                ]
+              },
+              "kind": "bad-request"
+            }
+          }
+        },
+        {
+          "operation": "assets.create",
+          "args": {
+            "name": "note.txt",
+            "content": {
+              "plainText": "hello",
+              "type": "text/plain"
+            },
+            "metadata": {
+              "stage": "draft"
+            }
+          },
+          "save": "note",
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "metadata": {
+                "stage": "draft"
+              }
+            }
+          }
+        },
+        {
+          "operation": "assets.create",
+          "args": {
+            "name": "bad.txt",
+            "content": {
+              "plainText": "hello",
+              "type": "text/plain"
+            },
+            "metadata": {
+              "stage": "archived"
+            }
+          },
+          "expect": {
+            "error": {
+              "code": "validation/invalid-request",
+              "status": 400,
+              "kind": "bad-request"
+            }
+          }
+        },
+        {
+          "operation": "metadataFields.update",
+          "args": {
+            "fieldId": "stage",
+            "title": "Status"
+          },
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "title": "Status",
+              "allowedValues": [
+                "draft",
+                "live"
+              ]
+            }
+          }
+        },
+        {
+          "operation": "metadataFields.update",
+          "args": {
+            "fieldId": "stage",
+            "allowedValues": [
+              "live",
+              "archived"
+            ]
+          },
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "allowedValues": [
+                "live",
+                "archived"
+              ]
+            }
+          }
+        },
+        {
+          "operation": "assets.update",
+          "args": {
+            "assetId": {
+              "$ref": "note.id"
+            },
+            "metadata": {
+              "stage": "draft"
+            }
+          },
+          "expect": {
+            "error": {
+              "code": "validation/invalid-request",
+              "status": 400,
+              "kind": "bad-request"
+            }
+          }
+        },
+        {
+          "operation": "assets.retrieve",
+          "args": {
+            "assetId": {
+              "$ref": "note.id"
+            }
+          },
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "metadata": {
+                "stage": "draft"
+              }
+            }
+          }
+        },
+        {
+          "operation": "metadataFields.update",
+          "args": {
+            "fieldId": "stage",
+            "type": "string"
+          },
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "type": "string"
+            }
+          }
+        },
+        {
+          "operation": "metadataFields.update",
+          "args": {
+            "fieldId": "stage",
+            "type": "select"
+          },
+          "expect": {
+            "error": {
+              "code": "validation/invalid-request",
+              "status": 400,
+              "kind": "bad-request"
+            }
+          }
+        }
+      ]
+    },
+    {
       "name": "an option given as null is left out unless the API takes null for it",
       "mock": {},
       "steps": [

@@ -17042,6 +17042,8 @@ string_enum! {
         Date = "date",
         /// A URL.
         Url = "url",
+        /// One of the field's `allowed_values`.
+        Select = "select",
     }
 }
 
@@ -17084,6 +17086,9 @@ pub struct MetadataField {
     /// The type of the field's values (`type` on the wire).
     #[serde(rename = "type")]
     pub field_type: MetadataFieldType,
+    /// The values a `select` field takes, in display order. Only `select` fields take it, and need it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub allowed_values: Option<Vec<String>>,
     /// The icon the portal shows.
     pub icon: MetadataFieldIcon,
     /// The color the portal shows, as `#rrggbb`.
@@ -17104,6 +17109,7 @@ impl MetadataField {
             title: Default::default(),
             description: Default::default(),
             field_type: Default::default(),
+            allowed_values: Default::default(),
             icon: Default::default(),
             color: Default::default(),
             extra: Default::default(),
@@ -17115,6 +17121,11 @@ impl MetadataField {
     /// A description.
     pub fn description(mut self, value: impl Into<String>) -> Self {
         self.description = Some(value.into());
+        self
+    }
+    /// The values a `select` field takes, in display order.
+    pub fn allowed_values(mut self, value: impl Into<Vec<String>>) -> Self {
+        self.allowed_values = Some(value.into());
         self
     }
     /// The HTTP response this result came from (status, request ID and headers), or `None`
@@ -17168,6 +17179,9 @@ pub struct MetadataFieldDefinition {
     /// The type of the field's values (`type` on the wire).
     #[serde(rename = "type")]
     pub field_type: MetadataFieldType,
+    /// The values a `select` field takes, in display order. Only `select` fields take it, and need it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub allowed_values: Option<Vec<String>>,
     /// The icon the portal shows; defaults to `tag`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub icon: Option<MetadataFieldIcon>,
@@ -17184,6 +17198,7 @@ impl MetadataFieldDefinition {
             title: Default::default(),
             description: Default::default(),
             field_type: Default::default(),
+            allowed_values: Default::default(),
             icon: Default::default(),
             color: Default::default(),
         }
@@ -17207,6 +17222,11 @@ impl MetadataFieldDefinition {
         self.description = Some(value.into());
         self
     }
+    /// The values a `select` field takes, in display order.
+    pub fn allowed_values(mut self, value: impl Into<Vec<String>>) -> Self {
+        self.allowed_values = Some(value.into());
+        self
+    }
     /// The icon the portal shows; defaults to `tag`.
     pub fn icon(mut self, value: impl Into<MetadataFieldIcon>) -> Self {
         self.icon = Some(value.into());
@@ -17225,6 +17245,7 @@ impl From<MetadataField> for MetadataFieldDefinition {
             title: field.title,
             description: field.description,
             field_type: field.field_type,
+            allowed_values: field.allowed_values,
             icon: Some(field.icon),
             color: Some(field.color),
         }
@@ -17297,6 +17318,9 @@ pub struct CreateMetadataField {
     /// The type of the field's values (`type` on the wire).
     #[serde(rename = "type")]
     pub field_type: MetadataFieldType,
+    /// The values a `select` field takes, in display order. Only `select` fields take it, and need it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub allowed_values: Option<Vec<String>>,
     /// The icon the portal shows; defaults to `tag`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub icon: Option<MetadataFieldIcon>,
@@ -17314,6 +17338,7 @@ impl CreateMetadataField {
             title: Default::default(),
             description: Default::default(),
             field_type: Default::default(),
+            allowed_values: Default::default(),
             icon: Default::default(),
             color: Default::default(),
         }
@@ -17341,6 +17366,11 @@ impl CreateMetadataField {
     /// A description.
     pub fn description(mut self, value: impl Into<String>) -> Self {
         self.description = Some(value.into());
+        self
+    }
+    /// The values a `select` field takes, in display order.
+    pub fn allowed_values(mut self, value: impl Into<Vec<String>>) -> Self {
+        self.allowed_values = Some(value.into());
         self
     }
     /// The icon the portal shows; defaults to `tag`.
@@ -17380,6 +17410,10 @@ pub struct UpdateMetadataField {
     /// The type of the field's values (`type` on the wire).
     #[serde(rename = "type", default, skip_serializing_if = "Option::is_none")]
     pub field_type: Option<MetadataFieldType>,
+    /// The values a `select` field takes, replacing the current list.
+    /// Assets keep the values they hold.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub allowed_values: Option<Vec<String>>,
     /// The icon the portal shows.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub icon: Option<MetadataFieldIcon>,
@@ -17397,6 +17431,7 @@ impl UpdateMetadataField {
             title: Default::default(),
             description: Default::default(),
             field_type: Default::default(),
+            allowed_values: Default::default(),
             icon: Default::default(),
             color: Default::default(),
         }
@@ -17431,6 +17466,11 @@ impl UpdateMetadataField {
     /// The type of the field's values.
     pub fn field_type(mut self, value: impl Into<MetadataFieldType>) -> Self {
         self.field_type = Some(value.into());
+        self
+    }
+    /// The values a `select` field takes, replacing the current list.
+    pub fn allowed_values(mut self, value: impl Into<Vec<String>>) -> Self {
+        self.allowed_values = Some(value.into());
         self
     }
     /// The icon the portal shows.

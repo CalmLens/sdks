@@ -10943,6 +10943,116 @@
     }
   },
   {
+    "operation": "metadataFields.create",
+    "options": {
+      "id": "stage",
+      "title": "Stage",
+      "type": "select",
+      "allowedValues": [
+        "draft",
+        "live"
+      ]
+    },
+    "request": {
+      "method": "POST",
+      "path": "/v1/projects/project-1/metadata-fields",
+      "query": {},
+      "body": {
+        "id": "stage",
+        "title": "Stage",
+        "type": "select",
+        "allowedValues": [
+          "draft",
+          "live"
+        ]
+      }
+    },
+    "response": {
+      "id": "userId",
+      "title": "User",
+      "type": "string",
+      "icon": "user",
+      "color": "#2563eb"
+    }
+  },
+  {
+    "operation": "metadataFields.update",
+    "options": {
+      "fieldId": "stage",
+      "allowedValues": [
+        "draft",
+        "live",
+        "archived"
+      ]
+    },
+    "request": {
+      "method": "PATCH",
+      "path": "/v1/projects/project-1/metadata-fields/stage",
+      "query": {},
+      "body": {
+        "allowedValues": [
+          "draft",
+          "live",
+          "archived"
+        ]
+      }
+    },
+    "response": {
+      "id": "userId",
+      "title": "User",
+      "type": "string",
+      "icon": "user",
+      "color": "#2563eb"
+    }
+  },
+  {
+    "operation": "metadataFields.ensure",
+    "options": {
+      "fields": [
+        {
+          "id": "stage",
+          "title": "Stage",
+          "type": "select",
+          "allowedValues": [
+            "draft",
+            "live"
+          ]
+        }
+      ]
+    },
+    "request": {
+      "method": "PUT",
+      "path": "/v1/projects/project-1/metadata-fields",
+      "query": {},
+      "body": {
+        "fields": [
+          {
+            "id": "stage",
+            "title": "Stage",
+            "type": "select",
+            "allowedValues": [
+              "draft",
+              "live"
+            ]
+          }
+        ]
+      }
+    },
+    "response": {
+      "projectId": "project-1",
+      "revision": 5,
+      "fields": [
+        {
+          "id": "userId",
+          "title": "User",
+          "type": "string",
+          "icon": "user",
+          "color": "#2563eb"
+        }
+      ]
+    }
+  },
+  {
     "operation": "metadataFields.delete",
     "options": {
       "fieldId": "userId",
@@ -181192,7 +181302,10 @@
           "id": "example",
           "title": "example",
           "description": "example",
-          "type": "string",
+          "type": "select",
+          "allowedValues": [
+            "example"
+          ],
           "icon": "photo",
           "color": "#2563eb"
         }
@@ -181216,7 +181329,7 @@
           "id": "example",
           "title": "example",
           "description": "example",
-          "type": "number",
+          "type": "string",
           "icon": "link",
           "color": "#2563eb"
         }
@@ -181344,7 +181457,10 @@
       "id": "example",
       "title": "example",
       "description": "example",
-      "type": "string",
+      "type": "select",
+      "allowedValues": [
+        "example"
+      ],
       "icon": "photo",
       "color": "#2563eb"
     },
@@ -181365,7 +181481,7 @@
       "id": "example",
       "title": "example",
       "description": "example",
-      "type": "number",
+      "type": "string",
       "icon": "link",
       "color": "#2563eb"
     },
@@ -181539,7 +181655,10 @@
       "id": "example",
       "title": "example",
       "description": "example",
-      "type": "string",
+      "type": "select",
+      "allowedValues": [
+        "example"
+      ],
       "icon": "photo",
       "color": "#2563eb"
     },
@@ -181568,7 +181687,7 @@
       "id": "example",
       "title": "example",
       "description": "example",
-      "type": "number",
+      "type": "string",
       "icon": "link",
       "color": "#2563eb"
     },
@@ -181736,7 +181855,10 @@
       "id": "example",
       "title": "example",
       "description": "example",
-      "type": "string",
+      "type": "select",
+      "allowedValues": [
+        "example"
+      ],
       "icon": "photo",
       "color": "#2563eb"
     },
@@ -181764,7 +181886,7 @@
       "id": "example",
       "title": "example",
       "description": "example",
-      "type": "number",
+      "type": "string",
       "icon": "link",
       "color": "#2563eb"
     },
@@ -182044,7 +182166,10 @@
           "id": "example",
           "title": "example",
           "description": "example",
-          "type": "string",
+          "type": "select",
+          "allowedValues": [
+            "example"
+          ],
           "icon": "photo",
           "color": "#2563eb"
         }
@@ -182091,7 +182216,7 @@
           "id": "example",
           "title": "example",
           "description": "example",
-          "type": "number",
+          "type": "string",
           "icon": "link",
           "color": "#2563eb"
         }
@@ -225800,6 +225925,43 @@
       "id": "userId",
       "title": "User",
       "type": "string",
+      "allowedValues": [
+        "example"
+      ]
+    },
+    "request": {
+      "method": "POST",
+      "path": "/v1/projects/project-1/metadata-fields",
+      "query": {},
+      "body": {
+        "revision": 4,
+        "id": "userId",
+        "title": "User",
+        "type": "string",
+        "allowedValues": [
+          "example"
+        ]
+      }
+    },
+    "response": {
+      "id": "userId",
+      "title": "User",
+      "type": "string",
+      "icon": "user",
+      "color": "#2563eb"
+    },
+    "inputContract": {
+      "field": "allowedValues",
+      "location": "body"
+    }
+  },
+  {
+    "operation": "metadataFields.create",
+    "options": {
+      "revision": 4,
+      "id": "userId",
+      "title": "User",
+      "type": "string",
       "icon": "tag"
     },
     "request": {
@@ -226230,6 +226392,42 @@
     },
     "inputContract": {
       "field": "description",
+      "location": "body"
+    }
+  },
+  {
+    "operation": "metadataFields.update",
+    "options": {
+      "fieldId": "example",
+      "revision": 5,
+      "title": "User ID",
+      "description": null,
+      "allowedValues": [
+        "example"
+      ]
+    },
+    "request": {
+      "method": "PATCH",
+      "path": "/v1/projects/project-1/metadata-fields/example",
+      "query": {},
+      "body": {
+        "revision": 5,
+        "title": "User ID",
+        "description": null,
+        "allowedValues": [
+          "example"
+        ]
+      }
+    },
+    "response": {
+      "id": "userId",
+      "title": "User",
+      "type": "string",
+      "icon": "user",
+      "color": "#2563eb"
+    },
+    "inputContract": {
+      "field": "allowedValues",
       "location": "body"
     }
   },
@@ -226851,7 +227049,10 @@
           "id": "example",
           "title": "example",
           "description": "example",
-          "type": "string",
+          "type": "select",
+          "allowedValues": [
+            "example"
+          ],
           "icon": "photo",
           "color": "#2563eb"
         }
@@ -226868,7 +227069,10 @@
             "id": "example",
             "title": "example",
             "description": "example",
-            "type": "string",
+            "type": "select",
+            "allowedValues": [
+              "example"
+            ],
             "icon": "photo",
             "color": "#2563eb"
           }
@@ -226902,7 +227106,7 @@
           "id": "example",
           "title": "example",
           "description": "example",
-          "type": "number",
+          "type": "string",
           "icon": "link",
           "color": "#2563eb"
         }
@@ -226919,7 +227123,7 @@
             "id": "example",
             "title": "example",
             "description": "example",
-            "type": "number",
+            "type": "string",
             "icon": "link",
             "color": "#2563eb"
           }

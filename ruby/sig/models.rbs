@@ -641,6 +641,7 @@ module CalmLens
     def title: () -> String
     def description: () -> String?
     def type: () -> metadata_field_type
+    def allowed_values: () -> Array[String]?
     def icon: () -> metadata_field_icon
     def color: () -> String
   end

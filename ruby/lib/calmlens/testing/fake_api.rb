@@ -179,7 +179,7 @@ module CalmLens
         'dark' => DEFAULT_SITE_THEME_PALETTE, 'radius' => nil, 'fontFamily' => nil
       }.freeze
       ISO_DATE_PATTERN = /\A\d{4}-\d{2}-\d{2}(?:[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})?)?\z/i
-      METADATA_FIELD_TYPES = %w[string number boolean date url].freeze
+      METADATA_FIELD_TYPES = %w[string number boolean date url select].freeze
       METADATA_FIELD_ICONS = %w[tag hash user folder layers photo link].freeze
       # The actions a policy category takes.
       POLICY_ACTIONS = %w[allow limit age-restrict block purge].freeze
@@ -1003,7 +1003,15 @@ module CalmLens
         when 'boolean' then invalid_metadata_type(path, "Expected a boolean for #{key}") unless boolean?(value)
         when 'date' then date_metadata_issue(key, path, value)
         when 'url' then url_metadata_issue(key, path, value)
+        when 'select' then select_metadata_issue(key, path, value, field['allowedValues'])
         end
+      end
+
+      def select_metadata_issue(key, path, value, allowed)
+        return invalid_metadata_type(path, "Expected a string for #{key}") unless value.is_a?(String)
+        return nil if allowed.include?(value)
+
+        invalid_metadata_value(path, "Expected one of the allowed values for #{key}: #{allowed.join(', ')}")
       end
 
       def finite_number?(value) = value.is_a?(Numeric) && !value.is_a?(Complex) && value.to_f.finite?
@@ -2123,13 +2131,27 @@ module CalmLens
         description = raw['description'].nil? ? nil : check_text(raw['description'], "#{prefix}description", 0, 500)
         type = MockValidation.at(raw, 'type')
         check_enum(type, "#{prefix}type", METADATA_FIELD_TYPES)
+        allowed = raw['allowedValues'].nil? ? nil : check_allowed_values(raw['allowedValues'], "#{prefix}allowedValues")
         icon = raw['icon'].nil? ? 'tag' : raw['icon']
         check_enum(icon, "#{prefix}icon", METADATA_FIELD_ICONS)
         color = raw['color'].nil? ? '#64748b' : raw['color']
         invalid!('validation/invalid-type', "#{prefix}color", color) unless color.is_a?(String)
         invalid!('validation/invalid-format', "#{prefix}color", color) unless color.match?(/\A#[0-9a-fA-F]{6}\z/)
+        # Only a `select` field lists its allowed values, and it must.
+        invalid!('validation/invalid-value', "#{prefix}allowedValues", allowed) if (type == 'select') == allowed.nil?
         { 'id' => id, 'title' => title, 'type' => type, 'icon' => icon, 'color' => color }
           .merge(description.nil? ? {} : { 'description' => description })
+          .merge(allowed.nil? ? {} : { 'allowedValues' => allowed })
+      end
+
+      # The values a `select` metadata field takes: 1 to 100, each once.
+      def check_allowed_values(value, path)
+        invalid!('validation/invalid-type', path, value) unless value.is_a?(Array)
+        values = value.each_with_index.map { |item, index| check_text(item, "#{path}.#{index}", 1, 100) }
+        invalid!('validation/too-small', path, values) if values.empty?
+        invalid!('validation/too-big', path, values) if values.size > 100
+        invalid!('validation/invalid-value', path, values) if values.uniq.size != values.size
+        values
       end
 
       def show_metadata_fields = { 'projectId' => @project_id, 'revision' => @settings_revision, 'fields' => @metadata_fields }
@@ -2140,7 +2162,7 @@ module CalmLens
       end
 
       def create_metadata_field(json)
-        reject_unknown_keys(json, '', %w[revision id title description type icon color])
+        reject_unknown_keys(json, '', %w[revision id title description type allowedValues icon color])
         check_settings_revision(json['revision'])
         created = normalize_metadata_field(json)
         if @metadata_fields.any? { |field| field['id'] == created['id'] }
@@ -2152,14 +2174,16 @@ module CalmLens
       end
 
       def update_metadata_field(field_id, json)
-        reject_unknown_keys(json, '', %w[revision title description type icon color])
+        reject_unknown_keys(json, '', %w[revision title description type allowedValues icon color])
         index = @metadata_fields.index { |field| field['id'] == field_id }
         fail!(ErrorCodes::METADATA_FIELD_NOT_FOUND, details: { 'fieldId' => field_id }) unless index
         check_settings_revision(json['revision'])
         existing = @metadata_fields[index]
         description = json.key?('description') ? json['description'] : existing['description']
-        merged = normalize_metadata_field(existing.merge(json.slice('title', 'type', 'icon', 'color'))
-                                                  .merge('description' => description))
+        # A field that stops being a `select` loses its list.
+        kept = json.fetch('type', existing['type']) == 'select' ? existing : existing.except('allowedValues')
+        merged = normalize_metadata_field(kept.merge(json.slice('title', 'type', 'allowedValues', 'icon', 'color'))
+                                              .merge('description' => description))
         if canonical(merged) != canonical(existing)
           @metadata_fields = @metadata_fields.each_with_index.map { |entry, idx| idx == index ? merged : entry }
           @settings_revision += 1

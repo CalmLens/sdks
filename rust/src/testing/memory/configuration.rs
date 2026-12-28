@@ -52,20 +52,28 @@ const UPDATE_UPLOADER_KEYS: [&str; 14] = [
     "allowOverwrite",
     "dailyUploadLimit",
 ];
-const METADATA_FIELD_TYPES: [&str; 5] = ["string", "number", "boolean", "date", "url"];
+const METADATA_FIELD_TYPES: [&str; 6] = ["string", "number", "boolean", "date", "url", "select"];
 const METADATA_FIELD_ICONS: [&str; 7] =
     ["tag", "hash", "user", "folder", "layers", "photo", "link"];
-const CREATE_METADATA_FIELD_KEYS: [&str; 7] = [
+const CREATE_METADATA_FIELD_KEYS: [&str; 8] = [
     "revision",
     "id",
     "title",
     "description",
     "type",
+    "allowedValues",
     "icon",
     "color",
 ];
-const UPDATE_METADATA_FIELD_KEYS: [&str; 6] =
-    ["revision", "title", "description", "type", "icon", "color"];
+const UPDATE_METADATA_FIELD_KEYS: [&str; 7] = [
+    "revision",
+    "title",
+    "description",
+    "type",
+    "allowedValues",
+    "icon",
+    "color",
+];
 
 /// The project's configuration. Settings and metadata fields share one revision.
 #[derive(Debug)]
@@ -1035,7 +1043,11 @@ impl Backend {
         self.check_settings_revision(body.get("revision").and_then(Value::as_u64))?;
         let existing = self.configuration.fields[index].clone();
         let mut merged = existing.as_object().cloned().expect("field is an object");
-        for key in ["title", "type", "icon", "color"] {
+        // A field that stops being a `select` loses its list.
+        if body.get("type").unwrap_or(&existing["type"]) != "select" {
+            merged.remove("allowedValues");
+        }
+        for key in ["title", "type", "allowedValues", "icon", "color"] {
             if let Some(val) = body.get(key) {
                 merged.insert(key.to_owned(), val.clone());
             }
@@ -1202,6 +1214,27 @@ fn normalize_patched_project_settings(value: &mut Value) {
     }
 }
 
+/// The values a `select` metadata field takes: 1 to 100, each once.
+fn check_allowed_values(value: &Value, path: &str) -> Outcome<Vec<String>> {
+    let Some(items) = value.as_array() else {
+        return Err(validation(IssueCode::InvalidType, path, Some(value)));
+    };
+    let mut values = Vec::with_capacity(items.len());
+    let mut unique = true;
+    for (index, item) in items.iter().enumerate() {
+        let text = check_string(Some(item), &format!("{path}.{index}"), 1, 100)?;
+        unique &= !values.contains(&text);
+        values.push(text);
+    }
+    let code = match values.len() {
+        0 => IssueCode::TooSmall,
+        101.. => IssueCode::TooBig,
+        _ if !unique => IssueCode::InvalidValue,
+        _ => return Ok(values),
+    };
+    Err(validation(code, path, Some(value)))
+}
+
 fn normalize_metadata_field(raw: &Value, prefix: &str) -> Outcome<Value> {
     static ID: OnceLock<Regex> = OnceLock::new();
     static COLOR: OnceLock<Regex> = OnceLock::new();
@@ -1240,6 +1273,10 @@ fn normalize_metadata_field(raw: &Value, prefix: &str) -> Outcome<Value> {
         Some(value) => Some(check_string(Some(value), &at("description"), 0, 500)?),
     };
     check_enum(raw.get("type"), &at("type"), &METADATA_FIELD_TYPES)?;
+    let allowed_values = match raw.get("allowedValues") {
+        None | Some(Value::Null) => None,
+        Some(value) => Some(check_allowed_values(value, &at("allowedValues"))?),
+    };
     let icon = match raw.get("icon") {
         None | Some(Value::Null) => Value::String("tag".into()),
         Some(value) => {
@@ -1263,6 +1300,14 @@ fn normalize_metadata_field(raw: &Value, prefix: &str) -> Outcome<Value> {
         }
         other => return Err(validation(IssueCode::InvalidType, &at("color"), other)),
     };
+    // Only a `select` field lists its allowed values, and it must.
+    if (raw["type"] == "select") != allowed_values.is_some() {
+        return Err(validation(
+            IssueCode::InvalidValue,
+            &at("allowedValues"),
+            raw.get("allowedValues"),
+        ));
+    }
     let mut field = json!({
         "id": id,
         "title": title,
@@ -1270,6 +1315,9 @@ fn normalize_metadata_field(raw: &Value, prefix: &str) -> Outcome<Value> {
         "icon": icon,
         "color": color,
     });
+    if let Some(allowed_values) = allowed_values {
+        field["allowedValues"] = json!(allowed_values);
+    }
     if let Some(description) = description {
         field["description"] = Value::String(description);
     }

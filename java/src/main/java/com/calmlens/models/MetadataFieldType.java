@@ -10,6 +10,7 @@ public enum MetadataFieldType implements ApiEnum {
   BOOLEAN("boolean"),
   DATE("date"),
   URL("url"),
+  SELECT("select"),
   /** A value this SDK version doesn't know. It can't be sent. */
   UNKNOWN(null);
 

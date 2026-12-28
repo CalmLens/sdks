@@ -50,10 +50,11 @@ final class MetadataFields extends Resource
     /**
      * Creates a metadata field (`id`), optionally checking `revision`. Fails with
      * `metadata-field/already-exists` if `id` is already defined. `icon` defaults to `tag` and
-     * `color` defaults to `#64748b`.
+     * `color` defaults to `#64748b`. A `select` field needs `allowedValues`, the values it takes;
+     * other types take none.
      *
      * @param array{
-     *     id: string, title: string, description?: string, type: MetadataFieldType,
+     *     id: string, title: string, description?: string, type: MetadataFieldType, allowedValues?: list<string>,
      *     icon?: MetadataFieldIcon, color?: string, revision?: int,
      * } $params
      * @param RequestOptions $requestOptions
@@ -69,7 +70,7 @@ final class MetadataFields extends Resource
      * Updates a metadata field (`fieldId`), optionally checking `revision`.
      *
      * @param array{
-     *     fieldId: string, title?: string, description?: ?string, type?: MetadataFieldType,
+     *     fieldId: string, title?: string, description?: ?string, type?: MetadataFieldType, allowedValues?: list<string>,
      *     icon?: MetadataFieldIcon, color?: string, revision?: int,
      * } $params
      * @param RequestOptions $requestOptions
@@ -91,7 +92,7 @@ final class MetadataFields extends Resource
      * @param array{
      *     revision?: int,
      *     fields: list<array{
-     *         id: string, title: string, description?: string, type: MetadataFieldType,
+     *         id: string, title: string, description?: string, type: MetadataFieldType, allowedValues?: list<string>,
      *         icon?: MetadataFieldIcon, color?: string,
      *     }>,
      * } $params

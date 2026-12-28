@@ -2046,6 +2046,20 @@ def _check_string(value: Any, path: str, minimum: int, maximum: int) -> str:
     return trimmed
 
 
+def _check_allowed_values(value: Any, path: str) -> list[str]:
+    """The values a ``select`` metadata field takes: 1 to 100, each once."""
+    if not isinstance(value, list):
+        raise _invalid_field("validation/invalid-type", path, value)
+    values = [_check_string(item, f"{path}.{index}", 1, 100) for index, item in enumerate(value)]
+    if not values:
+        raise _invalid_field("validation/too-small", path, values)
+    if len(values) > 100:
+        raise _invalid_field("validation/too-big", path, values)
+    if len(set(values)) != len(values):
+        raise _invalid_field("validation/invalid-value", path, values)
+    return values
+
+
 def _check_boolean(value: Any, path: str) -> bool:
     if not isinstance(value, bool):
         raise _invalid_field("validation/invalid-type", path, value)
@@ -3695,6 +3709,15 @@ class MockCalmLensServerClient(CalmLensServerClient):
                                    "code": "validation/invalid-type"})
                 elif not _is_valid_iso_date(value):
                     issues.append({"path": path, "message": f"Expected a valid ISO-8601 date for {key}",
+                                   "code": "validation/invalid-value"})
+            elif kind == "select":
+                if not isinstance(value, str):
+                    issues.append({"path": path, "message": f"Expected a string for {key}",
+                                   "code": "validation/invalid-type"})
+                elif value not in field["allowedValues"]:
+                    allowed = ", ".join(field["allowedValues"])
+                    issues.append({"path": path,
+                                   "message": f"Expected one of the allowed values for {key}: {allowed}",
                                    "code": "validation/invalid-value"})
             elif kind == "url":
                 if not isinstance(value, str):
@@ -6370,7 +6393,9 @@ class MockCalmLensServerClient(CalmLensServerClient):
         description = None if raw.get("description") is None else _check_string(
             raw["description"], f"{prefix}description", 0, 500)
         field_type = raw.get("type", _ABSENT)
-        _check_enum(field_type, f"{prefix}type", ("string", "number", "boolean", "date", "url"))
+        _check_enum(field_type, f"{prefix}type", ("string", "number", "boolean", "date", "url", "select"))
+        allowed_values = _check_allowed_values(raw["allowedValues"], f"{prefix}allowedValues") \
+            if raw.get("allowedValues") is not None else None
         icon = "tag" if raw.get("icon") is None else raw.get("icon")
         _check_enum(icon, f"{prefix}icon", ("tag", "hash", "user", "folder", "layers", "photo", "link"))
         color = "#64748b" if raw.get("color") is None else raw.get("color")
@@ -6378,9 +6403,15 @@ class MockCalmLensServerClient(CalmLensServerClient):
             raise _invalid_field("validation/invalid-type", f"{prefix}color", color)
         if not _HEX_COLOR.fullmatch(color):
             raise _invalid_field("validation/invalid-format", f"{prefix}color", color)
+        # Only a ``select`` field lists its allowed values, and it must.
+        if (field_type == "select") != (allowed_values is not None):
+            raise _invalid_field("validation/invalid-value", f"{prefix}allowedValues",
+                                 _ABSENT if allowed_values is None else allowed_values)
         result: dict[str, Any] = {"id": field_id, "title": title, "type": field_type, "icon": icon, "color": color}
         if description is not None:
             result["description"] = description
+        if allowed_values is not None:
+            result["allowedValues"] = allowed_values
         return result
 
     def _metadata_fields_view(self) -> dict[str, Any]:
@@ -6393,7 +6424,7 @@ class MockCalmLensServerClient(CalmLensServerClient):
         return field
 
     def _create_metadata_field(self, body: dict[str, Any]) -> dict[str, Any]:
-        _reject_unknown_keys(body, "", ("revision", "id", "title", "description", "type", "icon", "color"))
+        _reject_unknown_keys(body, "", ("revision", "id", "title", "description", "type", "allowedValues", "icon", "color"))
         self._check_settings_revision(body.get("revision"))
         created = self._normalize_metadata_field(body)
         if any(field["id"] == created["id"] for field in self._metadata_field_list):
@@ -6403,15 +6434,17 @@ class MockCalmLensServerClient(CalmLensServerClient):
         return created
 
     def _update_metadata_field(self, field_id: str, body: dict[str, Any]) -> dict[str, Any]:
-        _reject_unknown_keys(body, "", ("revision", "title", "description", "type", "icon", "color"))
+        _reject_unknown_keys(body, "", ("revision", "title", "description", "type", "allowedValues", "icon", "color"))
         index = next((i for i, item in enumerate(self._metadata_field_list) if item["id"] == field_id), None)
         if index is None:
             raise _Failure(error_codes.METADATA_FIELD_NOT_FOUND, details={"fieldId": field_id})
         self._check_settings_revision(body.get("revision"))
         existing = self._metadata_field_list[index]
         raw_merged: dict[str, Any] = {
-            **existing,
-            **{k: body[k] for k in ("title", "type", "icon", "color") if k in body},
+            # A field that stops being a ``select`` loses its list.
+            **{k: v for k, v in existing.items()
+               if k != "allowedValues" or body.get("type", existing["type"]) == "select"},
+            **{k: body[k] for k in ("title", "type", "allowedValues", "icon", "color") if k in body},
             "description": None if body.get("description") is None and "description" in body
             else body.get("description", existing.get("description")),
         }

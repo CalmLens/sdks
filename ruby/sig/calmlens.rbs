@@ -416,8 +416,8 @@ module CalmLens
   class MetadataFields < Resource
     def list: (?request_options: request_options) -> MetadataFieldsResource
     def retrieve: (String field_id, ?request_options: request_options) -> MetadataFieldsResource::Field
-    def create: (id: String, title: String, type: metadata_field_type, ?description: String, ?icon: metadata_field_icon, ?color: String, ?revision: Integer, ?request_options: request_options) -> MetadataFieldsResource::Field
-    def update: (String field_id, ?revision: Integer, ?title: String, ?description: String?, ?type: metadata_field_type, ?icon: metadata_field_icon, ?color: String, ?request_options: request_options) -> MetadataFieldsResource::Field
+    def create: (id: String, title: String, type: metadata_field_type, ?description: String, ?allowed_values: Array[String], ?icon: metadata_field_icon, ?color: String, ?revision: Integer, ?request_options: request_options) -> MetadataFieldsResource::Field
+    def update: (String field_id, ?revision: Integer, ?title: String, ?description: String?, ?type: metadata_field_type, ?allowed_values: Array[String], ?icon: metadata_field_icon, ?color: String, ?request_options: request_options) -> MetadataFieldsResource::Field
     def ensure: (?revision: Integer, fields: Array[metadata_field_input], ?request_options: request_options) -> MetadataFieldsResource
     def delete: (String field_id, ?revision: Integer, ?request_options: request_options) -> nil
   end
