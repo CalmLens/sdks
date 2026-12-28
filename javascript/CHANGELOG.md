@@ -1,3 +1,10 @@
+## 0.76.0
+
+### Minor Changes
+
+- c458eec: Widgets share one look while they load, when they fail and when they're empty, with your `icons.spinner` while loading. The text, document, spreadsheet and page strip viewers have a button to try again after a failure, named by the new `retry` message, and announce failures as alerts.
+- 00f8ee0: Shared pages replace share links: `sharedPages` takes over from `shareLinks`, which is removed. A page shows up to 12 sections of folders or chosen assets (`sections`), collects files from visitors (`collect`), or both. It can have a readable address (`slug`), a cover image (`coverAssetId`) and a list of who may open it (`allowedEmails`), with `allowAccessRequests` letting anyone else ask. Custom domains take `sharedPages` to serve the project's pages on your own domain.
+
 ## 0.75.0
 
 ### Minor Changes
