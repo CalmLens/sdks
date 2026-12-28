@@ -1,6 +1,7 @@
+import { widgetButton } from "../Button";
 import { type Child, el, pageDraw } from "../Dom";
 import type { ViewerOptions } from "./ViewerAsset";
-import { drawNotice } from "./ViewerContent";
+import { drawError, drawLoading } from "./ViewerContent";
 import { resolveViewerMessages, type ViewerMessages } from "./ViewerMessages";
 import { ViewerUrls } from "./ViewerUrls";
 
@@ -125,13 +126,23 @@ export abstract class ViewerBase<O extends ViewerOptions> implements AssetViewer
   /** Shows the viewer's failure notice, with any fallback link. */
   protected abstract fail(): void;
 
-  /** A notice in place of the content, announced to screen readers. */
-  protected notice(message: string, ...children: Child[]): HTMLElement {
-    return drawNotice(pageDraw, message, ...children);
+  /** Shows why the content can't be, with a button to load it again and any other way to it. */
+  protected showError(message: string, ...children: Child[]): void {
+    this.state = "error";
+    const retry = el("button", { ...widgetButton("outline"), type: "button" }, [
+      this.messages.retry,
+    ]);
+    retry.addEventListener("click", () => this.#reload());
+    this.frame.replaceChildren(drawError(pageDraw, message, retry, ...children));
+  }
+
+  #reload(): void {
+    this.#key = undefined;
+    this.update(this.options);
   }
 
   /** The loading notice, shown until the content arrives. */
   protected loadingNotice(): HTMLElement {
-    return this.notice(this.messages.loading);
+    return drawLoading(pageDraw, this.messages.loading, this.options.icons);
   }
 }

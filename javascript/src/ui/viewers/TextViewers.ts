@@ -168,8 +168,7 @@ class TextViewer extends ViewerBase<TextViewerOptions> {
   }
 
   protected fail() {
-    this.state = "error";
-    this.frame.replaceChildren(this.notice(this.messages.textFailed));
+    this.showError(this.messages.textFailed);
   }
 }
 
@@ -294,8 +293,7 @@ class SpreadsheetViewer extends ViewerBase<SpreadsheetViewerOptions> {
   }
 
   protected fail() {
-    this.state = "error";
-    this.frame.replaceChildren(this.notice(this.messages.spreadsheetFailed));
+    this.showError(this.messages.spreadsheetFailed);
   }
 }
 

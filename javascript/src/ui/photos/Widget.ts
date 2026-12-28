@@ -19,7 +19,7 @@ import type {
   UploadControllerOptions,
   UploadItem,
 } from "../UploadController";
-import { buttonTemplate, iconTemplate, spinnerTemplate } from "../WidgetTemplates";
+import { buttonTemplate, errorTemplate, iconTemplate, spinnerTemplate } from "../WidgetTemplates";
 import { errorText, mergeText } from "../WidgetText";
 import { DEFAULT_PHOTO_EDITOR_MESSAGES, type PhotoEditorMessages } from "./Messages";
 import type { EditorPhotoStatus } from "./State";
@@ -456,7 +456,7 @@ class PhotoEditor extends MountedWidget<PhotoEditorOptions> implements PhotoEdit
           this.#add(files);
         }}
       />
-      ${problem ? html`<p data-cl-part="photos-error" role="alert">${problem}</p>` : nothing}
+      ${errorTemplate({ part: "photos-error", message: problem })}
       <p data-cl-part="sr" role="status">${this.#announcement}</p>
     `;
   }

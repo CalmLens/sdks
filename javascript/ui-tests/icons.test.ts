@@ -1,9 +1,39 @@
 // Every widget draws the app's own icons, whatever they are.
-import { describe, expect, it } from "bun:test";
+import { describe, expect, it, onTestFinished } from "bun:test";
+import { type AttachableWidget, attach } from "../src/ui";
 import { renderFileIconSvg } from "../src/ui/FileIcons";
 import { createIcon, ICONS, iconAttributes, iconPath } from "../src/ui/Icons";
+import { CASES } from "./visual/cases";
 
 describe("your own icons", () => {
+  it.each([
+    "commentsWidget",
+    "reviewsWidget",
+    "mediaPickerWidget",
+    "reviewQueueWidget",
+    "pageStripWidget",
+    "textWidget",
+    "spreadsheetWidget",
+  ])("shows your spinner while a %s loads", (name) => {
+    const { widget, options } = CASES[name]!.loading!;
+    const root = document.body.appendChild(document.createElement("div"));
+    const mounted = attach(
+      root,
+      widget as AttachableWidget<never>,
+      {
+        ...options,
+        icons: { spinner: "M7 7" },
+      } as never,
+    );
+    onTestFinished(() => {
+      mounted.destroy();
+      root.remove();
+    });
+    expect(mounted.element.querySelector('[data-cl-part="spinner"] path')?.getAttribute("d")).toBe(
+      "M7 7",
+    );
+  });
+
   it("takes a path, or a solid icon on a canvas of its own", () => {
     expect(iconPath("play", { play: "M1 1" })).toBe("M1 1");
     const icons = { play: { path: "M0 0h9v9z", viewBox: "0 0 9 9", filled: true } };

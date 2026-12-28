@@ -28,7 +28,14 @@ import { type Markup, templateHtml } from "../ServerHtml";
 import { applySiteTheme } from "../SiteTheme";
 import { tokenRequestHeaders } from "../TokenRequest";
 import type { UploadController, UploadControllerOptions, UploadItem } from "../UploadController";
-import { iconTemplate, spinnerTemplate } from "../WidgetTemplates";
+import {
+  avatarTemplate,
+  buttonTemplate,
+  errorTemplate,
+  iconTemplate,
+  noticeTemplate,
+  spinnerTemplate,
+} from "../WidgetTemplates";
 import {
   COMMENTS_BRANDING_URL,
   CommentsApi,
@@ -144,23 +151,6 @@ export interface CommentsWidget {
   /** Closes the live connection and empties the element. */
   destroy(): void;
 }
-
-const skeletonCommentTemplate = (lines: number): TemplateResult => html`
-  <div data-cl-part="comment" data-cl-skeleton="" aria-hidden="true">
-    <div data-cl-part="comment-header">
-      <span data-cl-part="comments-bone" data-cl-shape="avatar"></span>
-      <span data-cl-part="comments-bone" data-cl-shape="name"></span>
-    </div>
-    ${Array.from(
-      { length: lines },
-      (_, index) =>
-        html`<span
-          data-cl-part="comments-bone"
-          data-cl-shape=${index === lines - 1 ? "last-line" : "line"}
-        ></span>`,
-    )}
-  </div>
-`;
 
 /**
  * How tall each thread's widget last was in this page, by project and thread, so the widget made
@@ -2550,37 +2540,20 @@ class CommentsWidgetView implements CommentsWidget {
       return html`<p data-cl-part="comments-notice">${m.disabled}</p>`;
     }
     if (this.#state === "error") {
-      return html`
-        <div data-cl-part="comments-notice" role="alert">
-          <p>${m.loadFailed}</p>
-          <button
-            type="button"
-            data-cl-button="outline"
-            data-cl-focus="retry"
-            @click=${() => void this.#reload()}
-          >${m.retry}</button>
-        </div>
-      `;
+      return noticeTemplate({
+        part: "comments-notice",
+        tone: "error",
+        message: m.loadFailed,
+        action: { label: m.retry, focusKey: "retry", onClick: () => void this.#reload() },
+      });
     }
     if (this.#state === "loading" && !this.#comments.length) {
-      return html`
-        <div data-cl-part="comments-skeleton" role="status" aria-label=${m.loading}>
-          <span data-cl-part="sr">${m.loading}</span>
-          ${
-            this.#session
-              ? html`
-                <div data-cl-part="composer-box" aria-hidden="true">
-                  <span data-cl-part="comments-input" data-cl-skeleton=""></span>
-                  <div data-cl-part="composer-footer">
-                    <span data-cl-button="primary" data-cl-skeleton="">&nbsp;</span>
-                  </div>
-                </div>
-              `
-              : nothing
-          }
-          <div data-cl-part="comments-list" aria-hidden="true">${skeletonCommentTemplate(1)}</div>
-        </div>
-      `;
+      return noticeTemplate({
+        part: "comments-loading",
+        tone: "loading",
+        message: m.loading,
+        icons: this.#options.icons,
+      });
     }
 
     return html`
@@ -2604,21 +2577,21 @@ class CommentsWidgetView implements CommentsWidget {
         this.#comments.length
           ? this.#listTemplate(this.#comments, 0, lang)
           : this.#thread?.status !== "closed" && this.#session && !this.#restriction
-            ? html`<p data-cl-part="comments-empty">${m.empty}</p>`
+            ? noticeTemplate({ part: "comments-empty", tone: "empty", message: m.empty })
             : nothing
       }
       ${
         this.#nextCursor
           ? html`
-            ${this.#busy.has("more") ? skeletonCommentTemplate(2) : nothing}
             <div data-cl-part="comments-more">
-              <button
-                type="button"
-                data-cl-button="outline"
-                data-cl-focus="more"
-                ?disabled=${this.#busy.has("more")}
-                @click=${() => void this.#loadMore()}
-              >${m.loadMore}</button>
+              ${buttonTemplate({
+                label: m.loadMore,
+                busy: this.#busy.has("more"),
+                disabled: this.#busy.has("more"),
+                focusKey: "more",
+                icons: this.#options.icons,
+                onClick: () => void this.#loadMore(),
+              })}
               ${this.#errorTemplate("more")}
             </div>
           `
@@ -2632,16 +2605,15 @@ class CommentsWidgetView implements CommentsWidget {
     return key.startsWith("comment:") || key.startsWith("error:") || key === "heading";
   }
 
-  #submitButtonTemplate(label: string, busy: boolean, pending = label): TemplateResult {
-    return html`<button
-      type="submit"
-      data-cl-button="primary"
-      ?disabled=${busy}
-      aria-busy=${busy ? "true" : nothing}
-      aria-label=${busy ? pending : nothing}
-    >${busy ? html`<span aria-hidden="true">${label}</span>` : label}${
-      busy ? spinnerTemplate(this.#options.icons) : nothing
-    }</button>`;
+  #submitButtonTemplate(label: string, busy: boolean): TemplateResult {
+    return buttonTemplate({
+      label,
+      variant: "primary",
+      type: "submit",
+      busy,
+      disabled: busy,
+      icons: this.#options.icons,
+    });
   }
 
   #accountParts(): { header?: TemplateResult; body?: TemplateResult } {
@@ -2986,36 +2958,24 @@ class CommentsWidgetView implements CommentsWidget {
       isSafeMediaUrl(author.avatarUrl)
         ? author.avatarUrl
         : undefined;
-    if (!safeUrl) {
-      return html`<span data-cl-part="comments-avatar" aria-hidden="true">${
-        [...author.name.trim()][0]?.toUpperCase() ?? "?"
-      }</span>`;
-    }
-    return html`<img
-      data-cl-part="comments-avatar"
-      src=${safeUrl}
-      alt=""
-      width="32"
-      height="32"
-      loading="lazy"
-      referrerpolicy="no-referrer"
-      @error=${() => {
-        this.#brokenAvatars.add(safeUrl);
+    return avatarTemplate({
+      part: "comments-avatar",
+      name: author.name,
+      url: safeUrl,
+      onError: () => {
+        if (safeUrl) this.#brokenAvatars.add(safeUrl);
         this.#render();
-      }}
-    />`;
+      },
+    });
   }
 
   #errorTemplate(key: string): TemplateResult | typeof nothing {
-    const message = this.#errors.get(key);
-    if (!message) return nothing;
-    return html`<p
-      id=${this.#errorId(key)}
-      data-cl-part="comments-error"
-      role="alert"
-      tabindex="-1"
-      data-cl-focus=${`error:${key}`}
-    >${message}</p>`;
+    return errorTemplate({
+      part: "comments-error",
+      message: this.#errors.get(key),
+      id: this.#errorId(key),
+      focusKey: `error:${key}`,
+    });
   }
 
   #composerTemplate(key: DraftKey, parent?: WidgetPost): TemplateResult {
@@ -3404,7 +3364,6 @@ class CommentsWidgetView implements CommentsWidget {
           (cursor === undefined && remaining > 0) || cursor
             ? html`
               <div data-cl-part="comments-more-replies">
-                ${this.#busy.has(repliesKey) ? skeletonCommentTemplate(1) : nothing}
                 <button
                   type="button"
                   data-cl-button="bare"
@@ -3412,7 +3371,11 @@ class CommentsWidgetView implements CommentsWidget {
                   data-cl-focus=${repliesKey}
                   ?disabled=${this.#busy.has(repliesKey)}
                   @click=${() => void this.#loadReplies(comment)}
-                >${iconTemplate("expand", this.#options.icons)}${formatPluralCount(
+                >${
+                  this.#busy.has(repliesKey)
+                    ? spinnerTemplate(this.#options.icons)
+                    : iconTemplate("expand", this.#options.icons)
+                }${formatPluralCount(
                   remaining,
                   m,
                   { singular: "moreRepliesOne", plural: "moreReplies" },

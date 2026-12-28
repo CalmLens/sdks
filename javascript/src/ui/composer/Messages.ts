@@ -1,3 +1,4 @@
+import { mergeText } from "../WidgetText";
 /**
  * The text the composer widget shows, keyed by name. `{name}` placeholders are filled in when
  * shown. Pass some or all of them as `messages` to change or translate them.
@@ -57,18 +58,7 @@ export const DEFAULT_COMPOSER_MESSAGES: ComposerMessages = {
   submitFailed: "Couldn’t send. Try again.",
 };
 
-export const resolveComposerMessages = (
-  overrides?: Partial<ComposerMessages>,
-): ComposerMessages => {
-  const result: ComposerMessages = { ...DEFAULT_COMPOSER_MESSAGES };
-  if (!overrides) return result;
-  for (const [key, value] of Object.entries(overrides)) {
-    if (value !== undefined) result[key] = value;
-  }
-  return result;
-};
+export const resolveComposerMessages = (overrides?: Partial<ComposerMessages>): ComposerMessages =>
+  mergeText(DEFAULT_COMPOSER_MESSAGES, overrides);
 
-export const formatComposerMessage = (
-  template: string,
-  values: Record<string, string | number>,
-): string => template.replace(/\{(\w+)\}/g, (_, key) => String(values[key] ?? `{${key}}`));
+export { formatMessage as formatComposerMessage } from "../WidgetText";

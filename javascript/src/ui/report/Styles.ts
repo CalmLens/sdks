@@ -29,7 +29,6 @@ export const REPORT_RULES = `
   background: var(--calmlens-surface); border: 1px solid var(--calmlens-control-border); border-radius: var(--calmlens-control-radius);
 }
 [data-cl-part="report-note"] textarea[aria-invalid="true"] { border-color: var(--calmlens-danger); }
-[data-cl-part="report-form"] > [data-cl-part="report-error"] { color: var(--calmlens-danger); }
 [data-cl-part="report-actions"] { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
 [data-cl-part="report-form"] :is(input, textarea):focus-visible {
   outline: var(--calmlens-focus-width) solid var(--calmlens-focus-ring); outline-offset: var(--calmlens-focus-offset);

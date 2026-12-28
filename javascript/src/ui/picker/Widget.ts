@@ -9,10 +9,11 @@ import { createFileIconSvg, fileIconMarkup, getFileIcon } from "../FileIcons";
 import type { WidgetIcons } from "../Icons";
 import { type CalmLensMessages, formatMessage, resolveMessages } from "../Messages";
 import { ServerRoot } from "../MountedWidget";
+import type { NoticeTone } from "../Notice";
 import { isSafeMediaUrl } from "../SafeUrl";
 import { type Markup, templateHtml } from "../ServerHtml";
 import { applySiteTheme, type SiteTheme } from "../SiteTheme";
-import { iconTemplate } from "../WidgetTemplates";
+import { iconTemplate, loadingTemplate } from "../WidgetTemplates";
 import {
   type PickedAsset,
   PickerApi,
@@ -110,10 +111,6 @@ const sameRecord = <T extends Record<string, unknown>>(
 };
 
 let nextPickerId = 0;
-
-/** Placeholder tiles while the first page loads, and while a further page does. */
-const PLACEHOLDERS = 8;
-const PLACEHOLDERS_MORE = 4;
 
 class Picker implements MediaPicker {
   readonly #root: HTMLElement;
@@ -435,11 +432,15 @@ class Picker implements MediaPicker {
             ? m.pickerNoMatches
             : m.pickerEmpty
           : "";
-    const placeholderCount = this.#loading
-      ? this.#items.length
-        ? PLACEHOLDERS_MORE
-        : PLACEHOLDERS
-      : 0;
+    // With nothing listed, the status stands in for the files.
+    const tone: NoticeTone | undefined =
+      this.#items.length || !statusText
+        ? undefined
+        : this.#loading
+          ? "loading"
+          : error
+            ? "error"
+            : "empty";
     const currentFolder = this.#trail.at(-1);
     const searchPlaceholder = currentFolder
       ? formatMessage(m.pickerSearchFolder ?? "Search in {folder}", { folder: currentFolder.name })
@@ -560,24 +561,10 @@ class Picker implements MediaPicker {
           },
         )}
       </div>
-      <div
-        data-cl-part="picker-grid"
-        data-cl-placeholder=""
-        aria-hidden="true"
-        ?hidden=${!this.#loading}
-      >
-        ${Array.from(
-          { length: placeholderCount },
-          () => html`
-          <div data-cl-part="picker-item">
-            <span data-cl-part="picker-thumb"></span>
-            <span data-cl-part="picker-name">&nbsp;</span>
-          </div>
-        `,
-        )}
-      </div>
-      <div data-cl-part="picker-more">
-        <p data-cl-part="picker-status" role="status" data-cl-state=${error ? "error" : nothing} ?hidden=${!statusText}>${statusText}</p>
+      <div data-cl-part="picker-more" data-cl-notice=${tone ?? nothing}>
+        <p data-cl-part="picker-status" role="status" data-cl-state=${error ? "error" : nothing} ?hidden=${!statusText}>${
+          this.#loading ? loadingTemplate(statusText, this.#options.icons) : statusText
+        }</p>
         ${
           !statusText && this.#announcement
             ? html`<span data-cl-part="sr" aria-live="polite">${this.#announcement}</span>`
@@ -585,7 +572,7 @@ class Picker implements MediaPicker {
         }
         <button
           type="button"
-          data-cl-button="primary"
+          data-cl-button="outline"
           ?hidden=${!error}
           @click=${() => void this.#load()}
         >${m.retry}</button>

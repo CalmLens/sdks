@@ -16,6 +16,8 @@ export interface PageStripMessages {
   added: string;
   loading: string;
   failed: string;
+  /** Opens the document again after it failed. */
+  retry: string;
   [key: string]: string;
 }
 
@@ -33,4 +35,5 @@ export const DEFAULT_PAGE_STRIP_MESSAGES: PageStripMessages = {
   added: "Page {page} added",
   loading: "Loading…",
   failed: "These pages can't be shown.",
+  retry: "Try again",
 };

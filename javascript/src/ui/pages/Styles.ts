@@ -2,7 +2,6 @@ import { WIDGET_STYLES } from "../WidgetStyles";
 
 export const PAGE_STRIP_RULES = `
 [data-cl-widget="pages"]:not([hidden]) { display: block; position: relative; min-inline-size: 0; }
-[data-cl-part="pages-notice"] { display: grid; place-items: center; margin: 0; min-block-size: 200px; color: var(--calmlens-muted); }
 /* Room on every side for focus rings and a lifted page. */
 /* No wider than its place, even in a grid that would grow to fit it. */
 [data-cl-part="pages-row"] {

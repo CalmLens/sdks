@@ -1,3 +1,4 @@
+import { mergeText } from "../WidgetText";
 /**
  * The text the comments widget shows, keyed by name. `{name}` placeholders are filled in when
  * shown. Pass some or all of them as `messages` to change or translate them. Keys other than the
@@ -259,18 +260,9 @@ export const DEFAULT_COMMENTS_MESSAGES: CommentsMessages = {
 
 /** The default messages with your replacements. */
 export const resolveCommentsMessages = (overrides?: Partial<CommentsMessages>): CommentsMessages =>
-  overrides
-    ? ({ ...DEFAULT_COMMENTS_MESSAGES, ...overrides } as CommentsMessages)
-    : DEFAULT_COMMENTS_MESSAGES;
+  mergeText(DEFAULT_COMMENTS_MESSAGES, overrides);
 
-/** Fills a message's `{name}` placeholders. */
-export const formatCommentsMessage = (
-  message: string,
-  values: Record<string, string | number>,
-): string =>
-  message.replace(/\{(\w+)\}/g, (match, name: string) =>
-    Object.hasOwn(values, name) ? String(values[name]) : match,
-  );
+export { formatMessage as formatCommentsMessage } from "../WidgetText";
 
 /** The message for an API error code, or the general failure message. */
 export const commentsErrorMessage = (messages: CommentsMessages, code: string | undefined) =>

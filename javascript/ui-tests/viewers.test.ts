@@ -25,6 +25,7 @@ const publicUrl = (resource: string) => `${CDN}/assets/${PROJECT_ID}/a1/${resour
 /** Messages replaced with markers, so tests find controls without depending on the wording. */
 const messages = {
   loading: "msg:loading",
+  retry: "msg:retry",
   textFailed: "msg:text-failed",
   documentFailed: "msg:document-failed",
   openDocument: "msg:open-document",
@@ -129,7 +130,7 @@ describe("document viewer without pdf.js registered", () => {
         });
         const view = within(mounted.container);
         await waitFor(() =>
-          expect(view.getByRole("status").textContent).toContain(messages.documentFailed),
+          expect(view.getByRole("alert").textContent).toContain(messages.documentFailed),
         );
         expect(view.getByRole("link", { name: messages.openDocument }).getAttribute("href")).toBe(
           publicUrl("rendered"),
@@ -274,11 +275,32 @@ describe.each(VIEWER_BINDINGS)("$name asset viewers", (binding) => {
         messages,
       });
       await waitFor(() =>
-        expect(within(mounted!.container).getByRole("status").textContent).toBe(
+        expect(within(mounted!.container).getByRole("alert").textContent).toContain(
           messages.textFailed,
         ),
       );
       expect(onExpired).toHaveBeenCalledTimes(1);
+    });
+
+    it("reads the text again from the failure notice's button", async () => {
+      let online = false;
+      const getText = mock(async () => {
+        if (!online) throw new Error("offline");
+        return "Hello again";
+      });
+      mounted = binding.mount("text", {
+        asset: asset({}),
+        src: publicUrl("original"),
+        label: "Notes",
+        getText,
+        messages,
+      });
+      const view = within(mounted.container);
+      const retry = await view.findByRole("button", { name: messages.retry });
+      online = true;
+      retry.click();
+      expect((await view.findByRole("region", { name: "Notes" })).textContent).toBe("Hello again");
+      expect(view.queryByRole("alert")).toBeNull();
     });
   });
 
@@ -401,7 +423,7 @@ describe.each(VIEWER_BINDINGS)("$name asset viewers", (binding) => {
       });
       const view = within(mounted.container);
       await waitFor(
-        () => expect(view.getByRole("status").textContent).toContain(messages.documentFailed),
+        () => expect(view.getByRole("alert").textContent).toContain(messages.documentFailed),
         {
           timeout: 15000,
         },

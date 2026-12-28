@@ -6,7 +6,7 @@ import { createComposer } from "../composer/Widget";
 import { formatMessage } from "../Messages";
 import { MountedWidget, ServerRoot, type WidgetHandle, type WidgetLook } from "../MountedWidget";
 import { isSafeMediaUrl } from "../SafeUrl";
-import { buttonTemplate, iconTemplate } from "../WidgetTemplates";
+import { buttonTemplate, iconTemplate, noticeTemplate } from "../WidgetTemplates";
 import { errorText, mergeText } from "../WidgetText";
 import { type ChatMessages, DEFAULT_CHAT_MESSAGES } from "./Messages";
 import type { ChatItemStatus } from "./State";
@@ -632,7 +632,7 @@ class Chat extends MountedWidget<ChatOptions> implements ChatWidget {
                     (item) => item.id,
                     (item, index) => this.#item(item, shown[index - 1], text),
                   )}</ol>`
-                : html`<p data-cl-part="chat-empty">${text.empty}</p>`
+                : noticeTemplate({ part: "chat-empty", tone: "empty", message: text.empty })
             }
           </div>
         </div>

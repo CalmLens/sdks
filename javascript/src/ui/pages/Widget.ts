@@ -8,7 +8,7 @@ import { MountedWidget, ServerRoot, type WidgetHandle, type WidgetLook } from ".
 import { isSafeMediaUrl } from "../SafeUrl";
 import { openPdfDocument } from "../viewers/PdfLoader";
 import type { PdfAssetOptions } from "../viewers/ViewerAsset";
-import { iconTemplate } from "../WidgetTemplates";
+import { iconTemplate, noticeTemplate } from "../WidgetTemplates";
 import { mergeText } from "../WidgetText";
 import { DEFAULT_PAGE_STRIP_MESSAGES, type PageStripMessages } from "./Messages";
 import { startPageDrag } from "./PageDrag";
@@ -176,6 +176,11 @@ class PageStrip extends MountedWidget<PageStripOptions> implements PageStripWidg
       if (!signal.aborted) this.#failed = true;
     }
     if (!signal.aborted) this.render();
+  }
+
+  #retry(): void {
+    void this.#open();
+    this.render();
   }
 
   /** Forgets what was drawn. */
@@ -434,9 +439,20 @@ class PageStrip extends MountedWidget<PageStripOptions> implements PageStripWidg
     const { label, pages, onPagesChange } = this.options;
     const kept = this.#kept;
     if (this.#failed || (!kept.length && !this.options.src && !this.#document))
-      return html`<p data-cl-part="pages-notice" role="status">${text.failed}</p>`;
+      return noticeTemplate({
+        part: "pages-notice",
+        tone: "error",
+        message: text.failed,
+        // Without a document to open, trying again would change nothing.
+        action: this.#failed ? { label: text.retry, onClick: () => this.#retry() } : undefined,
+      });
     if (!this.#document && !pages?.length)
-      return html`<p data-cl-part="pages-notice" role="status">${text.loading}</p>`;
+      return noticeTemplate({
+        part: "pages-notice",
+        tone: "loading",
+        message: text.loading,
+        icons: this.options.icons,
+      });
     const used = new Set(kept.map(({ page }) => page));
     const left = onPagesChange
       ? Array.from({ length: this.#document?.numPages ?? 0 }, (_, index) => index + 1)

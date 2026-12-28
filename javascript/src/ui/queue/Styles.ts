@@ -37,11 +37,8 @@ export const REVIEW_QUEUE_RULES = `
   resize: vertical; background: var(--calmlens-surface); border: 1px solid var(--calmlens-control-border); border-radius: var(--calmlens-control-radius);
 }
 [data-cl-part="queue-note"] textarea[aria-invalid="true"] { border-color: var(--calmlens-danger); }
-[data-cl-part="queue-error"] { margin: 0; color: var(--calmlens-danger); }
 [data-cl-part="queue-decisions"] { display: grid; grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr)); gap: 8px; }
 [data-cl-part="queue-decisions"] [data-cl-button] { padding-block: 11px; }
-[data-cl-part="queue-status"] { display: grid; justify-items: center; gap: 8px; padding: 48px 16px; text-align: center; }
-[data-cl-part="queue-status"] p { margin: 0 0 8px; color: var(--calmlens-muted); }
 [data-cl-part="queue"] :is(textarea, video, audio, a):focus-visible, [data-cl-part="queue-media"]:focus-visible {
   outline: var(--calmlens-focus-width) solid var(--calmlens-focus-ring); outline-offset: var(--calmlens-focus-offset);
 }

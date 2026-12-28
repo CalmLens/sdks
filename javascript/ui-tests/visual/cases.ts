@@ -322,6 +322,7 @@ export const CASES: Record<string, Record<string, VisualCase>> = {
     SIZED_BY_IMAGE,
   ),
   pageStripWidget: states(ui.pageStripWidget, {
+    loading: { src: `${asset("document_waiting")}/rendered` },
     default: { document: pdf, pages: [2, 1, 3], selected: 1 },
     unknown: { document: { ...pdf, getPage: never } },
     editable: { document: pdf, pages: [2, 1, 3], onPagesChange: nothing },

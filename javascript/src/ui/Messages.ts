@@ -2,6 +2,7 @@ import { isUploadItemBusy } from "./FileAccept";
 import { getFileIcon, renderFileIconSvg } from "./FileIcons";
 import type { WidgetIcons } from "./Icons";
 import type { UploadControllerOptions, UploadItem, UploadSnapshot } from "./UploadController";
+import { formatMessage, mergeText } from "./WidgetText";
 
 /** The size of a row's file-type icon, the same as an image preview. */
 const FILE_ICON_SIZE = 40;
@@ -266,11 +267,9 @@ export const DEFAULT_MESSAGES: CalmLensMessages = {
 };
 
 export const resolveMessages = (overrides?: Partial<CalmLensMessages>): CalmLensMessages =>
-  overrides ? ({ ...DEFAULT_MESSAGES, ...overrides } as CalmLensMessages) : DEFAULT_MESSAGES;
+  mergeText(DEFAULT_MESSAGES, overrides);
 
-/** Fills `{name}`-style placeholders. */
-export const formatMessage = (message: string, values: Record<string, string>): string =>
-  message.replace(/\{(\w+)\}/g, (match, name: string) => values[name] ?? match);
+export { formatMessage };
 
 /** The message for a file's current state. */
 export const getUploadItemMessage = (item: UploadItem, messages: CalmLensMessages): string => {

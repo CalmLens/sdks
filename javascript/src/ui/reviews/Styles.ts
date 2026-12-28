@@ -150,12 +150,6 @@ export const REVIEW_RULES = `
 [data-cl-part="review-head"] {
   display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px;
 }
-[data-cl-part="review-avatar"] {
-  display: inline-grid; place-items: center; width: 28px; height: 28px; border-radius: 50%;
-  overflow: hidden; flex: none; font-size: 0.75em; font-weight: 600;
-  color: var(--calmlens-accent-text); background: var(--calmlens-accent);
-}
-[data-cl-part="review-avatar"] img { width: 100%; height: 100%; object-fit: cover; }
 [data-cl-part="review-author"] { font-weight: 600; font-size: 0.9375em; }
 [data-cl-part="review-verified"] {
   display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px;
@@ -212,13 +206,10 @@ export const REVIEW_RULES = `
   border: 1px solid var(--calmlens-border);
   background: color-mix(in srgb, var(--calmlens-surface) 92%, var(--calmlens-border) 8%);
 }
-[data-cl-part="reviews-notice"] {
+[data-cl-part="reviews-notice"]:not([data-cl-notice]) {
   margin: 0; padding: 12px 14px; font-size: 0.875em;
   border: 1px solid var(--calmlens-border); border-radius: var(--calmlens-control-radius);
   color: var(--calmlens-muted);
-}
-[data-cl-part="reviews-error"] {
-  margin: 0; font-size: 0.875em; color: var(--calmlens-danger);
 }
 [data-cl-part="reviews-status"] {
   margin: 0; font-size: 0.875em; color: var(--calmlens-success);

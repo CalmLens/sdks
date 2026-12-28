@@ -1,9 +1,12 @@
+import { mergeText } from "../WidgetText";
 /**
  * The text the asset viewers show, keyed by name. `{name}` placeholders are filled in when shown.
  * Pass some or all of them as `messages` to change or translate them.
  */
 export interface ViewerMessages {
   loading: string;
+  /** Loads the content again after it failed. */
+  retry: string;
   textLabel: string;
   textFailed: string;
   textTruncated: string;
@@ -48,6 +51,7 @@ export interface ViewerMessages {
 
 export const DEFAULT_VIEWER_MESSAGES: ViewerMessages = {
   loading: "Loading…",
+  retry: "Try again",
   textLabel: "Text",
   textFailed: "This text can't be shown.",
   textTruncated: "Showing the first part of a large file.",
@@ -81,16 +85,7 @@ export const DEFAULT_VIEWER_MESSAGES: ViewerMessages = {
 };
 
 /** The default messages with your replacements. */
-export const resolveViewerMessages = (overrides?: Partial<ViewerMessages>): ViewerMessages => ({
-  ...DEFAULT_VIEWER_MESSAGES,
-  ...overrides,
-});
+export const resolveViewerMessages = (overrides?: Partial<ViewerMessages>): ViewerMessages =>
+  mergeText(DEFAULT_VIEWER_MESSAGES, overrides);
 
-/** Fills a message's `{name}` placeholders. */
-export const formatViewerMessage = (
-  message: string,
-  values: Record<string, string | number>,
-): string =>
-  message.replace(/\{(\w+)\}/g, (match, name: string) =>
-    Object.hasOwn(values, name) ? String(values[name]) : match,
-  );
+export { formatMessage as formatViewerMessage } from "../WidgetText";

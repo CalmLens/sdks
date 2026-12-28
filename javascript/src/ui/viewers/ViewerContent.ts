@@ -1,15 +1,42 @@
 // What the text and spreadsheet viewers show, for a page or for a server's HTML.
 import { widgetButton } from "../Button";
 import type { Child, Draw } from "../Dom";
+import { SPINNER_PART, type WidgetIcons } from "../Icons";
+import { NOTICE_ROLES, type NoticeTone } from "../Notice";
 import { getSpreadsheetPage, parseSpreadsheetText, type SpreadsheetSheet } from "./Spreadsheet";
 import { formatViewerMessage, type ViewerMessages } from "./ViewerMessages";
 
-/** A notice in place of the content, announced to screen readers. */
-export const drawNotice = ({ el }: Draw, message: string, ...children: Child[]) =>
-  el("div", { "data-cl-part": "viewer-notice", role: "status" }, [
-    el("p", {}, [message]),
+/** A notice in place of the content, as `noticeTemplate` shows it in the other widgets. */
+const drawNotice = (
+  { el }: Draw,
+  part: string,
+  tone: NoticeTone,
+  message: Child,
+  children: Child[],
+) =>
+  el("div", { "data-cl-part": part, "data-cl-notice": tone, role: NOTICE_ROLES[tone] }, [
+    message,
     ...children,
   ]);
+
+export const drawError = (draw: Draw, message: string, ...children: Child[]) =>
+  drawNotice(draw, "viewer-notice", "error", draw.el("p", {}, [message]), children);
+
+/** The notice until the content arrives. */
+export const drawLoading = (
+  draw: Draw,
+  message: string,
+  icons?: WidgetIcons,
+  ...children: Child[]
+) => {
+  const spinner = draw.icon("spinner", icons);
+  spinner.setAttribute("data-cl-part", SPINNER_PART);
+  const loading = draw.el("span", { "data-cl-part": "loading" }, [
+    spinner,
+    draw.el("span", {}, [message]),
+  ]);
+  return drawNotice(draw, "viewer-notice", "loading", loading, children);
+};
 
 export const drawText = (
   { el }: Draw,
@@ -105,12 +132,13 @@ export const drawSheets = (
 
 /** One page of a sheet: its table, its pager when there's more, and its notes. */
 export const drawSheet = (
-  { el }: Draw,
+  draw: Draw,
   sheet: SpreadsheetSheet,
   pageIndex: number,
   pageSize: number,
   messages: ViewerMessages,
 ): HTMLElement[] => {
+  const { el } = draw;
   const page = getSpreadsheetPage(sheet, pageIndex, pageSize);
   const tag = (hidden: boolean | undefined) =>
     hidden && el("span", { "data-cl-part": "viewer-tag" }, [messages.hidden]);
@@ -139,7 +167,9 @@ export const drawSheet = (
       ]),
     );
   } else {
-    children.push(el("p", { "data-cl-part": "viewer-empty" }, [messages.emptySheet]));
+    children.push(
+      drawNotice(draw, "viewer-empty", "empty", el("p", {}, [messages.emptySheet]), []),
+    );
   }
   if (page.pages > 1) {
     const shown = Math.min(pageIndex, page.pages - 1);

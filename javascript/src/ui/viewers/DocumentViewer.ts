@@ -500,7 +500,6 @@ class DocumentViewer extends ViewerBase<DocumentViewerOptions> {
 
   protected fail() {
     this.#close();
-    this.state = "error";
     const link =
       this.#url &&
       el(
@@ -513,7 +512,7 @@ class DocumentViewer extends ViewerBase<DocumentViewerOptions> {
         },
         [this.messages.openDocument],
       );
-    this.frame.replaceChildren(this.notice(this.messages.documentFailed, link));
+    this.showError(this.messages.documentFailed, link);
   }
 
   destroy() {

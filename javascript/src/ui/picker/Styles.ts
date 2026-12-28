@@ -39,14 +39,9 @@ export const PICKER_STYLES = `
 [data-cl-part="picker-check"] svg { width: 14px; height: 14px; stroke-width: 3; }
 [data-cl-part="picker-item"][aria-selected="true"] [data-cl-part="picker-check"] { display: grid; }
 [data-cl-part="picker-name"] { font-size: 0.8125em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-/* Placeholder tiles while a page loads: the tiles' own box, with a bar for the name. */
-[data-cl-part="picker-grid"][data-cl-placeholder] [data-cl-part="picker-item"] { cursor: default; border-color: var(--calmlens-border); }
-[data-cl-part="picker-grid"][data-cl-placeholder] [data-cl-part="picker-name"] {
-  inline-size: 70%; border-radius: 999px; background: var(--calmlens-border);
-}
-[data-cl-part="picker-more"] { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: center; }
-[data-cl-part="picker-status"] { margin: 0; color: var(--calmlens-muted); font-size: 0.875em; }
-[data-cl-part="picker-status"][data-cl-state="error"] { color: var(--calmlens-danger); }
+[data-cl-part="picker-more"]:not([data-cl-notice]) { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: center; }
+[data-cl-part="picker-more"]:not([data-cl-notice]) > [data-cl-part="picker-status"] { margin: 0; color: var(--calmlens-muted); font-size: 0.875em; }
+[data-cl-part="picker-more"] > [data-cl-part="picker-status"][data-cl-state="error"] { color: var(--calmlens-danger); }
 [data-cl-part="picker-footer"] { display: flex; gap: 8px; align-items: center; justify-content: flex-end; flex-wrap: wrap; }
 [data-cl-part="picker-count"] { margin-inline-end: auto; font-size: 0.875em; }
 @media (forced-colors: active) {

@@ -14,7 +14,6 @@ export const CHAT_RULES = `
 /* The newest message sits by the message box, even in a short conversation. */
 [data-cl-part="chat-scroll"] { margin-block-start: auto; }
 [data-cl-part="chat-older"] { display: grid; justify-items: center; padding-block: 8px; }
-[data-cl-part="chat-empty"] { margin: 0; padding: 24px; text-align: center; color: var(--calmlens-muted); }
 [data-cl-part="chat-list"] { list-style: none; margin: 0; padding: 0; }
 [data-cl-part="chat-day"] {
   padding-block: 20px 8px; text-align: center; font-size: 0.875em; color: var(--calmlens-muted);

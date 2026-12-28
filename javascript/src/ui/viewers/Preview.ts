@@ -4,7 +4,7 @@ import { serverDraw } from "../ServerHtml";
 import { serverRoot } from "../ServerTheme";
 import type { SpreadsheetViewerOptions } from "./ViewerAsset";
 import {
-  drawNotice,
+  drawLoading,
   drawSheet,
   drawSheets,
   drawText,
@@ -51,11 +51,11 @@ export function renderViewerPreview(kind: ViewerKind, options: SpreadsheetViewer
         asset.content?.preview &&
           el("img", { src: urls.url("preview"), alt: label ?? asset.altText ?? "", width: "100%" }),
       ]);
-    return frame(drawNotice(serverDraw, messages.loading, fallback));
+    return frame(drawLoading(serverDraw, messages.loading, options.icons, fallback));
   }
 
   const text = viewerText(options);
-  if (text === undefined) return frame(drawNotice(serverDraw, messages.loading));
+  if (text === undefined) return frame(drawLoading(serverDraw, messages.loading, options.icons));
   if (kind === "text") return frame(drawText(serverDraw, { text, label }, messages));
   const sheets = readSheets(text);
   const [first] = sheets;

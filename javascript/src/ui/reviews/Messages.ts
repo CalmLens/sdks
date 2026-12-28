@@ -1,4 +1,5 @@
-import { commentsErrorMessage, formatCommentsMessage } from "../comments/Messages";
+import { commentsErrorMessage } from "../comments/Messages";
+import { mergeText } from "../WidgetText";
 
 export interface ReviewsMessages {
   title: string;
@@ -165,14 +166,9 @@ export const DEFAULT_REVIEWS_MESSAGES: ReviewsMessages = {
 };
 
 export const resolveReviewsMessages = (overrides?: Partial<ReviewsMessages>): ReviewsMessages =>
-  overrides
-    ? ({ ...DEFAULT_REVIEWS_MESSAGES, ...overrides } as ReviewsMessages)
-    : DEFAULT_REVIEWS_MESSAGES;
+  mergeText(DEFAULT_REVIEWS_MESSAGES, overrides);
 
-export const formatReviewsMessage = (
-  template: string,
-  values: Record<string, string | number> = {},
-): string => formatCommentsMessage(template, values);
+export { formatMessage as formatReviewsMessage } from "../WidgetText";
 
 export const reviewsErrorMessage = (error: unknown, messages: ReviewsMessages): string => {
   const code =

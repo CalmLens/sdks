@@ -137,9 +137,12 @@ export function createIcon(name: IconName, icons?: WidgetIcons) {
   return svg;
 }
 
+/** Marks the spinner icon, which turns while it shows. */
+export const SPINNER_PART = "spinner";
+
 /** A decorative indicator. The surrounding control or status supplies its accessible name. */
 export function createSpinner(icons?: WidgetIcons): SVGSVGElement {
   const spinner = createIcon("spinner", icons);
-  spinner.setAttribute("data-cl-part", "spinner");
+  spinner.setAttribute("data-cl-part", SPINNER_PART);
   return spinner;
 }

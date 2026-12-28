@@ -4,7 +4,7 @@ import { formatDateTime } from "../DateTime";
 import { formatMessage } from "../Messages";
 import { MountedWidget, ServerRoot, type WidgetHandle, type WidgetLook } from "../MountedWidget";
 import { isSafeMediaUrl } from "../SafeUrl";
-import { buttonTemplate } from "../WidgetTemplates";
+import { buttonTemplate, errorTemplate, noticeTemplate } from "../WidgetTemplates";
 import { errorText, mergeText } from "../WidgetText";
 import type { ReviewQueueDecision, ReviewQueueItem } from "./Item";
 import { DEFAULT_REVIEW_QUEUE_MESSAGES, type ReviewQueueMessages } from "./Messages";
@@ -308,7 +308,7 @@ class ReviewQueue extends MountedWidget<ReviewQueueOptions> implements ReviewQue
           }}
         ></textarea>
       </div>
-      ${this.#error ? html`<p id=${errorId} data-cl-part="queue-error" role="alert">${this.#error}</p>` : nothing}
+      ${errorTemplate({ part: "queue-error", id: errorId, message: this.#error })}
       <div role="group" aria-label=${text.decide} data-cl-part="queue-decisions">
         ${decisions.map((decision) =>
           buttonTemplate({
@@ -322,14 +322,6 @@ class ReviewQueue extends MountedWidget<ReviewQueueOptions> implements ReviewQue
     `;
   }
 
-  #status(title: string, body: string, action: string | undefined): TemplateResult {
-    return html`<div data-cl-part="queue-status">
-      <h2 data-cl-part="queue-title" tabindex="-1">${title}</h2>
-      ${body ? html`<p>${body}</p>` : nothing}
-      ${action ? buttonTemplate({ label: action, onClick: () => void this.reload() }) : nothing}
-    </div>`;
-  }
-
   protected template(): TemplateResult {
     const text = this.#text;
     const [item] = this.#items;
@@ -339,10 +331,27 @@ class ReviewQueue extends MountedWidget<ReviewQueueOptions> implements ReviewQue
           item
             ? this.#review(item, text)
             : this.#loading
-              ? this.#status(text.loading, "", undefined)
+              ? noticeTemplate({
+                  part: "queue-status",
+                  tone: "loading",
+                  message: text.loading,
+                  icons: this.options.icons,
+                })
               : this.#loadError
-                ? this.#status(this.#loadError, "", text.retry)
-                : this.#status(text.emptyTitle, text.empty, text.refresh)
+                ? noticeTemplate({
+                    part: "queue-status",
+                    tone: "error",
+                    title: html`<h2 data-cl-part="queue-title" tabindex="-1">${this.#loadError}</h2>`,
+                    message: "",
+                    action: { label: text.retry, onClick: () => void this.reload() },
+                  })
+                : noticeTemplate({
+                    part: "queue-status",
+                    tone: "empty",
+                    title: html`<h2 data-cl-part="queue-title" tabindex="-1">${text.emptyTitle}</h2>`,
+                    message: text.empty,
+                    action: { label: text.refresh, onClick: () => void this.reload() },
+                  })
         }
         <p data-cl-part="sr" role="status">${this.#announcement}</p>
       </section>

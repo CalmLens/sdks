@@ -1,7 +1,7 @@
 import { html, nothing, type TemplateResult } from "lit-html";
 import { live } from "lit-html/directives/live.js";
 import { MountedWidget, ServerRoot, type WidgetHandle, type WidgetLook } from "../MountedWidget";
-import { buttonTemplate } from "../WidgetTemplates";
+import { buttonTemplate, errorTemplate } from "../WidgetTemplates";
 import { errorText, mergeText } from "../WidgetText";
 import { DEFAULT_REPORT_MESSAGES, type ReportMessages } from "./Messages";
 
@@ -232,7 +232,7 @@ class ReportDialog<S>
             }}
           ></textarea>
         </label>
-        ${error ? html`<p id=${errorId} data-cl-part="report-error" role="alert">${error.text}</p>` : nothing}
+        ${errorTemplate({ part: "report-error", id: errorId, message: error?.text })}
         <div data-cl-part="report-actions">
           ${buttonTemplate({ label: text.cancel, onClick: () => this.close() })}
           ${buttonTemplate({

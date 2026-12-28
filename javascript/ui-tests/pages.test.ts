@@ -1,5 +1,7 @@
-import { afterEach, describe, expect, it, mock } from "bun:test";
+import { afterEach, describe, expect, it, mock, onTestFinished } from "bun:test";
 import { fireEvent, waitFor, within } from "@testing-library/dom";
+import { enablePdf } from "../src/ui";
+import { getPdfLoaders, type PdfLoaders } from "../src/ui/MediaLibraries";
 import type { PageStripDocument } from "../src/ui/pages";
 import { type MountedBinding, WIDGET_BINDINGS } from "./widget-mount";
 
@@ -13,6 +15,7 @@ const messages = {
   add: "msg:add {page}",
   moved: "msg:moved {page} {number}/{total}",
   failed: "msg:failed",
+  retry: "msg:retry",
 };
 
 const pdf = (numPages: number): PageStripDocument => ({
@@ -103,5 +106,24 @@ describe.each(WIDGET_BINDINGS)("CalmLensPageStrip ($name)", ({ mount }) => {
   it("says when the PDF can't be opened", async () => {
     mounted = await mount("CalmLensPageStrip", { src: "javascript:alert(1)", messages });
     await waitFor(() => expect(view().getByText(messages.failed)).toBeTruthy());
+  });
+
+  it("opens the PDF again from the failure notice's button", async () => {
+    const loaders = getPdfLoaders();
+    onTestFinished(() => {
+      // Nothing was registered before, which later tests rely on
+      enablePdf(loaders as PdfLoaders);
+    });
+    const pdfjs = mock(async () => {
+      throw new Error("offline");
+    });
+    enablePdf({ pdfjs });
+    mounted = await mount("CalmLensPageStrip", {
+      src: "https://cdn.example.test/report.pdf",
+      messages,
+    });
+    await press(messages.retry);
+    await waitFor(() => expect(pdfjs).toHaveBeenCalledTimes(2));
+    await view().findByRole("button", { name: messages.retry });
   });
 });

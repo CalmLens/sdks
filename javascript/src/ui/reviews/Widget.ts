@@ -48,7 +48,13 @@ import { templateHtml } from "../ServerHtml";
 import { applySiteTheme } from "../SiteTheme";
 import { tokenRequestHeaders } from "../TokenRequest";
 import type { UploadControllerOptions } from "../UploadController";
-import { iconTemplate } from "../WidgetTemplates";
+import {
+  avatarTemplate,
+  buttonTemplate,
+  errorTemplate,
+  iconTemplate,
+  noticeTemplate,
+} from "../WidgetTemplates";
 import {
   formatReviewsMessage,
   type ReviewsMessages,
@@ -136,13 +142,6 @@ const formatDate = (timestamp: number, server: boolean): string => {
   } catch {
     return new Date(timestamp).toISOString().slice(0, 10);
   }
-};
-
-const initials = (name: string): string => {
-  const parts = name.trim().split(/\s+/).filter(Boolean);
-  if (!parts.length) return "?";
-  if (parts.length === 1) return parts[0]!.slice(0, 2).toUpperCase();
-  return `${parts[0]![0] ?? ""}${parts[parts.length - 1]![0] ?? ""}`.toUpperCase();
 };
 
 const starsTemplate = (
@@ -244,6 +243,8 @@ function makeReviews(
   let activeKey = loadKey(options);
 
   let loading = true;
+  /** Until a token's sign-in is settled, it isn't known whether to offer signing in. */
+  let signingIn = false;
   let loadError: string | null = null;
   let loadingMore = false;
   let thread: ReviewsThread | null = null;
@@ -1010,7 +1011,9 @@ function makeReviews(
               ? html`<button type="button" data-cl-button="outline" @click=${() => void handleSignOut()}>
                   ${messages.signOut}
                 </button>`
-              : html`<button type="button" data-cl-button="outline" @click=${() => void handleSignInClick()}>
+              : signingIn
+                ? nothing
+                : html`<button type="button" data-cl-button="outline" @click=${() => void handleSignInClick()}>
                   ${messages.signIn}
                 </button>`
           }
@@ -1018,6 +1021,19 @@ function makeReviews(
       </div>
     `;
   };
+
+  /** Pictures that didn't load, whose authors show by their initial. */
+  const brokenAvatars = new Set<string>();
+
+  const submitButton = (label: string, busy: boolean): TemplateResult =>
+    buttonTemplate({
+      label,
+      variant: "primary",
+      type: "submit",
+      busy,
+      disabled: busy,
+      icons: options.icons,
+    });
 
   const renderAuthBox = (): TemplateResult | typeof nothing => {
     if (authStep === "closed" || session) return nothing;
@@ -1035,11 +1051,9 @@ function makeReviews(
               authEmail = (e.target as HTMLInputElement).value;
             }}
           />
-          ${authError ? html`<p data-cl-part="reviews-error" role="alert">${authError}</p>` : nothing}
+          ${errorTemplate({ part: "reviews-error", message: authError })}
           <div data-cl-part="reviews-auth-row">
-            <button type="submit" data-cl-button="primary" ?disabled=${authBusy}>
-              ${messages.sendCode}
-            </button>
+            ${submitButton(messages.sendCode, authBusy)}
             <button
               type="button"
               data-cl-button="outline"
@@ -1099,11 +1113,9 @@ function makeReviews(
             authName = (e.target as HTMLInputElement).value;
           }}
         />
-        ${authError ? html`<p data-cl-part="reviews-error" role="alert">${authError}</p>` : nothing}
+        ${errorTemplate({ part: "reviews-error", message: authError })}
         <div data-cl-part="reviews-auth-row">
-          <button type="submit" data-cl-button="primary" ?disabled=${authBusy}>
-            ${messages.verifyCode}
-          </button>
+          ${submitButton(messages.verifyCode, authBusy)}
           <button
             type="button"
             data-cl-button="bare"
@@ -1192,11 +1204,9 @@ function makeReviews(
                 }}
               ></textarea>
             </label>
-            ${editError ? html`<p data-cl-part="reviews-error" role="alert">${editError}</p>` : nothing}
+            ${errorTemplate({ part: "reviews-error", message: editError })}
             <div data-cl-part="reviews-auth-row">
-              <button type="submit" data-cl-button="primary" ?disabled=${editSaving}>
-                ${messages.saveChanges}
-              </button>
+              ${submitButton(messages.saveChanges, editSaving)}
               <button
                 type="button"
                 data-cl-button="outline"
@@ -1295,11 +1305,9 @@ function makeReviews(
               }}
             ></textarea>
           </label>
-          ${formError ? html`<p data-cl-part="reviews-error" role="alert">${formError}</p>` : nothing}
+          ${errorTemplate({ part: "reviews-error", message: formError })}
           <div data-cl-part="reviews-auth-row">
-            <button type="submit" data-cl-button="primary" ?disabled=${submitting}>
-              ${messages.submit}
-            </button>
+            ${submitButton(messages.submit, submitting)}
           </div>
         </form>
       </div>
@@ -1335,9 +1343,15 @@ function makeReviews(
             }
             ${
               visible
-                ? html`<span data-cl-part="review-avatar" aria-hidden="true">
-                    ${avatarUrl ? html`<img src=${avatarUrl} alt="" />` : initials(post.author.name)}
-                  </span>`
+                ? avatarTemplate({
+                    part: "review-avatar",
+                    name: post.author.name,
+                    url: avatarUrl && !brokenAvatars.has(avatarUrl) ? avatarUrl : undefined,
+                    onError: () => {
+                      if (avatarUrl) brokenAvatars.add(avatarUrl);
+                      draw();
+                    },
+                  })
                 : nothing
             }
             <span data-cl-part="review-author">${authorName}</span>
@@ -1516,11 +1530,9 @@ function makeReviews(
                         replyBody = (e.target as HTMLTextAreaElement).value;
                       }}
                     ></textarea>
-                    ${replyError ? html`<p data-cl-part="reviews-error" role="alert">${replyError}</p>` : nothing}
+                    ${errorTemplate({ part: "reviews-error", message: replyError })}
                     <div data-cl-part="reviews-auth-row">
-                      <button type="submit" data-cl-button="primary" ?disabled=${replySaving}>
-                        ${messages.postReply}
-                      </button>
+                      ${submitButton(messages.postReply, replySaving)}
                       <button
                         type="button"
                         data-cl-button="bare"
@@ -1582,17 +1594,24 @@ function makeReviews(
         ${renderAuthBox()}
         ${formStatus ? html`<p data-cl-part="reviews-status" role="status">${formStatus}</p>` : nothing}
         ${reportStatus ? html`<p data-cl-part="reviews-status" role="status">${reportStatus}</p>` : nothing}
-        ${loading ? html`<p data-cl-part="reviews-notice" role="status">${messages.loading}</p>` : nothing}
+        ${
+          loading
+            ? noticeTemplate({
+                part: "reviews-notice",
+                tone: "loading",
+                message: messages.loading,
+                icons: options.icons,
+              })
+            : nothing
+        }
         ${
           loadError
-            ? html`
-                <div data-cl-part="reviews-notice" role="alert">
-                  <p data-cl-part="reviews-error">${loadError}</p>
-                  <button type="button" data-cl-button="outline" @click=${() => void loadThread()}>
-                    ${messages.retry}
-                  </button>
-                </div>
-              `
+            ? noticeTemplate({
+                part: "reviews-notice",
+                tone: "error",
+                message: loadError,
+                action: { label: messages.retry, onClick: () => void loadThread() },
+              })
             : nothing
         }
         ${!loading && !loadError ? renderComposerArea() : nothing}
@@ -1602,22 +1621,22 @@ function makeReviews(
               ? html`<ol data-cl-part="reviews-list">
                   ${repeat(posts, (post) => post.id, renderReviewItem)}
                 </ol>`
-              : html`<p data-cl-part="reviews-notice">
-                  ${hasFilters ? messages.noMatches : messages.empty}
-                </p>`
+              : noticeTemplate({
+                  part: "reviews-notice",
+                  tone: "empty",
+                  message: hasFilters ? messages.noMatches : messages.empty,
+                })
             : nothing
         }
         ${
           nextCursor
             ? html`<div>
-                <button
-                  type="button"
-                  data-cl-button="outline"
-                  ?disabled=${loadingMore}
-                  @click=${() => void loadThread({ cursor: nextCursor })}
-                >
-                  ${messages.loadMore}
-                </button>
+                ${buttonTemplate({
+                  label: messages.loadMore,
+                  busy: loadingMore,
+                  icons: options.icons,
+                  onClick: () => void loadThread({ cursor: nextCursor }),
+                })}
               </div>`
             : nothing
         }
@@ -1664,8 +1683,6 @@ function makeReviews(
     return templateHtml(template());
   }
 
-  // Nothing is drawn while signing in, so this says there's more to come
-  container.setAttribute("aria-busy", "true");
   session = readAuthorSession(options.projectId);
   api.session = session?.session;
   unsubscribeSession = subscribeAuthorSession(options.projectId, (next) => {
@@ -1674,8 +1691,11 @@ function makeReviews(
     draw();
   });
 
+  signingIn = !session;
+  draw();
   void (async () => {
     await ensureTokenSession(false);
+    signingIn = false;
     await loadThread();
   })();
 

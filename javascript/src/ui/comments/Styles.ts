@@ -79,10 +79,9 @@ export const COMMENT_RULES = `
     outline-offset: -2px;
   }
 }
-[data-cl-part="comments-notice"], [data-cl-part="comments-empty"] { margin: 0; color: var(--calmlens-muted); }
-[data-cl-part="comments-notice"] { display: grid; gap: 8px; justify-items: start; }
+[data-cl-part="comments-notice"]:not([data-cl-notice]), [data-cl-part="comments-empty"]:not([data-cl-notice]) { margin: 0; color: var(--calmlens-muted); }
+[data-cl-part="comments-notice"]:not([data-cl-notice]) { display: grid; gap: 8px; justify-items: start; }
 [data-cl-part="comments-notice"] p { margin: 0; }
-[data-cl-part="comments-notice"][role="alert"] > p { color: var(--calmlens-danger); }
 [data-cl-part="comments-account"] { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
 [data-cl-part="comments-header"] [data-cl-part="comments-account"] { gap: 8px; font-size: 0.875em; }
 [data-cl-part="comments-header"] [data-cl-part="comments-account-menu"] { margin-inline-start: 0; }
@@ -151,8 +150,6 @@ export const COMMENT_RULES = `
 }
 [data-cl-part="comments-buttons"] { display: flex; flex-wrap: wrap; gap: 8px; }
 [data-cl-part="comments-note"] { margin: 0; font-size: 0.875em; color: var(--calmlens-muted); }
-[data-cl-part="comments-error"] { margin: 0; font-size: 0.875em; color: var(--calmlens-danger); }
-[data-cl-part="comments-error"]:focus { outline: none; }
 [data-cl-part="comments-input"][aria-invalid="true"],
 [data-cl-part="comments-field"] input[aria-invalid="true"] { border-color: var(--calmlens-danger-border); }
 [data-cl-part="comments-list"] { list-style: none; margin: 0; padding: 0; min-inline-size: 0; }
@@ -204,44 +201,12 @@ export const COMMENT_RULES = `
   inline-size: auto; block-size: auto; max-inline-size: 100%; max-block-size: 22rem; object-fit: contain;
 }
 [data-cl-part="comment-note"] { margin: 0; font-size: 0.875em; color: var(--calmlens-muted); }
-/* While a thread loads: its layout in grey shapes, so nothing moves when it arrives. The widget made
-   again for a thread it showed before keeps that thread's height. */
+/* While a thread loads: the widget made again for a thread it showed before keeps its height. */
 [data-cl-part="comments-content"][data-cl-reserved] { block-size: var(--calmlens-comments-reserved); overflow: clip; }
-[data-cl-part="comments-skeleton"] { display: grid; gap: 16px; }
-[data-cl-part="comments-bone"] {
-  display: block; flex: none; inline-size: 100%; block-size: 0.875em; margin-block: 0.34em; border-radius: 999px;
-  background: var(--calmlens-border);
-}
-[data-cl-part="comments-bone"][data-cl-shape="avatar"] { inline-size: 32px; block-size: 32px; margin: 0; border-radius: 50%; }
-[data-cl-part="comments-bone"][data-cl-shape="name"] { inline-size: 8em; }
-[data-cl-part="comments-bone"][data-cl-shape="text"] { inline-size: 12em; max-inline-size: 50%; }
-[data-cl-part="comments-bone"][data-cl-shape="toggle"] {
-  inline-size: 7em; block-size: 32px; margin: 0; margin-inline-start: auto; border-radius: var(--calmlens-control-radius);
-}
-[data-cl-part="comments-bone"][data-cl-shape="last-line"] { inline-size: 60%; }
-[data-cl-part="comment"][data-cl-skeleton] { gap: 0; }
-[data-cl-part="comment"][data-cl-skeleton] [data-cl-part="comment-header"] { margin-block-end: 6px; }
-[data-cl-part="comments-input"][data-cl-skeleton] { display: block; block-size: calc(4.5em + 22px); }
-[data-cl-button][data-cl-skeleton] { display: inline-block; inline-size: 5em; border-color: transparent; background: var(--calmlens-border); }
-[data-cl-part="comments-more-replies"] > [data-cl-skeleton] { margin-block-end: 8px; }
-@media (prefers-reduced-motion: no-preference) {
-  [data-cl-part="comments-bone"], [data-cl-button][data-cl-skeleton] {
-    background: linear-gradient(90deg, transparent 35%, color-mix(in srgb, var(--calmlens-surface) 70%, transparent) 50%, transparent 65%)
-      var(--calmlens-border);
-    background-size: 300% 100%;
-    animation: calmlens-comments-shimmer 1.6s linear infinite;
-  }
-}
-@keyframes calmlens-comments-shimmer { from { background-position: 100% 0; } to { background-position: 0 0; } }
 /* Comment counts (fillCommentCounts): digits of one width, and an empty element keeps room for a
    count such as "12 comments" (ten figure spaces) until it's filled. */
 :where([data-calmlens-comment-count]) { font-variant-numeric: tabular-nums; }
 :where([data-calmlens-comment-count]:empty)::before { content: "\\2007\\2007\\2007\\2007\\2007\\2007\\2007\\2007\\2007\\2007"; }
-[data-cl-part="comments-avatar"] {
-  display: inline-grid; place-items: center; inline-size: 32px; block-size: 32px; flex: none; border-radius: 50%;
-  object-fit: cover; font-weight: 600; font-size: 0.875rem;
-  color: var(--calmlens-accent-text); background: var(--calmlens-accent);
-}
 [data-cl-part="comment-actions"], [data-cl-part="comments-confirm"] { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
 [data-cl-part="comment-more-menu"] { position: relative; display: inline-flex; }
 [data-cl-part="comment-more-actions"] {

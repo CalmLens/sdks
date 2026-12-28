@@ -316,6 +316,7 @@
   },
   "viewer": {
     "loading": "Loading…",
+    "retry": "Try again",
     "textLabel": "Text",
     "textFailed": "This text can't be shown.",
     "textTruncated": "Showing the first part of a large file.",
@@ -475,6 +476,7 @@
     "removed": "Page {page} left out",
     "added": "Page {page} added",
     "loading": "Loading…",
-    "failed": "These pages can't be shown."
+    "failed": "These pages can't be shown.",
+    "retry": "Try again"
   }
 }

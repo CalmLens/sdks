@@ -101,8 +101,7 @@ export const COMPOSER_RULES = `
   max-inline-size: none; max-block-size: none; border-radius: 0; filter: blur(6px);
 }
 [data-cl-part="composer-box"]:has(> [data-cl-part="composer-input"][aria-invalid="true"]) { border-color: var(--calmlens-danger-border); }
-[data-cl-part="composer-error"] { margin: 0; font-size: 0.875em; color: var(--calmlens-danger); }
-[data-cl-part="composer-error"]:focus { outline: none; }
+span[data-cl-part="composer-error"] { margin: 0; font-size: 0.875em; color: var(--calmlens-danger); }
 @media (prefers-reduced-motion: reduce) {
   [data-cl-part="composer-box"] { transition: none; }
 }

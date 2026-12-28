@@ -65,6 +65,23 @@ export const WIDGET_STYLES = `
   font-family: inherit; font-weight: inherit; font-style: inherit; color: inherit; background: var(--calmlens-surface);
   border: 1px solid var(--calmlens-control-border); border-radius: var(--calmlens-control-radius);
 }
+/* In place of a widget's content while it loads, when it couldn't, or when there's none. */
+[data-cl-notice] {
+  display: grid; place-content: center; justify-items: center; gap: 12px; margin: 0; min-block-size: 200px;
+  padding: 24px 16px; text-align: center; color: var(--calmlens-muted);
+}
+[data-cl-notice] > p { margin: 0; max-inline-size: 40ch; }
+[data-cl-notice="error"] > :is(h2, p) { color: var(--calmlens-danger); font-size: inherit; font-weight: inherit; }
+[data-cl-error] { margin: 0; font-size: 0.875em; color: var(--calmlens-danger); }
+[data-cl-error]:focus { outline: none; }
+[data-cl-avatar] {
+  display: inline-grid; place-items: center; inline-size: 32px; block-size: 32px; flex: none; border-radius: 50%;
+  object-fit: cover; font-weight: 600; font-size: 0.875rem;
+  color: var(--calmlens-accent-text); background: var(--calmlens-accent);
+}
+[data-cl-part="loading"] {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px; color: var(--calmlens-muted);
+}
 [data-cl-part="spinner"] { display: block; width: 1.25em; height: 1.25em; flex: none; stroke-width: 2.5; }
 @keyframes calmlens-spin { to { transform: rotate(1turn); } }
 @media (prefers-reduced-motion: no-preference) {

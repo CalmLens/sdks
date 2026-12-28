@@ -6,7 +6,7 @@ import { isFileAccepted, toInputAccept } from "../FileAccept";
 import type { IconName, WidgetIcons } from "../Icons";
 import { isSafeMediaUrl } from "../SafeUrl";
 import { templateHtml } from "../ServerHtml";
-import { iconTemplate, spinnerTemplate } from "../WidgetTemplates";
+import { buttonTemplate, errorTemplate, iconTemplate, spinnerTemplate } from "../WidgetTemplates";
 import { type ComposerMessages, formatComposerMessage, resolveComposerMessages } from "./Messages";
 import type { ComposerOptions } from "./Widget";
 
@@ -340,27 +340,19 @@ export function composerTemplate(
                 `
                 : nothing
             }
-            <button
-              type="submit"
-              data-cl-button="primary"
-              ?disabled=${Boolean(disabled || busy)}
-              aria-busy=${busy ? "true" : nothing}
-              aria-label=${busy ? submittingLabel : nothing}
-            >${busy ? html`<span aria-hidden="true">${submitLabel}</span>` : submitLabel}${busy ? spinnerTemplate(icons) : nothing}</button>
+            ${buttonTemplate({
+              label: submitLabel,
+              busyLabel: submittingLabel,
+              variant: "primary",
+              type: "submit",
+              busy: Boolean(busy),
+              disabled: Boolean(disabled || busy),
+              icons,
+            })}
           </div>
         </div>
       </div>
-      ${
-        error
-          ? html`<p
-            id=${errorId}
-            data-cl-part="composer-error"
-            role="alert"
-            tabindex=${errorFocusKey ? -1 : nothing}
-            data-cl-focus=${errorFocusKey ?? nothing}
-          >${error}</p>`
-          : nothing
-      }
+      ${errorTemplate({ part: "composer-error", id: errorId, message: error, focusKey: errorFocusKey })}
       ${afterError || nothing}
       ${extraAfterError ?? nothing}
     </form>

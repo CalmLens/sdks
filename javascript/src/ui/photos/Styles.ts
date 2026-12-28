@@ -55,7 +55,7 @@ export const PHOTO_EDITOR_RULES = `
   outline: var(--calmlens-focus-width) solid var(--calmlens-focus-ring); outline-offset: -4px;
 }
 [data-cl-part="photos-action"]:focus-visible { outline-offset: 0; box-shadow: 0 0 0 4px #fff; }
-[data-cl-part="photos-error"] { margin: 12px 0 0; color: var(--calmlens-danger); }
+[data-cl-part="photos-error"] { margin-block-start: 12px; }
 :dir(rtl) > [data-cl-part="photos-action"] > svg { transform: scaleX(-1); }
 @container (max-width: 26rem) {
   [data-cl-part="photos-list"] { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
