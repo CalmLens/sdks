@@ -2412,7 +2412,7 @@ module CalmLens
         processing = (options['processingOptions'] || {}).dup
         processing['retainContent'] = show_project_settings['settings']['retainContent'] if processing['retainContent'].nil?
         keep = processing.is_a?(Hash) && processing['retainContent'] == true
-        context = options['context'].is_a?(Hash) ? select_context(options['context'].fetch('items', []), options['context']['description']) : nil
+        context = used_context(options['context'])
         # Fields the API returns as null when they are not set.
         asset = { 'id' => @create_id.call('asset'), 'projectId' => @project_id, 'parentId' => options['parentId'], 'parentPages' => [],
                   'folderId' => options['folderId'], 'uploaderId' => options['uploaderId'], 'policyId' => options['policyId'],
@@ -2994,6 +2994,11 @@ module CalmLens
         { 'status' => 'evaluated' }.merge(found || { 'qrCodes' => [], 'links' => [] })
       end
 
+      # The context CalmLens uses from what an upload sent; nil when it sent none.
+      def used_context(context)
+        select_context(context.fetch('items', []), context['description']) if context.is_a?(Hash)
+      end
+
       # Like the API, a reply's context references the project's own assets, each read for its text:
       # a text asset's own text or the text found in it. Only the references CalmLens uses are kept:
       # the most recent ones, newest first, while CONTEXT_USED_ITEMS posts and
@@ -3002,23 +3007,8 @@ module CalmLens
       # `missingItems`; one to an asset whose content isn't retained is refused with
       # `context/content-not-retained`. nil when nothing was sent, or nothing sent counts.
       def select_context(items, description = nil)
-        unless description.nil?
-          invalid!('validation/invalid-type', 'context.description', description) unless description.is_a?(String)
-          invalid!('validation/too-small', 'context.description', description) if description.strip.empty?
-          # The API counts UTF-16 units.
-          invalid!('validation/too-big', 'context.description', description) if description.strip.encode('UTF-16LE').bytesize / 2 > CONTEXT_MAX_DESCRIPTION
-        end
-        described = description.nil? ? {} : { 'description' => description.strip }
-        # Like the API's schema, a reference that isn't an asset ID is refused before any lookup.
-        Array(items).each_with_index do |item, index|
-          asset_id = item.is_a?(Hash) ? item['assetId'] : nil
-          next if asset_id.is_a?(String) && asset_id.match?(ASSET_ID_PATTERN)
-
-          path = "context.items.#{index}"
-          invalid!('validation/invalid-type', path, item) unless item.is_a?(Hash)
-          invalid!('validation/invalid-type', "#{path}.assetId", MockValidation.at(item, 'assetId')) unless asset_id.is_a?(String)
-          invalid!('validation/invalid-format', "#{path}.assetId", asset_id)
-        end
+        described = context_description(description)
+        check_context_references(items)
         posts = []
         missing = []
         Array(items).each do |item|
@@ -3044,6 +3034,32 @@ module CalmLens
 
         used = described.merge('items' => selected)
         missing.empty? ? used : used.merge('missingItems' => missing)
+      end
+
+      # The trimmed description a context carries, or an empty hash when it has none.
+      def context_description(description)
+        return {} if description.nil?
+
+        invalid!('validation/invalid-type', 'context.description', description) unless description.is_a?(String)
+        trimmed = description.strip
+        invalid!('validation/too-small', 'context.description', description) if trimmed.empty?
+        # The API counts UTF-16 units.
+        too_long = trimmed.encode('UTF-16LE').bytesize / 2 > CONTEXT_MAX_DESCRIPTION
+        invalid!('validation/too-big', 'context.description', description) if too_long
+        { 'description' => trimmed }
+      end
+
+      # Like the API's schema, a reference that isn't an asset ID is refused before any lookup.
+      def check_context_references(items)
+        Array(items).each_with_index do |item, index|
+          asset_id = item.is_a?(Hash) ? item['assetId'] : nil
+          next if asset_id.is_a?(String) && asset_id.match?(ASSET_ID_PATTERN)
+
+          path = "context.items.#{index}"
+          invalid!('validation/invalid-type', path, item) unless item.is_a?(Hash)
+          invalid!('validation/invalid-type', "#{path}.assetId", MockValidation.at(item, 'assetId')) unless asset_id.is_a?(String)
+          invalid!('validation/invalid-format', "#{path}.assetId", asset_id)
+        end
       end
 
       # An earlier post's text, to the most CalmLens reads of one post; empty once its content is gone.

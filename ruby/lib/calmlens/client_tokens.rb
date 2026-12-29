@@ -107,9 +107,7 @@ module CalmLens
       raise Internal.invalid('Pass at least one capability: read, upload, or author') if capabilities.empty?
 
       changes = { 'w' => flag?(api, 'update'), 'd' => flag?(api, 'delete') }.select { |_, allowed| allowed }
-      if changes.any? && !capabilities.key?('r')
-        raise Internal.invalid('update and delete need read, which sets the files they reach')
-      end
+      raise Internal.invalid('update and delete need read, which sets the files they reach') if changes.any? && !capabilities.key?('r')
 
       { 'v' => 1, 'p' => project_id, 'k' => key_prefix(api_key), 'e' => now + (ttl * 1000) }
         .merge(capabilities, flag?(api, 'skipHumanCheck') ? { 'h' => true } : {}, changes.transform_values { true })
