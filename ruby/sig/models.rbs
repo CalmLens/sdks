@@ -334,6 +334,7 @@ module CalmLens
     def description: () -> String?
     def type: () -> lens_type
     def active: () -> bool
+    def render_on_upload: () -> bool
     def transform: () -> (Hash[String, json_value])?
     def created_at: () -> Integer
     def updated_at: () -> Integer?

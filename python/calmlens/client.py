@@ -3973,12 +3973,13 @@ class Lenses:
 
     def create(self, *, identifier: str, name: str,
                type: LensType, description: str | None = _UNSET, active: bool = _UNSET,
-               transform: ImageTransformOptions | None = _UNSET, options: RequestOptions | None = None) -> Lens:
-        """Create a lens, served unless ``active`` is false. Its identifier must be new to the
+               render_on_upload: bool = _UNSET, transform: ImageTransformOptions | None = _UNSET, options: RequestOptions | None = None) -> Lens:
+        """Create a lens, served unless ``active`` is false. ``render_on_upload`` renders each image
+        through it as soon as it is uploaded and allowed. Its identifier must be new to the
         project (``lens/identifier-taken`` otherwise); use :meth:`ensure` to create or change
         lenses by identifier."""
         merged = _merge("lenses.create", identifier=identifier, name=name, type=type, description=description,
-                        active=active, transform=transform)
+                        active=active, render_on_upload=render_on_upload, transform=transform)
         lens = _load(Lens, self._c._request("POST", self._c._project("lenses"), body=merged))
         self._c._forget_lenses("identifier", lens.identifier)
         return lens
@@ -4002,7 +4003,8 @@ class Lenses:
 
         def cache_key(lens: Mapping[str, Any]) -> str:
             # Absent ``active`` is the API's default, true.
-            return json.dumps({**{k: lens.get(k) for k in ("identifier", "name", "description", "type", "transform")},
+            return json.dumps({**{k: lens.get(k) for k in
+                                  ("identifier", "name", "description", "type", "renderOnUpload", "transform")},
                                "active": lens.get("active", True)}, sort_keys=True, separators=(",", ":"))
         keys = [cache_key(lens) for lens in definitions]
         # Serialize ensure calls so identical concurrent definitions use one request.
@@ -4042,12 +4044,13 @@ class Lenses:
 
     def update(self, *, lens_id: str, name: str = _UNSET,
                description: str | None = _UNSET, type: LensType = _UNSET, active: bool = _UNSET,
-               transform: ImageTransformOptions | None = _UNSET, options: RequestOptions | None = None) -> Lens:
+               render_on_upload: bool = _UNSET, transform: ImageTransformOptions | None = _UNSET, options: RequestOptions | None = None) -> Lens:
         """Change a lens's name, description, type, transform or whether the CDN serves it
-        (``active``); what you leave out stays as it is. ``description=None`` and ``transform=None``
+        (``active``) or renders each image as soon as it is uploaded and allowed
+        (``render_on_upload``); what you leave out stays as it is. ``description=None`` and ``transform=None``
         clear them. The CDN serves the new transform from then on."""
         merged = _merge("lenses.update", lens_id=lens_id, name=name, description=description, type=type,
-                        active=active, transform=transform)
+                        active=active, render_on_upload=render_on_upload, transform=transform)
         lens = _load(Lens, self._c._request("PATCH", self._path(merged.get("lensId")),
                                            body={k: v for k, v in merged.items() if k != "lensId"}))
         self._c._forget_lenses("id", lens.id)

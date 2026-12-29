@@ -4707,10 +4707,22 @@ impl Backend {
         }
         let identifier = text(&definition["identifier"]).to_owned();
         let old = self.lenses.get(&identifier);
+        // Left out, a lens keeps the setting it has, and a new one has it off.
+        if definition["renderOnUpload"].is_null() {
+            definition["renderOnUpload"] =
+                old.map_or(false.into(), |old| old["renderOnUpload"].clone());
+        }
         let same = old.is_some_and(|old| {
-            ["name", "description", "type", "active", "transform"]
-                .iter()
-                .all(|key| old[key] == definition[key])
+            [
+                "name",
+                "description",
+                "type",
+                "active",
+                "renderOnUpload",
+                "transform",
+            ]
+            .iter()
+            .all(|key| old[key] == definition[key])
         });
         let lens = match old {
             Some(old) if same => old.clone(),

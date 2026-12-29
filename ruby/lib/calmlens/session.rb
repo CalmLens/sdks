@@ -203,10 +203,11 @@ module CalmLens
     private
 
     # The fields that identify a lens definition, as canonical JSON: an unset description or
-    # transform is the same definition as an explicit null, and an unset `active` as `true`.
+    # transform is the same definition as an explicit null, and an unset `active` as `true`. An unset
+    # `renderOnUpload` keeps the lens's setting, so it isn't the same definition as `false`.
     def lens_key(lens)
-      fields = { 'identifier' => lens['identifier'], 'name' => lens['name'], 'description' => lens['description'],
-                 'type' => lens['type'], 'transform' => lens['transform'], 'active' => lens.fetch('active', true) }
+      fields = %w[identifier name description type transform renderOnUpload].to_h { |key| [key, lens[key]] }
+      fields['active'] = lens.fetch('active', true)
       JSON.generate(canonical(fields))
     end
 

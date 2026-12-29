@@ -465,6 +465,7 @@ module CalmLens
     name: String,
     type: lens_type,
     ?active: bool,
+    ?render_on_upload: bool,
     ?description: String?,
     ?transform: image_transform_options_input?
   }

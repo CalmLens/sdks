@@ -397,9 +397,9 @@ module CalmLens
 
   class Lenses < Resource
     def list: (?cursor: String, ?page_size: Integer, ?sort: sort, ?request_options: request_options) -> LensPage
-    def create: (identifier: String, name: String, type: lens_type, ?active: bool, ?description: String?, ?transform: image_transform_options_input?, ?request_options: request_options) -> Lens
+    def create: (identifier: String, name: String, type: lens_type, ?active: bool, ?render_on_upload: bool, ?description: String?, ?transform: image_transform_options_input?, ?request_options: request_options) -> Lens
     def retrieve: (String lens_id, ?request_options: request_options) -> Lens
-    def update: (String lens_id, ?name: String, ?description: String?, ?type: lens_type, ?active: bool, ?transform: image_transform_options_input?, ?request_options: request_options) -> Lens
+    def update: (String lens_id, ?name: String, ?description: String?, ?type: lens_type, ?active: bool, ?render_on_upload: bool, ?transform: image_transform_options_input?, ?request_options: request_options) -> Lens
     def ensure: (lenses: Array[lens_definition], ?request_options: request_options) -> Array[Lens]
     def delete: (String lens_id, ?request_options: request_options) -> nil
   end

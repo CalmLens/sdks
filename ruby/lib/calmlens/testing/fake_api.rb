@@ -1784,8 +1784,9 @@ module CalmLens
         old = @state.lenses[definition['identifier']]
         return new_lens(definition) unless old
 
-        definition = active_by_default(definition)
-        same = %w[name type active].all? { |key| old[key] == definition[key] } &&
+        # Left out, the lens keeps its `renderOnUpload`.
+        definition = { 'renderOnUpload' => old['renderOnUpload'] }.merge(active_by_default(definition))
+        same = %w[name type active renderOnUpload].all? { |key| old[key] == definition[key] } &&
                old['description'] == definition['description'] && canonical(old['transform']) == canonical(definition['transform'])
         return old if same
 
@@ -1794,7 +1795,8 @@ module CalmLens
 
       def new_lens(definition)
         now = @now.call
-        lens = { 'id' => @create_id.call('lens'), 'projectId' => @project_id }.merge(active_by_default(definition))
+        lens = { 'id' => @create_id.call('lens'), 'projectId' => @project_id, 'renderOnUpload' => false }
+               .merge(active_by_default(definition))
         @state.lenses[definition['identifier']] = lens.merge('createdAt' => now, 'updatedAt' => now)
       end
 

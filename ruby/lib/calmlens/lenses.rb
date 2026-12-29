@@ -25,6 +25,8 @@ module CalmLens
     # @option options [String] :name
     # @option options [String] :type `image`
     # @option options [Boolean] :active whether the CDN serves it; true by default
+    # @option options [Boolean] :render_on_upload whether to render each image through the lens as soon as it is uploaded and allowed;
+    #   at most five lenses per project do this, the oldest first
     # @option options [String, nil] :description
     # @option options [Hash, String, nil] :transform
     # @return [Lens]
@@ -44,7 +46,8 @@ module CalmLens
       end
     end
 
-    # Changes a lens's name, description, type, transform or whether the CDN serves it.
+    # Changes a lens's name, description, type, transform, whether the CDN serves it or whether it
+    # renders each image as soon as it is uploaded and allowed.
     # @param lens_id [String]
     # @return [Lens]
     def update(lens_id, **options)

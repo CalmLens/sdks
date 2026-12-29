@@ -6886,7 +6886,7 @@ final class MockApi {
   // ------------------------------------------------------------------ Lenses
 
   /** The lens fields a definition sets. */
-  private static final List<String> LENS_FIELDS = List.of("name", "description", "type", "active", "transform");
+  private static final List<String> LENS_FIELDS = List.of("name", "description", "type", "active", "renderOnUpload", "transform");
 
   /**
    * Saves each definition in order, like the API: a new identifier creates a lens, an unchanged
@@ -6913,6 +6913,8 @@ final class MockApi {
     JsonObject existing = lenses.get(str(definition, "identifier"));
     if (existing == null) return saveNewLens(definition);
     JsonObject wanted = withLensDefaults(definition);
+    // Left out, the lens keeps the setting it has.
+    if (!wanted.has("renderOnUpload")) wanted.add("renderOnUpload", existing.get("renderOnUpload"));
     boolean same = LENS_FIELDS.stream().allMatch(key -> canonical(existing.get(key)).equals(canonical(wanted.get(key))));
     if (same) return existing;
     JsonObject lens = existing.deepCopy();
@@ -6933,6 +6935,7 @@ final class MockApi {
     JsonObject lens = new JsonObject();
     lens.addProperty("id", createId("lens"));
     lens.addProperty("projectId", projectId);
+    lens.addProperty("renderOnUpload", false);
     withLensDefaults(definition).entrySet().forEach(e -> lens.add(e.getKey(), e.getValue().deepCopy()));
     long now = now();
     lens.addProperty("createdAt", now);

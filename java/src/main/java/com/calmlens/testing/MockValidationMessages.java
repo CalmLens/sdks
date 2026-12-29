@@ -715,6 +715,7 @@ final class MockValidationMessages {
       index.put("lenses.create identifier validation/too-small", 129);
       index.put("lenses.create name validation/invalid-type", 24);
       index.put("lenses.create name validation/invalid-value", 122);
+      index.put("lenses.create renderOnUpload validation/invalid-type", 20);
       index.put("lenses.create transform validation/invalid-type", 23);
       index.put("lenses.create transform.zzUnknownField validation/invalid-value", 130);
       index.put("lenses.create type validation/invalid-value", 39);
@@ -733,6 +734,7 @@ final class MockValidationMessages {
       index.put("lenses.ensure lenses.*.identifier validation/too-small", 129);
       index.put("lenses.ensure lenses.*.name validation/invalid-type", 24);
       index.put("lenses.ensure lenses.*.name validation/invalid-value", 122);
+      index.put("lenses.ensure lenses.*.renderOnUpload validation/invalid-type", 20);
       index.put("lenses.ensure lenses.*.transform validation/invalid-type", 23);
       index.put("lenses.ensure lenses.*.transform.zzUnknownField validation/invalid-value", 130);
       index.put("lenses.ensure lenses.*.type validation/invalid-value", 39);
@@ -754,6 +756,7 @@ final class MockValidationMessages {
       index.put("lenses.update description validation/invalid-value", 122);
       index.put("lenses.update name validation/invalid-type", 24);
       index.put("lenses.update name validation/invalid-value", 122);
+      index.put("lenses.update renderOnUpload validation/invalid-type", 20);
       index.put("lenses.update transform validation/invalid-type", 23);
       index.put("lenses.update transform.zzUnknownField validation/invalid-value", 130);
       index.put("lenses.update type validation/invalid-value", 39);
@@ -999,14 +1002,14 @@ final class MockValidationMessages {
       index.put("policies.create settings.categorySettings.personal-information.allowances.* validation/unknown-field", 131);
       index.put("policies.create settings.categorySettings.personal-information.allowances.*.action validation/invalid-value", 31);
       index.put("policies.create settings.categorySettings.personal-information.allowances.*.name validation/invalid-type", 24);
-      index.put("policies.create settings.categorySettings.personal-information.allowances.*.name validation/too-big", 120);
-      index.put("policies.create settings.categorySettings.personal-information.allowances.*.name validation/too-small", 129);
-      index.put("policies.create settings.categorySettings.personal-information.allowances.*.unless validation/invalid-type", 19);
     }
   }
 
   private static final class Keys2 {
     static void add(Map<String, Integer> index) {
+      index.put("policies.create settings.categorySettings.personal-information.allowances.*.name validation/too-big", 120);
+      index.put("policies.create settings.categorySettings.personal-information.allowances.*.name validation/too-small", 129);
+      index.put("policies.create settings.categorySettings.personal-information.allowances.*.unless validation/invalid-type", 19);
       index.put("policies.create settings.categorySettings.personal-information.allowances.*.unless validation/too-big", 84);
       index.put("policies.create settings.categorySettings.personal-information.allowances.*.unless validation/too-small", 123);
       index.put("policies.create settings.categorySettings.personal-information.allowances.*.unless.* validation/invalid-value", 51);
@@ -1404,14 +1407,14 @@ final class MockValidationMessages {
       index.put("posts.list threadId validation/invalid-type", 24);
       index.put("posts.update  validation/invalid-type", 22);
       index.put("posts.update  validation/unknown-field", 131);
-      index.put("posts.update featured validation/invalid-type", 20);
-      index.put("posts.update revision validation/invalid-type", 26);
-      index.put("posts.update revision validation/too-small", 126);
     }
   }
 
   private static final class Keys3 {
     static void add(Map<String, Integer> index) {
+      index.put("posts.update featured validation/invalid-type", 20);
+      index.put("posts.update revision validation/invalid-type", 26);
+      index.put("posts.update revision validation/too-small", 126);
       index.put("projects.replaceSettings  validation/invalid-type", 22);
       index.put("projects.replaceSettings  validation/unknown-field", 131);
       index.put("projects.replaceSettings revision validation/invalid-type", 26);
@@ -1809,14 +1812,14 @@ final class MockValidationMessages {
       index.put("threads.list key validation/too-big", 113);
       index.put("threads.list key validation/too-small", 129);
       index.put("threads.list keys validation/invalid-type", 19);
-      index.put("threads.list keys.* validation/invalid-type", 24);
-      index.put("threads.list keys.* validation/too-big", 113);
-      index.put("threads.list keys.* validation/too-small", 129);
     }
   }
 
   private static final class Keys4 {
     static void add(Map<String, Integer> index) {
+      index.put("threads.list keys.* validation/invalid-type", 24);
+      index.put("threads.list keys.* validation/too-big", 113);
+      index.put("threads.list keys.* validation/too-small", 129);
       index.put("threads.list memberId validation/invalid-type", 24);
       index.put("threads.list memberId validation/too-big", 113);
       index.put("threads.list memberId validation/too-small", 129);

@@ -116,6 +116,20 @@ test("a changed file updates only what differs, and prune deletes only when aske
   expect((await client.policies.list()).items.map(({ name }) => name)).toContain("Kids section");
 });
 
+test("a lens's renderOnUpload is applied when the file sets it and otherwise left alone", async () => {
+  const { client } = await newClient();
+  const withLens = (lens: { renderOnUpload?: boolean }): ConfigurationFile => ({
+    lenses: { card: { name: "Card", ...lens } },
+  });
+  await apply(client, withLens({ renderOnUpload: true }));
+  expect((await client.lenses.list()).items[0]?.renderOnUpload).toBe(true);
+  expect((await apply(client, withLens({}))).changes).toEqual([]);
+  expect(
+    (await apply(client, withLens({ renderOnUpload: false }))).changes.map(({ fields }) => fields),
+  ).toEqual([["renderOnUpload"]]);
+  expect((await client.lenses.list()).items[0]?.renderOnUpload).toBe(false);
+});
+
 test("a type's own settings are applied, compared and rejected by name", async () => {
   const { client } = await newClient();
   const withLimit = (maxSizeInBytes: number): ConfigurationFile => ({

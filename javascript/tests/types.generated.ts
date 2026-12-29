@@ -1114,6 +1114,7 @@ type T_shared_53 = {
   description?: string | null;
   type: "image" | "video" | "audio" | "document" | "website";
   active: boolean;
+  renderOnUpload: boolean;
   transform?: { [key: string]: any } | null;
   createdAt: number;
   updatedAt?: number;
@@ -2942,6 +2943,7 @@ export function checkTypes(): void {
           type: "image" | "video" | "audio" | "document" | "website";
           active?: boolean;
           transform?: { [key: string]: any } | null;
+          renderOnUpload?: boolean;
         }[];
       },
       "lenses.ensure options $"
@@ -2971,6 +2973,7 @@ export function checkTypes(): void {
         type: "image" | "video" | "audio" | "document" | "website";
         active?: boolean;
         transform?: { [key: string]: any } | null;
+        renderOnUpload?: boolean;
       },
       "lenses.create options $"
     >
@@ -3006,6 +3009,7 @@ export function checkTypes(): void {
         type?: "image" | "video" | "audio" | "document" | "website";
         active?: boolean;
         transform?: { [key: string]: any } | null;
+        renderOnUpload?: boolean;
       },
       "lenses.update options $"
     >

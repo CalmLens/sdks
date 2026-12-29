@@ -606,17 +606,17 @@ class AsyncLenses:
         """Like :meth:`calmlens.client.Lenses.iter`, for ``async for``."""
         return _aiter(lambda: self._sync.iter(page_size=page_size, sort=sort, options=options))
 
-    async def create(self, *, identifier: str, name: str, type: LensType, description: str | None = _UNSET, active: bool = _UNSET, transform: ImageTransformOptions | None = _UNSET, options: RequestOptions | None = None) -> Lens:
+    async def create(self, *, identifier: str, name: str, type: LensType, description: str | None = _UNSET, active: bool = _UNSET, render_on_upload: bool = _UNSET, transform: ImageTransformOptions | None = _UNSET, options: RequestOptions | None = None) -> Lens:
         """Like :meth:`calmlens.client.Lenses.create`, awaitable."""
-        return await _run(lambda: self._sync.create(identifier=identifier, name=name, type=type, description=description, active=active, transform=transform, options=options))
+        return await _run(lambda: self._sync.create(identifier=identifier, name=name, type=type, description=description, active=active, render_on_upload=render_on_upload, transform=transform, options=options))
 
     async def retrieve(self, *, lens_id: str, options: RequestOptions | None = None) -> Lens:
         """Like :meth:`calmlens.client.Lenses.retrieve`, awaitable."""
         return await _run(lambda: self._sync.retrieve(lens_id=lens_id, options=options))
 
-    async def update(self, *, lens_id: str, name: str = _UNSET, description: str | None = _UNSET, type: LensType = _UNSET, active: bool = _UNSET, transform: ImageTransformOptions | None = _UNSET, options: RequestOptions | None = None) -> Lens:
+    async def update(self, *, lens_id: str, name: str = _UNSET, description: str | None = _UNSET, type: LensType = _UNSET, active: bool = _UNSET, render_on_upload: bool = _UNSET, transform: ImageTransformOptions | None = _UNSET, options: RequestOptions | None = None) -> Lens:
         """Like :meth:`calmlens.client.Lenses.update`, awaitable."""
-        return await _run(lambda: self._sync.update(lens_id=lens_id, name=name, description=description, type=type, active=active, transform=transform, options=options))
+        return await _run(lambda: self._sync.update(lens_id=lens_id, name=name, description=description, type=type, active=active, render_on_upload=render_on_upload, transform=transform, options=options))
 
     async def ensure(self, *, lenses: List[LensDefinition], options: RequestOptions | None = None) -> List[Lens]:
         """Like :meth:`calmlens.client.Lenses.ensure`, awaitable."""

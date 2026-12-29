@@ -7495,6 +7495,9 @@
                         "type": "null"
                       }
                     ]
+                  },
+                  "renderOnUpload": {
+                    "type": "boolean"
                   }
                 },
                 "required": [
@@ -7649,6 +7652,12 @@
                 }
               ]
             }
+          },
+          "renderOnUpload": {
+            "location": "body",
+            "schema": {
+              "type": "boolean"
+            }
           }
         },
         "required": [
@@ -7763,6 +7772,12 @@
                   "type": "null"
                 }
               ]
+            }
+          },
+          "renderOnUpload": {
+            "location": "body",
+            "schema": {
+              "type": "boolean"
             }
           }
         },
@@ -28107,6 +28122,9 @@
         "active": {
           "type": "boolean"
         },
+        "renderOnUpload": {
+          "type": "boolean"
+        },
         "transform": {
           "anyOf": [
             {
@@ -28134,6 +28152,7 @@
         "name",
         "type",
         "active",
+        "renderOnUpload",
         "createdAt"
       ],
       "additionalProperties": false

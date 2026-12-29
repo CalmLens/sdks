@@ -192,6 +192,7 @@ const ENSURE_LENS_ITEM_KEYS = [
   "description",
   "identifier",
   "name",
+  "renderOnUpload",
   "transform",
   "type",
 ] as const;
@@ -206,6 +207,8 @@ const getEnsureLensCacheKey = (options: EnsureLensOptions): string =>
     description: options.description ?? null,
     type: options.type,
     active: options.active ?? true,
+    // Left out, the lens keeps the setting it has.
+    renderOnUpload: options.renderOnUpload ?? null,
     transform: options.transform ?? null,
   });
 

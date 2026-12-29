@@ -16,6 +16,7 @@ use CalmLens\CalmLensObject;
  * @property-read null|string $description
  * @property-read self::TYPE_* $type
  * @property-read bool $active
+ * @property-read bool $renderOnUpload
  * @property-read null|array<string, mixed> $transform
  * @property-read int $createdAt
  * @property-read null|int $updatedAt

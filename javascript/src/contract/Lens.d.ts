@@ -28,5 +28,6 @@ declare const PUBLIC_LENS_SCHEMA: zod.ZodObject<{
   transform: zod.ZodOptional<zod.ZodNullable<zod.ZodRecord<zod.ZodString, zod.ZodUnknown>>>;
   createdAt: zod.ZodNumber;
   updatedAt: zod.ZodOptional<zod.ZodNumber>;
+  renderOnUpload: zod.ZodBoolean;
 }, zod.core.$strip>;
 export type { LensType, PUBLIC_LENS_SCHEMA };

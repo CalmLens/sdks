@@ -16,6 +16,7 @@ public final class Lens extends CalmLensObject {
   @Required private String name;
   @Required private LensType type;
   @Required private Boolean active;
+  @Required private Boolean renderOnUpload;
   private String projectId;
   @Required @JsonAdapter(EpochMillis.class) private Instant createdAt;
   @JsonAdapter(EpochMillis.class) private Instant updatedAt;
@@ -38,6 +39,9 @@ public final class Lens extends CalmLensObject {
 
   /** @return whether the CDN serves the lens */
   public boolean getActive() { return required(active, "active"); }
+
+  /** @return whether each image is rendered through the lens as soon as it is uploaded and allowed */
+  public boolean getRenderOnUpload() { return required(renderOnUpload, "renderOnUpload"); }
 
   /** @return owning project; empty when the API sends none */
   public Optional<String> getProjectId() { return Optional.ofNullable(projectId); }

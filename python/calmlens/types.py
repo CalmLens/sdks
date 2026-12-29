@@ -2001,6 +2001,8 @@ class Lens(CalmLensObject):
     name: str
     type: Union[LensType, str]
     active: bool
+    #: Whether each image is rendered through the lens as soon as it is uploaded and allowed.
+    render_on_upload: bool
     created_at: int
     project_id: Optional[str]
     description: Optional[str]
@@ -2748,6 +2750,9 @@ class LensDefinition(_LensDefinitionRequired, total=False):
     description: Optional[str]
     #: Whether the CDN serves the lens. Defaults to true.
     active: bool
+    #: Whether to render each image through the lens as soon as it is uploaded and allowed. At most five
+    #: lenses per project do this, the oldest first. Left out, it stays as it is: off for a new lens.
+    render_on_upload: bool
     transform: Optional[ImageTransformOptions]
 
 

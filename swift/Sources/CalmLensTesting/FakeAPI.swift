@@ -1867,9 +1867,11 @@ final class FakeAPI: @unchecked Sendable {
     let identifier = definition["identifier"].string ?? ""
     guard state.lenses.has(identifier) else { return newLens(definition) }
     let old = state.lenses[identifier]
-    let definition = activeByDefault(definition)
+    // Left out, the lens keeps its `renderOnUpload`.
+    let given = activeByDefault(definition)
+    let definition = given["renderOnUpload"].isNull ? given.merging([("renderOnUpload", old["renderOnUpload"])]) : given
     let same =
-      ["name", "type", "active"].allSatisfy { old[$0] == definition[$0] } && old["description"] == definition["description"]
+      ["name", "type", "active", "renderOnUpload"].allSatisfy { old[$0] == definition[$0] } && old["description"] == definition["description"]
       && canonical(old["transform"]) == canonical(definition["transform"])
     if same { return old }
     let updated = old.merging(definition).merge([("updatedAt", J(now()))])
@@ -1879,7 +1881,7 @@ final class FakeAPI: @unchecked Sendable {
 
   func newLens(_ definition: J) -> J {
     let now = self.now()
-    let lens: J = ["id": J(createId("lens")), "projectId": J(projectId)]
+    let lens: J = ["id": J(createId("lens")), "projectId": J(projectId), "renderOnUpload": false]
     lens.merge(activeByDefault(definition)).merge([("createdAt", J(now)), ("updatedAt", J(now))])
     state.lenses[definition["identifier"].string ?? ""] = lens
     return lens

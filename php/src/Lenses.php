@@ -49,12 +49,14 @@ final class Lenses extends Resource
     }
 
     /**
-     * Creates a lens from `identifier`, `name`, `type` and an optional `description`, `transform`
-     * and `active` (whether the CDN serves it, true by default). The identifier must be new to the project (`lens/identifier-taken` otherwise).
+     * Creates a lens from `identifier`, `name`, `type` and an optional `description`, `transform`,
+     * `active` (whether the CDN serves it, true by default) and `renderOnUpload` (whether to render
+     * each image through it as soon as it is uploaded and allowed, off by default). The identifier must
+     * be new to the project (`lens/identifier-taken` otherwise).
      *
      * @param array{
      *     identifier: string, name: string, description?: ?string, type: LensType, active?: bool,
-     *     transform?: array<string, mixed>|null,
+     *     renderOnUpload?: bool, transform?: array<string, mixed>|null,
      * } $params
      * @param RequestOptions $requestOptions
      * @return Lens
@@ -80,11 +82,12 @@ final class Lenses extends Resource
 
     /**
      * Changes a lens's `name`, `description`, `type`, `transform` or whether the CDN serves it
-     * (`active`); fields left out stay as they are. The CDN serves the new transform from then on.
+     * (`active`) or renders each image as soon as it is uploaded and allowed (`renderOnUpload`);
+     * fields left out stay as they are. The CDN serves the new transform from then on.
      *
      * @param array{
      *     lensId: string, name?: string, description?: ?string, type?: LensType, active?: bool,
-     *     transform?: array<string, mixed>|null,
+     *     renderOnUpload?: bool, transform?: array<string, mixed>|null,
      * } $params
      * @param RequestOptions $requestOptions
      * @return Lens
@@ -109,7 +112,7 @@ final class Lenses extends Resource
      * @param array{
      *     lenses: list<array{
      *         identifier: string, name: string, description?: ?string, type: LensType, active?: bool,
-     *         transform?: array<string, mixed>|null,
+     *         renderOnUpload?: bool, transform?: array<string, mixed>|null,
      *     }>,
      * } $params
      * @param RequestOptions $requestOptions

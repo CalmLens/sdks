@@ -37,6 +37,8 @@ export interface LensConfig {
   description?: string | null;
   type?: Lens["type"];
   active?: boolean;
+  /** Renders each image as soon as it's uploaded and allowed. Left out, the project's setting stays. */
+  renderOnUpload?: boolean;
   transform?: Lens["transform"];
 }
 
@@ -164,6 +166,7 @@ const LENS_KEYS = Object.keys({
   description: true,
   type: true,
   active: true,
+  renderOnUpload: true,
   transform: true,
 } satisfies Record<keyof LensConfig, true>);
 
@@ -617,6 +620,7 @@ const lensValues = (identifier: string, lens: LensConfig) => ({
   description: lens.description ?? null,
   type: lens.type ?? "image",
   active: lens.active ?? true,
+  ...(lens.renderOnUpload !== undefined && { renderOnUpload: lens.renderOnUpload }),
   transform: lens.transform ?? null,
 });
 

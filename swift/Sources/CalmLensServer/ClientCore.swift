@@ -604,11 +604,13 @@ package final class ClientCore: @unchecked Sendable {
   }
 
   /// The fields that identify a lens definition, as canonical JSON: an unset description or transform
-  /// is the same definition as an explicit null, and an unset `active` as `true`.
+  /// is the same definition as an explicit null, and an unset `active` as `true`. An unset
+  /// `renderOnUpload` keeps the lens's setting, so it isn't the same definition as `false`.
   static func lensKey(_ lens: JSONValue) -> String {
     let fields: [String: JSONValue] = [
       "identifier": lens["identifier"] ?? .null, "name": lens["name"] ?? .null, "description": lens["description"] ?? .null,
       "type": lens["type"] ?? .null, "transform": lens["transform"] ?? .null, "active": lens["active"] ?? .bool(true),
+      "renderOnUpload": lens["renderOnUpload"] ?? .null,
     ]
     return JSONValue.object(fields).jsonText
   }

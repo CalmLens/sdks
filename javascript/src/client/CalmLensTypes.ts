@@ -1057,6 +1057,11 @@ export type EnsureLensOptions = Pick<
 > & {
   /** Whether the CDN serves the lens. Defaults to true. */
   active?: boolean;
+  /**
+   * Whether to render each image through the lens as soon as it is uploaded and allowed. At most
+   * five lenses per project do this, the oldest first. Left out, it stays as it is: off for a new lens.
+   */
+  renderOnUpload?: boolean;
 };
 
 export interface EnsureLensesOptions {

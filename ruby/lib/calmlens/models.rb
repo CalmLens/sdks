@@ -502,6 +502,7 @@ module CalmLens
     description: ["description", nil],
     type: ["type", nil],
     active: ["active", nil],
+    render_on_upload: ["renderOnUpload", nil],
     transform: ["transform", nil],
     created_at: ["createdAt", nil],
     updated_at: ["updatedAt", nil]

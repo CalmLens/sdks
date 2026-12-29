@@ -3182,6 +3182,7 @@ public struct Lens: CalmLensResult {
   public var description: String?
   public var type: Lens.LensType
   public var active: Bool
+  public var renderOnUpload: Bool
   public var transform: [String: JSONValue]?
   public var createdAt: Int
   public var updatedAt: Int?
@@ -3190,7 +3191,7 @@ public struct Lens: CalmLensResult {
   /// What the API answered to the request that returned this value; it takes no part in comparisons.
   @ResponseMetadata public var lastResponse: LastResponse?
 
-  public init(id: String, projectId: String? = nil, identifier: String, name: String, description: String? = nil, type: Lens.LensType, active: Bool, transform: [String: JSONValue]? = nil, createdAt: Int, updatedAt: Int? = nil) {
+  public init(id: String, projectId: String? = nil, identifier: String, name: String, description: String? = nil, type: Lens.LensType, active: Bool, renderOnUpload: Bool, transform: [String: JSONValue]? = nil, createdAt: Int, updatedAt: Int? = nil) {
     self.id = id
     self.projectId = projectId
     self.identifier = identifier
@@ -3198,12 +3199,13 @@ public struct Lens: CalmLensResult {
     self.description = description
     self.type = type
     self.active = active
+    self.renderOnUpload = renderOnUpload
     self.transform = transform
     self.createdAt = createdAt
     self.updatedAt = updatedAt
   }
 
-  public static let knownKeys: Set<String> = ["id", "projectId", "identifier", "name", "description", "type", "active", "transform", "createdAt", "updatedAt"]
+  public static let knownKeys: Set<String> = ["id", "projectId", "identifier", "name", "description", "type", "active", "renderOnUpload", "transform", "createdAt", "updatedAt"]
 
   public init(from decoder: any Decoder) throws {
     let container = try decoder.container(keyedBy: JSONKey.self)
@@ -3214,6 +3216,7 @@ public struct Lens: CalmLensResult {
     self.description = try container.decodeIfPresent(String.self, forKey: "description")
     self.type = try container.decode(Lens.LensType.self, forKey: "type")
     self.active = try container.decode(Bool.self, forKey: "active")
+    self.renderOnUpload = try container.decode(Bool.self, forKey: "renderOnUpload")
     self.transform = try container.decodeIfPresent([String: JSONValue].self, forKey: "transform")
     self.createdAt = try container.decode(Int.self, forKey: "createdAt")
     self.updatedAt = try container.decodeIfPresent(Int.self, forKey: "updatedAt")
@@ -3229,6 +3232,7 @@ public struct Lens: CalmLensResult {
     try container.encodeIfPresent(self.description, forKey: "description", sentNull: additionalFields["description"] == .null)
     try container.encode(self.type, forKey: "type")
     try container.encode(self.active, forKey: "active")
+    try container.encode(self.renderOnUpload, forKey: "renderOnUpload")
     try container.encodeIfPresent(self.transform, forKey: "transform", sentNull: additionalFields["transform"] == .null)
     try container.encode(self.createdAt, forKey: "createdAt")
     try container.encodeIfPresent(self.updatedAt, forKey: "updatedAt", sentNull: additionalFields["updatedAt"] == .null)
@@ -3278,19 +3282,21 @@ public struct LensesCreateOptions: CalmLensModel {
   public var type: Lens.LensType
   public var active: Bool?
   public var transform: Nullable<[String: JSONValue]>?
+  public var renderOnUpload: Bool?
   /// Fields this version of the SDK doesn't know, and fields the API sent as null, as the API sent them.
   public var additionalFields: [String: JSONValue] = [:]
 
-  public init(identifier: String, name: String, description: Nullable<String>? = nil, type: Lens.LensType, active: Bool? = nil, transform: Nullable<[String: JSONValue]>? = nil) {
+  public init(identifier: String, name: String, description: Nullable<String>? = nil, type: Lens.LensType, active: Bool? = nil, transform: Nullable<[String: JSONValue]>? = nil, renderOnUpload: Bool? = nil) {
     self.identifier = identifier
     self.name = name
     self.description = description
     self.type = type
     self.active = active
     self.transform = transform
+    self.renderOnUpload = renderOnUpload
   }
 
-  public static let knownKeys: Set<String> = ["identifier", "name", "description", "type", "active", "transform"]
+  public static let knownKeys: Set<String> = ["identifier", "name", "description", "type", "active", "transform", "renderOnUpload"]
 
   public init(from decoder: any Decoder) throws {
     let container = try decoder.container(keyedBy: JSONKey.self)
@@ -3300,6 +3306,7 @@ public struct LensesCreateOptions: CalmLensModel {
     self.type = try container.decode(Lens.LensType.self, forKey: "type")
     self.active = try container.decodeIfPresent(Bool.self, forKey: "active")
     self.transform = try container.decodeNullable([String: JSONValue].self, forKey: "transform")
+    self.renderOnUpload = try container.decodeIfPresent(Bool.self, forKey: "renderOnUpload")
     self.additionalFields = try container.unknownFields(known: Self.knownKeys)
   }
 
@@ -3311,6 +3318,7 @@ public struct LensesCreateOptions: CalmLensModel {
     try container.encode(self.type, forKey: "type")
     try container.encodeIfPresent(self.active, forKey: "active")
     try container.encodeNullable(self.transform, forKey: "transform")
+    try container.encodeIfPresent(self.renderOnUpload, forKey: "renderOnUpload")
     try container.encodeUnknownFields(additionalFields, known: Self.knownKeys)
   }
 }
@@ -3380,18 +3388,20 @@ public struct LensesUpdateOptions: CalmLensModel {
   public var type: Lens.LensType?
   public var active: Bool?
   public var transform: Nullable<[String: JSONValue]>?
+  public var renderOnUpload: Bool?
   /// Fields this version of the SDK doesn't know, and fields the API sent as null, as the API sent them.
   public var additionalFields: [String: JSONValue] = [:]
 
-  public init(name: String? = nil, description: Nullable<String>? = nil, type: Lens.LensType? = nil, active: Bool? = nil, transform: Nullable<[String: JSONValue]>? = nil) {
+  public init(name: String? = nil, description: Nullable<String>? = nil, type: Lens.LensType? = nil, active: Bool? = nil, transform: Nullable<[String: JSONValue]>? = nil, renderOnUpload: Bool? = nil) {
     self.name = name
     self.description = description
     self.type = type
     self.active = active
     self.transform = transform
+    self.renderOnUpload = renderOnUpload
   }
 
-  public static let knownKeys: Set<String> = ["name", "description", "type", "active", "transform"]
+  public static let knownKeys: Set<String> = ["name", "description", "type", "active", "transform", "renderOnUpload"]
 
   public init(from decoder: any Decoder) throws {
     let container = try decoder.container(keyedBy: JSONKey.self)
@@ -3400,6 +3410,7 @@ public struct LensesUpdateOptions: CalmLensModel {
     self.type = try container.decodeIfPresent(Lens.LensType.self, forKey: "type")
     self.active = try container.decodeIfPresent(Bool.self, forKey: "active")
     self.transform = try container.decodeNullable([String: JSONValue].self, forKey: "transform")
+    self.renderOnUpload = try container.decodeIfPresent(Bool.self, forKey: "renderOnUpload")
     self.additionalFields = try container.unknownFields(known: Self.knownKeys)
   }
 
@@ -3410,6 +3421,7 @@ public struct LensesUpdateOptions: CalmLensModel {
     try container.encodeIfPresent(self.type, forKey: "type")
     try container.encodeIfPresent(self.active, forKey: "active")
     try container.encodeNullable(self.transform, forKey: "transform")
+    try container.encodeIfPresent(self.renderOnUpload, forKey: "renderOnUpload")
     try container.encodeUnknownFields(additionalFields, known: Self.knownKeys)
   }
 }
@@ -7048,19 +7060,21 @@ extension LensesEnsureOptions {
     public var type: Lens.LensType
     public var active: Bool?
     public var transform: Nullable<[String: JSONValue]>?
+    public var renderOnUpload: Bool?
     /// Fields this version of the SDK doesn't know, and fields the API sent as null, as the API sent them.
     public var additionalFields: [String: JSONValue] = [:]
 
-    public init(identifier: String, name: String, description: Nullable<String>? = nil, type: Lens.LensType, active: Bool? = nil, transform: Nullable<[String: JSONValue]>? = nil) {
+    public init(identifier: String, name: String, description: Nullable<String>? = nil, type: Lens.LensType, active: Bool? = nil, transform: Nullable<[String: JSONValue]>? = nil, renderOnUpload: Bool? = nil) {
       self.identifier = identifier
       self.name = name
       self.description = description
       self.type = type
       self.active = active
       self.transform = transform
+      self.renderOnUpload = renderOnUpload
     }
 
-    public static let knownKeys: Set<String> = ["identifier", "name", "description", "type", "active", "transform"]
+    public static let knownKeys: Set<String> = ["identifier", "name", "description", "type", "active", "transform", "renderOnUpload"]
 
     public init(from decoder: any Decoder) throws {
       let container = try decoder.container(keyedBy: JSONKey.self)
@@ -7070,6 +7084,7 @@ extension LensesEnsureOptions {
       self.type = try container.decode(Lens.LensType.self, forKey: "type")
       self.active = try container.decodeIfPresent(Bool.self, forKey: "active")
       self.transform = try container.decodeNullable([String: JSONValue].self, forKey: "transform")
+      self.renderOnUpload = try container.decodeIfPresent(Bool.self, forKey: "renderOnUpload")
       self.additionalFields = try container.unknownFields(known: Self.knownKeys)
     }
 
@@ -7081,6 +7096,7 @@ extension LensesEnsureOptions {
       try container.encode(self.type, forKey: "type")
       try container.encodeIfPresent(self.active, forKey: "active")
       try container.encodeNullable(self.transform, forKey: "transform")
+      try container.encodeIfPresent(self.renderOnUpload, forKey: "renderOnUpload")
       try container.encodeUnknownFields(additionalFields, known: Self.knownKeys)
     }
   }

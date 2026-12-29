@@ -4233,6 +4233,11 @@ pub struct LensDefinition {
     /// Whether the CDN serves the lens. Defaults to `true`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub active: Option<bool>,
+    /// Whether to render each image through the lens as soon as it is uploaded and allowed. At
+    /// most five lenses per project do this, the oldest first. Left out, it stays as it is: off
+    /// for a new lens.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub render_on_upload: Option<bool>,
     /// The image transform options the lens applies.
     #[serde(default, skip_serializing_if = "Patch::is_missing")]
     pub transform: Patch<ImageTransformOptions>,
@@ -4247,6 +4252,7 @@ impl LensDefinition {
             description: Default::default(),
             lens_type: Default::default(),
             active: Default::default(),
+            render_on_upload: Default::default(),
             transform: Default::default(),
         }
     }
@@ -4264,6 +4270,7 @@ impl LensDefinition {
             lens_type: lens_type.into(),
             description: Default::default(),
             active: Default::default(),
+            render_on_upload: Default::default(),
             transform: Default::default(),
         }
     }
@@ -4280,6 +4287,13 @@ impl LensDefinition {
     /// Whether the CDN serves the lens. Defaults to `true`.
     pub fn active(mut self, value: bool) -> Self {
         self.active = Some(value);
+        self
+    }
+    /// Whether to render each image through the lens as soon as it is uploaded and allowed. At
+    /// most five lenses per project do this, the oldest first. Left out, it stays as it is: off
+    /// for a new lens.
+    pub fn render_on_upload(mut self, value: bool) -> Self {
+        self.render_on_upload = Some(value);
         self
     }
     /// The image transform options the lens applies.
@@ -4408,6 +4422,9 @@ pub struct UpdateLens {
     /// Whether the CDN serves the lens.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub active: Option<bool>,
+    /// Whether to render each image through the lens as soon as it is uploaded and allowed.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub render_on_upload: Option<bool>,
     /// The image transform options; the CDN serves the new transform from then on.
     #[serde(default, skip_serializing_if = "Patch::is_missing")]
     pub transform: Patch<ImageTransformOptions>,
@@ -4422,6 +4439,7 @@ impl UpdateLens {
             description: Default::default(),
             lens_type: Default::default(),
             active: Default::default(),
+            render_on_upload: Default::default(),
             transform: Default::default(),
         }
     }
@@ -4450,6 +4468,11 @@ impl UpdateLens {
     /// Whether the CDN serves the lens.
     pub fn active(mut self, value: bool) -> Self {
         self.active = Some(value);
+        self
+    }
+    /// Whether to render each image through the lens as soon as it is uploaded and allowed.
+    pub fn render_on_upload(mut self, value: bool) -> Self {
+        self.render_on_upload = Some(value);
         self
     }
     /// The image transform options; the CDN serves the new transform from then on.
@@ -6868,6 +6891,8 @@ pub struct Lens {
     pub lens_type: LensType,
     /// Whether the CDN serves the lens.
     pub active: bool,
+    /// Whether each image is rendered through the lens as soon as it is uploaded and allowed.
+    pub render_on_upload: bool,
     /// The owning project; `None` for built-in lenses.
     #[serde(default)]
     pub project_id: Option<String>,

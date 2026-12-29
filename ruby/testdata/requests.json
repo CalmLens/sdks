@@ -11219,6 +11219,7 @@
           "description": null,
           "transform": null,
           "id": "lens_2Xr9Lp4Vm7Qk3Tb8Nw5C",
+          "renderOnUpload": false,
           "createdAt": 0
         }
       ]
@@ -11248,7 +11249,8 @@
             "format": "webp"
           },
           "createdAt": 1760000000000,
-          "updatedAt": 1760000000000
+          "updatedAt": 1760000000000,
+          "renderOnUpload": false
         }
       ],
       "hasMore": false,
@@ -11287,7 +11289,8 @@
             "format": "webp"
           },
           "createdAt": 1760000000000,
-          "updatedAt": 1760000000000
+          "updatedAt": 1760000000000,
+          "renderOnUpload": false
         }
       ],
       "hasMore": false,
@@ -11301,6 +11304,7 @@
       "name": "Card",
       "type": "image",
       "active": true,
+      "renderOnUpload": true,
       "transform": {
         "width": 640,
         "format": "webp"
@@ -11315,6 +11319,7 @@
         "name": "Card",
         "type": "image",
         "active": true,
+        "renderOnUpload": true,
         "transform": {
           "width": 640,
           "format": "webp"
@@ -11334,7 +11339,8 @@
         "format": "webp"
       },
       "createdAt": 1760000000000,
-      "updatedAt": 1760000000000
+      "updatedAt": 1760000000000,
+      "renderOnUpload": false
     }
   },
   {
@@ -11361,7 +11367,8 @@
         "format": "webp"
       },
       "createdAt": 1760000000000,
-      "updatedAt": 1760000000000
+      "updatedAt": 1760000000000,
+      "renderOnUpload": false
     }
   },
   {
@@ -11388,7 +11395,8 @@
         "format": "webp"
       },
       "createdAt": 1760000000000,
-      "updatedAt": 1760000000000
+      "updatedAt": 1760000000000,
+      "renderOnUpload": false
     }
   },
   {
@@ -11424,7 +11432,8 @@
         "format": "webp"
       },
       "createdAt": 1760000000000,
-      "updatedAt": 1760000000000
+      "updatedAt": 1760000000000,
+      "renderOnUpload": false
     }
   },
   {
@@ -185256,6 +185265,7 @@
           "description": "example",
           "type": "image",
           "active": true,
+          "renderOnUpload": true,
           "transform": {},
           "createdAt": 1767225600000,
           "updatedAt": 1767225900000
@@ -185285,6 +185295,7 @@
           "description": "example",
           "type": "video",
           "active": true,
+          "renderOnUpload": true,
           "transform": {},
           "createdAt": 1767225600000,
           "updatedAt": 1767225900000
@@ -185314,6 +185325,7 @@
           "description": "example",
           "type": "audio",
           "active": true,
+          "renderOnUpload": true,
           "transform": {},
           "createdAt": 1767225600000,
           "updatedAt": 1767225900000
@@ -185343,6 +185355,7 @@
           "description": "example",
           "type": "document",
           "active": true,
+          "renderOnUpload": true,
           "transform": {},
           "createdAt": 1767225600000,
           "updatedAt": 1767225900000
@@ -185372,6 +185385,7 @@
           "description": "example",
           "type": "website",
           "active": true,
+          "renderOnUpload": true,
           "transform": {},
           "createdAt": 1767225600000,
           "updatedAt": 1767225900000
@@ -185389,6 +185403,7 @@
       "name": "Card",
       "type": "image",
       "active": true,
+      "renderOnUpload": true,
       "transform": {
         "width": 640,
         "format": "webp"
@@ -185403,6 +185418,7 @@
         "name": "Card",
         "type": "image",
         "active": true,
+        "renderOnUpload": true,
         "transform": {
           "width": 640,
           "format": "webp"
@@ -185417,6 +185433,7 @@
       "description": "example",
       "type": "image",
       "active": true,
+      "renderOnUpload": true,
       "transform": {},
       "createdAt": 1767225600000,
       "updatedAt": 1767225900000
@@ -185430,6 +185447,7 @@
       "name": "Card",
       "type": "image",
       "active": true,
+      "renderOnUpload": true,
       "transform": {
         "width": 640,
         "format": "webp"
@@ -185444,6 +185462,7 @@
         "name": "Card",
         "type": "image",
         "active": true,
+        "renderOnUpload": true,
         "transform": {
           "width": 640,
           "format": "webp"
@@ -185458,6 +185477,7 @@
       "description": "example",
       "type": "video",
       "active": true,
+      "renderOnUpload": true,
       "transform": {},
       "createdAt": 1767225600000,
       "updatedAt": 1767225900000
@@ -185471,6 +185491,7 @@
       "name": "Card",
       "type": "image",
       "active": true,
+      "renderOnUpload": true,
       "transform": {
         "width": 640,
         "format": "webp"
@@ -185485,6 +185506,7 @@
         "name": "Card",
         "type": "image",
         "active": true,
+        "renderOnUpload": true,
         "transform": {
           "width": 640,
           "format": "webp"
@@ -185499,6 +185521,7 @@
       "description": "example",
       "type": "audio",
       "active": true,
+      "renderOnUpload": true,
       "transform": {},
       "createdAt": 1767225600000,
       "updatedAt": 1767225900000
@@ -185512,6 +185535,7 @@
       "name": "Card",
       "type": "image",
       "active": true,
+      "renderOnUpload": true,
       "transform": {
         "width": 640,
         "format": "webp"
@@ -185526,6 +185550,7 @@
         "name": "Card",
         "type": "image",
         "active": true,
+        "renderOnUpload": true,
         "transform": {
           "width": 640,
           "format": "webp"
@@ -185540,6 +185565,7 @@
       "description": "example",
       "type": "document",
       "active": true,
+      "renderOnUpload": true,
       "transform": {},
       "createdAt": 1767225600000,
       "updatedAt": 1767225900000
@@ -185553,6 +185579,7 @@
       "name": "Card",
       "type": "image",
       "active": true,
+      "renderOnUpload": true,
       "transform": {
         "width": 640,
         "format": "webp"
@@ -185567,6 +185594,7 @@
         "name": "Card",
         "type": "image",
         "active": true,
+        "renderOnUpload": true,
         "transform": {
           "width": 640,
           "format": "webp"
@@ -185581,6 +185609,7 @@
       "description": "example",
       "type": "website",
       "active": true,
+      "renderOnUpload": true,
       "transform": {},
       "createdAt": 1767225600000,
       "updatedAt": 1767225900000
@@ -185606,6 +185635,7 @@
       "description": "example",
       "type": "image",
       "active": true,
+      "renderOnUpload": true,
       "transform": {},
       "createdAt": 1767225600000,
       "updatedAt": 1767225900000
@@ -185631,6 +185661,7 @@
       "description": "example",
       "type": "video",
       "active": true,
+      "renderOnUpload": true,
       "transform": {},
       "createdAt": 1767225600000,
       "updatedAt": 1767225900000
@@ -185656,6 +185687,7 @@
       "description": "example",
       "type": "audio",
       "active": true,
+      "renderOnUpload": true,
       "transform": {},
       "createdAt": 1767225600000,
       "updatedAt": 1767225900000
@@ -185681,6 +185713,7 @@
       "description": "example",
       "type": "document",
       "active": true,
+      "renderOnUpload": true,
       "transform": {},
       "createdAt": 1767225600000,
       "updatedAt": 1767225900000
@@ -185706,6 +185739,7 @@
       "description": "example",
       "type": "website",
       "active": true,
+      "renderOnUpload": true,
       "transform": {},
       "createdAt": 1767225600000,
       "updatedAt": 1767225900000
@@ -185740,6 +185774,7 @@
       "description": "example",
       "type": "image",
       "active": true,
+      "renderOnUpload": true,
       "transform": {},
       "createdAt": 1767225600000,
       "updatedAt": 1767225900000
@@ -185774,6 +185809,7 @@
       "description": "example",
       "type": "video",
       "active": true,
+      "renderOnUpload": true,
       "transform": {},
       "createdAt": 1767225600000,
       "updatedAt": 1767225900000
@@ -185808,6 +185844,7 @@
       "description": "example",
       "type": "audio",
       "active": true,
+      "renderOnUpload": true,
       "transform": {},
       "createdAt": 1767225600000,
       "updatedAt": 1767225900000
@@ -185842,6 +185879,7 @@
       "description": "example",
       "type": "document",
       "active": true,
+      "renderOnUpload": true,
       "transform": {},
       "createdAt": 1767225600000,
       "updatedAt": 1767225900000
@@ -185876,6 +185914,7 @@
       "description": "example",
       "type": "website",
       "active": true,
+      "renderOnUpload": true,
       "transform": {},
       "createdAt": 1767225600000,
       "updatedAt": 1767225900000
@@ -229354,6 +229393,7 @@
           "description": null,
           "transform": null,
           "id": "lens_2Xr9Lp4Vm7Qk3Tb8Nw5C",
+          "renderOnUpload": false,
           "createdAt": 0
         }
       ]
@@ -229378,7 +229418,8 @@
           "transform": {
             "width": 640,
             "format": "webp"
-          }
+          },
+          "renderOnUpload": true
         }
       ]
     },
@@ -229397,7 +229438,8 @@
             "transform": {
               "width": 640,
               "format": "webp"
-            }
+            },
+            "renderOnUpload": true
           }
         ]
       }
@@ -229415,6 +229457,7 @@
             "format": "webp"
           },
           "id": "lens_2Xr9Lp4Vm7Qk3Tb8Nw5C",
+          "renderOnUpload": true,
           "createdAt": 0
         }
       ]
@@ -229437,7 +229480,8 @@
           "transform": {
             "width": 640,
             "format": "webp"
-          }
+          },
+          "renderOnUpload": true
         }
       ]
     },
@@ -229456,7 +229500,8 @@
             "transform": {
               "width": 640,
               "format": "webp"
-            }
+            },
+            "renderOnUpload": true
           }
         ]
       }
@@ -229474,6 +229519,7 @@
             "format": "webp"
           },
           "id": "lens_2Xr9Lp4Vm7Qk3Tb8Nw5C",
+          "renderOnUpload": true,
           "createdAt": 0
         }
       ]
@@ -229496,7 +229542,8 @@
           "transform": {
             "width": 640,
             "format": "webp"
-          }
+          },
+          "renderOnUpload": true
         }
       ]
     },
@@ -229515,7 +229562,8 @@
             "transform": {
               "width": 640,
               "format": "webp"
-            }
+            },
+            "renderOnUpload": true
           }
         ]
       }
@@ -229533,6 +229581,7 @@
             "format": "webp"
           },
           "id": "lens_2Xr9Lp4Vm7Qk3Tb8Nw5C",
+          "renderOnUpload": true,
           "createdAt": 0
         }
       ]
@@ -229555,7 +229604,8 @@
           "transform": {
             "width": 640,
             "format": "webp"
-          }
+          },
+          "renderOnUpload": true
         }
       ]
     },
@@ -229574,7 +229624,8 @@
             "transform": {
               "width": 640,
               "format": "webp"
-            }
+            },
+            "renderOnUpload": true
           }
         ]
       }
@@ -229592,6 +229643,7 @@
             "format": "webp"
           },
           "id": "lens_2Xr9Lp4Vm7Qk3Tb8Nw5C",
+          "renderOnUpload": true,
           "createdAt": 0
         }
       ]
@@ -229614,7 +229666,8 @@
           "transform": {
             "width": 640,
             "format": "webp"
-          }
+          },
+          "renderOnUpload": true
         }
       ]
     },
@@ -229633,7 +229686,8 @@
             "transform": {
               "width": 640,
               "format": "webp"
-            }
+            },
+            "renderOnUpload": true
           }
         ]
       }
@@ -229651,6 +229705,7 @@
             "format": "webp"
           },
           "id": "lens_2Xr9Lp4Vm7Qk3Tb8Nw5C",
+          "renderOnUpload": true,
           "createdAt": 0
         }
       ]
@@ -229684,7 +229739,8 @@
             "format": "webp"
           },
           "createdAt": 1760000000000,
-          "updatedAt": 1760000000000
+          "updatedAt": 1760000000000,
+          "renderOnUpload": false
         }
       ],
       "hasMore": false,
@@ -229723,7 +229779,8 @@
             "format": "webp"
           },
           "createdAt": 1760000000000,
-          "updatedAt": 1760000000000
+          "updatedAt": 1760000000000,
+          "renderOnUpload": false
         }
       ],
       "hasMore": false,
@@ -229762,7 +229819,8 @@
             "format": "webp"
           },
           "createdAt": 1760000000000,
-          "updatedAt": 1760000000000
+          "updatedAt": 1760000000000,
+          "renderOnUpload": false
         }
       ],
       "hasMore": false,
@@ -229801,7 +229859,8 @@
             "format": "webp"
           },
           "createdAt": 1760000000000,
-          "updatedAt": 1760000000000
+          "updatedAt": 1760000000000,
+          "renderOnUpload": false
         }
       ],
       "hasMore": false,
@@ -229842,7 +229901,8 @@
         "format": "webp"
       },
       "createdAt": 1760000000000,
-      "updatedAt": 1760000000000
+      "updatedAt": 1760000000000,
+      "renderOnUpload": false
     },
     "inputContract": {
       "minimal": true,
@@ -229859,6 +229919,7 @@
       "name": "Card",
       "type": "image",
       "active": true,
+      "renderOnUpload": true,
       "transform": {
         "width": 640,
         "format": "webp"
@@ -229873,6 +229934,7 @@
         "name": "Card",
         "type": "image",
         "active": true,
+        "renderOnUpload": true,
         "transform": {
           "width": 640,
           "format": "webp"
@@ -229892,7 +229954,8 @@
         "format": "webp"
       },
       "createdAt": 1760000000000,
-      "updatedAt": 1760000000000
+      "updatedAt": 1760000000000,
+      "renderOnUpload": false
     },
     "inputContract": {
       "field": "identifier",
@@ -229906,6 +229969,7 @@
       "name": "example",
       "type": "image",
       "active": true,
+      "renderOnUpload": true,
       "transform": {
         "width": 640,
         "format": "webp"
@@ -229920,6 +229984,7 @@
         "name": "example",
         "type": "image",
         "active": true,
+        "renderOnUpload": true,
         "transform": {
           "width": 640,
           "format": "webp"
@@ -229939,7 +230004,8 @@
         "format": "webp"
       },
       "createdAt": 1760000000000,
-      "updatedAt": 1760000000000
+      "updatedAt": 1760000000000,
+      "renderOnUpload": false
     },
     "inputContract": {
       "field": "name",
@@ -229953,6 +230019,7 @@
       "name": "Card",
       "type": "image",
       "active": true,
+      "renderOnUpload": true,
       "transform": {
         "width": 640,
         "format": "webp"
@@ -229968,6 +230035,7 @@
         "name": "Card",
         "type": "image",
         "active": true,
+        "renderOnUpload": true,
         "transform": {
           "width": 640,
           "format": "webp"
@@ -229988,7 +230056,8 @@
         "format": "webp"
       },
       "createdAt": 1760000000000,
-      "updatedAt": 1760000000000
+      "updatedAt": 1760000000000,
+      "renderOnUpload": false
     },
     "inputContract": {
       "field": "description",
@@ -230002,6 +230071,7 @@
       "name": "Card",
       "type": "image",
       "active": true,
+      "renderOnUpload": true,
       "transform": {
         "width": 640,
         "format": "webp"
@@ -230016,6 +230086,7 @@
         "name": "Card",
         "type": "image",
         "active": true,
+        "renderOnUpload": true,
         "transform": {
           "width": 640,
           "format": "webp"
@@ -230035,7 +230106,8 @@
         "format": "webp"
       },
       "createdAt": 1760000000000,
-      "updatedAt": 1760000000000
+      "updatedAt": 1760000000000,
+      "renderOnUpload": false
     },
     "inputContract": {
       "field": "active",
@@ -230049,6 +230121,7 @@
       "name": "Card",
       "type": "image",
       "active": true,
+      "renderOnUpload": true,
       "transform": {
         "width": 640,
         "format": "webp"
@@ -230063,6 +230136,7 @@
         "name": "Card",
         "type": "image",
         "active": true,
+        "renderOnUpload": true,
         "transform": {
           "width": 640,
           "format": "webp"
@@ -230082,10 +230156,61 @@
         "format": "webp"
       },
       "createdAt": 1760000000000,
-      "updatedAt": 1760000000000
+      "updatedAt": 1760000000000,
+      "renderOnUpload": false
     },
     "inputContract": {
       "field": "transform",
+      "location": "body"
+    }
+  },
+  {
+    "operation": "lenses.create",
+    "options": {
+      "identifier": "card",
+      "name": "Card",
+      "type": "image",
+      "active": true,
+      "renderOnUpload": true,
+      "transform": {
+        "width": 640,
+        "format": "webp"
+      }
+    },
+    "request": {
+      "method": "POST",
+      "path": "/v1/projects/project-1/lenses",
+      "query": {},
+      "body": {
+        "identifier": "card",
+        "name": "Card",
+        "type": "image",
+        "active": true,
+        "renderOnUpload": true,
+        "transform": {
+          "width": 640,
+          "format": "webp"
+        }
+      }
+    },
+    "response": {
+      "id": "lens-1",
+      "projectId": "project-1",
+      "identifier": "card",
+      "name": "Card",
+      "description": null,
+      "type": "image",
+      "active": true,
+      "transform": {
+        "width": 640,
+        "format": "webp"
+      },
+      "createdAt": 1760000000000,
+      "updatedAt": 1760000000000,
+      "renderOnUpload": false
+    },
+    "inputContract": {
+      "field": "renderOnUpload",
       "location": "body"
     }
   },
@@ -230113,7 +230238,8 @@
         "format": "webp"
       },
       "createdAt": 1760000000000,
-      "updatedAt": 1760000000000
+      "updatedAt": 1760000000000,
+      "renderOnUpload": false
     },
     "inputContract": {
       "minimal": true,
@@ -230146,7 +230272,8 @@
         "format": "webp"
       },
       "createdAt": 1760000000000,
-      "updatedAt": 1760000000000
+      "updatedAt": 1760000000000,
+      "renderOnUpload": false
     },
     "inputContract": {
       "field": "lensId",
@@ -230177,7 +230304,8 @@
         "format": "webp"
       },
       "createdAt": 1760000000000,
-      "updatedAt": 1760000000000
+      "updatedAt": 1760000000000,
+      "renderOnUpload": false
     },
     "inputContract": {
       "minimal": true,
@@ -230219,7 +230347,8 @@
         "format": "webp"
       },
       "createdAt": 1760000000000,
-      "updatedAt": 1760000000000
+      "updatedAt": 1760000000000,
+      "renderOnUpload": false
     },
     "inputContract": {
       "field": "lensId",
@@ -230259,7 +230388,8 @@
         "format": "webp"
       },
       "createdAt": 1760000000000,
-      "updatedAt": 1760000000000
+      "updatedAt": 1760000000000,
+      "renderOnUpload": false
     },
     "inputContract": {
       "field": "name",
@@ -230301,7 +230431,8 @@
         "format": "webp"
       },
       "createdAt": 1760000000000,
-      "updatedAt": 1760000000000
+      "updatedAt": 1760000000000,
+      "renderOnUpload": false
     },
     "inputContract": {
       "field": "description",
@@ -230343,7 +230474,8 @@
         "format": "webp"
       },
       "createdAt": 1760000000000,
-      "updatedAt": 1760000000000
+      "updatedAt": 1760000000000,
+      "renderOnUpload": false
     },
     "inputContract": {
       "field": "active",
@@ -230385,10 +230517,54 @@
         "format": "webp"
       },
       "createdAt": 1760000000000,
-      "updatedAt": 1760000000000
+      "updatedAt": 1760000000000,
+      "renderOnUpload": false
     },
     "inputContract": {
       "field": "transform",
+      "location": "body"
+    }
+  },
+  {
+    "operation": "lenses.update",
+    "options": {
+      "lensId": "lens_2Xr9Lp4Vm7Qk3Tb8Nw5C",
+      "name": "Wide card",
+      "transform": {
+        "width": 1200
+      },
+      "renderOnUpload": true
+    },
+    "request": {
+      "method": "PATCH",
+      "path": "/v1/lenses/lens_2Xr9Lp4Vm7Qk3Tb8Nw5C",
+      "query": {},
+      "body": {
+        "name": "Wide card",
+        "transform": {
+          "width": 1200
+        },
+        "renderOnUpload": true
+      }
+    },
+    "response": {
+      "id": "lens-1",
+      "projectId": "project-1",
+      "identifier": "card",
+      "name": "Card",
+      "description": null,
+      "type": "image",
+      "active": true,
+      "transform": {
+        "width": 640,
+        "format": "webp"
+      },
+      "createdAt": 1760000000000,
+      "updatedAt": 1760000000000,
+      "renderOnUpload": false
+    },
+    "inputContract": {
+      "field": "renderOnUpload",
       "location": "body"
     }
   },

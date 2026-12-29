@@ -449,7 +449,11 @@ export interface MockAppSession {
 }
 
 /** A lens as `ensureLenses` sends it. */
-type LensDefinition = Omit<Lens, "id" | "projectId" | "createdAt" | "updatedAt">;
+type LensDefinition = Omit<
+  Lens,
+  "id" | "projectId" | "createdAt" | "updatedAt" | "renderOnUpload"
+> &
+  Partial<Pick<Lens, "renderOnUpload">>;
 
 /** Where a client sends its requests: the API and CDN base URLs, without trailing slashes. */
 export interface MockEndpoints {
@@ -9781,15 +9785,24 @@ export class MockCalmLensApi {
   private ensureLens(options: LensDefinition): Lens {
     const existing = this.lenses.get(options.identifier);
     if (!existing) return this.saveNewLens(options);
+    // Left out, the lens keeps the setting it has.
+    const renderOnUpload = options.renderOnUpload ?? existing.renderOnUpload;
     const hasMatchingDefinition =
       existing.name === options.name &&
       (existing.description ?? null) === (options.description ?? null) &&
       existing.type === options.type &&
       existing.active === (options.active ?? true) &&
+      existing.renderOnUpload === renderOnUpload &&
       stringifyJsonCanonical(existing.transform ?? null) ===
         stringifyJsonCanonical(options.transform ?? null);
     if (hasMatchingDefinition) return existing;
-    const lens = { ...existing, ...options, active: options.active ?? true, updatedAt: this.now() };
+    const lens = {
+      ...existing,
+      ...options,
+      active: options.active ?? true,
+      renderOnUpload,
+      updatedAt: this.now(),
+    };
     this.lenses.set(lens.identifier, lens);
     return lens;
   }
@@ -9805,6 +9818,7 @@ export class MockCalmLensApi {
       projectId: this.projectId,
       ...options,
       active: options.active ?? true,
+      renderOnUpload: options.renderOnUpload ?? false,
       createdAt: now,
       updatedAt: now,
     };

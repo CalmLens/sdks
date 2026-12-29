@@ -6748,14 +6748,14 @@ final class MockServerClient
     {
         $now = ($this->now)();
         return $this->lenses[$definition['identifier']] = ['id' => ($this->createId)('lens'), 'projectId' => $this->projectId]
-            + $definition + ['active' => true, 'createdAt' => $now, 'updatedAt' => $now];
+            + $definition + ['active' => true, 'renderOnUpload' => false, 'createdAt' => $now, 'updatedAt' => $now];
     }
 
     /** `$old` with `$definition`'s fields, saved unless nothing changed. */
     private function changeLens(array $old, array $definition): array
     {
         $same = true;
-        foreach (['name', 'description', 'type', 'active'] as $field) {
+        foreach (['name', 'description', 'type', 'active', 'renderOnUpload'] as $field) {
             if (array_key_exists($field, $definition) && ($old[$field] ?? null) !== $definition[$field]) {
                 $same = false;
             }

@@ -25195,6 +25195,111 @@
       ]
     },
     {
+      "name": "a lens keeps renderOnUpload until a definition or patch changes it",
+      "mock": {},
+      "steps": [
+        {
+          "operation": "lenses.ensure",
+          "args": {
+            "lenses": [
+              {
+                "identifier": "thumb",
+                "name": "Thumbnail",
+                "type": "image",
+                "active": true,
+                "description": null,
+                "transform": null
+              }
+            ]
+          },
+          "save": "ensured",
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "0.renderOnUpload": false
+            }
+          }
+        },
+        {
+          "operation": "lenses.update",
+          "args": {
+            "lensId": {
+              "$ref": "ensured.0.id"
+            },
+            "renderOnUpload": true
+          },
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "renderOnUpload": true
+            }
+          }
+        },
+        {
+          "operation": "lenses.ensure",
+          "args": {
+            "lenses": [
+              {
+                "identifier": "thumb",
+                "name": "Small thumbnail",
+                "type": "image",
+                "active": true,
+                "description": null,
+                "transform": null
+              }
+            ]
+          },
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "0.name": "Small thumbnail",
+              "0.renderOnUpload": true
+            }
+          }
+        },
+        {
+          "operation": "lenses.ensure",
+          "args": {
+            "lenses": [
+              {
+                "identifier": "thumb",
+                "name": "Small thumbnail",
+                "type": "image",
+                "active": true,
+                "description": null,
+                "transform": null,
+                "renderOnUpload": false
+              }
+            ]
+          },
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "0.renderOnUpload": false
+            }
+          }
+        },
+        {
+          "operation": "lenses.create",
+          "args": {
+            "identifier": "card",
+            "name": "Thumbnail",
+            "type": "image",
+            "active": true,
+            "description": null,
+            "transform": null,
+            "renderOnUpload": true
+          },
+          "expect": {
+            "httpStatus": 201,
+            "result": {
+              "renderOnUpload": true
+            }
+          }
+        }
+      ]
+    },
+    {
       "name": "ensuring a preset again with its processing options in another key order keeps its revision",
       "mock": {},
       "steps": [

@@ -13,6 +13,7 @@ public final class LensCreateParams extends ApiParams {
   private final @Nullable Patch<String> description;
   @Required private final @Nullable LensType type;
   private final @Nullable Boolean active;
+  private final @Nullable Boolean renderOnUpload;
   private final @Nullable Patch<ImageTransformOptions> transform;
 
   private LensCreateParams(Builder builder) {
@@ -22,6 +23,7 @@ public final class LensCreateParams extends ApiParams {
     this.description = builder.description;
     this.type = builder.type;
     this.active = builder.active;
+    this.renderOnUpload = builder.renderOnUpload;
     this.transform = builder.transform;
   }
 
@@ -43,6 +45,9 @@ public final class LensCreateParams extends ApiParams {
   /** @return whether the CDN serves the lens; it does when unset; empty when unset */
   public java.util.Optional<Boolean> getActive() { return java.util.Optional.ofNullable(active); }
 
+  /** @return whether each image is rendered through the lens as soon as it is uploaded and allowed; empty when unset */
+  public java.util.Optional<Boolean> getRenderOnUpload() { return java.util.Optional.ofNullable(renderOnUpload); }
+
   /** @return the image transform the lens applies: empty when unset; a cleared option is sent as null (see {@link #isCleared(String)}) */
   public java.util.Optional<ImageTransformOptions> getTransform() { return java.util.Optional.ofNullable(transform == null ? null : transform.get()); }
 
@@ -59,6 +64,7 @@ public final class LensCreateParams extends ApiParams {
     private @Nullable Patch<String> description;
     private @Nullable LensType type;
     private @Nullable Boolean active;
+    private @Nullable Boolean renderOnUpload;
     private @Nullable Patch<ImageTransformOptions> transform;
 
     private Builder() {}
@@ -99,6 +105,14 @@ public final class LensCreateParams extends ApiParams {
      * @return this builder
      */
     public Builder setActive(@Nullable Boolean value) { this.active = value; return this; }
+
+    /**
+     * At most five lenses per project do this, the oldest first. Unset leaves it as it is: off for a new lens.
+     *
+     * @param value whether to render each image through the lens as soon as it is uploaded and allowed; null unsets it
+     * @return this builder
+     */
+    public Builder setRenderOnUpload(@Nullable Boolean value) { this.renderOnUpload = value; return this; }
 
     /**
      * @param value the image transform the lens applies; null unsets it

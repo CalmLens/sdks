@@ -6507,10 +6507,13 @@ class MockCalmLensServerClient(CalmLensServerClient):
         active = definition.get("active")
         definition = {**definition, "active": True if active is None else active}
         old = self._mock_lenses.get(definition["identifier"])
+        # Left out, a lens keeps the setting it has, and a new one has it off.
+        definition = {"renderOnUpload": old["renderOnUpload"] if old else False, **definition}
         if old is None:
             lens = {"id": self.create_id("lens"), "projectId": self.project_id, **definition,
                     "createdAt": now, "updatedAt": now}
-        elif all(old.get(k) == definition.get(k) for k in ("name", "description", "type", "active", "transform")):
+        elif all(old.get(k) == definition.get(k) 
+                 for k in ("name", "description", "type", "active", "renderOnUpload", "transform")):
             lens = old
         else:
             lens = {**old, **definition, "updatedAt": now}

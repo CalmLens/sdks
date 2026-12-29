@@ -815,11 +815,11 @@ export function checkSignatures(client: CalmLensServerClient): void {
   void client.lenses.ensure({"lenses":[{"identifier":"thumb","name":"Thumbnail","type":"image","active":true,"description":null,"transform":null}]});
   // @ts-expect-error lenses.ensure requires lenses
   void client.lenses.ensure({});
-  void client.lenses.ensure({"lenses":[{"identifier":"example","name":"example","description":"example","type":"image","active":true,"transform":{"width":640,"format":"webp"}}]});
-  void client.lenses.ensure({"lenses":[{"identifier":"example","name":"example","description":"example","type":"video","active":true,"transform":{"width":640,"format":"webp"}}]});
-  void client.lenses.ensure({"lenses":[{"identifier":"example","name":"example","description":"example","type":"audio","active":true,"transform":{"width":640,"format":"webp"}}]});
-  void client.lenses.ensure({"lenses":[{"identifier":"example","name":"example","description":"example","type":"document","active":true,"transform":{"width":640,"format":"webp"}}]});
-  void client.lenses.ensure({"lenses":[{"identifier":"example","name":"example","description":"example","type":"website","active":true,"transform":{"width":640,"format":"webp"}}]});
+  void client.lenses.ensure({"lenses":[{"identifier":"example","name":"example","description":"example","type":"image","active":true,"transform":{"width":640,"format":"webp"},"renderOnUpload":true}]});
+  void client.lenses.ensure({"lenses":[{"identifier":"example","name":"example","description":"example","type":"video","active":true,"transform":{"width":640,"format":"webp"},"renderOnUpload":true}]});
+  void client.lenses.ensure({"lenses":[{"identifier":"example","name":"example","description":"example","type":"audio","active":true,"transform":{"width":640,"format":"webp"},"renderOnUpload":true}]});
+  void client.lenses.ensure({"lenses":[{"identifier":"example","name":"example","description":"example","type":"document","active":true,"transform":{"width":640,"format":"webp"},"renderOnUpload":true}]});
+  void client.lenses.ensure({"lenses":[{"identifier":"example","name":"example","description":"example","type":"website","active":true,"transform":{"width":640,"format":"webp"},"renderOnUpload":true}]});
   void client.lenses.list({});
   void client.lenses.list({"cursor":"example"});
   void client.lenses.list({"pageSize":1});
@@ -829,11 +829,12 @@ export function checkSignatures(client: CalmLensServerClient): void {
   void client.lenses.create({"name":"Card","type":"image"});
   // @ts-expect-error lenses.create requires name
   void client.lenses.create({"identifier":"card","type":"image"});
-  void client.lenses.create({"identifier":"example","name":"Card","type":"image","active":true,"transform":{"width":640,"format":"webp"}});
-  void client.lenses.create({"identifier":"card","name":"example","type":"image","active":true,"transform":{"width":640,"format":"webp"}});
-  void client.lenses.create({"identifier":"card","name":"Card","type":"image","active":true,"transform":{"width":640,"format":"webp"},"description":"example"});
-  void client.lenses.create({"identifier":"card","name":"Card","type":"image","active":true,"transform":{"width":640,"format":"webp"}});
-  void client.lenses.create({"identifier":"card","name":"Card","type":"image","active":true,"transform":{"width":640,"format":"webp"}});
+  void client.lenses.create({"identifier":"example","name":"Card","type":"image","active":true,"renderOnUpload":true,"transform":{"width":640,"format":"webp"}});
+  void client.lenses.create({"identifier":"card","name":"example","type":"image","active":true,"renderOnUpload":true,"transform":{"width":640,"format":"webp"}});
+  void client.lenses.create({"identifier":"card","name":"Card","type":"image","active":true,"renderOnUpload":true,"transform":{"width":640,"format":"webp"},"description":"example"});
+  void client.lenses.create({"identifier":"card","name":"Card","type":"image","active":true,"renderOnUpload":true,"transform":{"width":640,"format":"webp"}});
+  void client.lenses.create({"identifier":"card","name":"Card","type":"image","active":true,"renderOnUpload":true,"transform":{"width":640,"format":"webp"}});
+  void client.lenses.create({"identifier":"card","name":"Card","type":"image","active":true,"renderOnUpload":true,"transform":{"width":640,"format":"webp"}});
   void client.lenses.retrieve({"lensId":"lens_2Xr9Lp4Vm7Qk3Tb8Nw5C"});
   // @ts-expect-error lenses.retrieve requires lensId
   void client.lenses.retrieve({});
@@ -846,6 +847,7 @@ export function checkSignatures(client: CalmLensServerClient): void {
   void client.lenses.update({"lensId":"lens_2Xr9Lp4Vm7Qk3Tb8Nw5C","name":"Wide card","transform":{"width":1200},"description":"example"});
   void client.lenses.update({"lensId":"lens_2Xr9Lp4Vm7Qk3Tb8Nw5C","name":"Wide card","transform":{"width":1200},"active":true});
   void client.lenses.update({"lensId":"lens_2Xr9Lp4Vm7Qk3Tb8Nw5C","name":"Wide card","transform":{"width":640,"format":"webp"}});
+  void client.lenses.update({"lensId":"lens_2Xr9Lp4Vm7Qk3Tb8Nw5C","name":"Wide card","transform":{"width":1200},"renderOnUpload":true});
   void client.lenses.delete({"lensId":"lens_2Xr9Lp4Vm7Qk3Tb8Nw5C"});
   // @ts-expect-error lenses.delete requires lensId
   void client.lenses.delete({});

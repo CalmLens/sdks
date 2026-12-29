@@ -2382,6 +2382,10 @@ type EnsureLensOptions struct {
 	Type LensType `json:"type"`
 	// Active is whether the CDN serves the lens. Nil means true.
 	Active *bool `json:"active,omitempty"`
+	// RenderOnUpload is whether to render each image through the lens as soon as it is uploaded and allowed, so
+	// the CDN has it ready. At most five lenses per project do this, the oldest first. Nil leaves
+	// it as it is: off for a new lens.
+	RenderOnUpload *bool `json:"renderOnUpload,omitempty"`
 	// Transform holds the options, applied in one pass, that produce the derived asset:
 	// ImageTransformOptions, or any other value that encodes as a JSON object with the same
 	// option names. Lenses decoded from the API hold map[string]any with json.Number numbers.
@@ -2410,6 +2414,9 @@ type Lens struct {
 	Type LensType `json:"type"`
 	// Active is whether the CDN serves the lens.
 	Active bool `json:"active"`
+	// RenderOnUpload is whether each image is rendered through the lens as soon as it is uploaded
+	// and allowed.
+	RenderOnUpload bool `json:"renderOnUpload"`
 	// Transform holds the options that produce the derived asset, as map[string]any with
 	// json.Number numbers.
 	Transform any    `json:"transform"`
@@ -2439,15 +2446,16 @@ type LensPage struct {
 }
 
 // CreateLensOptions is a new lens; its Identifier must be new to the project. Fields work as in
-// EnsureLensOptions; a nil Description, Active or Transform is left out.
+// EnsureLensOptions; a nil Description, Active, RenderOnUpload or Transform is left out.
 type CreateLensOptions struct {
-	Identifier  string   `json:"identifier"`
-	Name        string   `json:"name"`
-	Description *string  `json:"description,omitempty"`
-	Type        LensType `json:"type"`
-	Active      *bool    `json:"active,omitempty"`
-	Transform   any      `json:"transform,omitempty"`
-	Params      `json:"-"`
+	Identifier     string   `json:"identifier"`
+	Name           string   `json:"name"`
+	Description    *string  `json:"description,omitempty"`
+	Type           LensType `json:"type"`
+	Active         *bool    `json:"active,omitempty"`
+	RenderOnUpload *bool    `json:"renderOnUpload,omitempty"`
+	Transform      any      `json:"transform,omitempty"`
+	Params         `json:"-"`
 }
 
 // LensIDOptions identifies a lens.
@@ -2466,9 +2474,11 @@ type UpdateLensOptions struct {
 	// Type is one of the LensType constants.
 	Type *LensType `json:"type"`
 	// Active is whether the CDN serves the lens.
-	Active    *bool      `json:"active"`
-	Transform Patch[any] `json:"transform"`
-	Params    `json:"-"`
+	Active *bool `json:"active"`
+	// RenderOnUpload is whether to render each image through the lens as soon as it is uploaded and allowed.
+	RenderOnUpload *bool      `json:"renderOnUpload"`
+	Transform      Patch[any] `json:"transform"`
+	Params         `json:"-"`
 }
 
 // MarshalJSON encodes the request body: only the fields that are set, without LensID.
@@ -2483,6 +2493,9 @@ func (o UpdateLensOptions) MarshalJSON() ([]byte, error) {
 	}
 	if o.Active != nil {
 		body["active"] = *o.Active
+	}
+	if o.RenderOnUpload != nil {
+		body["renderOnUpload"] = *o.RenderOnUpload
 	}
 	o.Transform.put(body, "transform")
 	return json.Marshal(body)

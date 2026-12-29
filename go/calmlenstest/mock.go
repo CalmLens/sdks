@@ -2606,7 +2606,7 @@ func sortedUnique(values []string) []string {
 }
 
 // lensFields are the fields of a lens definition.
-var lensFields = []string{"name", "description", "type", "active", "transform"}
+var lensFields = []string{"name", "description", "type", "active", "renderOnUpload", "transform"}
 
 // transformHexColour is a colour the API and CDN accept besides transparent: 3, 4, 6 or 8 hex
 // digits with an optional "#" (HEX_COLOUR).
@@ -2722,7 +2722,7 @@ func (m *MockServerClient) ensureLenses(body calmlens.JSON, now int64) (any, err
 
 // saveNewLens stores a lens from definition; like the API, it is active unless that says otherwise.
 func (m *MockServerClient) saveNewLens(definition map[string]any, now int64) calmlens.JSON {
-	lens := calmlens.JSON{"id": m.options.CreateID("lens"), "projectId": m.options.ProjectID, "description": nil, "active": true, "createdAt": now, "updatedAt": now}
+	lens := calmlens.JSON{"id": m.options.CreateID("lens"), "projectId": m.options.ProjectID, "description": nil, "active": true, "renderOnUpload": false, "createdAt": now, "updatedAt": now}
 	for key, item := range definition {
 		lens[key] = item
 	}

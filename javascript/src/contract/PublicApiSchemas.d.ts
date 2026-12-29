@@ -5343,6 +5343,7 @@ declare const PATCH_LENS_BODY_SCHEMA: zod.ZodObject<{
   }>>;
   active: zod.ZodOptional<zod.ZodBoolean>;
   transform: zod.ZodOptional<zod.ZodOptional<zod.ZodNullable<zod.ZodRecord<zod.ZodString, zod.ZodUnknown>>>>;
+  renderOnUpload: zod.ZodOptional<zod.ZodOptional<zod.ZodBoolean>>;
 }, zod.core.$strict>;
 type PatchLensBody = zod.infer<typeof PATCH_LENS_BODY_SCHEMA>;
 declare const PATCH_ASSET_BODY_SCHEMA: zod.ZodObject<{
