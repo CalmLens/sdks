@@ -18,10 +18,12 @@ export async function frame(root: Locator) {
   });
 }
 
-// A widget that has just redrawn can be captured before the browser has painted it, as a blank
-// box. Capture until two in a row are the same, so only what stays on the screen is compared.
+// Chromium can capture a widget that has just redrawn before it has painted it, as a blank box.
+// Capture until two in a row are the same, so only what stays on the screen is compared. The other
+// browsers need one capture, and WebKit can leave a focus ring out of the later ones.
 async function settled(root: Locator) {
   let last = await root.screenshot({ animations: "disabled" });
+  if (root.page().context().browser()?.browserType().name() !== "chromium") return last;
   for (let attempt = 0; attempt < 10; attempt++) {
     await root.evaluate(
       () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
