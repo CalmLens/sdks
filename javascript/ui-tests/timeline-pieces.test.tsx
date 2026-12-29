@@ -1,5 +1,5 @@
 // Waveforms and filmstrips in a layout of the app's own.
-import { describe, expect, it, mock, spyOn } from "bun:test";
+import { afterEach, beforeEach, describe, expect, it, mock, spyOn } from "bun:test";
 import { fireEvent, waitFor, within } from "@testing-library/dom";
 import { act, StrictMode, useRef, useState } from "react";
 import { hydrateRoot } from "react-dom/client";
@@ -15,6 +15,14 @@ import {
 import { reactMount } from "./react-mount";
 
 const mount = reactMount();
+// The media's details are never answered, so no request reaches the network or reports an error in
+// another test
+beforeEach(() => {
+  spyOn(globalThis, "fetch").mockImplementation((() => new Promise(() => {})) as never);
+});
+afterEach(() => {
+  mock.restore();
+});
 const messages = {
   play: "msg:play",
   pause: "msg:pause",
