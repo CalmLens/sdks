@@ -655,6 +655,14 @@
             "react-native": "The native picker returns whole files; CalmLensCropper crops them."
           }
         },
+        "sources": {
+          "type": "PickerSource[]",
+          "notApplicable": {
+            "swift": "The native picker lists one folder.",
+            "android": "The native picker lists one folder.",
+            "react-native": "The native picker lists one folder."
+          }
+        },
         "defaultSelected": {
           "type": "{ id: string; crop?: ImageCrop }[]",
           "notApplicable": {

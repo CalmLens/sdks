@@ -23,6 +23,7 @@ import { useCalmLensContext } from "../ui/ReactContext";
 import { commentSheets } from "../ui/ReactStyleSheets";
 import { WidgetStyles } from "../ui/ReactStyles";
 import type { CommentsInitialPage } from "../ui/ServerPreview";
+import { commentsPieces } from "./Pieces";
 import { CalmLensCommentsPreview, type CalmLensCommentsPreviewProps } from "./Preview";
 
 export { CalmLensCommentsPreview, type CalmLensCommentsPreviewProps };
@@ -48,115 +49,125 @@ export type CalmLensCommentsProps = CommentsWidgetOptions &
 
 const OPTION_NAMES: ReadonlySet<string> = /* @__PURE__ */ new Set(COMMENTS_OPTION_NAMES);
 
+/** The thread with its own layout. */
+const StyledComments = /* @__PURE__ */ forwardRef<CalmLensCommentsHandle, CalmLensCommentsProps>(
+  function CalmLensComments(props, ref) {
+    const ctx = useCalmLensContext();
+    const options: Record<string, unknown> = {};
+    const rest: Record<string, unknown> = {};
+    for (const [name, value] of Object.entries(props)) {
+      (OPTION_NAMES.has(name) ? options : rest)[name] = value;
+    }
+    const { initialPage, unstyled, styleNonce, className, ...attributes } = rest as Omit<
+      CalmLensCommentsProps,
+      keyof CommentsWidgetOptions
+    >;
+    const rawOptions = options as unknown as CommentsWidgetOptions;
+    const effectiveOptions: CommentsWidgetOptions = {
+      ...rawOptions,
+      baseUrl: rawOptions.baseUrl ?? ctx?.baseUrl,
+      cdnBaseUrl: rawOptions.cdnBaseUrl ?? ctx?.cdnBaseUrl,
+      icons: mergeIcons(ctx?.icons, rawOptions.icons),
+    };
+
+    // Without a page, it says it's loading
+    const [preview, setPreview] = useState<
+      | (Pick<typeof props, "projectId" | "namespace" | "thread" | "sort"> & {
+          page: typeof initialPage;
+        })
+      | undefined
+    >(() => ({
+      page: initialPage,
+      projectId: props.projectId,
+      namespace: props.namespace,
+      thread: props.thread,
+      sort: props.sort,
+    }));
+    const showing =
+      preview &&
+      preview.projectId === props.projectId &&
+      preview.namespace === props.namespace &&
+      preview.thread === props.thread &&
+      preview.sort === props.sort;
+    const root = useRef<HTMLDivElement>(null);
+    const widget = useRef<CommentsWidget>(undefined);
+    const skipFirstUpdate = useRef(true);
+    const latest = useRef(effectiveOptions);
+
+    useImperativeHandle(
+      ref,
+      () => ({
+        get element() {
+          return root.current;
+        },
+        reload() {
+          widget.current?.reload();
+        },
+      }),
+      [],
+    );
+
+    useIsomorphicLayoutEffect(() => {
+      latest.current = effectiveOptions;
+    });
+
+    useEffect(() => {
+      skipFirstUpdate.current = true;
+      const mounted = createCommentsWidget(root.current!, latest.current, () =>
+        setPreview(undefined),
+      );
+      widget.current = mounted;
+      return () => {
+        mounted.destroy();
+        widget.current = undefined;
+      };
+    }, []);
+
+    // Every render: the thread loads again only when the project, thread or sort changed.
+    useEffect(() => {
+      if (skipFirstUpdate.current) {
+        skipFirstUpdate.current = false;
+        return;
+      }
+      widget.current?.update(latest.current);
+    });
+
+    return (
+      <>
+        <WidgetStyles sheets={commentSheets} unstyled={unstyled} nonce={styleNonce} />
+        {showing && (
+          <CalmLensCommentsPreview
+            page={preview.page}
+            messages={props.messages}
+            options={effectiveOptions}
+            unstyled
+            nonce={styleNonce ?? ctx?.styleNonce}
+          />
+        )}
+        {/* The widget owns the element's children; React renders none. */}
+        <div
+          {...attributes}
+          ref={root}
+          style={showing ? { ...attributes.style, display: "none" } : attributes.style}
+          className={className}
+          data-cl-widget="comments"
+        />
+      </>
+    );
+  },
+);
+
 /**
  * A page's comment thread: comments with their replies, the comment box, sign-in (with your
  * server's commenter `token`, `getToken`, or `tokenUrl`, or by email), likes, reports, live updates and the
  * author's own account.
+ *
+ * For a layout of your own, put its pieces inside `CalmLensComments.Root`.
  */
-export const CalmLensComments = /* @__PURE__ */ forwardRef<
-  CalmLensCommentsHandle,
-  CalmLensCommentsProps
->(function CalmLensComments(props, ref) {
-  const ctx = useCalmLensContext();
-  const options: Record<string, unknown> = {};
-  const rest: Record<string, unknown> = {};
-  for (const [name, value] of Object.entries(props)) {
-    (OPTION_NAMES.has(name) ? options : rest)[name] = value;
-  }
-  const { initialPage, unstyled, styleNonce, className, ...attributes } = rest as Omit<
-    CalmLensCommentsProps,
-    keyof CommentsWidgetOptions
-  >;
-  const rawOptions = options as unknown as CommentsWidgetOptions;
-  const effectiveOptions: CommentsWidgetOptions = {
-    ...rawOptions,
-    baseUrl: rawOptions.baseUrl ?? ctx?.baseUrl,
-    cdnBaseUrl: rawOptions.cdnBaseUrl ?? ctx?.cdnBaseUrl,
-    icons: mergeIcons(ctx?.icons, rawOptions.icons),
-  };
+export const CalmLensComments = /* @__PURE__ */ Object.assign(StyledComments, commentsPieces);
 
-  // Without a page, it says it's loading
-  const [preview, setPreview] = useState<
-    | (Pick<typeof props, "projectId" | "namespace" | "thread" | "sort"> & {
-        page: typeof initialPage;
-      })
-    | undefined
-  >(() => ({
-    page: initialPage,
-    projectId: props.projectId,
-    namespace: props.namespace,
-    thread: props.thread,
-    sort: props.sort,
-  }));
-  const showing =
-    preview &&
-    preview.projectId === props.projectId &&
-    preview.namespace === props.namespace &&
-    preview.thread === props.thread &&
-    preview.sort === props.sort;
-  const root = useRef<HTMLDivElement>(null);
-  const widget = useRef<CommentsWidget>(undefined);
-  const skipFirstUpdate = useRef(true);
-  const latest = useRef(effectiveOptions);
-
-  useImperativeHandle(
-    ref,
-    () => ({
-      get element() {
-        return root.current;
-      },
-      reload() {
-        widget.current?.reload();
-      },
-    }),
-    [],
-  );
-
-  useIsomorphicLayoutEffect(() => {
-    latest.current = effectiveOptions;
-  });
-
-  useEffect(() => {
-    skipFirstUpdate.current = true;
-    const mounted = createCommentsWidget(root.current!, latest.current, () =>
-      setPreview(undefined),
-    );
-    widget.current = mounted;
-    return () => {
-      mounted.destroy();
-      widget.current = undefined;
-    };
-  }, []);
-
-  // Every render: the thread loads again only when the project, thread or sort changed.
-  useEffect(() => {
-    if (skipFirstUpdate.current) {
-      skipFirstUpdate.current = false;
-      return;
-    }
-    widget.current?.update(latest.current);
-  });
-
-  return (
-    <>
-      <WidgetStyles sheets={commentSheets} unstyled={unstyled} nonce={styleNonce} />
-      {showing && (
-        <CalmLensCommentsPreview
-          page={preview.page}
-          messages={props.messages}
-          options={effectiveOptions}
-          unstyled
-          nonce={styleNonce ?? ctx?.styleNonce}
-        />
-      )}
-      {/* The widget owns the element's children; React renders none. */}
-      <div
-        {...attributes}
-        ref={root}
-        style={showing ? { ...attributes.style, display: "none" } : attributes.style}
-        className={className}
-        data-cl-widget="comments"
-      />
-    </>
-  );
-});
+export {
+  type CommentsItemProps,
+  type UseCalmLensCommentsResult,
+  useCalmLensComments,
+} from "./Pieces";

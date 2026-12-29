@@ -6,7 +6,8 @@ interface PageDragOptions {
   scroller: HTMLElement;
   items: readonly HTMLElement[];
   from: number;
-  marker: HTMLElement;
+  /** Shows where it will go. A layout of the app's own may have none. */
+  marker?: HTMLElement;
   onDrop(to: number): void;
   onEnd(): void;
 }
@@ -43,6 +44,7 @@ export const startPageDrag = (
     }
     to = before;
     item.style.translate = `${x - startX + scroller.scrollLeft - startScroll}px 0`;
+    if (!marker) return;
     marker.hidden = to === from;
     if (marker.hidden) return;
     const others = items.filter((_, index) => index !== from);
@@ -70,7 +72,7 @@ export const startPageDrag = (
     cancelAnimationFrame(frame);
     item.style.translate = "";
     item.removeAttribute("data-cl-dragging");
-    marker.hidden = true;
+    if (marker) marker.hidden = true;
     onEnd();
   };
 

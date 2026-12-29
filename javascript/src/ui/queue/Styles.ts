@@ -1,7 +1,7 @@
 import { WIDGET_STYLES } from "../WidgetStyles";
 
 export const REVIEW_QUEUE_RULES = `
-[data-cl-widget="queue"] { container-type: inline-size; }
+[data-cl-widget="queue"]:where(:not([data-cl-composed])) { container-type: inline-size; }
 [data-cl-part="queue"] { display: grid; gap: 20px; }
 [data-cl-part="queue-header"] { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
 [data-cl-part="queue-title"] { margin: 0; font-size: 1.25em; font-weight: 650; line-height: 1.3; }

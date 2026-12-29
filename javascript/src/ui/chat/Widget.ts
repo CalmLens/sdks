@@ -4,8 +4,16 @@ import { composerPreviewHtml } from "../composer/View";
 import type { ComposerOptions, ComposerSubmission, ComposerWidget } from "../composer/Widget";
 import { createComposer } from "../composer/Widget";
 import { formatMessage } from "../Messages";
-import { MountedWidget, ServerRoot, type WidgetHandle, type WidgetLook } from "../MountedWidget";
+import {
+  MountedWidget,
+  type PiecesPreview,
+  ServerRoot,
+  type WidgetHandle,
+  type WidgetLook,
+} from "../MountedWidget";
+import { type PieceLayout, partSelector } from "../Pieces";
 import { isSafeMediaUrl } from "../SafeUrl";
+import { Markup } from "../ServerHtml";
 import { buttonTemplate, iconTemplate, noticeTemplate } from "../WidgetTemplates";
 import { errorText, mergeText } from "../WidgetText";
 import { type ChatMessages, DEFAULT_CHAT_MESSAGES } from "./Messages";
@@ -143,10 +151,30 @@ export const CHAT_OPTION_NAMES = [
   "onError",
 ] as const satisfies readonly (keyof ChatOptions)[];
 
+/** What the chat shows, for a layout of your own. */
+export interface ChatWidgetState {
+  /** The messages it shows, with what the reader chose to see. */
+  items: readonly ChatItem[];
+  hasOlder: boolean;
+  loadingOlder: boolean;
+  /** Whether a message arrived further down than the reader is. */
+  hasUnseen: boolean;
+  /** Messages being revealed, reacted to or sent again, by ID. */
+  busy: readonly string[];
+}
+
 export interface ChatWidget extends WidgetHandle<ChatOptions> {
   /** Moves to the message box. */
   focus(): void;
   scrollToEnd(): void;
+  readonly state: ChatWidgetState;
+  /** Shows a covered message, with what `onReveal` returns. */
+  reveal(item: ChatItem): Promise<void>;
+  /** Reacts to a message, or takes the same reaction back. */
+  react(item: ChatItem, emoji: string): void;
+  /** Sends a failed message again, with `onRetry`. */
+  retry(item: ChatItem): Promise<void>;
+  loadOlder(): Promise<void>;
 }
 
 const TYPING_INTERVAL_MS = 3000;
@@ -155,7 +183,7 @@ const END_MARGIN = 48;
 
 const isShown = (item: ChatItem) => item.mine || (item.status ?? "sent") === "sent";
 
-class Chat extends MountedWidget<ChatOptions> implements ChatWidget {
+class Chat extends MountedWidget<ChatOptions, ChatWidgetState> implements ChatWidget {
   #composer: ComposerWidget | undefined;
   #composerRoot: HTMLElement | undefined;
   #revealed = new Map<string, ChatRevealed>();
@@ -169,8 +197,8 @@ class Chat extends MountedWidget<ChatOptions> implements ChatWidget {
   #typedAt = 0;
   #resize: ResizeObserver | undefined;
 
-  constructor(root: HTMLElement, options: ChatOptions) {
-    super(root, "chat", options);
+  constructor(root: HTMLElement, options: ChatOptions, layout?: PieceLayout) {
+    super(root, "chat", options, layout);
     if (!this.server) this.#syncComposer();
   }
 
@@ -231,7 +259,7 @@ class Chat extends MountedWidget<ChatOptions> implements ChatWidget {
   }
 
   get #log() {
-    return this.root.querySelector<HTMLElement>('[data-cl-part="chat-log"]');
+    return this.root.querySelector<HTMLElement>(partSelector("chat-log"));
   }
 
   get #text(): ChatMessages {
@@ -301,10 +329,14 @@ class Chat extends MountedWidget<ChatOptions> implements ChatWidget {
 
   /** The message box as HTML, for the server. */
   override html(): string {
-    const composer = this.options.onSend
-      ? `<div data-cl-widget="composer">${composerPreviewHtml(this.#composerOptions())}</div>`
-      : "";
-    return super.html() + composer;
+    return super.html() + (this.options.onSend ? this.#composerMarkup().toString() : "");
+  }
+
+  #composerMarkup(): Markup {
+    const markup = new Markup("div");
+    markup.toString = () =>
+      `<div data-cl-widget="composer">${composerPreviewHtml(this.#composerOptions())}</div>`;
+    return markup;
   }
 
   /** Runs one message's action, showing it as busy, and what went wrong. */
@@ -326,7 +358,7 @@ class Chat extends MountedWidget<ChatOptions> implements ChatWidget {
     }
   }
 
-  async #reveal(item: ChatItem): Promise<void> {
+  async reveal(item: ChatItem): Promise<void> {
     const shown = await this.#run(
       item,
       async () => {
@@ -337,14 +369,14 @@ class Chat extends MountedWidget<ChatOptions> implements ChatWidget {
     );
     if (!shown || this.destroyed) return;
     // The button is gone, so the message it showed takes its place for a keyboard or reader.
-    const bubbles = this.root.querySelectorAll<HTMLElement>('[data-cl-part="chat-bubble"]');
-    [...bubbles].find((bubble) => bubble.dataset.clItem === item.id)?.focus();
+    this.parts("chat-bubble")
+      .find((bubble) => bubble.dataset.clItem === item.id)
+      ?.focus();
     if (this.#atEnd) this.scrollToEnd();
   }
 
   #reactButton(id: string): HTMLElement | undefined {
-    const buttons = this.root.querySelectorAll<HTMLElement>('[data-cl-part="chat-react"]');
-    return [...buttons].find((button) => button.dataset.clReact === id);
+    return this.parts("chat-react").find((button) => button.dataset.clReact === id);
   }
 
   #toggleReactions(id: string): void {
@@ -352,7 +384,7 @@ class Chat extends MountedWidget<ChatOptions> implements ChatWidget {
     this.render();
     if (this.#reacting)
       this.root
-        .querySelector<HTMLElement>('[data-cl-part="chat-reaction-choices"] button')
+        .querySelector<HTMLElement>(`${partSelector("chat-reaction-choices")} button`)
         ?.focus();
   }
 
@@ -364,7 +396,7 @@ class Chat extends MountedWidget<ChatOptions> implements ChatWidget {
     this.#reactButton(id)?.focus();
   }
 
-  #react(item: ChatItem, emoji: string): void {
+  react(item: ChatItem, emoji: string): void {
     const chosen = item.reactions?.some((reaction) => reaction.mine && reaction.emoji === emoji);
     this.#closeReactions();
     void this.#run(
@@ -392,7 +424,7 @@ class Chat extends MountedWidget<ChatOptions> implements ChatWidget {
         aria-label=${label}
         title=${label}
         aria-pressed=${String(Boolean(item.reactions?.some((reaction) => reaction.mine && reaction.emoji === emoji)))}
-        @click=${() => this.#react(item, emoji)}
+        @click=${() => this.react(item, emoji)}
       >${emoji}</button>`,
     )}</div>`;
   }
@@ -405,7 +437,7 @@ class Chat extends MountedWidget<ChatOptions> implements ChatWidget {
     )}</ul>`;
   }
 
-  async #loadOlder(): Promise<void> {
+  async loadOlder(): Promise<void> {
     if (this.#loadingOlder) return;
     this.#loadingOlder = true;
     this.render();
@@ -417,6 +449,10 @@ class Chat extends MountedWidget<ChatOptions> implements ChatWidget {
       this.#loadingOlder = false;
       this.render();
     }
+  }
+
+  async retry(item: ChatItem): Promise<void> {
+    await this.#run(item, () => this.options.onRetry?.(item), this.#text.sendFailed);
   }
 
   /** When a date's day starts. */
@@ -494,159 +530,225 @@ class Chat extends MountedWidget<ChatOptions> implements ChatWidget {
               variant: "bare",
               busy: this.#busy.has(item.id),
               icons: this.options.icons,
-              onClick: () =>
-                void this.#run(item, () => this.options.onRetry?.(item), text.sendFailed),
+              onClick: () => void this.retry(item),
             })
           : nothing
       }
     </p>`;
   }
 
-  #item(item: ChatItem, previous: ChatItem | undefined, text: ChatMessages): TemplateResult {
-    const { icons, onReport, onReact } = this.options;
+  /** What a message shows: its cover, or what's under it. */
+  #shown(item: ChatItem) {
+    const revealed = this.#revealed.get(item.id);
+    return {
+      covered: Boolean(item.covered && !revealed),
+      body: revealed?.text ?? item.text,
+      attachments: revealed?.attachments ?? item.attachments ?? [],
+    };
+  }
+
+  #name(item: ChatItem): string {
+    const text = this.#text;
+    return item.mine ? text.you : (item.author?.name ?? text.them);
+  }
+
+  /** Whether a message starts a day, or follows another by the same person. */
+  #place(item: ChatItem) {
+    const shown = this.#items;
+    const previous = shown[shown.findIndex(({ id }) => id === item.id) - 1];
     const sentAt = new Date(item.sentAt);
     const dated = !Number.isNaN(sentAt.getTime());
     const newDay =
       dated && (!previous || this.#day(new Date(previous.sentAt)) !== this.#day(sentAt));
     const grouped =
       !newDay && previous?.mine === item.mine && previous?.author?.name === item.author?.name;
-    const revealed = this.#revealed.get(item.id);
-    const covered = Boolean(item.covered && !revealed);
-    const body = revealed?.text ?? item.text;
-    const attachments = revealed?.attachments ?? item.attachments ?? [];
-    const name = item.mine ? text.you : (item.author?.name ?? text.them);
+    return { sentAt, dated, newDay, grouped };
+  }
+
+  get #items(): ChatItem[] {
+    return this.options.items.filter(isShown);
+  }
+
+  #dayTemplate(item: ChatItem): TemplateResult | typeof nothing {
+    const { newDay, sentAt } = this.#place(item);
+    return newDay
+      ? html`<li data-cl-part="chat-day"><time datetime=${sentAt.toISOString()}>${this.#dayLabel(sentAt)}</time></li>`
+      : nothing;
+  }
+
+  #avatar(item: ChatItem): TemplateResult | typeof nothing {
     const avatar = item.author?.avatarUrl;
+    return item.mine || !avatar || !isSafeMediaUrl(avatar)
+      ? nothing
+      : html`<img data-cl-part="chat-avatar" src=${avatar} alt="" width="32" height="32" />`;
+  }
+
+  /** Who wrote it, which only a screen reader is told where the page already shows it. */
+  #author(item: ChatItem): TemplateResult {
+    return item.mine || !item.author || this.#place(item).grouped
+      ? html`<span data-cl-part="sr">${this.#name(item)}:</span>`
+      : html`<span data-cl-part="chat-author" dir="auto">${this.#name(item)}</span>`;
+  }
+
+  #bubble(item: ChatItem): TemplateResult {
+    const text = this.#text;
+    const { covered, body, attachments } = this.#shown(item);
     return html`
-      ${newDay ? html`<li data-cl-part="chat-day"><time datetime=${sentAt.toISOString()}>${this.#dayLabel(sentAt)}</time></li>` : nothing}
+      <div data-cl-part="chat-bubble" data-cl-item=${item.id} tabindex="-1" ?data-cl-covered=${covered}>
+        ${
+          covered
+            ? html`
+              <p>${item.statusText ?? text.covered}</p>
+              ${buttonTemplate({
+                label: text.reveal,
+                small: true,
+                busy: this.#busy.has(item.id),
+                icons: this.options.icons,
+                onClick: () => void this.reveal(item),
+              })}
+            `
+            : html`
+              ${attachments.map((attachment) => this.#attachment(attachment, text))}
+              ${body ? html`<p dir="auto">${body}</p>` : nothing}
+            `
+        }
+      </div>
+    `;
+  }
+
+  #reactTemplate(item: ChatItem): TemplateResult | typeof nothing {
+    if (item.mine || !this.options.onReact || this.#shown(item).covered) return nothing;
+    const label = formatMessage(this.#text.react, { name: this.#name(item) });
+    return html`<button
+      type="button"
+      data-cl-button="icon"
+      data-cl-part="chat-react"
+      data-cl-react=${item.id}
+      aria-label=${label}
+      title=${label}
+      aria-expanded=${String(this.#reacting === item.id)}
+      @click=${() => this.#toggleReactions(item.id)}
+    >${iconTemplate("react", this.options.icons, undefined, 16)}</button>`;
+  }
+
+  #reportTemplate(item: ChatItem): TemplateResult | typeof nothing {
+    const { onReport } = this.options;
+    if (item.mine || !onReport) return nothing;
+    const label = formatMessage(this.#text.report, { name: this.#name(item) });
+    return html`<button
+      type="button"
+      data-cl-button="icon"
+      data-cl-part="chat-report"
+      aria-label=${label}
+      title=${label}
+      @click=${() => onReport(item)}
+    >${iconTemplate("report", this.options.icons, undefined, 16)}</button>`;
+  }
+
+  #choicesTemplate(item: ChatItem): TemplateResult | typeof nothing {
+    return this.#reacting === item.id && this.options.onReact && !this.#shown(item).covered
+      ? this.#reactionChoices(item, this.#text)
+      : nothing;
+  }
+
+  #time(item: ChatItem): TemplateResult | typeof nothing {
+    const { dated, sentAt } = this.#place(item);
+    return dated
+      ? html`<time datetime=${sentAt.toISOString()}>${new Intl.DateTimeFormat(this.locale, { timeStyle: "short", timeZone: this.timeZone }).format(sentAt)}</time>`
+      : nothing;
+  }
+
+  #item(item: ChatItem): TemplateResult {
+    const { covered, body, attachments } = this.#shown(item);
+    return html`
       <li
         data-cl-part="chat-item"
         ?data-cl-mine=${Boolean(item.mine)}
-        ?data-cl-grouped=${grouped}
+        ?data-cl-grouped=${this.#place(item).grouped}
         data-cl-status=${item.status ?? "sent"}
       >
-        ${
-          item.mine || !avatar || !isSafeMediaUrl(avatar)
-            ? nothing
-            : html`<img data-cl-part="chat-avatar" src=${avatar} alt="" width="32" height="32" />`
-        }
+        ${this.#avatar(item)}
         <div data-cl-part="chat-content">
-          ${
-            item.mine || !item.author || grouped
-              ? html`<span data-cl-part="sr">${name}:</span>`
-              : html`<span data-cl-part="chat-author" dir="auto">${name}</span>`
-          }
+          ${this.#author(item)}
           <div data-cl-part="chat-row" ?hidden=${Boolean(item.mine) && !covered && !body && attachments.length === 0}>
-            <div data-cl-part="chat-bubble" data-cl-item=${item.id} tabindex="-1" ?data-cl-covered=${covered}>
-              ${
-                covered
-                  ? html`
-                    <p>${item.statusText ?? text.covered}</p>
-                    ${buttonTemplate({
-                      label: text.reveal,
-                      small: true,
-                      busy: this.#busy.has(item.id),
-                      icons,
-                      onClick: () => void this.#reveal(item),
-                    })}
-                  `
-                  : html`
-                    ${attachments.map((attachment) => this.#attachment(attachment, text))}
-                    ${body ? html`<p dir="auto">${body}</p>` : nothing}
-                  `
-              }
-            </div>
-            ${
-              !item.mine && onReact && !covered
-                ? html`<button
-                  type="button"
-                  data-cl-button="icon"
-                  data-cl-part="chat-react"
-                  data-cl-react=${item.id}
-                  aria-label=${formatMessage(text.react, { name })}
-                  title=${formatMessage(text.react, { name })}
-                  aria-expanded=${String(this.#reacting === item.id)}
-                  @click=${() => this.#toggleReactions(item.id)}
-                >${iconTemplate("react", icons, undefined, 16)}</button>`
-                : nothing
-            }
-            ${
-              !item.mine && onReport
-                ? html`<button
-                  type="button"
-                  data-cl-button="icon"
-                  data-cl-part="chat-report"
-                  aria-label=${formatMessage(text.report, { name })}
-                  title=${formatMessage(text.report, { name })}
-                  @click=${() => onReport(item)}
-                >${iconTemplate("report", icons, undefined, 16)}</button>`
-                : nothing
-            }
+            ${this.#bubble(item)}
+            ${this.#reactTemplate(item)}
+            ${this.#reportTemplate(item)}
           </div>
-          ${this.#reacting === item.id && onReact && !covered ? this.#reactionChoices(item, text) : nothing}
-          ${this.#reactions(item, text)}
+          ${this.#choicesTemplate(item)}
+          ${this.#reactions(item, this.#text)}
           <div data-cl-part="chat-meta">
-            ${dated ? html`<time datetime=${sentAt.toISOString()}>${new Intl.DateTimeFormat(this.locale, { timeStyle: "short", timeZone: this.timeZone }).format(sentAt)}</time>` : nothing}
-            ${this.#note(item, text)}
+            ${this.#time(item)}
+            ${this.#note(item, this.#text)}
           </div>
         </div>
       </li>
     `;
   }
 
-  protected template(): TemplateResult {
-    const { items, label, hasOlder, typing = [], icons } = this.options;
-    const text = this.#text;
-    const shown = items.filter(isShown);
+  #olderTemplate(): TemplateResult | typeof nothing {
+    return this.options.hasOlder
+      ? buttonTemplate({
+          label: this.#text.loadOlder,
+          small: true,
+          busy: this.#loadingOlder,
+          icons: this.options.icons,
+          onClick: () => void this.loadOlder(),
+        })
+      : nothing;
+  }
+
+  #listTemplate(): TemplateResult {
+    return html`<ol data-cl-part="chat-list">${repeat(
+      this.#items,
+      (item) => item.id,
+      (item) => html`${this.#dayTemplate(item)}${this.#item(item)}`,
+    )}</ol>`;
+  }
+
+  #emptyTemplate(): TemplateResult {
+    return noticeTemplate({ part: "chat-empty", tone: "empty", message: this.#text.empty });
+  }
+
+  #logTemplate(): TemplateResult {
     return html`
-      <div data-cl-part="chat-frame">
-        <div
-          data-cl-part="chat-log"
-          role="log"
-          aria-label=${label ?? text.label}
-          tabindex="0"
-          @scroll=${(event: Event) => {
-            const log = event.currentTarget as HTMLElement;
-            this.#atEnd = -log.scrollTop < END_MARGIN;
-            if (this.#atEnd && this.#unseen) {
-              this.#unseen = false;
-              this.render();
-            }
-          }}
-        >
-          <div data-cl-part="chat-scroll">
-            ${
-              hasOlder
-                ? html`<div data-cl-part="chat-older">${buttonTemplate({
-                    label: text.loadOlder,
-                    small: true,
-                    busy: this.#loadingOlder,
-                    icons,
-                    onClick: () => void this.#loadOlder(),
-                  })}</div>`
-                : nothing
-            }
-            ${
-              shown.length > 0
-                ? html`<ol data-cl-part="chat-list">${repeat(
-                    shown,
-                    (item) => item.id,
-                    (item, index) => this.#item(item, shown[index - 1], text),
-                  )}</ol>`
-                : noticeTemplate({ part: "chat-empty", tone: "empty", message: text.empty })
-            }
-          </div>
+      <div
+        data-cl-part="chat-log"
+        role="log"
+        aria-label=${this.options.label ?? this.#text.label}
+        tabindex="0"
+        @scroll=${(event: Event) => {
+          const log = event.currentTarget as HTMLElement;
+          this.#atEnd = -log.scrollTop < END_MARGIN;
+          if (this.#atEnd && this.#unseen) {
+            this.#unseen = false;
+            this.render();
+          }
+        }}
+      >
+        <div data-cl-part="chat-scroll">
+          ${this.options.hasOlder ? html`<div data-cl-part="chat-older">${this.#olderTemplate()}</div>` : nothing}
+          ${this.#items.length > 0 ? this.#listTemplate() : this.#emptyTemplate()}
         </div>
-        ${
-          this.#unseen
-            ? html`<div data-cl-part="chat-jump">${buttonTemplate({
-                label: text.newMessages,
-                variant: "primary",
-                small: true,
-                onClick: () => this.scrollToEnd(),
-              })}</div>`
-            : nothing
-        }
       </div>
+    `;
+  }
+
+  #jumpTemplate(): TemplateResult | typeof nothing {
+    return this.#unseen
+      ? buttonTemplate({
+          label: this.#text.newMessages,
+          variant: "primary",
+          small: true,
+          onClick: () => this.scrollToEnd(),
+        })
+      : nothing;
+  }
+
+  #typingTemplate(): TemplateResult {
+    const { typing = [] } = this.options;
+    const text = this.#text;
+    return html`
       <p data-cl-part="chat-typing" role="status">${
         typing.length === 0
           ? nothing
@@ -654,8 +756,82 @@ class Chat extends MountedWidget<ChatOptions> implements ChatWidget {
             ? formatMessage(text.typing, { name: typing[0] ?? "" })
             : text.typingSeveral
       }</p>
+    `;
+  }
+
+  protected template(): TemplateResult {
+    return html`
+      <div data-cl-part="chat-frame">
+        ${this.#logTemplate()}
+        ${this.#unseen ? html`<div data-cl-part="chat-jump">${this.#jumpTemplate()}</div>` : nothing}
+      </div>
+      ${this.#typingTemplate()}
       ${this.#composerRoot ?? nothing}
     `;
+  }
+
+  protected override piece(name: string, key?: unknown): TemplateResult | typeof nothing {
+    switch (name) {
+      case "log":
+        return this.#logTemplate();
+      case "load-older":
+        return this.#olderTemplate();
+      case "list":
+        return this.#items.length > 0 ? this.#listTemplate() : nothing;
+      case "empty":
+        return this.#items.length > 0 ? nothing : this.#emptyTemplate();
+      case "jump":
+        return this.#jumpTemplate();
+      case "typing":
+        return this.#typingTemplate();
+      case "composer":
+        return this.options.onSend
+          ? html`<div data-cl-part="chat-composer">${this.#composerRoot ?? this.#composerMarkup()}</div>`
+          : nothing;
+    }
+    const { id } = key as ChatItem;
+    // As the app gave it, without what the reader has revealed since.
+    const item = this.options.items.find((other) => other.id === id) ?? (key as ChatItem);
+    switch (name) {
+      case "day":
+        return this.#dayTemplate(item);
+      case "item":
+        return this.#item(item);
+      case "avatar":
+        return this.#avatar(item);
+      case "author":
+        return this.#author(item);
+      case "bubble":
+        return this.#bubble(item);
+      case "react":
+        return this.#reactTemplate(item);
+      case "report":
+        return this.#reportTemplate(item);
+      case "reaction-choices":
+        return this.#choicesTemplate(item);
+      case "reactions":
+        return this.#reactions(item, this.#text);
+      case "time":
+        return this.#time(item);
+      case "note":
+        return this.#note(item, this.#text);
+      default:
+        return nothing;
+    }
+  }
+
+  protected override snapshot(): ChatWidgetState {
+    return {
+      items: this.#items.map((item) =>
+        this.#revealed.has(item.id)
+          ? { ...item, ...this.#revealed.get(item.id), covered: false }
+          : item,
+      ),
+      hasOlder: Boolean(this.options.hasOlder),
+      loadingOlder: this.#loadingOlder,
+      hasUnseen: this.#unseen,
+      busy: [...this.#busy],
+    };
   }
 }
 
@@ -663,9 +839,16 @@ class Chat extends MountedWidget<ChatOptions> implements ChatWidget {
  * A conversation: its messages, and a box to write one. It shows what moderation did to each
  * message, and sends and receives through your own chat service.
  */
-export const createChat = (root: HTMLElement, options: ChatOptions): ChatWidget =>
-  new Chat(root, options).mount();
+export const createChat = (
+  root: HTMLElement,
+  options: ChatOptions,
+  layout?: PieceLayout,
+): ChatWidget => new Chat(root, options, layout).mount();
 
 /** The conversation as it's first read, until the chat mounts. Covered messages stay covered. */
 export const renderChatPreview = (options: ChatOptions, { lang }: { lang?: string } = {}): string =>
   new Chat(ServerRoot.element(lang), options).html();
+
+/** The chat's parts as they're first read, for a layout of the app's own. */
+export const chatPieces = (options: ChatOptions): PiecesPreview<ChatWidgetState> =>
+  new Chat(ServerRoot.element(), options).pieces();

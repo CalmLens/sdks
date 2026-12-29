@@ -1,7 +1,7 @@
 import { WIDGET_STYLES } from "../WidgetStyles";
 
 export const PHOTO_EDITOR_RULES = `
-[data-cl-widget="photos"] { container-type: inline-size; }
+[data-cl-widget="photos"]:where(:not([data-cl-composed])) { container-type: inline-size; }
 [data-cl-part="photos-list"] {
   display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 0; padding: 0; list-style: none;
   max-inline-size: 36rem;

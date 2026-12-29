@@ -3,11 +3,13 @@
 // frame.
 
 import { type Child, type Draw, pageDraw } from "../Dom";
-import type { IconName } from "../Icons";
+import { type IconName, iconAttributes, iconPath } from "../Icons";
 import { type CalmLensMessages, formatMessage, resolveMessages } from "../Messages";
-import type { WidgetHandle, WidgetLook } from "../MountedWidget";
+import type { PiecesPreview, WidgetHandle, WidgetLook } from "../MountedWidget";
+import type { PieceLayout } from "../Pieces";
 import { serverDraw } from "../ServerHtml";
 import { serverRoot } from "../ServerTheme";
+import { asTemplate, eventAttributes, templateDraw } from "../TemplateDraw";
 import { type ThemeSync, themeSync } from "../UploaderTheme";
 import { formatTime } from "./Time";
 
@@ -84,9 +86,34 @@ export const TIMELINE_ATTRIBUTES = {
   disabled: "boolean",
 } as const;
 
-export interface TimelineWidget<O extends TimelineOptions> extends WidgetHandle<O> {
+/** What a waveform or filmstrip shows, for a layout of your own. */
+export interface TimelineWidgetState {
+  /**
+   * The position in seconds, to a tenth, or where it's being dragged to. The `--calmlens-played`
+   * style on `Root` has it as a percentage of the length, as smoothly as it plays.
+   */
+  currentTime: number;
+  /** The length in seconds, or 0 until it's known. */
+  duration: number;
+  playing: boolean;
+  /** Whether it's to play, once more of the media has loaded. */
+  waiting: boolean;
+  muted: boolean;
+  /** Whether the media couldn't be played. */
+  failed: boolean;
+  range?: TimelineRange;
+}
+
+export interface TimelineWidget<
+  O extends TimelineOptions,
+  S extends TimelineWidgetState = TimelineWidgetState,
+> extends WidgetHandle<O> {
   play(): void;
   pause(): void;
+  /** Moves to this many seconds, as the visitor can. */
+  seek(seconds: number): void;
+  unmute(): void;
+  readonly state: S;
 }
 
 /** What shows along the track, drawn from the options. */
@@ -109,6 +136,8 @@ const clamp = (value: number, min: number, max: number) => Math.min(max, Math.ma
 const percent = (seconds: number, duration: number) =>
   `${duration > 0 ? Math.round(clamp(seconds / duration, 0, 1) * 1e5) / 1e3 : 0}%`;
 
+const toTenth = (seconds: number) => Math.round(seconds * 10) / 10;
+
 /** What can change while it's on the page. */
 interface TimelineState {
   time: number;
@@ -116,21 +145,30 @@ interface TimelineState {
   playing: boolean;
 }
 
-/** The whole control as it first shows, on a page or a server. */
-const drawTimeline = (
+/** The handlers of a part's events. A handle's has the end it's at. */
+type TimelineEvents = (part: string, edge?: Edge) => Record<string, (event: any) => void>;
+
+/**
+ * The control's parts, by the names its pieces have. With `events` they are pieces, drawn again
+ * whenever something changes, and otherwise they are as they first show.
+ */
+const timelineParts = (
   draw: Draw,
   options: TimelineOptions,
-  state: TimelineState,
+  state: TimelineState & Partial<TimelineWidgetState>,
   art: Child[],
-): Child[] => {
+  events?: TimelineEvents,
+) => {
   const { el } = draw;
-  const { icons, range, disabled, trackOnly } = options;
-  const { time, duration, playing } = state;
+  const { icons, range, disabled } = options;
+  const { time, duration, playing, waiting, muted, failed } = state;
   const messages = resolveMessages(options.messages);
   const trims = Boolean(range && options.onRangeChange);
   const tenths = Boolean(range);
-  const ended = Math.min(range?.end ?? duration, duration);
-  const slider = (part: string, label: string, value: number) =>
+  const on = (part: string, edge?: Edge) => eventAttributes(events?.(part, edge));
+  const total = formatTime(duration, tenths);
+  const ended = range && (events && !duration ? range.end : Math.min(range.end, duration));
+  const slider = (part: string, label: string, value: number, spoken: string, edge?: Edge) =>
     el("input", {
       type: "range",
       "data-cl-part": part,
@@ -139,20 +177,25 @@ const drawTimeline = (
       max: duration || 1,
       step: 0.1,
       value,
-      "aria-valuetext": formatTime(value, tenths),
+      "aria-valuetext": spoken,
       disabled: disabled || !duration,
+      ...on(part, edge),
     });
-  // They're all there, so pressing play swaps one for another without drawing.
-  const icon = (name: IconName, shown: boolean) => {
-    const svg = draw.icon(name, icons);
-    svg.setAttribute("data-cl-icon", name);
-    // The built-in ones are solid. One of the app's own is drawn as it asks to be.
-    if (!icons?.[name]) svg.setAttribute("data-cl-solid", "");
-    if (shown) svg.setAttribute("data-cl-shown", "");
-    return svg;
-  };
-  return [
-    !trackOnly &&
+  const icon = (name: IconName, shown: boolean) =>
+    draw.svg(
+      {
+        ...iconAttributes(name, icons),
+        "data-cl-icon": name,
+        // The built-in ones are solid. One of the app's own is drawn as it asks to be.
+        ...(icons?.[name] ? {} : { "data-cl-solid": "" }),
+        ...(shown ? { "data-cl-shown": "" } : {}),
+      },
+      iconPath(name, icons),
+    );
+  const timeOf = (kind: string, text: string) =>
+    el("span", { "data-cl-part": "timeline-time", "data-cl-time": kind }, [text]);
+  return {
+    play: () =>
       el(
         "button",
         {
@@ -161,45 +204,66 @@ const drawTimeline = (
           "data-cl-part": "timeline-play",
           "aria-label": playing ? messages.pause : messages.play,
           disabled,
+          ...on("timeline-play"),
         },
-        [icon("play", !playing), icon("pause", playing), icon("spinner", false)],
+        events
+          ? [icon(waiting ? "spinner" : playing ? "pause" : "play", true)]
+          : // They're all there, so pressing play swaps one for another without drawing.
+            [icon("play", !playing), icon("pause", playing), icon("spinner", false)],
       ),
-    el(
-      "div",
-      {
-        "data-cl-part": "timeline-track",
-        "data-cl-disabled": disabled || !duration,
-        "data-cl-ranged": Boolean(range),
-        "data-cl-trims": trims,
-        dir: "ltr",
-        style: [
-          `--calmlens-played: ${percent(time, duration)}`,
-          range && `--calmlens-clip-start: ${percent(range.start, duration)}`,
-          range && `--calmlens-clip-end: ${duration ? percent(range.end, duration) : "100%"}`,
-        ]
-          .filter(Boolean)
-          .join("; "),
-      },
-      [
-        ...art,
-        range && el("span", { "data-cl-part": "timeline-clip" }),
-        el("span", { "data-cl-part": "timeline-cursor" }),
-        el("span", { "data-cl-part": "timeline-playhead", hidden: !time }),
-        slider("timeline-position", messages.audioPosition, time),
-        ...(range && trims
-          ? EDGES.map((edge) =>
-              el("span", { "data-cl-part": "timeline-handle", "data-cl-edge": edge }, [
-                slider(
-                  "timeline-edge",
-                  edge === "start" ? messages.clipStart : messages.clipEnd,
-                  range[edge],
-                ),
-              ]),
-            )
-          : []),
-      ],
-    ),
-    !trackOnly &&
+    track: () =>
+      el(
+        "div",
+        {
+          "data-cl-part": "timeline-track",
+          "data-cl-disabled": disabled || !duration,
+          "data-cl-ranged": Boolean(range),
+          "data-cl-trims": trims,
+          dir: "ltr",
+          // A piece takes these from `Root`, as its own style is the app's
+          style: events
+            ? undefined
+            : [
+                `--calmlens-played: ${percent(time, duration)}`,
+                range && `--calmlens-clip-start: ${percent(range.start, duration)}`,
+                range && `--calmlens-clip-end: ${duration ? percent(range.end, duration) : "100%"}`,
+              ]
+                .filter(Boolean)
+                .join("; "),
+          ...on("timeline-track"),
+        },
+        [
+          ...art,
+          range && el("span", { "data-cl-part": "timeline-clip" }),
+          el("span", { "data-cl-part": "timeline-cursor" }),
+          el("span", { "data-cl-part": "timeline-playhead", hidden: !time }),
+          slider(
+            "timeline-position",
+            messages.audioPosition,
+            time,
+            events
+              ? formatMessage(messages.audioTime, {
+                  time: formatTime(time, tenths),
+                  duration: total,
+                })
+              : formatTime(time, tenths),
+          ),
+          ...(range && trims
+            ? EDGES.map((edge) =>
+                el("span", { "data-cl-part": "timeline-handle", "data-cl-edge": edge }, [
+                  slider(
+                    "timeline-edge",
+                    edge === "start" ? messages.clipStart : messages.clipEnd,
+                    range[edge],
+                    formatTime(range[edge], true),
+                    edge,
+                  ),
+                ]),
+              )
+            : []),
+        ],
+      ),
+    unmute: () =>
       el(
         "button",
         {
@@ -207,26 +271,52 @@ const drawTimeline = (
           "data-cl-button": "icon",
           "data-cl-part": "timeline-unmute",
           "aria-label": messages.unmute,
-          hidden: true,
+          hidden: !muted,
+          ...on("timeline-unmute"),
         },
         [draw.icon("muted", icons)],
       ),
+    time: () => timeOf("current", formatTime(time, tenths)),
+    "range-time": () =>
+      range &&
+      ended !== undefined &&
+      timeOf("clip", `${formatTime(range.start, true)} – ${formatTime(ended, true)}`),
+    duration: () => timeOf("duration", duration ? total : "–:––"),
+    error: () =>
+      el("span", { "data-cl-part": "timeline-error", role: "status" }, [
+        failed && messages.audioFailed,
+      ]),
+  };
+};
+
+type TimelineParts = ReturnType<typeof timelineParts>;
+
+/** The whole control as it first shows, on a page or a server. */
+const drawTimeline = (
+  draw: Draw,
+  options: TimelineOptions,
+  state: TimelineState,
+  art: Child[],
+): Child[] => {
+  const parts = timelineParts(draw, options, state, art);
+  const { trackOnly } = options;
+  return [
+    !trackOnly && parts.play(),
+    parts.track(),
+    !trackOnly && parts.unmute(),
     !trackOnly &&
-      el("div", { "data-cl-part": "timeline-times" }, [
-        el("span", { "data-cl-part": "timeline-time", "data-cl-time": "current" }, [
-          formatTime(time, tenths),
-        ]),
-        range &&
-          el("span", { "data-cl-part": "timeline-time", "data-cl-time": "clip" }, [
-            `${formatTime(range.start, true)} – ${formatTime(ended, true)}`,
-          ]),
-        el("span", { "data-cl-part": "timeline-time", "data-cl-time": "duration" }, [
-          duration ? formatTime(duration, tenths) : "–:––",
-        ]),
-        el("span", { "data-cl-part": "timeline-error", role: "status" }),
+      draw.el("div", { "data-cl-part": "timeline-times" }, [
+        parts.time(),
+        parts["range-time"](),
+        parts.duration(),
+        parts.error(),
       ]),
   ];
 };
+
+/** One part, for an element of the app's own. */
+const pieceOf = (parts: TimelineParts, name: string) =>
+  asTemplate(parts[name as keyof TimelineParts]?.());
 
 const initialState = ({ currentTime, duration, playing }: TimelineOptions): TimelineState => ({
   time: finite(currentTime),
@@ -251,6 +341,29 @@ export const timelinePreview = <O extends TimelineOptions>(name: string, art: Ti
       draw.el("div", { "data-cl-widget": name, ...timelineRoot(options) }, children(draw, options)),
     html: (options: O): string => children(serverDraw, options).filter(Boolean).join(""),
     root: (options: O) => ({ ...serverRoot(name, options), ...timelineRoot(options) }),
+    /** The parts as they first show, for a layout of the app's own. */
+    pieces: (options: O): PiecesPreview<TimelineWidgetState> => {
+      const { time, ...state } = initialState(options);
+      const { range } = options;
+      const parts = timelineParts(
+        templateDraw,
+        options,
+        { ...state, time: toTenth(time) },
+        art(templateDraw, options),
+        () => ({}),
+      );
+      return {
+        templates: (part) => pieceOf(parts, part),
+        state: {
+          ...state,
+          currentTime: toTenth(time),
+          waiting: false,
+          muted: false,
+          failed: false,
+          range,
+        },
+      };
+    },
   };
 };
 
@@ -265,7 +378,11 @@ interface Drag {
   moving: boolean;
 }
 
-export abstract class Timeline<O extends TimelineOptions> implements TimelineWidget<O> {
+export abstract class Timeline<
+  O extends TimelineOptions,
+  S extends TimelineWidgetState = TimelineWidgetState,
+> implements TimelineWidget<O, S>
+{
   protected options: O;
   #state: TimelineState;
   readonly #theme: ThemeSync;
@@ -281,12 +398,15 @@ export abstract class Timeline<O extends TimelineOptions> implements TimelineWid
   /** Where the position is dragged to, until it's let go. */
   #preview: number | undefined;
   #frame = 0;
+  #shown: S | undefined;
   protected destroyed = false;
 
   constructor(
     protected readonly root: HTMLElement,
     readonly name: string,
     options: O,
+    /** With one, what's inside the element is the app's, and only the pieces there are drawn. */
+    protected readonly layout?: PieceLayout,
   ) {
     this.options = options;
     this.#state = initialState(options);
@@ -297,11 +417,23 @@ export abstract class Timeline<O extends TimelineOptions> implements TimelineWid
 
   mount(): this {
     this.#applyOptions();
+    this.layout?.use((name) => pieceOf(this.#parts(), name));
     return this;
   }
 
+  /** What it shows now: the same object until something changes. */
+  get state(): S {
+    this.#shown ??= this.snapshot(this.#read());
+    return this.#shown;
+  }
+
+  /** The state, with what else the widget shows. */
+  protected snapshot(state: TimelineWidgetState): S {
+    return state as S;
+  }
+
   /** What shows along the track, now. */
-  protected abstract art(): Child[];
+  protected abstract art(draw: Draw): Child[];
   /** What `art` depends on, to draw it again only when that changes. */
   protected abstract artKey(): unknown;
   /** Reads what `art` needs, when the options or the media have changed. */
@@ -326,7 +458,8 @@ export abstract class Timeline<O extends TimelineOptions> implements TimelineWid
     this.#listening?.abort();
     cancelAnimationFrame(this.#frame);
     this.#theme.stop();
-    this.root.replaceChildren();
+    if (this.layout) this.layout.use(undefined);
+    else this.root.replaceChildren();
   }
 
   play(): void {
@@ -352,13 +485,31 @@ export abstract class Timeline<O extends TimelineOptions> implements TimelineWid
     else this.options.onPlayingChange?.(false);
   }
 
+  seek(seconds: number): void {
+    this.#seek(seconds);
+  }
+
+  unmute(): void {
+    if (this.#media) this.#media.muted = false;
+  }
+
   #applyOptions(): void {
     const { root } = this;
     this.#theme.update(this.options);
     for (const [name, value] of Object.entries(timelineRoot(this.options))) {
-      if (value === undefined) root.removeAttribute(name);
-      else if (root.getAttribute(name) !== value) root.setAttribute(name, value);
+      if (value !== undefined) setAttribute(root, name, value);
+      // One the app put on its own `Root` stays
+      else if (!this.layout) root.removeAttribute(name);
     }
+    this.#connectNow();
+    // React gives a ref its element after this, when the element comes later in the page.
+    if (this.layout && this.options.media && !this.#media)
+      queueMicrotask(() => {
+        if (!this.destroyed && !this.#media) this.#connectNow();
+      });
+  }
+
+  #connectNow(): void {
     this.#connect();
     this.load();
     this.redraw();
@@ -375,12 +526,59 @@ export abstract class Timeline<O extends TimelineOptions> implements TimelineWid
   /** Shows the art as it is now, once it has changed. */
   protected redraw(): void {
     this.#readState();
+    if (this.layout) {
+      this.#showPieces(true);
+      return;
+    }
     this.#draw();
     this.#show();
   }
 
   #part<E extends HTMLElement = HTMLElement>(name: string): E | null {
-    return this.root.querySelector<E>(`[data-cl-part="${name}"]`);
+    return this.root.querySelector<E>(`:is([data-cl-part="${name}"], [data-cl-piece="${name}"])`);
+  }
+
+  #read(): TimelineWidgetState {
+    const { time, duration, playing } = this.#state;
+    return {
+      currentTime: toTenth(this.#preview ?? time),
+      duration,
+      playing,
+      waiting: this.#waiting && playing,
+      muted: Boolean(this.#media?.muted),
+      failed: this.#failed,
+      range: this.#range,
+    };
+  }
+
+  #parts(): TimelineParts {
+    const { state } = this;
+    return timelineParts(
+      templateDraw,
+      { ...this.options, range: this.#range },
+      { ...state, time: state.currentTime },
+      this.art(templateDraw),
+      this.#events,
+    );
+  }
+
+  /** Between tenths of a second only the position moves, and nothing is drawn. */
+  #showPieces(changed: boolean): void {
+    const { time, duration } = this.#state;
+    const range = this.#range;
+    const { style } = this.root;
+    style.setProperty("--calmlens-played", percent(this.#preview ?? time, duration));
+    for (const edge of EDGES) {
+      const name = `--calmlens-clip-${edge}`;
+      if (range && duration) style.setProperty(name, percent(range[edge], duration));
+      else style.removeProperty(name);
+    }
+    const before = this.#shown;
+    const next = this.snapshot(this.#read());
+    const isNew =
+      !before || (Object.keys(next) as (keyof S)[]).some((key) => next[key] !== before[key]);
+    if (isNew) this.#shown = next;
+    if (isNew || changed) this.layout?.render();
   }
 
   /** Draws the elements again when there are others to show. Their values are set by `#show`. */
@@ -406,7 +604,7 @@ export abstract class Timeline<O extends TimelineOptions> implements TimelineWid
       pageDraw,
       { ...this.options, range: this.#range },
       this.#state,
-      this.art(),
+      this.art(pageDraw),
     ).filter(Boolean) as Node[];
     this.root.replaceChildren(...children);
     this.#listen();
@@ -414,32 +612,57 @@ export abstract class Timeline<O extends TimelineOptions> implements TimelineWid
   }
 
   #listen(): void {
-    const track = this.#part("timeline-track")!;
-    this.drawn(track);
-    this.#part("timeline-play")?.addEventListener("click", () => this.#toggle());
-    this.#part("timeline-unmute")?.addEventListener("click", () => {
-      if (this.#media) this.#media.muted = false;
-      // The button goes once there's sound.
-      this.#part("timeline-play")?.focus();
-    });
-    const position = this.#part<HTMLInputElement>("timeline-position")!;
-    position.addEventListener("input", () => this.#seek(Number(position.value)));
-    position.addEventListener("keydown", (event) => this.#positionKey(event));
-    for (const handle of track.querySelectorAll<HTMLElement>('[data-cl-part="timeline-handle"]')) {
-      const edge = handle.dataset.clEdge as Edge;
-      const input = handle.querySelector("input")!;
-      input.addEventListener("input", () => this.#trim(edge, Number(input.value)));
-      input.addEventListener("keydown", (event) => this.#edgeKey(event, edge));
+    this.drawn(this.#part("timeline-track")!);
+    for (const element of this.root.querySelectorAll<HTMLElement>("[data-cl-part]")) {
+      const edge = element.parentElement?.dataset.clEdge as Edge | undefined;
+      for (const [type, handler] of Object.entries(this.#events(element.dataset.clPart!, edge)))
+        element.addEventListener(type, handler);
     }
-    // A slider focused by the mouse shows no ring until a key is used.
-    track.addEventListener("focusout", () => track.removeAttribute("data-cl-pointed"));
-    track.addEventListener("pointerdown", (event) => this.#down(event, track));
-    track.addEventListener("pointermove", (event) => this.#pointer(event, track));
-    track.addEventListener("pointerup", (event) => this.#up(event, track));
-    track.addEventListener("pointercancel", () => this.#cancel(track));
-    track.addEventListener("lostpointercapture", () => this.#cancel(track));
-    track.addEventListener("pointerleave", () => track.removeAttribute("data-cl-hover"));
   }
+
+  readonly #events = (part: string, edge?: Edge): ReturnType<TimelineEvents> => {
+    switch (part) {
+      case "timeline-play":
+        return { click: () => this.#toggle() };
+      case "timeline-unmute":
+        return {
+          click: () => {
+            this.unmute();
+            // The button goes once there's sound.
+            this.#part("timeline-play")?.focus();
+          },
+        };
+      case "timeline-position":
+        return {
+          input: ({ currentTarget: input }) => {
+            this.#seek(Number(input.value));
+            input.value = String(toTenth(this.#state.time));
+          },
+          keydown: (event) => this.#positionKey(event),
+        };
+      case "timeline-edge":
+        return {
+          input: ({ currentTarget: input }) => {
+            this.#trim(edge!, Number(input.value));
+            input.value = String(toTenth(this.#range?.[edge!] ?? 0));
+          },
+          keydown: (event) => this.#edgeKey(event, edge!),
+        };
+      case "timeline-track":
+        return {
+          // A slider focused by the mouse shows no ring until a key is used.
+          focusout: ({ currentTarget: track }) => track.removeAttribute("data-cl-pointed"),
+          pointerdown: (event) => this.#down(event, event.currentTarget),
+          pointermove: (event) => this.#pointer(event, event.currentTarget),
+          pointerup: (event) => this.#up(event, event.currentTarget),
+          pointercancel: ({ currentTarget: track }) => this.#cancel(track),
+          lostpointercapture: ({ currentTarget: track }) => this.#cancel(track),
+          pointerleave: ({ currentTarget: track }) => track.removeAttribute("data-cl-hover"),
+        };
+      default:
+        return {};
+    }
+  };
 
   #connect(): void {
     const { media: given } = this.options;
@@ -541,6 +764,10 @@ export abstract class Timeline<O extends TimelineOptions> implements TimelineWid
 
   /** Puts the current values on the elements. */
   #show(): void {
+    if (this.layout) {
+      this.#showPieces(false);
+      return;
+    }
     const { duration, playing } = this.#state;
     const { disabled } = this.options;
     const messages = resolveMessages(this.options.messages);
@@ -564,7 +791,7 @@ export abstract class Timeline<O extends TimelineOptions> implements TimelineWid
       const max = String(duration || 1);
       if (input.max !== max) input.max = max;
       if (input.disabled !== off) input.disabled = off;
-      const shown = String(Math.round(value * 10) / 10);
+      const shown = String(toTenth(value));
       if (input.value !== shown) input.value = shown;
       setAttribute(input, "aria-label", label);
       setAttribute(input, "aria-valuetext", spoken);
@@ -648,7 +875,7 @@ export abstract class Timeline<O extends TimelineOptions> implements TimelineWid
     const range = this.#range;
     if (!range || !onRangeChange || disabled || !duration) return;
     // Tenths of a second, which is as fine as the times it shows.
-    const tenth = Math.round(seconds * 10) / 10;
+    const tenth = toTenth(seconds);
     const end = Math.min(range.end, duration);
     const next =
       edge === "start"

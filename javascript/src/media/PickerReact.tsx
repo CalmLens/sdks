@@ -23,6 +23,7 @@ import { pickerSheets } from "../ui/ReactStyleSheets";
 import { WidgetStyles } from "../ui/ReactStyles";
 import { renderPickerPreview } from "../ui/ServerPreview";
 import { serverTheme } from "../ui/ServerTheme";
+import { pickerPieces } from "./PickerPieces";
 
 const useIsomorphicLayoutEffect = typeof window !== "undefined" ? useLayoutEffect : useEffect;
 
@@ -43,12 +44,8 @@ export type CalmLensMediaPickerProps = MediaPickerOptions &
 
 const PICKER_OPTION_NAMES: ReadonlySet<string> = /* @__PURE__ */ new Set(MEDIA_PICKER_OPTION_NAMES);
 
-/**
- * Lists a site's folders and assets for your users to choose one or several, with search, and
- * calls `onSelect` with each chosen asset's ID and URL. It needs a client token from your server:
- * `token`, `getToken` or `tokenUrl`.
- */
-export const CalmLensMediaPicker = /* @__PURE__ */ forwardRef<
+/** The picker with its own layout. */
+const StyledMediaPicker = /* @__PURE__ */ forwardRef<
   CalmLensMediaPickerHandle,
   CalmLensMediaPickerProps
 >(function CalmLensMediaPicker(props, ref) {
@@ -136,3 +133,14 @@ export const CalmLensMediaPicker = /* @__PURE__ */ forwardRef<
     </>
   );
 });
+
+/**
+ * Lists a site's folders and assets for your users to choose one or several, with search, and
+ * calls `onSelect` with each chosen asset's ID and URL. It needs a client token from your server:
+ * `token`, `getToken` or `tokenUrl`.
+ *
+ * For a layout of your own, put its pieces inside `CalmLensMediaPicker.Root`.
+ */
+export const CalmLensMediaPicker = /* @__PURE__ */ Object.assign(StyledMediaPicker, pickerPieces);
+
+export { type UseCalmLensMediaPickerResult, useCalmLensMediaPicker } from "./PickerPieces";

@@ -108,7 +108,7 @@ const isDirective = (value: unknown): value is { values: readonly unknown[] } =>
   typeof value === "object" && value !== null && "_$litDirective$" in value;
 
 /** What `live` was given, or the templates `repeat` makes. */
-const resolve = (value: unknown): unknown => {
+export const resolveValue = (value: unknown): unknown => {
   if (!isDirective(value)) return value;
   const { values } = value;
   if (values.length === 1) return values[0];
@@ -117,7 +117,7 @@ const resolve = (value: unknown): unknown => {
 };
 
 const childHtml = (given: unknown): string => {
-  const value = resolve(given);
+  const value = resolveValue(given);
   if (value === null || value === undefined || value === NOTHING) return "";
   if (value instanceof Markup) return value.toString();
   if (Array.isArray(value)) return value.map(childHtml).join("");
@@ -161,7 +161,7 @@ export const templateHtml = ({ strings, values }: Pick<TemplateResult, "strings"
   };
   slots.forEach(({ before, name, quoted }, index) => {
     add(before);
-    const value = resolve(values[index]);
+    const value = resolveValue(values[index]);
     if (!name) {
       if (quoted) html += value === NOTHING ? "" : escapeHtml(String(value ?? ""));
       else add(childHtml(value));

@@ -9,14 +9,13 @@ import {
   type ReportDialogWidget,
   renderReportDialogPreview,
 } from "../ui/report/Widget";
+import { reportDialogPieces } from "./Pieces";
 
 export type CalmLensReportDialogHandle = Pick<ReportDialogWidget, "show" | "close">;
 export type CalmLensReportDialogProps = WidgetProps<ReportDialogOptions>;
 
-/**
- * A dialog where someone says what's wrong with a post, a message or a person.
- */
-export const CalmLensReportDialog = /* @__PURE__ */ createWidgetComponent<
+/** The report dialog with its own layout. */
+const StyledReportDialog = /* @__PURE__ */ createWidgetComponent<
   ReportDialogOptions,
   ReportDialogWidget,
   keyof CalmLensReportDialogHandle
@@ -29,3 +28,19 @@ export const CalmLensReportDialog = /* @__PURE__ */ createWidgetComponent<
   sheets: reportSheets,
   preview: renderReportDialogPreview,
 });
+
+/**
+ * A dialog where someone says what's wrong with a post, a message or a person.
+ *
+ * For a layout of your own, put its pieces inside `CalmLensReportDialog.Root`.
+ */
+export const CalmLensReportDialog = /* @__PURE__ */ Object.assign(
+  StyledReportDialog,
+  reportDialogPieces,
+);
+
+export {
+  type ReportReasonProps,
+  type UseCalmLensReportDialogResult,
+  useCalmLensReportDialog,
+} from "./Pieces";

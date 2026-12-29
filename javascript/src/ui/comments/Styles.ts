@@ -20,6 +20,8 @@ export const COMMENT_RULES = `
 }
 [data-cl-widget="comments"] *::before, [data-cl-widget="comments"] *::after { box-sizing: border-box; }
 [data-cl-widget="comments"] [hidden] { display: none; }
+/* A comment keeps its line breaks wherever the app puts it. */
+:where([data-cl-piece="comment-body"]) { white-space: pre-wrap; overflow-wrap: anywhere; }
 [data-cl-part="comments-content"] { display: grid; gap: 16px; padding: var(--calmlens-comments-padding, 0); }
 [data-cl-part="comments-body"] { display: contents; }
 [data-cl-part="comments-header"] {

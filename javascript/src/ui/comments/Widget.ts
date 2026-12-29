@@ -22,7 +22,8 @@ import { formatDateTime } from "../DateTime";
 import { el } from "../Dom";
 import { isUploadItemBusy } from "../FileAccept";
 import { createIcon, type WidgetIcons } from "../Icons";
-import { SERVER_LOCALE, SERVER_TIME_ZONE, ServerRoot } from "../MountedWidget";
+import { type PiecesPreview, SERVER_LOCALE, SERVER_TIME_ZONE, ServerRoot } from "../MountedWidget";
+import { onceDrawn, type PieceLayout, partSelector } from "../Pieces";
 import { isSafeHttpUrl, isSafeMediaUrl } from "../SafeUrl";
 import { type Markup, templateHtml } from "../ServerHtml";
 import { applySiteTheme } from "../SiteTheme";
@@ -142,8 +143,57 @@ export interface CommentsWidgetOptions {
   createUploadClient?: UploadControllerOptions<File>["createClient"];
 }
 
+/** What the comments widget shows, for a layout of your own. */
+export interface CommentsWidgetState {
+  status: "loading" | "loaded" | "error" | "disabled";
+  /**
+   * The comments, each with its `replies`. One that was removed or deleted but has replies stays,
+   * with a `body` of `null`.
+   */
+  comments: readonly WidgetPost[];
+  /** How many comments the whole thread has. */
+  count: number;
+  sort: DiscussionSort;
+  hasMore: boolean;
+  /** The signed-in reader. */
+  author: WidgetAuthor | null;
+  /** Whether `SignInForm` shows. */
+  signingIn: boolean;
+  closed: boolean;
+  /** The reader's suspension or ban, if they have one. */
+  restriction: WidgetPostPage["restriction"];
+  /** Whether the reader can write a comment now. */
+  canComment: boolean;
+  /** What's on its way: comments, by ID, and `post`, `sign-in`, `account` or `more`. */
+  busy: readonly string[];
+  /** Why something couldn't be done, by the same names as `busy`. */
+  errors: Readonly<Record<string, string>>;
+}
+
 /** The widget mounted into an element. */
 export interface CommentsWidget {
+  /** What it shows now: the same object until something changes. */
+  readonly state: CommentsWidgetState;
+  /**
+   * Posts a comment, or a reply to one, and resolves to whether it was posted. A reader who isn't
+   * signed in is asked to sign in.
+   */
+  post(body: string, parent?: WidgetPost): Promise<boolean>;
+  /** Changes one of the reader's comments, and resolves to whether it was changed. */
+  edit(comment: WidgetPost, body: string): Promise<boolean>;
+  /** Deletes one of the reader's comments, without asking first. */
+  remove(comment: WidgetPost): Promise<void>;
+  /** Likes a comment, or takes the like back. */
+  like(comment: WidgetPost): Promise<void>;
+  /** Reports a comment, and resolves to whether it was reported. */
+  report(comment: WidgetPost, reason?: string): Promise<boolean>;
+  setSort(sort: DiscussionSort): Promise<void>;
+  loadMore(): Promise<void>;
+  /** Loads more of a comment's replies. */
+  loadReplies(comment: WidgetPost): Promise<void>;
+  /** Signs the reader in with your page's token, or shows `SignInForm` to do it by email. */
+  signIn(): Promise<void>;
+  signOut(): void;
   /** Shows new options: the thread loads again only when the project, thread or sort changed. */
   update(options: CommentsWidgetOptions): void;
   /** Reloads the thread from the API. */
@@ -200,6 +250,15 @@ type DraftKey = "root" | `reply:${string}` | `edit:${string}` | `report:${string
 
 type SignInStep =
   { step: "idle" } | { step: "email" } | { step: "code"; email: string; sent: boolean };
+
+const SORTS = ["newest", "oldest", "top"] as const satisfies readonly DiscussionSort[];
+
+/** What a busy or failed action is about: a comment, by its ID, or part of the widget. */
+const subjectOf = (key: string): string => {
+  if (key === "root") return "post";
+  if (key === "avatar") return "account";
+  return key.replace(/^(?:comment|delete|edit|replies|reply|report):/, "");
+};
 
 const isVisible = (comment: WidgetPost) =>
   comment.status === "published" || comment.status === "limited";
@@ -285,6 +344,18 @@ const publicPosts = (posts: CommentsInitialPage["posts"], depth = 0): WidgetPost
     } as unknown as WidgetPost;
   });
 
+/** What only some ways of making the widget give it. */
+interface CommentsSetup {
+  /** Called once when the thread or its error replaces the loading state. */
+  onFirstRender?: () => void;
+  /** Where the app laid the widget's parts out, unless it uses the widget's own layout. */
+  layout?: PieceLayout;
+  /** Whether a server draws the parts for a layout of the app's own. */
+  composed?: boolean;
+  /** Shown until the thread loads. */
+  page?: CommentsInitialPage;
+}
+
 type AttachmentEntry = {
   bundleId: string;
   limit: number;
@@ -294,6 +365,9 @@ type AttachmentEntry = {
 
 class CommentsWidgetView implements CommentsWidget {
   readonly #root: HTMLElement;
+  readonly #layout: PieceLayout | undefined;
+  readonly #composed: boolean;
+  #snapshot: CommentsWidgetState | undefined;
   #options!: CommentsWidgetOptions;
   #messages = resolveCommentsMessages();
   #api!: CommentsApi;
@@ -309,7 +383,10 @@ class CommentsWidgetView implements CommentsWidget {
   /** Each comment's replies cursor once its first page of more replies has loaded. */
   #replyCursors = new Map<string, string | null>();
   #sort: DiscussionSort = "newest";
-  #state: "loading" | "loaded" | "error" | "disabled" = "loading";
+  #state: CommentsWidgetState["status"] = "loading";
+  /** Whether the page came with comments, which the first load leaves up. */
+  #fromPage = false;
+  #showingPage = false;
   #loadErrorReported = false;
   #busy = new Set<string>();
   #drafts = new Map<DraftKey, string>();
@@ -355,11 +432,11 @@ class CommentsWidgetView implements CommentsWidget {
   readonly #ids: { heading: string; live: string; accountMenu: string };
   #announcer!: HTMLElement;
   #announcing?: ReturnType<typeof setTimeout>;
+  /** What holds the widget's parts: an element of its own, or in the app's layout, the root. */
   #content!: HTMLElement;
   readonly #brandLogo: SVGSVGElement | Markup;
-  readonly #sortCaption!: HTMLElement;
-  readonly #sortSelect!: HTMLSelectElement;
-  readonly #sortLabel!: HTMLElement | TemplateResult;
+  /** The tick beside each order. A template's would add its spaces to the order's name. */
+  #sortTicks: SVGSVGElement[] = [];
   /** The height the loading thread keeps, from its last visit or the thread shown before it. */
   #reserved?: number;
   /** Notes each loaded thread's height (an element being removed has none, so not at the end). */
@@ -378,9 +455,15 @@ class CommentsWidgetView implements CommentsWidget {
   #avatarUploading = false;
   #avatarPoll?: ReturnType<typeof setTimeout>;
 
-  constructor(root: HTMLElement, options: CommentsWidgetOptions, onFirstRender?: () => void) {
+  constructor(
+    root: HTMLElement,
+    options: CommentsWidgetOptions,
+    { onFirstRender, layout, composed = Boolean(layout), page }: CommentsSetup = {},
+  ) {
     this.#onFirstRender = onFirstRender;
     this.#root = root;
+    this.#layout = layout;
+    this.#composed = composed;
     if (ServerRoot.is(root)) {
       // Only makes HTML: no session is read and nothing is loaded.
       const id = `calmlens-comments-server-${options.thread}`.replace(/[^\w-]/g, "_");
@@ -388,6 +471,20 @@ class CommentsWidgetView implements CommentsWidget {
       this.#brandLogo = brandLogoMarkup("brand-logo");
       this.#options = options;
       this.#messages = resolveCommentsMessages(options.messages);
+      if (!page) return;
+      this.#showPage(page, options);
+      this.#state = "loaded";
+      // A token for this reader signs them in as soon as the widget loads
+      if (options.token && this.#thread?.settings.signIn.sso) {
+        const author = decodeClientToken(options.token)?.claims.a;
+        this.#session = {
+          author: {
+            authorId: author?.u ?? "",
+            name: author?.n ?? "",
+            avatar: author?.a ? { url: author.a } : null,
+          },
+        } as SavedAuthorSession;
+      }
       return;
     }
     this.#ids = {
@@ -397,23 +494,7 @@ class CommentsWidgetView implements CommentsWidget {
     };
     this.#humanCheckSlot = el("div", { "data-cl-part": "comments-human-check-slot" });
     this.#brandLogo = createBrandLogo("brand-logo");
-    this.#sortCaption = el("span");
-    this.#sortSelect = el("select", {
-      "data-cl-part": "comments-select",
-      "data-cl-focus": "sort",
-    });
-    this.#sortLabel = el("label", { "data-cl-part": "comments-sort" }, [
-      this.#sortCaption,
-      this.#sortSelect,
-    ]);
     root.setAttribute("data-cl-widget", "comments");
-    root.setAttribute("role", "region");
-    root.setAttribute("aria-labelledby", this.#ids.heading);
-    this.#content = el("div", { "data-cl-part": "comments-content" });
-    this.#sortSelect.addEventListener(
-      "change",
-      () => void this.#changeSort(this.#sortSelect.value as DiscussionSort),
-    );
     // The live region stays in the page across renders, so announcements are read.
     this.#announcer = el("div", {
       "data-cl-part": "sr",
@@ -421,8 +502,16 @@ class CommentsWidgetView implements CommentsWidget {
       role: "status",
       "aria-live": "polite",
     });
-    root.replaceChildren(this.#content, this.#announcer);
-    if (typeof ResizeObserver !== "undefined") {
+    if (layout) {
+      this.#content = root;
+      root.append(this.#announcer);
+    } else {
+      root.setAttribute("role", "region");
+      root.setAttribute("aria-labelledby", this.#ids.heading);
+      this.#content = el("div", { "data-cl-part": "comments-content" });
+      root.replaceChildren(this.#content, this.#announcer);
+    }
+    if (!layout && typeof ResizeObserver !== "undefined") {
       this.#sizes = new ResizeObserver(([entry]) => {
         const height =
           entry?.borderBoxSize?.[0]?.blockSize ?? this.#content.getBoundingClientRect().height;
@@ -434,52 +523,127 @@ class CommentsWidgetView implements CommentsWidget {
     root.addEventListener("keydown", this.#onKeyDown);
     root.addEventListener("focusout", this.#onFocusOut);
     root.ownerDocument.addEventListener("pointerdown", this.#onPointerDown);
+    if (page) {
+      this.#showPage(page, options);
+      this.#fromPage = true;
+    }
     this.update(options);
+    layout?.use((name, key) => this.piece(name, key));
+  }
+
+  /** Shows a page a server read, which anyone may see. */
+  #showPage(page: CommentsInitialPage, options: CommentsWidgetOptions) {
+    this.#thread = {
+      ...page.thread,
+      status: page.thread.status ?? "open",
+      settings: { sort: "newest", signIn: { sso: true, email: true }, ...page.thread.settings },
+    } as CommentsThread;
+    this.#sort = options.sort ?? this.#thread.settings.sort;
+    this.#comments = publicPosts(page.posts);
+    this.#index(this.#comments);
+    this.#nextCursor = page.nextCursor ?? null;
   }
 
   /**
    * The thread as its reader first sees it, signed in if there is a `token` for them, from a page a
    * server read. Without one, it's loading.
    */
-  static preview(
-    options: CommentsWidgetOptions,
-    page?: CommentsInitialPage,
-    lang?: string,
-  ): string {
-    const view = new CommentsWidgetView(ServerRoot.element(lang), options);
-    if (page) {
-      view.#thread = {
-        ...page.thread,
-        status: page.thread.status ?? "open",
-        settings: { sort: "newest", signIn: { sso: true, email: true }, ...page.thread.settings },
-      } as CommentsThread;
-      view.#sort = options.sort ?? view.#thread.settings.sort;
-      view.#comments = publicPosts(page.posts);
-      view.#nextCursor = page.nextCursor ?? null;
-      // A token for this reader signs them in as soon as the widget loads
-      if (options.token && view.#thread.settings.signIn.sso) {
-        const author = decodeClientToken(options.token)?.claims.a;
-        view.#session = {
-          author: {
-            authorId: author?.u ?? "",
-            name: author?.n ?? "",
-            avatar: author?.a ? { url: author.a } : null,
-          },
-        } as SavedAuthorSession;
-      }
-    }
-    view.#state = page ? "loaded" : "loading";
+  html(): string {
     // Nothing would keep what is typed before the widget takes over, so its box waits for it
-    const html = templateHtml(view.#template()).replace("<form", '<form inert aria-hidden="true"');
+    const html = templateHtml(this.#template()).replace("<form", '<form inert aria-hidden="true"');
     return `<div data-cl-part="comments-content">${html}</div>`;
   }
 
-  /** The order's control, which the browser makes once and keeps across renders. */
-  #serverSort(): TemplateResult {
-    const m = this.#messages;
-    const option = (value: DiscussionSort, label: string) =>
-      html`<option value=${value} ?selected=${value === this.#sort}>${label}${iconTemplate("check", this.#options.icons, "comments-select-check")}</option>`;
-    return html`<label data-cl-part="comments-sort"><span>${m.sort}</span><select data-cl-part="comments-select" data-cl-focus="sort">${option("newest", m.sortNewest)}${option("oldest", m.sortOldest)}${option("top", m.sortTop)}</select></label>`;
+  get state(): CommentsWidgetState {
+    this.#snapshot ??= {
+      status: this.#state,
+      comments: this.#shown ? this.#comments.map((comment) => this.#copy(comment)) : [],
+      count: this.#thread?.postCount ?? 0,
+      sort: this.#sort,
+      hasMore: this.#shown && Boolean(this.#nextCursor),
+      author: this.#session?.author ?? null,
+      signingIn: this.#signIn.step !== "idle",
+      closed: this.#thread?.status === "closed",
+      restriction: this.#session ? this.#restriction : null,
+      canComment: this.#shown && this.#canComment,
+      busy: [
+        ...new Set(
+          [...this.#busy].filter((key) => !key.startsWith("attach:")).map((key) => subjectOf(key)),
+        ),
+      ],
+      errors: Object.fromEntries(
+        [...this.#errors].map(([key, message]) => [subjectOf(key), message]),
+      ),
+    };
+    return this.#snapshot;
+  }
+
+  /** A comment as it is now, which later changes leave alone. */
+  #copy(comment: WidgetPost): WidgetPost {
+    return {
+      ...comment,
+      author: { ...comment.author, avatarUrl: this.#avatarUrl(comment.author.avatarUrl) ?? null },
+      replies: comment.replies?.map((reply) => this.#copy(reply)),
+    };
+  }
+
+  async post(body: string, parent?: WidgetPost): Promise<boolean> {
+    if (!this.#session) {
+      await this.#requestSignIn();
+      return false;
+    }
+    const to = parent && this.#find(parent.id);
+    const key: DraftKey = to ? `reply:${to.id}` : "root";
+    if ((parent && !to) || this.#busy.has(key)) return false;
+    this.#drafts.set(key, body);
+    await this.#post(key, to);
+    // What couldn't be posted is kept.
+    return !this.#drafts.has(key);
+  }
+
+  async edit({ id }: WidgetPost, body: string): Promise<boolean> {
+    const comment = this.#find(id);
+    const key: DraftKey = `edit:${id}`;
+    if (!comment || this.#busy.has(key)) return false;
+    this.#drafts.set(key, body);
+    await this.#saveEdit(comment);
+    return !this.#drafts.has(key);
+  }
+
+  async remove({ id }: WidgetPost): Promise<void> {
+    const comment = this.#find(id);
+    if (comment) await this.#delete(comment);
+  }
+
+  async like({ id }: WidgetPost): Promise<void> {
+    const comment = this.#find(id);
+    if (comment) await this.#toggleLike(comment);
+  }
+
+  async report({ id }: WidgetPost, reason = ""): Promise<boolean> {
+    if (!this.#session) {
+      await this.#requestSignIn();
+      return false;
+    }
+    const comment = this.#find(id);
+    const key: DraftKey = `report:${id}`;
+    if (!comment || this.#busy.has(key)) return false;
+    this.#drafts.set(key, reason);
+    await this.#report(comment);
+    return !this.#drafts.has(key);
+  }
+
+  setSort(sort: DiscussionSort): Promise<void> {
+    return this.#changeSort(sort);
+  }
+
+  async loadReplies({ id }: WidgetPost): Promise<void> {
+    const comment = this.#find(id);
+    if (comment) await this.#loadReplies(comment);
+  }
+
+  signIn(): Promise<void> {
+    return this.#requestSignIn();
   }
 
   /** Escape closes an open account menu or comment actions menu and returns focus to its button. */
@@ -618,20 +782,12 @@ class CommentsWidgetView implements CommentsWidget {
       messagesChanged = !previous || !sameRecord(prevMessages, this.#messages);
     }
     const iconsChanged = !previous || !sameRecord(previous.icons, options.icons);
-    if (messagesChanged || iconsChanged) {
-      const m = this.#messages;
-      this.#sortCaption.textContent = m.sort;
-      const sortOption = (value: DiscussionSort, label: string) => {
+    if (iconsChanged) {
+      this.#sortTicks = SORTS.map(() => {
         const icon = createIcon("check", options.icons);
         icon.setAttribute("data-cl-part", "comments-select-check");
-        return el("option", { value }, [label, icon]);
-      };
-      this.#sortSelect.replaceChildren(
-        sortOption("newest", m.sortNewest),
-        sortOption("oldest", m.sortOldest),
-        sortOption("top", m.sortTop),
-      );
-      this.#sortSelect.value = this.#sort;
+        return icon;
+      });
     }
 
     const key = threadKey(options);
@@ -687,9 +843,7 @@ class CommentsWidgetView implements CommentsWidget {
         Boolean(options.live ?? true) === Boolean(previous?.live ?? true) &&
         (this.#state === "loaded" || (this.#state === "loading" && this.#comments.length))
       ) {
-        const sort = options.sort ?? this.#thread.settings.sort;
-        this.#sortSelect.value = sort;
-        void this.#changeSort(sort);
+        void this.#changeSort(options.sort ?? this.#thread.settings.sort);
       } else {
         if (ssoRemoved) this.#tokenTried = undefined;
         void this.#reload({ ssoRemoved });
@@ -749,12 +903,17 @@ class CommentsWidgetView implements CommentsWidget {
     this.#signInCheckingHuman = false;
     this.#postWaitingHuman = undefined;
     this.#postCheck?.remove();
+    this.#root.removeAttribute("data-cl-state");
+    applySiteTheme(this.#root, undefined);
+    if (this.#layout) {
+      this.#announcer.remove();
+      this.#layout.use(undefined);
+      return;
+    }
     this.#root.replaceChildren();
     this.#root.removeAttribute("data-cl-widget");
-    this.#root.removeAttribute("data-cl-state");
     this.#root.removeAttribute("role");
     this.#root.removeAttribute("aria-labelledby");
-    applySiteTheme(this.#root, undefined);
   }
 
   // ------ Loading
@@ -778,10 +937,14 @@ class CommentsWidgetView implements CommentsWidget {
     const abort = this.#startLoad();
     this.#state = "loading";
     this.#loadErrorReported = false;
-    this.#comments = [];
-    this.#byId.clear();
+    this.#showingPage = this.#fromPage;
+    this.#fromPage = false;
+    if (!this.#showingPage) {
+      this.#comments = [];
+      this.#byId.clear();
+      this.#nextCursor = null;
+    }
     this.#pendingLikes.clear();
-    this.#nextCursor = null;
     this.#replyCursors.clear();
     this.#commentMenuId = undefined;
     this.#disconnect();
@@ -893,8 +1056,10 @@ class CommentsWidgetView implements CommentsWidget {
     const requestKey = this.#key;
     const abort = this.#startLoad();
     this.#sort = sort;
+    this.#syncSort();
     this.#state = "loading";
     this.#loadErrorReported = false;
+    if (this.#layout) this.#render();
     this.#root.setAttribute("aria-busy", "true");
     try {
       const page = await this.#api.listComments({
@@ -918,7 +1083,7 @@ class CommentsWidgetView implements CommentsWidget {
     if (!this.#isStale(requestKey, abort.signal)) this.#render();
   }
 
-  async #loadMore() {
+  async loadMore(): Promise<void> {
     if (this.#state !== "loaded" || !this.#nextCursor || this.#busy.has("more")) return;
     const requestKey = this.#key;
     const signal = this.#load?.signal;
@@ -1506,7 +1671,7 @@ class CommentsWidgetView implements CommentsWidget {
     }
   }
 
-  #signOut() {
+  signOut(): void {
     const authorId = this.#session?.author.authorId;
     const ended = this.#session?.session;
     if (ended) this.#api.endSession(ended).catch(() => {});
@@ -2016,7 +2181,9 @@ class CommentsWidgetView implements CommentsWidget {
     attachments.controller.clear();
   }
 
-  #attachmentsTemplate(comment: WidgetPost): TemplateResult {
+  #attachmentsTemplate(comment: WidgetPost): TemplateResult | typeof nothing {
+    if (comment.body === null || this.#isEditing(comment) || !comment.attachments?.length)
+      return nothing;
     const m = this.#messages;
     return html`<div data-cl-part="comment-attachments">${comment.attachments.map((attachment) => {
       const safeUrl = isSafeHttpUrl(attachment.url) ? attachment.url : undefined;
@@ -2448,22 +2615,22 @@ class CommentsWidgetView implements CommentsWidget {
         : undefined;
     this.#focusAfterRender = undefined;
 
+    this.#snapshot = undefined;
     this.#root.dataset.clState = this.#state;
     this.#root.setAttribute("aria-busy", String(this.#state === "loading"));
-    const reserved =
-      this.#state === "loading" && !this.#comments.length ? this.#reserved : undefined;
-    if (reserved) {
-      this.#content.dataset.clReserved = "";
-      this.#content.style.setProperty("--calmlens-comments-reserved", `${reserved}px`);
-    } else {
-      delete this.#content.dataset.clReserved;
-      this.#content.style.removeProperty("--calmlens-comments-reserved");
+    if (this.#layout) this.#layout.render();
+    else {
+      const reserved = this.#state === "loading" && !this.#shown ? this.#reserved : undefined;
+      if (reserved) {
+        this.#content.dataset.clReserved = "";
+        this.#content.style.setProperty("--calmlens-comments-reserved", `${reserved}px`);
+      } else {
+        delete this.#content.dataset.clReserved;
+        this.#content.style.removeProperty("--calmlens-comments-reserved");
+      }
+      render(this.#template(), this.#content);
     }
-
-    if (this.#showsSort && this.#sortSelect.value !== this.#sort)
-      this.#sortSelect.value = this.#sort;
-
-    render(this.#template(), this.#content);
+    this.#syncSort();
 
     if (this.#session) this.#syncAccountFloat();
     else {
@@ -2472,25 +2639,9 @@ class CommentsWidgetView implements CommentsWidget {
     }
     this.#syncCommentMenuFloat();
 
-    if (focusKey) {
-      const target = this.#content.querySelector<HTMLElement>(
-        `[data-cl-focus="${CSS.escape(focusKey)}"]`,
-      );
-      if (target && target !== this.#root.ownerDocument.activeElement) {
-        target.focus({ preventScroll: !this.#isFocusMove(focusKey) });
-        if (
-          selection &&
-          (target instanceof HTMLTextAreaElement || target instanceof HTMLInputElement) &&
-          selection[0] !== null
-        ) {
-          try {
-            target.setSelectionRange(selection[0], selection[1] ?? selection[0]);
-          } catch {
-            // Inputs such as email don't have a selection.
-          }
-        }
-      }
-    }
+    // What was added is only in the app's layout once the app has drawn it.
+    if (focusKey && !this.#focusOn(focusKey, selection) && this.#layout)
+      onceDrawn(this.#layout, () => this.#focusOn(focusKey));
 
     if (this.#signIn.step === "email") {
       this.#humanCheck ??= renderHumanCheck({
@@ -2510,97 +2661,282 @@ class CommentsWidgetView implements CommentsWidget {
     }
   }
 
-  get #showsSort(): boolean {
-    return (this.#state === "loaded" || this.#state === "loading") && this.#comments.length > 0;
+  /** Moves to the element with a `data-cl-focus` key, and says whether there is one. */
+  #focusOn(key: string, selection?: readonly (number | null)[]): boolean {
+    if (this.#destroyed) return true;
+    const target = this.#content.querySelector<HTMLElement>(`[data-cl-focus="${CSS.escape(key)}"]`);
+    if (!target) return false;
+    if (target === this.#root.ownerDocument.activeElement) return true;
+    target.focus({ preventScroll: !this.#isFocusMove(key) });
+    if (
+      selection &&
+      (target instanceof HTMLTextAreaElement || target instanceof HTMLInputElement) &&
+      selection[0] !== null
+    ) {
+      try {
+        target.setSelectionRange(selection[0] ?? null, selection[1] ?? selection[0] ?? null);
+      } catch {
+        // Inputs such as email don't have a selection.
+      }
+    }
+    return true;
+  }
+
+  /** Whether there's a thread to show, and not that it's loading or couldn't. */
+  get #shown(): boolean {
+    return (
+      this.#state === "loaded" ||
+      (this.#state === "loading" && (this.#comments.length > 0 || this.#showingPage))
+    );
+  }
+
+  get #canComment(): boolean {
+    return Boolean(this.#session) && !this.#restriction && this.#thread?.status !== "closed";
+  }
+
+  /** Shows the order in its control, which keeps the reader's choice through a render. */
+  #syncSort() {
+    for (const select of this.#content.querySelectorAll<HTMLSelectElement>(
+      partSelector("comments-select"),
+    ))
+      if (select.value !== this.#sort) select.value = this.#sort;
+  }
+
+  /** The order's control. The app's layout has no label beside it, so it needs a name. */
+  #sortTemplate(label?: string): TemplateResult {
+    const m = this.#messages;
+    // In the widget's own layout, `#syncSort` chooses it after every render.
+    const marked = this.#composed || ServerRoot.is(this.#root);
+    const names = { newest: m.sortNewest, oldest: m.sortOldest, top: m.sortTop };
+    return html`<select
+      data-cl-part="comments-select"
+      data-cl-focus="sort"
+      aria-label=${label ?? nothing}
+      @change=${(event: Event) =>
+        void this.#changeSort((event.currentTarget as HTMLSelectElement).value as DiscussionSort)}
+    >${SORTS.map(
+      (value, index) =>
+        html`<option value=${value} ?selected=${marked && value === this.#sort}>${names[value]}${this.#sortTicks[index] ?? iconTemplate("check", this.#options.icons, "comments-select-check")}</option>`,
+    )}</select>`;
+  }
+
+  #titleTemplate(): TemplateResult {
+    return renderHeading(this.#options.headingLevel ?? 2, this.#ids.heading, this.#headingText());
   }
 
   #template(): TemplateResult {
-    const account = this.#accountParts();
-    const headingLevel = this.#options.headingLevel ?? 2;
+    const account = this.#shown ? this.#accountTemplate() : nothing;
+    const signIn = this.#shown ? this.#signInButtonTemplate() : nothing;
     return html`
       <div data-cl-part="comments-header">
-        ${renderHeading(headingLevel, this.#ids.heading, this.#headingText())}
+        ${this.#titleTemplate()}
         <div data-cl-part="comments-header-controls">
-          ${this.#showsSort ? (this.#sortLabel ?? this.#serverSort()) : nothing}
+          ${
+            this.#shown && this.#comments.length
+              ? html`<label data-cl-part="comments-sort"><span>${this.#messages.sort}</span>${this.#sortTemplate()}</label>`
+              : nothing
+          }
           <div data-cl-part="comments-header-account">
-            ${account.header ?? nothing}
+            ${account}
+            ${signIn === nothing ? nothing : html`<div data-cl-part="comments-account">${signIn}</div>`}
           </div>
         </div>
       </div>
       <div data-cl-part="comments-body">
-        ${this.#bodyTemplate(account.body, this.#lang())}
+        ${this.#shown ? this.#bodyTemplate() : this.#statusTemplate()}
       </div>
     `;
   }
 
-  #bodyTemplate(
-    accountBody: TemplateResult | typeof nothing | undefined,
-    lang: string | undefined,
-  ): TemplateResult {
+  /** That the thread is loading, couldn't load, or is turned off. */
+  #statusTemplate(): TemplateResult | typeof nothing {
     const m = this.#messages;
+    if (this.#shown) return nothing;
     if (this.#state === "disabled") {
       return html`<p data-cl-part="comments-notice">${m.disabled}</p>`;
     }
-    if (this.#state === "error") {
-      return noticeTemplate({
-        part: "comments-notice",
-        tone: "error",
-        message: m.loadFailed,
-        action: { label: m.retry, focusKey: "retry", onClick: () => void this.#reload() },
-      });
-    }
-    if (this.#state === "loading" && !this.#comments.length) {
-      return noticeTemplate({
-        part: "comments-loading",
-        tone: "loading",
-        message: m.loading,
-        icons: this.#options.icons,
-      });
-    }
+    return this.#state === "error"
+      ? noticeTemplate({
+          part: "comments-notice",
+          tone: "error",
+          message: m.loadFailed,
+          action: { label: m.retry, focusKey: "retry", onClick: () => void this.#reload() },
+        })
+      : noticeTemplate({
+          part: "comments-loading",
+          tone: "loading",
+          message: m.loading,
+          icons: this.#options.icons,
+        });
+  }
 
+  /** Why the reader can't comment, when signing in wouldn't help. */
+  #noticeTemplate(): TemplateResult | typeof nothing {
+    const m = this.#messages;
+    const text =
+      this.#thread?.status === "closed"
+        ? m.closed
+        : this.#session && this.#restriction
+          ? this.#restriction.until === null
+            ? m["author/restricted"]
+            : formatCommentsMessage(m.restrictedUntil, {
+                until: formatAbsoluteTime(new Date(this.#restriction.until), this.#lang()),
+              })
+          : undefined;
+    return text ? html`<p data-cl-part="comments-notice">${text}</p>` : nothing;
+  }
+
+  #signInPromptTemplate(): TemplateResult | typeof nothing {
+    return this.#session || this.#signIn.step !== "idle" || this.#thread?.status === "closed"
+      ? nothing
+      : html`<p data-cl-part="comments-empty">${this.#messages.signInPrompt}</p>`;
+  }
+
+  #emptyTemplate(): TemplateResult {
+    return noticeTemplate({
+      part: "comments-empty",
+      tone: "empty",
+      message: this.#messages.empty,
+    });
+  }
+
+  #loadMoreTemplate(): TemplateResult | typeof nothing {
+    return this.#nextCursor
+      ? buttonTemplate({
+          label: this.#messages.loadMore,
+          busy: this.#busy.has("more"),
+          disabled: this.#busy.has("more"),
+          focusKey: "more",
+          icons: this.#options.icons,
+          onClick: () => void this.loadMore(),
+        })
+      : nothing;
+  }
+
+  #bodyTemplate(): TemplateResult {
+    const signedOut = !this.#session && this.#signIn.step === "idle";
+    const open = this.#thread?.status !== "closed";
     return html`
-      ${accountBody ?? nothing}
-      ${
-        this.#thread?.status === "closed"
-          ? html`<p data-cl-part="comments-notice">${m.closed}</p>`
-          : this.#session && this.#restriction
-            ? html`<p data-cl-part="comments-notice">${
-                this.#restriction.until === null
-                  ? m["author/restricted"]
-                  : formatCommentsMessage(m.restrictedUntil, {
-                      until: formatAbsoluteTime(new Date(this.#restriction.until), lang),
-                    })
-              }</p>`
-            : this.#session
-              ? this.#composerTemplate("root")
-              : nothing
-      }
+      ${this.#signInFormTemplate()}
+      ${signedOut && open ? this.#errorTemplate("sign-in") : nothing}
+      ${!this.#canSignIn || !this.#comments.length ? this.#signInPromptTemplate() : nothing}
+      ${this.#noticeTemplate()}
+      ${this.#canComment ? this.#composerTemplate("root") : nothing}
       ${
         this.#comments.length
-          ? this.#listTemplate(this.#comments, 0, lang)
-          : this.#thread?.status !== "closed" && this.#session && !this.#restriction
-            ? noticeTemplate({ part: "comments-empty", tone: "empty", message: m.empty })
+          ? this.#listTemplate(this.#comments, 0)
+          : this.#canComment
+            ? this.#emptyTemplate()
             : nothing
       }
       ${
         this.#nextCursor
           ? html`
             <div data-cl-part="comments-more">
-              ${buttonTemplate({
-                label: m.loadMore,
-                busy: this.#busy.has("more"),
-                disabled: this.#busy.has("more"),
-                focusKey: "more",
-                icons: this.#options.icons,
-                onClick: () => void this.#loadMore(),
-              })}
+              ${this.#loadMoreTemplate()}
               ${this.#errorTemplate("more")}
             </div>
           `
           : nothing
       }
-      ${this.#thread?.settings.branding ? this.#brandingTemplate(m.poweredBy) : nothing}
+      ${this.#brandingTemplate()}
     `;
+  }
+
+  /** One part of the widget, for a layout of the app's own. */
+  piece(name: string, key?: unknown): TemplateResult | typeof nothing {
+    if (name === "title") return this.#titleTemplate();
+    if (name === "status") return this.#statusTemplate();
+    if (!this.#shown) return nothing;
+    const id = (key as WidgetPost | undefined)?.id;
+    if (id !== undefined) {
+      const comment = this.#find(id);
+      return comment ? this.#commentPart(name, comment) : nothing;
+    }
+    switch (name) {
+      case "sort":
+        return this.#comments.length ? this.#sortTemplate(this.#messages.sort) : nothing;
+      case "sign-in":
+        return this.#signInButtonTemplate();
+      case "sign-in-form":
+        return this.#signInFormTemplate();
+      case "account":
+        return this.#accountTemplate();
+      case "notice": {
+        const notice = this.#noticeTemplate();
+        return notice === nothing ? this.#signInPromptTemplate() : notice;
+      }
+      case "composer":
+        return this.#canComment ? this.#composerTemplate("root") : nothing;
+      case "list":
+        return this.#comments.length ? this.#listTemplate(this.#comments, 0) : nothing;
+      case "empty":
+        return this.#comments.length ? nothing : this.#emptyTemplate();
+      case "load-more":
+        return this.#loadMoreTemplate();
+      case "error": {
+        // The form shows its own.
+        const signIn = this.#signIn.step === "idle" ? this.#errorTemplate("sign-in") : nothing;
+        return signIn === nothing ? this.#errorTemplate("more") : signIn;
+      }
+      case "branding":
+        return this.#brandingTemplate();
+      default:
+        return nothing;
+    }
+  }
+
+  /** One part of a comment. */
+  #commentPart(name: string, comment: WidgetPost): TemplateResult | typeof nothing {
+    switch (name) {
+      case "item":
+        return this.#itemTemplate(comment);
+      case "comment":
+        return this.#commentTemplate(comment);
+      case "avatar":
+        return this.#authorAvatarTemplate(comment);
+      case "author":
+        return this.#authorTemplate(comment);
+      case "time":
+        return this.#timeTemplate(comment);
+      case "body":
+        return this.#bodyTextTemplate(comment);
+      case "attachments":
+        return this.#attachmentsTemplate(comment);
+      case "note":
+        return this.#noteTemplate(comment);
+      case "error": {
+        const error = this.#errorTemplate(`comment:${comment.id}`);
+        return error === nothing ? this.#errorTemplate(`replies:${comment.id}`) : error;
+      }
+      case "edit-form":
+        return this.#isEditing(comment) ? this.#editTemplate(comment) : nothing;
+      case "report-form":
+        return this.#reporting === comment.id ? this.#reportTemplate(comment) : nothing;
+      case "reply-form":
+        return this.#replyFormTemplate(comment);
+      case "replies":
+        return this.#repliesTemplate(comment);
+      case "load-replies":
+        return this.#loadRepliesTemplate(comment);
+    }
+    if (comment.body === null || this.#isEditing(comment)) return nothing;
+    switch (name) {
+      case "like":
+        return this.#likeButtonTemplate(comment);
+      case "reply":
+        return this.#replyButtonTemplate(comment);
+      case "edit":
+        return this.#editButtonTemplate(comment);
+      case "delete":
+        return this.#deleteButtonTemplate(comment);
+      case "confirm-delete":
+        return this.#confirmDeleteTemplate(comment);
+      case "report":
+        return this.#reportButtonTemplate(comment);
+      default:
+        return nothing;
+    }
   }
 
   #isFocusMove(key: string) {
@@ -2618,26 +2954,17 @@ class CommentsWidgetView implements CommentsWidget {
     });
   }
 
-  #accountParts(): { header?: TemplateResult; body?: TemplateResult } {
-    if (
-      this.#state === "disabled" ||
-      this.#state === "error" ||
-      (this.#state === "loading" && !this.#comments.length)
-    ) {
-      return {};
-    }
+  /** The signed-in reader's account: a button, and the menu it opens. */
+  #accountTemplate(): TemplateResult | typeof nothing {
     const m = this.#messages;
-    const signIn = this.#thread?.settings.signIn ?? { sso: true, email: true };
-    if (this.#session) {
-      const author = this.#session.author;
-      // A server only knows the name its token gives
-      if (!author.name && ServerRoot.is(this.#root)) return {};
-      const confirming = this.#confirmingAccountDelete;
-      const busy = this.#busy.has("account");
-      const open = this.#accountOpen;
-      const signedInLabel = formatCommentsMessage(m.signedInAs, { name: author.name });
-      return {
-        header: html`
+    const author = this.#session?.author;
+    // A server only knows the name its token gives
+    if (!author || (!author.name && ServerRoot.is(this.#root))) return nothing;
+    const confirming = this.#confirmingAccountDelete;
+    const busy = this.#busy.has("account");
+    const open = this.#accountOpen;
+    const signedInLabel = formatCommentsMessage(m.signedInAs, { name: author.name });
+    return html`
           <div data-cl-part="comments-account">
             <div data-cl-part="comments-account-menu">
               <button
@@ -2749,7 +3076,7 @@ class CommentsWidgetView implements CommentsWidget {
                         data-cl-button="bare"
                         data-cl-part="comments-action"
                         data-cl-focus="sign-out"
-                        @click=${() => this.#signOut()}
+                        @click=${() => this.signOut()}
                       >${m.signOut}</button>
                       ${this.#errorTemplate("account")}
                     </div>`
@@ -2757,17 +3084,41 @@ class CommentsWidgetView implements CommentsWidget {
               }
             </div>
           </div>
-        `,
-      };
-    }
+    `;
+  }
 
+  get #canSignIn(): boolean {
+    const { signIn } = this.#thread?.settings ?? { signIn: { sso: true, email: true } };
+    const { getToken, tokenUrl, onSignInRequest } = this.#options;
+    return signIn.email || (signIn.sso && Boolean(getToken || tokenUrl || onSignInRequest));
+  }
+
+  #signInButtonTemplate(): TemplateResult | typeof nothing {
+    if (
+      this.#session ||
+      this.#signIn.step !== "idle" ||
+      this.#thread?.status === "closed" ||
+      !this.#canSignIn
+    )
+      return nothing;
+    return html`<button
+      type="button"
+      data-cl-button="primary"
+      data-cl-focus="sign-in"
+      @click=${() => void this.#requestSignIn()}
+    >${this.#messages.signIn}</button>`;
+  }
+
+  /** Signs in by email: asks for the address, then the code sent to it. */
+  #signInFormTemplate(): TemplateResult | typeof nothing {
+    if (this.#session || this.#signIn.step === "idle") return nothing;
+    const m = this.#messages;
     const busy = this.#busy.has("sign-in");
     const signInErrorId = this.#errorId("sign-in");
     if (this.#signIn.step === "email") {
       const emailInvalid = this.#invalidField === "email" && this.#errors.has("sign-in");
-      return {
-        body: html`
-          <form
+      return html`
+        <form
             data-cl-part="comments-sign-in"
             novalidate
             @submit=${(event: SubmitEvent) => {
@@ -2819,17 +3170,14 @@ class CommentsWidgetView implements CommentsWidget {
               >${m.cancel}</button>
             </div>
             ${this.#errorTemplate("sign-in")}
-          </form>
-        `,
-      };
+        </form>
+      `;
     }
 
-    if (this.#signIn.step === "code") {
-      const { email, sent } = this.#signIn;
-      const codeInvalid = this.#invalidField === "code" && this.#errors.has("sign-in");
-      return {
-        body: html`
-          <form
+    const { email, sent } = this.#signIn;
+    const codeInvalid = this.#invalidField === "code" && this.#errors.has("sign-in");
+    return html`
+      <form
             data-cl-part="comments-sign-in"
             novalidate
             @submit=${(event: SubmitEvent) => {
@@ -2884,41 +3232,13 @@ class CommentsWidgetView implements CommentsWidget {
               >${m.cancel}</button>
             </div>
             ${this.#errorTemplate("sign-in")}
-          </form>
-        `,
-      };
-    }
-
-    if (this.#thread?.status === "closed") return {};
-    const canSignIn =
-      signIn.email ||
-      (signIn.sso &&
-        (this.#options.getToken || this.#options.tokenUrl || this.#options.onSignInRequest));
-    return {
-      header: canSignIn
-        ? html`
-            <div data-cl-part="comments-account">
-              <button
-                type="button"
-                data-cl-button="primary"
-                data-cl-focus="sign-in"
-                @click=${() => void this.#requestSignIn()}
-              >${m.signIn}</button>
-            </div>
-          `
-        : undefined,
-      body: html`
-        ${this.#errorTemplate("sign-in")}
-        ${
-          !canSignIn || !this.#comments.length
-            ? html`<p data-cl-part="comments-empty">${m.signInPrompt}</p>`
-            : nothing
-        }
-      `,
-    };
+      </form>
+    `;
   }
 
-  #brandingTemplate(poweredBy: string): TemplateResult {
+  #brandingTemplate(): TemplateResult | typeof nothing {
+    if (!this.#thread?.settings.branding) return nothing;
+    const { poweredBy } = this.#messages;
     const index = poweredBy.indexOf("CalmLens");
     if (index === -1) {
       return html`<p data-cl-part="comments-branding"><a href=${COMMENTS_BRANDING_URL} target="_blank" rel="noopener">${poweredBy}</a></p>`;
@@ -2953,19 +3273,19 @@ class CommentsWidgetView implements CommentsWidget {
     this.#render();
   }
 
+  /** Someone's picture, unless it isn't safe to show or didn't load. */
+  #avatarUrl(url: string | null): string | undefined {
+    return url && !this.#brokenAvatars.has(url) && isSafeMediaUrl(url) ? url : undefined;
+  }
+
   #avatarTemplate(author: { name: string; avatarUrl: string | null }): TemplateResult {
-    const safeUrl =
-      author.avatarUrl &&
-      !this.#brokenAvatars.has(author.avatarUrl) &&
-      isSafeMediaUrl(author.avatarUrl)
-        ? author.avatarUrl
-        : undefined;
+    const url = this.#avatarUrl(author.avatarUrl);
     return avatarTemplate({
       part: "comments-avatar",
       name: author.name,
-      url: safeUrl,
+      url,
       onError: () => {
-        if (safeUrl) this.#brokenAvatars.add(safeUrl);
+        if (url) this.#brokenAvatars.add(url);
         this.#render();
       },
     });
@@ -3101,295 +3421,354 @@ class CommentsWidgetView implements CommentsWidget {
         ? `reply-button:${comment.id}`
         : this.#editing === comment.id
           ? `edit-button:${comment.id}`
-          : `more-button:${comment.id}`;
+          : `${this.#composed ? "report" : "more"}-button:${comment.id}`;
     this.#replyingTo = this.#editing = this.#reporting = undefined;
     this.#focusAfterRender = action;
     this.#render();
   }
 
-  #listTemplate(comments: WidgetPost[], depth: number, lang: string | undefined): TemplateResult {
+  #listTemplate(comments: WidgetPost[], depth: number): TemplateResult {
     return html`
       <ol data-cl-part="comments-list" data-cl-depth=${depth}>
         ${repeat(
           comments,
           (comment) => comment.id,
-          (comment) => this.#commentTemplate(comment, lang),
+          (comment) => this.#itemTemplate(comment),
         )}
       </ol>
     `;
   }
 
-  #commentTemplate(comment: WidgetPost, lang: string | undefined): TemplateResult {
-    const m = this.#messages;
-    const authorId = `${this.#ids.heading}-author-${comment.id}`;
-    const placeholder = comment.body === null;
-    const signedIn = Boolean(this.#session);
-    const open = this.#thread?.status !== "closed" && !(signedIn && this.#restriction);
-    const editing = this.#editing === comment.id && comment.own && !this.#restriction;
-    const time = new Date(comment.createdAt);
-    const replies = comment.replies ?? [];
-    const cursor = this.#replyCursors.get(comment.id);
-    const shown = replies.filter(isVisible).length;
-    const remaining = comment.replyCount - shown;
-    const repliesKey = `replies:${comment.id}`;
-    const likeCount =
-      comment.likes > 0
-        ? formatPluralCount(comment.likes, m, { singular: "likes", plural: "likes" }, lang)
-        : "";
+  #repliesTemplate(comment: WidgetPost): TemplateResult | typeof nothing {
+    return comment.replies?.length
+      ? this.#listTemplate(comment.replies, comment.depth + 1)
+      : nothing;
+  }
 
+  #itemTemplate(comment: WidgetPost): TemplateResult {
+    const loadReplies = this.#loadRepliesTemplate(comment);
     return html`
       <li data-cl-part="comments-item">
-        <article
-          data-cl-part="comment"
-          aria-labelledby=${authorId}
-          data-cl-status=${comment.status}
-          data-cl-own=${comment.own}
-          data-cl-featured=${comment.featured}
-          tabindex="-1"
-          data-cl-focus=${`comment:${comment.id}`}
-          data-cl-comment-id=${comment.id}
-        >
-          <header data-cl-part="comment-header">
-            ${!placeholder ? this.#avatarTemplate(comment.author) : nothing}
-            <span data-cl-part="comment-author" id=${authorId}>${
-              placeholder
-                ? comment.status === "deleted"
-                  ? m.deletedPlaceholder
-                  : m.removedPlaceholder
-                : comment.author.name
-            }</span>
-            ${
-              !placeholder && comment.createdAt !== undefined
-                ? html`<time data-cl-part="comment-time" datetime=${time.toISOString()}>${formatCommentTime(
-                    time,
-                    lang,
-                    ServerRoot.is(this.#root) ? SERVER_TIME_ZONE : undefined,
-                  )}</time>`
-                : nothing
-            }
-            ${
-              comment.editedAt !== null && !placeholder
-                ? html`<span data-cl-part="comment-edited">${m.edited}</span>`
-                : nothing
-            }
-            ${
-              comment.featured
-                ? html`<span data-cl-part="comment-badge">${m.featured}</span>`
-                : nothing
-            }
-            ${
-              comment.own && comment.status === "limited"
-                ? html`<span data-cl-part="comment-badge" data-cl-tone="warning" title=${m.limitedNote}>${m.limited}</span>`
-                : nothing
-            }
-          </header>
-          ${
-            editing
-              ? this.#editTemplate(comment)
-              : !placeholder
-                ? html`
-                  <p data-cl-part="comment-body" dir="auto">${comment.body}</p>
-                  ${comment.attachments?.length ? this.#attachmentsTemplate(comment) : nothing}
-                `
-                : nothing
-          }
-          ${
-            comment.own && comment.status === "pending"
-              ? html`<p data-cl-part="comment-note">${m.pendingNote}</p>`
-              : nothing
-          }
-          ${
-            comment.own && comment.masked && !placeholder
-              ? html`<p data-cl-part="comment-note">${m.maskedNote}</p>`
-              : nothing
-          }
-          ${
-            !placeholder && !editing
-              ? html`
-                <div data-cl-part="comment-actions">
-                  ${
-                    this.#thread?.settings.reactions
-                      ? html`<button
-                        type="button"
-                        data-cl-button="bare"
-                        data-cl-part="comments-action"
-                        aria-label=${likeCount ? `${m.like} · ${likeCount}` : m.like}
-                        aria-pressed=${String(comment.liked)}
-                        data-cl-focus=${`like:${comment.id}`}
-                        ?disabled=${comment.own || Boolean(this.#restriction)}
-                        @click=${() => void this.#toggleLike(comment)}
-                      >${iconTemplate("like", this.#options.icons)}${likeCount || nothing}</button>`
-                      : nothing
-                  }
-                  ${
-                    open && comment.depth < POST_MAX_DEPTH && isVisible(comment)
-                      ? html`<button
-                        type="button"
-                        data-cl-button="bare"
-                        data-cl-part="comments-action"
-                        aria-expanded=${String(this.#replyingTo === comment.id)}
-                        data-cl-focus=${`reply-button:${comment.id}`}
-                        @click=${() => {
-                          if (!signedIn) return void this.#requestSignIn();
-                          this.#replyingTo = comment.id;
-                          this.#editing = this.#reporting = undefined;
-                          this.#focusAfterRender = `reply:${comment.id}`;
-                          this.#render();
-                        }}
-                      >${m.reply}</button>`
-                      : nothing
-                  }
-                  ${
-                    comment.own
-                      ? html`
-                        ${
-                          !this.#restriction
-                            ? html`<button
-                              type="button"
-                              data-cl-button="bare"
-                              data-cl-part="comments-action"
-                              data-cl-focus=${`edit-button:${comment.id}`}
-                              @click=${() => {
-                                this.#editing = comment.id;
-                                this.#replyingTo = this.#reporting = undefined;
-                                this.#drafts.set(`edit:${comment.id}`, comment.body ?? "");
-                                this.#focusAfterRender = `edit:${comment.id}`;
-                                this.#render();
-                              }}
-                            >${m.edit}</button>`
-                            : nothing
-                        }
-                        ${
-                          this.#confirmingDelete === comment.id
-                            ? html`
-                              <span data-cl-part="comments-confirm" role="group" aria-label=${m.delete}>
-                                <span>${m.deleteConfirm}</span>
-                                <button
-                                  type="button"
-                                  data-cl-button="bare"
-                                  data-cl-part="comments-action"
-                                  data-cl-tone="danger"
-                                  data-cl-focus=${`delete-confirm:${comment.id}`}
-                                  ?disabled=${this.#busy.has(`delete:${comment.id}`)}
-                                  @click=${() => void this.#delete(comment)}
-                                >${m.delete}</button>
-                                <button
-                                  type="button"
-                                  data-cl-button="bare"
-                                  data-cl-part="comments-action"
-                                  @click=${() => {
-                                    this.#confirmingDelete = undefined;
-                                    this.#focusAfterRender = `delete:${comment.id}`;
-                                    this.#render();
-                                  }}
-                                >${m.cancel}</button>
-                              </span>
-                            `
-                            : html`<button
-                              type="button"
-                              data-cl-button="bare"
-                              data-cl-part="comments-action"
-                              data-cl-focus=${`delete:${comment.id}`}
-                              @click=${() => {
-                                this.#confirmingDelete = comment.id;
-                                this.#focusAfterRender = `delete-confirm:${comment.id}`;
-                                this.#render();
-                              }}
-                            >${m.delete}</button>`
-                        }
-                      `
-                      : isVisible(comment)
-                        ? (() => {
-                            const menuId = this.#commentMenuDomId(comment.id);
-                            const menuOpen = this.#commentMenuId === comment.id;
-                            return html`<div data-cl-part="comment-more-menu">
-                              <button
-                                type="button"
-                                data-cl-button="bare"
-                                data-cl-part="comment-more-toggle"
-                                aria-label=${m.moreActions}
-                                aria-expanded=${menuOpen ? "true" : "false"}
-                                aria-controls=${menuId}
-                                data-cl-focus=${`more-button:${comment.id}`}
-                                @click=${() => {
-                                  if (this.#commentMenuId === comment.id)
-                                    this.#closeCommentMenu(true);
-                                  else {
-                                    this.#accountOpen = false;
-                                    this.#confirmingAccountDelete = false;
-                                    this.#commentMenuId = comment.id;
-                                    this.#render();
-                                  }
-                                }}
-                              >${iconTemplate("more", this.#options.icons)}</button>
-                              <div
-                                data-cl-part="comment-more-actions"
-                                id=${menuId}
-                                ?hidden=${!menuOpen}
-                              >
-                                <button
-                                  type="button"
-                                  data-cl-button="bare"
-                                  data-cl-part="comments-action"
-                                  data-cl-focus=${`report-button:${comment.id}`}
-                                  @click=${() => {
-                                    this.#commentMenuId = undefined;
-                                    if (!signedIn) {
-                                      this.#render();
-                                      return void this.#requestSignIn();
-                                    }
-                                    this.#reporting = comment.id;
-                                    this.#replyingTo = this.#editing = undefined;
-                                    this.#focusAfterRender = `report:${comment.id}`;
-                                    this.#render();
-                                  }}
-                                >${m.report}</button>
-                              </div>
-                            </div>`;
-                          })()
-                        : nothing
-                  }
-                </div>
-                ${this.#errorTemplate(`comment:${comment.id}`)}
-              `
-              : nothing
-          }
-          ${this.#reporting === comment.id ? this.#reportTemplate(comment) : nothing}
-          ${
-            this.#replyingTo === comment.id && signedIn
-              ? this.#composerTemplate(`reply:${comment.id}`, comment)
-              : nothing
-          }
-        </article>
-        ${replies.length ? this.#listTemplate(replies, comment.depth + 1, lang) : nothing}
+        ${this.#commentTemplate(comment)}
+        ${this.#repliesTemplate(comment)}
         ${
-          (cursor === undefined && remaining > 0) || cursor
-            ? html`
+          loadReplies === nothing
+            ? nothing
+            : html`
               <div data-cl-part="comments-more-replies">
-                <button
-                  type="button"
-                  data-cl-button="bare"
-                  data-cl-part="comments-action"
-                  data-cl-focus=${repliesKey}
-                  ?disabled=${this.#busy.has(repliesKey)}
-                  @click=${() => void this.#loadReplies(comment)}
-                >${
-                  this.#busy.has(repliesKey)
-                    ? spinnerTemplate(this.#options.icons)
-                    : iconTemplate("expand", this.#options.icons)
-                }${formatPluralCount(
-                  remaining,
-                  m,
-                  { singular: "moreRepliesOne", plural: "moreReplies" },
-                  lang,
-                )}</button>
-                ${this.#errorTemplate(repliesKey)}
+                ${loadReplies}
+                ${this.#errorTemplate(`replies:${comment.id}`)}
               </div>
             `
-            : nothing
         }
       </li>
     `;
+  }
+
+  #loadRepliesTemplate(comment: WidgetPost): TemplateResult | typeof nothing {
+    const cursor = this.#replyCursors.get(comment.id);
+    const remaining = comment.replyCount - (comment.replies ?? []).filter(isVisible).length;
+    if (!cursor && (cursor === null || remaining <= 0)) return nothing;
+    const key = `replies:${comment.id}`;
+    const { icons } = this.#options;
+    return html`<button
+      type="button"
+      data-cl-button="bare"
+      data-cl-part="comments-action"
+      data-cl-focus=${key}
+      ?disabled=${this.#busy.has(key)}
+      @click=${() => void this.#loadReplies(comment)}
+    >${this.#busy.has(key) ? spinnerTemplate(icons) : iconTemplate("expand", icons)}${formatPluralCount(
+      remaining,
+      this.#messages,
+      { singular: "moreRepliesOne", plural: "moreReplies" },
+      this.#lang(),
+    )}</button>`;
+  }
+
+  #isEditing(comment: WidgetPost): boolean {
+    return this.#editing === comment.id && comment.own && !this.#restriction;
+  }
+
+  #commentTemplate(comment: WidgetPost): TemplateResult {
+    const m = this.#messages;
+    const placeholder = comment.body === null;
+    const editing = this.#isEditing(comment);
+    return html`
+      <article
+        data-cl-part="comment"
+        aria-labelledby=${this.#authorNameId(comment)}
+        data-cl-status=${comment.status}
+        data-cl-own=${comment.own}
+        data-cl-featured=${comment.featured}
+        tabindex="-1"
+        data-cl-focus=${`comment:${comment.id}`}
+        data-cl-comment-id=${comment.id}
+      >
+        <header data-cl-part="comment-header">
+          ${this.#authorAvatarTemplate(comment)}
+          ${this.#authorTemplate(comment)}
+          ${this.#timeTemplate(comment)}
+          ${
+            comment.editedAt !== null && !placeholder
+              ? html`<span data-cl-part="comment-edited">${m.edited}</span>`
+              : nothing
+          }
+          ${
+            comment.featured
+              ? html`<span data-cl-part="comment-badge">${m.featured}</span>`
+              : nothing
+          }
+          ${
+            comment.own && comment.status === "limited"
+              ? html`<span data-cl-part="comment-badge" data-cl-tone="warning" title=${m.limitedNote}>${m.limited}</span>`
+              : nothing
+          }
+        </header>
+        ${editing ? this.#editTemplate(comment) : nothing}
+        ${this.#bodyTextTemplate(comment)}
+        ${this.#attachmentsTemplate(comment)}
+        ${this.#pendingNoteTemplate(comment)}
+        ${this.#maskedNoteTemplate(comment)}
+        ${
+          placeholder || editing
+            ? nothing
+            : html`
+              <div data-cl-part="comment-actions">
+                ${this.#likeButtonTemplate(comment)}
+                ${this.#replyButtonTemplate(comment)}
+                ${this.#editButtonTemplate(comment)}
+                ${this.#confirmDeleteTemplate(comment)}
+                ${this.#deleteButtonTemplate(comment)}
+                ${this.#moreMenuTemplate(comment)}
+              </div>
+              ${this.#errorTemplate(`comment:${comment.id}`)}
+            `
+        }
+        ${this.#reporting === comment.id ? this.#reportTemplate(comment) : nothing}
+        ${this.#replyFormTemplate(comment)}
+      </article>
+    `;
+  }
+
+  #authorNameId(comment: WidgetPost): string {
+    return `${this.#ids.heading}-author-${comment.id}`;
+  }
+
+  #authorAvatarTemplate(comment: WidgetPost): TemplateResult | typeof nothing {
+    return comment.body === null ? nothing : this.#avatarTemplate(comment.author);
+  }
+
+  /** Who wrote it, or that it's gone. */
+  #authorTemplate(comment: WidgetPost): TemplateResult {
+    const m = this.#messages;
+    return html`<span data-cl-part="comment-author" id=${this.#authorNameId(comment)}>${
+      comment.body === null
+        ? comment.status === "deleted"
+          ? m.deletedPlaceholder
+          : m.removedPlaceholder
+        : comment.author.name
+    }</span>`;
+  }
+
+  #timeTemplate(comment: WidgetPost): TemplateResult | typeof nothing {
+    if (comment.body === null || comment.createdAt === undefined) return nothing;
+    const time = new Date(comment.createdAt);
+    const lang = this.#lang();
+    const timeZone = ServerRoot.is(this.#root) ? SERVER_TIME_ZONE : undefined;
+    // React compares what it's sent with what it draws, and how long ago it was changes on the way.
+    const text =
+      timeZone && this.#composed
+        ? formatAbsoluteTime(time, lang, timeZone)
+        : formatCommentTime(time, lang, timeZone);
+    return html`<time data-cl-part="comment-time" datetime=${time.toISOString()}>${text}</time>`;
+  }
+
+  #bodyTextTemplate(comment: WidgetPost): TemplateResult | typeof nothing {
+    return comment.body === null || this.#isEditing(comment)
+      ? nothing
+      : html`<p data-cl-part="comment-body" dir="auto">${comment.body}</p>`;
+  }
+
+  #pendingNoteTemplate(comment: WidgetPost): TemplateResult | typeof nothing {
+    return comment.own && comment.status === "pending"
+      ? html`<p data-cl-part="comment-note">${this.#messages.pendingNote}</p>`
+      : nothing;
+  }
+
+  #maskedNoteTemplate(comment: WidgetPost): TemplateResult | typeof nothing {
+    return comment.own && comment.masked && comment.body !== null
+      ? html`<p data-cl-part="comment-note">${this.#messages.maskedNote}</p>`
+      : nothing;
+  }
+
+  /** What only its author is told: that it's held, shown to fewer people, or partly hidden. */
+  #noteTemplate(comment: WidgetPost): TemplateResult | typeof nothing {
+    if (comment.own && comment.status === "limited")
+      return html`<p data-cl-part="comment-note">${this.#messages.limitedNote}</p>`;
+    const pending = this.#pendingNoteTemplate(comment);
+    return pending === nothing ? this.#maskedNoteTemplate(comment) : pending;
+  }
+
+  #likeButtonTemplate(comment: WidgetPost): TemplateResult | typeof nothing {
+    if (!this.#thread?.settings.reactions) return nothing;
+    const m = this.#messages;
+    const likeCount =
+      comment.likes > 0
+        ? formatPluralCount(comment.likes, m, { singular: "likes", plural: "likes" }, this.#lang())
+        : "";
+    return html`<button
+      type="button"
+      data-cl-button="bare"
+      data-cl-part="comments-action"
+      aria-label=${likeCount ? `${m.like} · ${likeCount}` : m.like}
+      aria-pressed=${String(comment.liked)}
+      data-cl-focus=${`like:${comment.id}`}
+      ?disabled=${comment.own || Boolean(this.#restriction)}
+      @click=${() => void this.#toggleLike(comment)}
+    >${iconTemplate("like", this.#options.icons)}${likeCount || nothing}</button>`;
+  }
+
+  /** Someone who isn't signed in can press it, and is asked to. */
+  #replyButtonTemplate(comment: WidgetPost): TemplateResult | typeof nothing {
+    const signedIn = Boolean(this.#session);
+    if (
+      this.#thread?.status === "closed" ||
+      (signedIn && this.#restriction) ||
+      comment.depth >= POST_MAX_DEPTH ||
+      !isVisible(comment)
+    )
+      return nothing;
+    return html`<button
+      type="button"
+      data-cl-button="bare"
+      data-cl-part="comments-action"
+      aria-expanded=${String(this.#replyingTo === comment.id)}
+      data-cl-focus=${`reply-button:${comment.id}`}
+      @click=${() => {
+        if (!signedIn) return void this.#requestSignIn();
+        this.#replyingTo = comment.id;
+        this.#editing = this.#reporting = undefined;
+        this.#focusAfterRender = `reply:${comment.id}`;
+        this.#render();
+      }}
+    >${this.#messages.reply}</button>`;
+  }
+
+  #replyFormTemplate(comment: WidgetPost): TemplateResult | typeof nothing {
+    return this.#replyingTo === comment.id && this.#session
+      ? this.#composerTemplate(`reply:${comment.id}`, comment)
+      : nothing;
+  }
+
+  #editButtonTemplate(comment: WidgetPost): TemplateResult | typeof nothing {
+    if (!comment.own || this.#restriction) return nothing;
+    return html`<button
+      type="button"
+      data-cl-button="bare"
+      data-cl-part="comments-action"
+      data-cl-focus=${`edit-button:${comment.id}`}
+      @click=${() => {
+        this.#editing = comment.id;
+        this.#replyingTo = this.#reporting = undefined;
+        this.#drafts.set(`edit:${comment.id}`, comment.body ?? "");
+        this.#focusAfterRender = `edit:${comment.id}`;
+        this.#render();
+      }}
+    >${this.#messages.edit}</button>`;
+  }
+
+  #deleteButtonTemplate(comment: WidgetPost): TemplateResult | typeof nothing {
+    if (!comment.own || this.#confirmingDelete === comment.id) return nothing;
+    return html`<button
+      type="button"
+      data-cl-button="bare"
+      data-cl-part="comments-action"
+      data-cl-focus=${`delete:${comment.id}`}
+      @click=${() => {
+        this.#confirmingDelete = comment.id;
+        this.#focusAfterRender = `delete-confirm:${comment.id}`;
+        this.#render();
+      }}
+    >${this.#messages.delete}</button>`;
+  }
+
+  #confirmDeleteTemplate(comment: WidgetPost): TemplateResult | typeof nothing {
+    if (!comment.own || this.#confirmingDelete !== comment.id) return nothing;
+    const m = this.#messages;
+    return html`
+      <span data-cl-part="comments-confirm" role="group" aria-label=${m.delete}>
+        <span>${m.deleteConfirm}</span>
+        <button
+          type="button"
+          data-cl-button="bare"
+          data-cl-part="comments-action"
+          data-cl-tone="danger"
+          data-cl-focus=${`delete-confirm:${comment.id}`}
+          ?disabled=${this.#busy.has(`delete:${comment.id}`)}
+          @click=${() => void this.#delete(comment)}
+        >${m.delete}</button>
+        <button
+          type="button"
+          data-cl-button="bare"
+          data-cl-part="comments-action"
+          @click=${() => {
+            this.#confirmingDelete = undefined;
+            this.#focusAfterRender = `delete:${comment.id}`;
+            this.#render();
+          }}
+        >${m.cancel}</button>
+      </span>
+    `;
+  }
+
+  #reportButtonTemplate(comment: WidgetPost): TemplateResult | typeof nothing {
+    if (comment.own || !isVisible(comment)) return nothing;
+    return html`<button
+      type="button"
+      data-cl-button="bare"
+      data-cl-part="comments-action"
+      data-cl-focus=${`report-button:${comment.id}`}
+      @click=${() => {
+        this.#commentMenuId = undefined;
+        if (!this.#session) {
+          this.#render();
+          return void this.#requestSignIn();
+        }
+        this.#reporting = comment.id;
+        this.#replyingTo = this.#editing = undefined;
+        this.#focusAfterRender = `report:${comment.id}`;
+        this.#render();
+      }}
+    >${this.#messages.report}</button>`;
+  }
+
+  #moreMenuTemplate(comment: WidgetPost): TemplateResult | typeof nothing {
+    const report = this.#reportButtonTemplate(comment);
+    if (report === nothing) return nothing;
+    const menuId = this.#commentMenuDomId(comment.id);
+    const menuOpen = this.#commentMenuId === comment.id;
+    return html`<div data-cl-part="comment-more-menu">
+      <button
+        type="button"
+        data-cl-button="bare"
+        data-cl-part="comment-more-toggle"
+        aria-label=${this.#messages.moreActions}
+        aria-expanded=${menuOpen ? "true" : "false"}
+        aria-controls=${menuId}
+        data-cl-focus=${`more-button:${comment.id}`}
+        @click=${() => {
+          if (this.#commentMenuId === comment.id) this.#closeCommentMenu(true);
+          else {
+            this.#accountOpen = false;
+            this.#confirmingAccountDelete = false;
+            this.#commentMenuId = comment.id;
+            this.#render();
+          }
+        }}
+      >${iconTemplate("more", this.#options.icons)}</button>
+      <div data-cl-part="comment-more-actions" id=${menuId} ?hidden=${!menuOpen}>${report}</div>
+    </div>`;
   }
 
   #onSecondaryFormKeyDown(event: KeyboardEvent, comment: WidgetPost) {
@@ -3571,11 +3950,33 @@ export const createCommentsWidget = (
   options: CommentsWidgetOptions,
   /** Called once when the thread or its error replaces the loading state. */
   onFirstRender?: () => void,
-): CommentsWidget => new CommentsWidgetView(root, options, onFirstRender);
+): CommentsWidget => new CommentsWidgetView(root, options, { onFirstRender });
+
+/** What `CalmLensComments.Root` takes. */
+export interface CommentsRootOptions extends CommentsWidgetOptions {
+  /** An anonymous first page, to show in the server's HTML and until the reader's thread loads. */
+  initialPage?: CommentsInitialPage;
+}
+
+/** Runs the widget in `root`, drawing only the parts the app gave a place in `layout`. */
+export const createCommentsPieces = (
+  root: HTMLElement,
+  { initialPage: page, ...options }: CommentsRootOptions,
+  layout: PieceLayout,
+): CommentsWidget => new CommentsWidgetView(root, options, { layout, page });
+
+/** The widget's parts as they're first drawn, for a layout of the app's own. */
+export const commentsPieces = ({
+  initialPage: page,
+  ...options
+}: CommentsRootOptions): PiecesPreview<CommentsWidgetState> => {
+  const view = new CommentsWidgetView(ServerRoot.element(), options, { composed: true, page });
+  return { templates: (name, key) => view.piece(name, key), state: view.state };
+};
 
 /** A thread's first page as HTML, as someone who isn't signed in sees it, or that it's loading. */
 export const commentsPreviewHtml = (
   options: CommentsWidgetOptions,
   page?: CommentsInitialPage,
   lang?: string,
-): string => CommentsWidgetView.preview(options, page, lang);
+): string => new CommentsWidgetView(ServerRoot.element(lang), options, { page }).html();

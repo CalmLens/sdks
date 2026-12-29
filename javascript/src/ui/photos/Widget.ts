@@ -11,7 +11,14 @@ import {
   formatMessage,
   resolveMessages,
 } from "../Messages";
-import { MountedWidget, ServerRoot, type WidgetHandle, type WidgetLook } from "../MountedWidget";
+import {
+  MountedWidget,
+  type PiecesPreview,
+  ServerRoot,
+  type WidgetHandle,
+  type WidgetLook,
+} from "../MountedWidget";
+import { onceDrawn, type PieceLayout } from "../Pieces";
 import { isSafeMediaUrl } from "../SafeUrl";
 import type {
   CalmLensUpload,
@@ -108,16 +115,57 @@ export const PHOTO_EDITOR_OPTION_NAMES = [
   "onError",
 ] as const satisfies readonly (keyof PhotoEditorOptions)[];
 
+/** A saved photo, or one on its way. */
+export interface PhotoEditorItem {
+  /** The photo's ID, or the upload's `key`. */
+  id: string;
+  /** The saved photo, as you gave it. */
+  photo?: EditorPhoto;
+  /** The upload, until its photo is saved. */
+  upload?: UploadItem<File>;
+  status: EditorPhotoStatus;
+  /** Where to show it from. A photo that can't be delivered has none. */
+  url?: string;
+  /** What to say about it, such as why it was refused. */
+  note?: string;
+  /** Whether it's uploading, being checked or being removed. */
+  busy: boolean;
+  /** Whether `retry` can upload it again. */
+  canRetry: boolean;
+}
+
+/** What the photo editor shows, for a layout of your own. */
+export interface PhotoEditorState {
+  /** The saved photos, in the order on screen, then those on their way. */
+  items: readonly PhotoEditorItem[];
+  /** How many more photos there's room for. */
+  free: number;
+  /** Why the last change couldn't be made. */
+  error?: string;
+}
+
 export interface PhotoEditorWidget extends WidgetHandle<PhotoEditorOptions> {
   /** Opens the browser's file picker. */
   openPicker(): void;
+  readonly state: PhotoEditorState;
+  /** Uploads files, such as ones dropped elsewhere on the page. */
+  addFiles(files: Iterable<File>): void;
+  /** Removes a saved photo with `onRemove`, or cancels an upload. */
+  remove(item: PhotoEditorItem): Promise<void>;
+  /** Moves a saved photo to a place in the order, from 0, and saves it with `onReorder`. */
+  move(item: PhotoEditorItem, to: number): Promise<void>;
+  /** Tries an upload again. */
+  retry(item: PhotoEditorItem): void;
 }
 
 /** Whether the saved photos are as they were. A framework often passes an equal new array. */
 const samePhotos = (a: readonly EditorPhoto[], b: readonly EditorPhoto[]) =>
   a === b || JSON.stringify(a) === JSON.stringify(b);
 
-class PhotoEditor extends MountedWidget<PhotoEditorOptions> implements PhotoEditorWidget {
+class PhotoEditor
+  extends MountedWidget<PhotoEditorOptions, PhotoEditorState>
+  implements PhotoEditorWidget
+{
   readonly #controller: UploadController<File>;
   readonly #unsubscribe: () => void;
   /** Uploads your code has saved, shown until `photos` has them. */
@@ -129,8 +177,8 @@ class PhotoEditor extends MountedWidget<PhotoEditorOptions> implements PhotoEdit
   #error = "";
   #announcement = "";
 
-  constructor(root: HTMLElement, options: PhotoEditorOptions) {
-    super(root, "photos", options);
+  constructor(root: HTMLElement, options: PhotoEditorOptions, layout?: PieceLayout) {
+    super(root, "photos", options, layout);
     this.#controller = createUploadController<File>(this.#uploadOptions());
     this.#unsubscribe = this.#controller.subscribe(() => this.render());
   }
@@ -142,7 +190,35 @@ class PhotoEditor extends MountedWidget<PhotoEditorOptions> implements PhotoEdit
   }
 
   openPicker(): void {
-    this.root.querySelector<HTMLInputElement>('input[type="file"]')?.click();
+    if (!this.layout) {
+      this.root.querySelector<HTMLInputElement>('input[type="file"]')?.click();
+      return;
+    }
+    // The app's layout has no input of its own to open.
+    const input = this.root.ownerDocument.createElement("input");
+    input.type = "file";
+    input.multiple = true;
+    input.accept = this.#accept;
+    input.addEventListener("change", this.#onChoose);
+    input.click();
+  }
+
+  addFiles(files: Iterable<File>): void {
+    this.#add([...files]);
+  }
+
+  async remove({ id, photo }: PhotoEditorItem): Promise<void> {
+    if (this.options.disabled) return;
+    if (photo) await this.#remove(id);
+    else this.#controller.remove(id);
+  }
+
+  async move({ id, photo }: PhotoEditorItem, to: number): Promise<void> {
+    if (photo && this.options.onReorder && !this.options.disabled) await this.#move(id, to);
+  }
+
+  retry({ id, upload }: PhotoEditorItem): void {
+    if (upload) this.#controller.retry(id);
   }
 
   protected override optionsChanged(previous: PhotoEditorOptions): void {
@@ -160,8 +236,16 @@ class PhotoEditor extends MountedWidget<PhotoEditorOptions> implements PhotoEdit
     return mergeText<PhotoEditorMessages>(DEFAULT_PHOTO_EDITOR_MESSAGES, this.options.messages);
   }
 
+  get #messages(): CalmLensMessages {
+    return resolveMessages(this.options.messages as Partial<CalmLensMessages>);
+  }
+
   get #max(): number {
     return this.options.maxPhotos ?? 6;
+  }
+
+  get #accept(): string {
+    return toInputAccept(this.options.accept) ?? "image/*";
   }
 
   /** The saved photos, in the order on screen. */
@@ -170,6 +254,25 @@ class PhotoEditor extends MountedWidget<PhotoEditorOptions> implements PhotoEdit
     const order = this.#order;
     if (!order) return photos;
     return [...photos].sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id));
+  }
+
+  get #uploads(): readonly UploadItem<File>[] {
+    return this.#controller.getSnapshot().items;
+  }
+
+  get #free(): number {
+    return Math.max(0, this.#max - this.#photos.length - this.#uploads.length);
+  }
+
+  get #problem(): string | undefined {
+    const { maxFileSize, maxFileSizeInBytes = maxFileSize } = this.options;
+    const snapshot = this.#controller.getSnapshot();
+    const { notice } = describeUploader(
+      snapshot,
+      { multiple: true, maxFileSizeInBytes },
+      this.#messages,
+    );
+    return this.#error || notice;
   }
 
   #uploadOptions(): UploadControllerOptions<File> {
@@ -225,26 +328,26 @@ class PhotoEditor extends MountedWidget<PhotoEditorOptions> implements PhotoEdit
     this.render();
   }
 
-  async #remove(photo: EditorPhoto): Promise<void> {
-    if (this.#removing.has(photo.id)) return;
-    const index = this.#photos.indexOf(photo);
-    this.#removing.add(photo.id);
+  async #remove(id: string): Promise<void> {
+    const index = this.#photos.findIndex((photo) => photo.id === id);
+    const photo = this.#photos[index];
+    if (!photo || !this.options.onRemove || this.#removing.has(id)) return;
+    this.#removing.add(id);
     this.#error = "";
     this.render();
     try {
-      await this.options.onRemove?.(photo);
+      await this.options.onRemove(photo);
     } catch (error) {
       this.#fail(error, this.#text.removeFailed);
     }
-    this.#removing.delete(photo.id);
+    this.#removing.delete(id);
     this.render();
-    if (this.destroyed || this.root.contains(this.root.ownerDocument.activeElement)) return;
-    // The button went with its photo, so the next photo's takes over, or else the add button.
-    const buttons = this.root.querySelectorAll<HTMLElement>('[data-cl-action="remove"]');
-    (
-      buttons[Math.min(index, buttons.length - 1)] ??
-      this.root.querySelector<HTMLElement>('[data-cl-part="photos-add"]')
-    )?.focus();
+    onceDrawn(this.layout, () => {
+      if (this.destroyed || this.root.contains(this.root.ownerDocument.activeElement)) return;
+      // The button went with its photo, so the next photo's takes over, or else the add button.
+      const buttons = this.root.querySelectorAll<HTMLElement>('[data-cl-action="remove"]');
+      (buttons[Math.min(index, buttons.length - 1)] ?? this.parts("photos-add")[0])?.focus();
+    });
   }
 
   async #move(id: string, to: number): Promise<void> {
@@ -260,7 +363,7 @@ class PhotoEditor extends MountedWidget<PhotoEditorOptions> implements PhotoEdit
     });
     const action = (this.root.ownerDocument.activeElement as HTMLElement | null)?.dataset.clAction;
     this.render();
-    if (action) this.#focusMove(id, action);
+    if (action) onceDrawn(this.layout, () => this.#focusMove(id, action));
     try {
       await this.options.onReorder?.(ids);
     } catch (error) {
@@ -289,6 +392,55 @@ class PhotoEditor extends MountedWidget<PhotoEditorOptions> implements PhotoEdit
       this.#controller.addFiles(files, hasDirectory ? { code: "file/directory" } : undefined);
   }
 
+  readonly #onChoose = (event: Event) => {
+    const input = event.currentTarget as HTMLInputElement;
+    const files = [...(input.files ?? [])];
+    input.value = "";
+    this.#add(files);
+  };
+
+  #photoItem(photo: EditorPhoto): PhotoEditorItem {
+    const { id, status = "accepted", url } = photo;
+    return {
+      id,
+      photo,
+      status,
+      url: url && isSafeMediaUrl(url) ? url : undefined,
+      note: photo.statusText ?? (status === "accepted" ? undefined : this.#text[status]),
+      busy: this.#removing.has(id),
+      canRetry: false,
+    };
+  }
+
+  #uploadItem(upload: UploadItem<File>): PhotoEditorItem {
+    const { message, outcome, busy, canRetry } = describeUploadItem(upload, this.#messages);
+    const refused = outcome === "rejected";
+    return {
+      id: upload.key,
+      upload,
+      status: refused ? "refused" : "checking",
+      url: upload.previewUrl,
+      note: refused || busy ? message : this.#text.checking,
+      busy,
+      canRetry: refused && canRetry,
+    };
+  }
+
+  /** What an item is now, or nothing once it has gone. */
+  #current({ id, photo }: PhotoEditorItem): PhotoEditorItem | undefined {
+    if (photo) {
+      const saved = this.#photos.find((other) => other.id === id);
+      return saved && this.#photoItem(saved);
+    }
+    const upload = this.#uploads.find(({ key }) => key === id);
+    return upload && this.#uploadItem(upload);
+  }
+
+  /** A saved photo's place, or -1 for one on its way. */
+  #indexOf({ id, photo }: PhotoEditorItem): number {
+    return photo ? this.#photos.findIndex((other) => other.id === id) : -1;
+  }
+
   #button(
     icon: IconName,
     label: string,
@@ -307,23 +459,85 @@ class PhotoEditor extends MountedWidget<PhotoEditorOptions> implements PhotoEdit
     >${iconTemplate(icon, this.options.icons)}</button>`;
   }
 
-  #photo(photo: EditorPhoto, index: number, total: number, text: PhotoEditorMessages) {
-    const { onReorder, onRemove, disabled, icons } = this.options;
-    const status = photo.status ?? "accepted";
-    const number = String(index + 1);
-    const note = photo.statusText ?? (status === "accepted" ? undefined : text[status]);
-    const canMove = Boolean(onReorder && total > 1);
-    const url = photo.url && isSafeMediaUrl(photo.url) ? photo.url : undefined;
+  #image(item: PhotoEditorItem): TemplateResult | typeof nothing {
+    const { photo, upload, url } = item;
+    if (upload) return url ? html`<img src=${url} alt=${upload.file.name} />` : nothing;
+    const number = String(this.#indexOf(item) + 1);
+    return url
+      ? html`<img src=${url} alt=${photo?.alt ?? formatMessage(this.#text.photo, { number })} draggable="false" />`
+      : html`<span data-cl-part="photos-missing">${iconTemplate("image", this.options.icons, undefined, 28)}</span>`;
+  }
+
+  #main(item: PhotoEditorItem): TemplateResult | typeof nothing {
+    return this.#indexOf(item) === 0
+      ? html`<span data-cl-part="photos-main">${this.#text.main}</span>`
+      : nothing;
+  }
+
+  #note(item: PhotoEditorItem): TemplateResult | typeof nothing {
+    const { upload, note, canRetry } = item;
+    if (!upload) return note ? html`<p data-cl-part="photos-note">${note}</p>` : nothing;
+    return html`<div data-cl-part="photos-note" role="status">
+      <p>${note}</p>
+      ${
+        canRetry
+          ? buttonTemplate({
+              label: this.#text.retry,
+              small: true,
+              onClick: () => this.retry(item),
+            })
+          : nothing
+      }
+    </div>`;
+  }
+
+  #removeButton(item: PhotoEditorItem): TemplateResult | typeof nothing {
+    const { upload, busy } = item;
+    const remove = () => void this.remove(item);
+    if (upload) {
+      const { removeLabel } = describeUploadItem(upload, this.#messages);
+      return this.#button("remove", removeLabel, "cancel", remove);
+    }
+    const number = String(this.#indexOf(item) + 1);
+    return this.options.onRemove
+      ? this.#button("remove", formatMessage(this.#text.remove, { number }), "remove", remove, busy)
+      : nothing;
+  }
+
+  #canMove({ photo }: PhotoEditorItem): boolean {
+    return Boolean(photo && this.options.onReorder && this.#photos.length > 1);
+  }
+
+  #moveButton(item: PhotoEditorItem, action: "earlier" | "later"): TemplateResult | typeof nothing {
+    if (!this.#canMove(item)) return nothing;
+    const index = this.#indexOf(item);
+    const to = action === "earlier" ? index - 1 : index + 1;
+    return this.#button(
+      action === "earlier" ? "previousPage" : "nextPage",
+      formatMessage(this.#text[action], { number: String(index + 1) }),
+      action,
+      () => void this.move(item, to),
+      to < 0 || to >= this.#photos.length,
+    );
+  }
+
+  #item(item: PhotoEditorItem): TemplateResult {
+    return item.upload ? this.#uploadSlot(item) : this.#photoSlot(item);
+  }
+
+  #photoSlot(item: PhotoEditorItem): TemplateResult {
+    const { id, status } = item;
+    const canMove = this.#canMove(item);
     return html`
       <li
         data-cl-part="photos-slot"
-        data-cl-photo=${photo.id}
+        data-cl-photo=${id}
         data-cl-status=${status}
-        ?data-cl-dragging=${this.#dragged === photo.id}
-        draggable=${canMove && !disabled ? "true" : nothing}
+        ?data-cl-dragging=${this.#dragged === id}
+        draggable=${canMove && !this.options.disabled ? "true" : nothing}
         @dragstart=${(event: DragEvent) => {
-          this.#dragged = photo.id;
-          event.dataTransfer?.setData("text/plain", photo.id);
+          this.#dragged = id;
+          event.dataTransfer?.setData("text/plain", id);
           this.render();
         }}
         @dragend=${() => {
@@ -334,37 +548,23 @@ class PhotoEditor extends MountedWidget<PhotoEditorOptions> implements PhotoEdit
           if (this.#dragged) event.preventDefault();
         }}
         @drop=${(event: DragEvent) => {
-          const id = this.#dragged;
-          if (!id) return;
+          const dragged = this.#dragged;
+          if (!dragged) return;
           event.preventDefault();
           this.#dragged = undefined;
-          void this.#move(id, index);
+          void this.#move(dragged, this.#indexOf(item));
           this.render();
         }}
       >
-        ${
-          url
-            ? html`<img src=${url} alt=${photo.alt ?? formatMessage(text.photo, { number })} draggable="false" />`
-            : html`<span data-cl-part="photos-missing">${iconTemplate("image", icons, undefined, 28)}</span>`
-        }
-        ${index === 0 ? html`<span data-cl-part="photos-main">${text.main}</span>` : nothing}
-        ${note ? html`<p data-cl-part="photos-note">${note}</p>` : nothing}
-        ${
-          onRemove
-            ? this.#button(
-                "remove",
-                formatMessage(text.remove, { number }),
-                "remove",
-                () => void this.#remove(photo),
-                this.#removing.has(photo.id),
-              )
-            : nothing
-        }
+        ${this.#image(item)}
+        ${this.#main(item)}
+        ${this.#note(item)}
+        ${this.#removeButton(item)}
         ${
           canMove
             ? html`<div data-cl-part="photos-moves">
-              ${this.#button("previousPage", formatMessage(text.earlier, { number }), "earlier", () => void this.#move(photo.id, index - 1), index === 0)}
-              ${this.#button("nextPage", formatMessage(text.later, { number }), "later", () => void this.#move(photo.id, index + 1), index === total - 1)}
+              ${this.#moveButton(item, "earlier")}
+              ${this.#moveButton(item, "later")}
             </div>`
             : nothing
         }
@@ -372,43 +572,38 @@ class PhotoEditor extends MountedWidget<PhotoEditorOptions> implements PhotoEdit
     `;
   }
 
-  #upload(item: UploadItem<File>, messages: CalmLensMessages, text: PhotoEditorMessages) {
-    const view = describeUploadItem(item, messages, this.options.icons);
-    const refused = view.outcome === "rejected";
+  #uploadSlot(item: PhotoEditorItem): TemplateResult {
     return html`
-      <li data-cl-part="photos-slot" data-cl-status=${refused ? "refused" : "checking"}>
-        ${item.previewUrl ? html`<img src=${item.previewUrl} alt=${item.file.name} />` : nothing}
-        ${view.busy ? html`<span data-cl-part="photos-busy">${spinnerTemplate(this.options.icons)}</span>` : nothing}
-        <div data-cl-part="photos-note" role="status">
-          <p>${refused || view.busy ? view.message : text.checking}</p>
-          ${
-            refused && view.canRetry
-              ? buttonTemplate({
-                  label: text.retry,
-                  small: true,
-                  onClick: () => this.#controller.retry(item.key),
-                })
-              : nothing
-          }
-        </div>
-        ${this.#button("remove", view.removeLabel, "cancel", () => this.#controller.remove(item.key))}
+      <li data-cl-part="photos-slot" data-cl-status=${item.status}>
+        ${this.#image(item)}
+        ${item.busy ? html`<span data-cl-part="photos-busy">${spinnerTemplate(this.options.icons)}</span>` : nothing}
+        ${this.#note(item)}
+        ${this.#removeButton(item)}
       </li>
     `;
   }
 
-  protected template(): TemplateResult {
-    const { label, disabled, accept, maxFileSize, maxFileSizeInBytes = maxFileSize } = this.options;
+  #addTemplate(): TemplateResult | typeof nothing {
+    if (this.#free === 0) return nothing;
     const text = this.#text;
-    const messages = resolveMessages(this.options.messages as Partial<CalmLensMessages>);
-    const photos = this.#photos;
-    const snapshot = this.#controller.getSnapshot();
-    const free = Math.max(0, this.#max - photos.length - snapshot.items.length);
-    const { notice } = describeUploader(snapshot, { multiple: true, maxFileSizeInBytes }, messages);
-    const problem = this.#error || notice;
+    return html`<button
+      type="button"
+      data-cl-part="photos-add"
+      ?disabled=${Boolean(this.options.disabled)}
+      @click=${() => this.openPicker()}
+    >
+      ${iconTemplate("zoomIn", this.options.icons, undefined, 24)}
+      <span>${this.#photos.length + this.#uploads.length === 0 ? text.addMain : text.add}</span>
+    </button>`;
+  }
+
+  #listTemplate(): TemplateResult {
+    const { label, disabled } = this.options;
+    const free = this.#free;
     return html`
       <ul
         data-cl-part="photos-list"
-        aria-label=${label ?? text.label}
+        aria-label=${label ?? this.#text.label}
         @dragover=${(event: DragEvent) => handleFileDragOver(event, disabled || free === 0)}
         @drop=${(event: DragEvent) => {
           if (!hasDroppedFiles(event.dataTransfer)) return;
@@ -418,47 +613,89 @@ class PhotoEditor extends MountedWidget<PhotoEditorOptions> implements PhotoEdit
         }}
       >
         ${repeat(
-          photos,
+          this.#photos,
           (photo) => photo.id,
-          (photo, index) => this.#photo(photo, index, photos.length, text),
+          (photo) => this.#item(this.#photoItem(photo)),
         )}
         ${repeat(
-          snapshot.items,
-          (item) => item.key,
-          (item) => this.#upload(item, messages, text),
+          this.#uploads,
+          (upload) => upload.key,
+          (upload) => this.#item(this.#uploadItem(upload)),
         )}
         ${Array.from({ length: free }, (_, index) =>
           index === 0
-            ? html`<li data-cl-part="photos-slot" data-cl-empty>
-                <button
-                  type="button"
-                  data-cl-part="photos-add"
-                  ?disabled=${Boolean(disabled)}
-                  @click=${() => this.openPicker()}
-                >
-                  ${iconTemplate("zoomIn", this.options.icons, undefined, 24)}
-                  <span>${photos.length + snapshot.items.length === 0 ? text.addMain : text.add}</span>
-                </button>
-              </li>`
+            ? html`<li data-cl-part="photos-slot" data-cl-empty>${this.#addTemplate()}</li>`
             : html`<li data-cl-part="photos-slot" data-cl-empty aria-hidden="true"></li>`,
         )}
       </ul>
+    `;
+  }
+
+  #errorTemplate(): TemplateResult | typeof nothing {
+    return errorTemplate({ part: "photos-error", message: this.#problem });
+  }
+
+  #announcementTemplate(): TemplateResult {
+    return html`<p data-cl-part="sr" role="status">${this.#announcement}</p>`;
+  }
+
+  protected template(): TemplateResult {
+    return html`
+      ${this.#listTemplate()}
       <input
         type="file"
-        accept=${toInputAccept(accept) ?? "image/*"}
+        accept=${this.#accept}
         multiple
         hidden
         tabindex="-1"
-        @change=${(event: Event) => {
-          const input = event.currentTarget as HTMLInputElement;
-          const files = [...(input.files ?? [])];
-          input.value = "";
-          this.#add(files);
-        }}
+        @change=${this.#onChoose}
       />
-      ${errorTemplate({ part: "photos-error", message: problem })}
-      <p data-cl-part="sr" role="status">${this.#announcement}</p>
+      ${this.#errorTemplate()}
+      ${this.#announcementTemplate()}
     `;
+  }
+
+  protected override piece(name: string, key?: unknown): TemplateResult | typeof nothing {
+    switch (name) {
+      case "list":
+        return this.#listTemplate();
+      case "add":
+        return this.#addTemplate();
+      case "error":
+        return this.#errorTemplate();
+      case "announcement":
+        return this.#announcementTemplate();
+    }
+    const item = this.#current(key as PhotoEditorItem);
+    if (!item) return nothing;
+    switch (name) {
+      case "item":
+        return this.#item(item);
+      case "item-image":
+        return this.#image(item);
+      case "item-status":
+        return this.#note(item);
+      case "main":
+        return this.#main(item);
+      case "remove":
+        return this.#removeButton(item);
+      case "earlier":
+      case "later":
+        return this.#moveButton(item, name);
+      default:
+        return nothing;
+    }
+  }
+
+  protected override snapshot(): PhotoEditorState {
+    return {
+      items: [
+        ...this.#photos.map((photo) => this.#photoItem(photo)),
+        ...this.#uploads.map((upload) => this.#uploadItem(upload)),
+      ],
+      free: this.#free,
+      error: this.#problem,
+    };
   }
 }
 
@@ -466,8 +703,13 @@ class PhotoEditor extends MountedWidget<PhotoEditorOptions> implements PhotoEdit
 export const createPhotoEditor = (
   root: HTMLElement,
   options: PhotoEditorOptions,
-): PhotoEditorWidget => new PhotoEditor(root, options).mount();
+  layout?: PieceLayout,
+): PhotoEditorWidget => new PhotoEditor(root, options, layout).mount();
 
 /** The photos as the editor first shows them, until it mounts. */
 export const renderPhotoEditorPreview = (options: PhotoEditorOptions): string =>
   new PhotoEditor(ServerRoot.element(), options).html();
+
+/** The editor's parts as they're first shown, for a layout of the app's own. */
+export const photoEditorPieces = (options: PhotoEditorOptions): PiecesPreview<PhotoEditorState> =>
+  new PhotoEditor(ServerRoot.element(), options).pieces();

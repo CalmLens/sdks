@@ -42,7 +42,8 @@ import {
   writeSignedOut,
 } from "../comments/Session";
 import type { WidgetIcons } from "../Icons";
-import { SERVER_LOCALE, SERVER_TIME_ZONE } from "../MountedWidget";
+import { type PiecesPreview, SERVER_LOCALE, SERVER_TIME_ZONE, ServerRoot } from "../MountedWidget";
+import type { PieceLayout, PieceTemplates } from "../Pieces";
 import { isSafeHttpUrl, isSafeMediaUrl } from "../SafeUrl";
 import { templateHtml } from "../ServerHtml";
 import { applySiteTheme } from "../SiteTheme";
@@ -118,11 +119,97 @@ export interface ReviewsWidgetOptions {
   createUploadClient?: UploadControllerOptions<File>["createClient"];
 }
 
+/** What the reader is writing. A `rating` of `0` is one they haven't chosen yet. */
+export interface ReviewDraft {
+  rating: PostRating | 0;
+  title: string;
+  body: string;
+}
+
+/** Which reviews are listed. */
+export interface ReviewFilters {
+  rating?: PostRating;
+  withMedia: boolean;
+  verified: boolean;
+}
+
+/** What the reviews widget shows, for a layout of your own. */
+export interface ReviewsWidgetState {
+  status: "loading" | "loaded" | "error";
+  /**
+   * The reviews, each with its `replies`. One that was removed or deleted but has replies stays,
+   * with a `body` of `null`.
+   */
+  reviews: readonly WidgetPost[];
+  /** The average rating, and how many reviews gave each one. */
+  summary: RatingSummary;
+  sort: DiscussionThreadSort;
+  filters: ReviewFilters;
+  hasMore: boolean;
+  loadingMore: boolean;
+  /** The signed-in reader. */
+  author: WidgetAuthor | null;
+  /** Whether `SignInForm` shows. */
+  signingIn: boolean;
+  closed: boolean;
+  /** The reader's suspension or ban, if they have one. */
+  restriction: WidgetPostPage["restriction"];
+  /** The reader's own review, if they've written one. */
+  ownReview: WidgetPost | null;
+  /** Whether `Form` shows: the reader can write a review, or is changing theirs. */
+  canReview: boolean;
+  /** Whether the reader is changing their review. */
+  editing: boolean;
+  draft: Readonly<ReviewDraft>;
+  submitting: boolean;
+  /** Why something couldn't be done. */
+  error?: string;
+  /** What was just done, such as that the review was posted. */
+  message?: string;
+}
+
 export interface ReviewsWidget {
+  /** What it shows now: the same object until something changes. */
+  readonly state: ReviewsWidgetState;
+  /** Changes some or all of what the reader is writing. */
+  setDraft(draft: Partial<ReviewDraft>): void;
+  /** Posts the draft, or saves the review being changed, and resolves to whether it worked. */
+  submit(): Promise<boolean>;
+  /** Starts changing the reader's review, with the draft as it was posted. */
+  edit(review: WidgetPost): void;
+  cancelEdit(): void;
+  /** Deletes the reader's review, without asking first. */
+  remove(review: WidgetPost): Promise<void>;
+  /** Marks a review as helpful, or takes that back. */
+  like(review: WidgetPost): Promise<void>;
+  /** Replies to a review, and resolves to whether it worked. */
+  reply(review: WidgetPost, body: string): Promise<boolean>;
+  /** Reports a review, and resolves to whether it worked. */
+  report(review: WidgetPost, reason?: string): Promise<boolean>;
+  setSort(sort: DiscussionThreadSort): Promise<void>;
+  /** Changes some or all of the filters. */
+  setFilters(filters: Partial<ReviewFilters>): Promise<void>;
+  loadMore(): Promise<void>;
+  /** Signs the reader in with your page's token, or shows `SignInForm` to do it by email. */
+  signIn(): Promise<void>;
+  signOut(): Promise<void>;
   update(options: ReviewsWidgetOptions): void;
   reload(): void;
   destroy(): void;
 }
+
+/** What only some ways of making the widget give it. */
+interface ReviewsSetup {
+  onReady?: () => void;
+  /** Where the app laid the widget's parts out, unless it uses the widget's own layout. */
+  layout?: PieceLayout;
+  /** Whether a server draws the parts for a layout of the app's own. */
+  composed?: boolean;
+  /** Shown until the reviews load. */
+  page?: ReviewsInitialPage;
+}
+
+const EMPTY_DRAFT: ReviewDraft = { rating: 0, title: "", body: "" };
 
 const EMPTY_SUMMARY: RatingSummary = {
   count: 0,
@@ -214,27 +301,21 @@ const publicReviews = (page: ReviewsInitialPage): WidgetPost[] =>
         }) as unknown as WidgetPost,
     );
 
-/** The widget in `container`, or with nowhere to draw, only its HTML: `page`, or that it's loading. */
-function makeReviews(
+/** Whether a review shows, and not that it was removed or deleted. */
+const isVisible = (post: WidgetPost): boolean =>
+  post.body !== null &&
+  (post.status === "published" ||
+    post.status === "limited" ||
+    (post.own && post.status === "pending"));
+
+/** The widget in `container`, which on a server only makes HTML: `page`, or that it's loading. */
+const makeReviews = (
   container: HTMLElement,
   initialOptions: ReviewsWidgetOptions,
-  onReady?: () => void,
-): ReviewsWidget;
-function makeReviews(
-  container: undefined,
-  initialOptions: ReviewsWidgetOptions,
-  onReady: undefined,
-  page?: ReviewsInitialPage,
-): string;
-function makeReviews(
-  element: HTMLElement | undefined,
-  initialOptions: ReviewsWidgetOptions,
-  onReady?: () => void,
-  page?: ReviewsInitialPage,
-): ReviewsWidget | string {
-  // Only what a reader does, or a load, reaches for it, and neither happens on a server.
-  const container = element as HTMLElement;
-  const server = !element;
+  { onReady, layout, composed = Boolean(layout), page }: ReviewsSetup = {},
+): { widget: ReviewsWidget; template: () => TemplateResult; piece: PieceTemplates } => {
+  const server = ServerRoot.is(container);
+  let snapshot: ReviewsWidgetState | undefined;
   let options: ReviewsWidgetOptions = initialOptions;
   let messages = resolveReviewsMessages(options.messages);
   let destroyed = false;
@@ -260,19 +341,14 @@ function makeReviews(
   let filterVerified = false;
 
   // Draft / editor state
-  let draftRating: PostRating | 0 = 0;
+  let newDraft = EMPTY_DRAFT;
   let hoverRating = 0;
-  let draftTitle = "";
-  let draftBody = "";
   let submitting = false;
   let formError: string | null = null;
   let formStatus: string | null = null;
 
   let editingReview: WidgetPost | null = null;
-  let editRating: PostRating | 0 = 0;
-  let editHoverRating = 0;
-  let editTitle = "";
-  let editBody = "";
+  let editDraft = EMPTY_DRAFT;
   let editSaving = false;
   let editError: string | null = null;
 
@@ -671,16 +747,28 @@ function makeReviews(
     await loadThread({ preserve: true });
   };
 
-  const handleSubmitReview = async (event: Event) => {
-    event.preventDefault();
-    if (submitting || !session) return;
-    if (draftRating < 1 || draftRating > 5) {
+  const changeDraft = (change: Partial<ReviewDraft>) => {
+    if (editingReview) editDraft = { ...editDraft, ...change };
+    else newDraft = { ...newDraft, ...change };
+  };
+
+  /** Keeps what's typed, which is already in its box. */
+  const typeDraft = (change: Partial<ReviewDraft>) => {
+    changeDraft(change);
+    snapshot = undefined;
+    layout?.notify();
+  };
+
+  const postReview = async (): Promise<boolean> => {
+    if (submitting || !session) return false;
+    const { rating, title, body } = newDraft;
+    if (rating < 1 || rating > 5) {
       formError = messages.ratingRequired;
       draw();
-      return;
+      return false;
     }
-    const text = draftBody.trim();
-    if (!text) return;
+    const text = body.trim();
+    if (!text) return false;
     submitting = true;
     formError = null;
     formStatus = null;
@@ -694,13 +782,11 @@ function makeReviews(
           ...(options.title ? { title: options.title } : {}),
         },
         body: text,
-        rating: draftRating as PostRating,
-        ...(options.showTitle !== false && draftTitle.trim() ? { title: draftTitle.trim() } : {}),
+        rating: rating as PostRating,
+        ...(options.showTitle !== false && title.trim() ? { title: title.trim() } : {}),
       });
       options.onReviewPosted?.(posted);
-      draftRating = 0;
-      draftTitle = "";
-      draftBody = "";
+      newDraft = EMPTY_DRAFT;
       if (posted.status === "removed") {
         formError = messages.reviewRemoved;
       } else if (posted.status === "pending") {
@@ -711,13 +797,15 @@ function makeReviews(
         viewerReview = posted;
       }
       await loadThread({ preserve: true });
+      return posted.status !== "removed";
     } catch (error) {
       if (error instanceof CommentsApiError && error.code === "post/already-reviewed") {
         await loadThread({ preserve: true });
-        return;
+        return false;
       }
       formError =
         error instanceof HumanCheckError ? error.message : reviewsErrorMessage(error, messages);
+      return false;
     } finally {
       submitting = false;
       draw();
@@ -726,48 +814,59 @@ function makeReviews(
 
   const startEditReview = (review: WidgetPost) => {
     editingReview = review;
-    editRating = (review.rating ?? 5) as PostRating;
-    editHoverRating = 0;
-    editTitle = review.title ?? "";
-    editBody = review.body ?? "";
+    editDraft = {
+      rating: (review.rating ?? 5) as PostRating,
+      title: review.title ?? "",
+      body: review.body ?? "",
+    };
+    hoverRating = 0;
     editError = null;
     formStatus = null;
     formError = null;
     draw();
   };
 
-  const handleSaveEdit = async (event: Event) => {
-    event.preventDefault();
-    if (!editingReview || editSaving) return;
-    if (editRating < 1 || editRating > 5) {
+  const cancelEdit = () => {
+    editingReview = null;
+    editError = null;
+    draw();
+  };
+
+  const saveReview = async (): Promise<boolean> => {
+    if (!editingReview || editSaving) return false;
+    const { rating, title, body } = editDraft;
+    if (rating < 1 || rating > 5) {
       editError = messages.ratingRequired;
       draw();
-      return;
+      return false;
     }
-    const text = editBody.trim();
-    if (!text) return;
+    const text = body.trim();
+    if (!text) return false;
     editSaving = true;
     editError = null;
     draw();
     try {
       const updated = await api.editComment(editingReview.id, text, {
-        rating: editRating as PostRating,
-        title: options.showTitle === false ? undefined : editTitle.trim() || null,
+        rating: rating as PostRating,
+        title: options.showTitle === false ? undefined : title.trim() || null,
       });
       editingReview = null;
       viewerReview = updated;
       formStatus = messages.reviewUpdated;
       await loadThread({ preserve: true });
+      return true;
     } catch (error) {
       editError = reviewsErrorMessage(error, messages);
+      return false;
     } finally {
       editSaving = false;
       draw();
     }
   };
 
-  const handleDelete = async (post: WidgetPost) => {
-    if (typeof confirm === "function" && !confirm(messages.deleteConfirm)) return;
+  const submit = () => (editingReview ? saveReview() : postReview());
+
+  const deleteReview = async (post: WidgetPost) => {
     try {
       await api.deleteComment(post.id);
       if (viewerReview?.id === post.id) viewerReview = null;
@@ -786,9 +885,9 @@ function makeReviews(
     }
     try {
       const result = await api.setLike(post.id, !post.liked);
-      posts = posts.map((entry) =>
-        entry.id === post.id ? { ...entry, liked: result.liked, likes: result.likes } : entry,
-      );
+      const liked = (entry: WidgetPost) =>
+        entry.id === post.id ? { ...entry, liked: result.liked, likes: result.likes } : entry;
+      posts = posts.map((entry) => liked({ ...entry, replies: entry.replies?.map(liked) }));
       if (viewerReview?.id === post.id) {
         viewerReview = { ...viewerReview, liked: result.liked, likes: result.likes };
       }
@@ -799,9 +898,8 @@ function makeReviews(
     }
   };
 
-  const handleSubmitReply = async (event: Event, parent: WidgetPost) => {
-    event.preventDefault();
-    if (!session || replySaving || !replyBody.trim()) return;
+  const postReply = async (parent: WidgetPost, body: string): Promise<boolean> => {
+    if (!session || replySaving || !body.trim()) return false;
     replySaving = true;
     replyError = null;
     draw();
@@ -814,41 +912,54 @@ function makeReviews(
           ...(options.title ? { title: options.title } : {}),
         },
         parentId: parent.id,
-        body: replyBody.trim(),
+        body: body.trim(),
       });
       replyingTo = null;
       replyBody = "";
       await loadThread({ preserve: true });
+      return true;
     } catch (error) {
       replyError = reviewsErrorMessage(error, messages);
+      return false;
     } finally {
       replySaving = false;
       draw();
     }
   };
 
-  const handleSubmitReport = async (event: Event, postId: string) => {
-    event.preventDefault();
-    if (!session) return;
+  const reportReview = async (postId: string, reason: string): Promise<boolean> => {
+    if (!session) return false;
     try {
-      await api.reportComment(postId, reportReason.trim() || undefined);
+      await api.reportComment(postId, reason.trim() || undefined);
       reportingPost = null;
       reportReason = "";
       reportStatus = messages.reportSubmitted;
       draw();
+      return true;
     } catch (error) {
       formError = reviewsErrorMessage(error, messages);
       draw();
+      return false;
     }
   };
 
-  const renderStarPicker = (
-    current: number,
-    hover: number,
-    onSelect: (value: PostRating) => void,
-    onHover: (value: number) => void,
-  ): TemplateResult => {
-    const active = hover || current;
+  const starLabel = (star: number): string =>
+    formatReviewsMessage(star === 1 ? messages.starLabelOne : messages.starLabelMany, {
+      count: star,
+    });
+
+  const renderStarPicker = (): TemplateResult => {
+    const current = (editingReview ? editDraft : newDraft).rating;
+    const active = hoverRating || current;
+    const onSelect = (rating: PostRating) => {
+      changeDraft({ rating });
+      if (!editingReview) formError = null;
+      draw();
+    };
+    const onHover = (value: number) => {
+      hoverRating = value;
+      draw();
+    };
     return html`
       <div
         data-cl-part="reviews-picker"
@@ -857,16 +968,12 @@ function makeReviews(
         @mouseleave=${() => onHover(0)}
       >
         ${([1, 2, 3, 4, 5] as const).map((star) => {
-          const label =
-            star === 1
-              ? formatReviewsMessage(messages.starLabelOne, { count: star })
-              : formatReviewsMessage(messages.starLabelMany, { count: star });
           return html`
             <button
               type="button"
               role="radio"
               aria-checked=${current === star ? "true" : "false"}
-              aria-label=${label}
+              aria-label=${starLabel(star)}
               tabindex=${current === star || (current === 0 && star === 1) ? "0" : "-1"}
               data-cl-part="reviews-picker-star"
               data-cl-active=${star <= active ? "" : nothing}
@@ -890,137 +997,161 @@ function makeReviews(
     `;
   };
 
-  const renderHeader = (): TemplateResult => {
-    const summary = thread?.ratingSummary ?? EMPTY_SUMMARY;
-    const countText =
-      summary.count === 1
-        ? formatReviewsMessage(messages.reviewCountOne, { count: summary.count })
-        : formatReviewsMessage(messages.reviewCount, { count: summary.count });
-    const avgLabel =
-      summary.count > 0
-        ? formatReviewsMessage(messages.ratingValueLabel, { rating: formatAvg(summary.average) })
+  const summary = (): RatingSummary => thread?.ratingSummary ?? EMPTY_SUMMARY;
+
+  const averageTemplate = (): TemplateResult =>
+    html`<span data-cl-part="reviews-average">${formatAvg(summary().average)}</span>`;
+
+  const averageStarsTemplate = (): TemplateResult => {
+    const { average, count } = summary();
+    const label =
+      count > 0
+        ? formatReviewsMessage(messages.ratingValueLabel, { rating: formatAvg(average) })
         : messages.noRatings;
+    return starsTemplate(average, label, options.icons, 18);
+  };
 
+  const countTemplate = (): TemplateResult => {
+    const { count } = summary();
+    return html`<p data-cl-part="reviews-count">${formatReviewsMessage(
+      count === 1 ? messages.reviewCountOne : messages.reviewCount,
+      { count },
+    )}</p>`;
+  };
+
+  /** How many reviews gave each rating, which filter by it when pressed. */
+  const breakdownTemplate = (): TemplateResult => {
+    const { count: total, counts } = summary();
     return html`
-      <div data-cl-part="reviews-header">
-        <div data-cl-part="reviews-summary">
-          ${headingTag(options.headingLevel ?? 2, messages.title)}
-          <div data-cl-part="reviews-score-row">
-            <span data-cl-part="reviews-average">${formatAvg(summary.average)}</span>
-            ${starsTemplate(summary.average, avgLabel, options.icons, 18)}
-          </div>
-          <p data-cl-part="reviews-count">${countText}</p>
+      <ul data-cl-part="reviews-histogram" aria-label=${messages.filterLabel}>
+        ${([5, 4, 3, 2, 1] as const).map((star) => {
+          const count = counts[star] ?? 0;
+          const pct = total > 0 ? Math.round((count / total) * 100) : 0;
+          const pressed = filterRating === star;
+          return html`
+            <li>
+              <button
+                type="button"
+                data-cl-part="reviews-bar-row"
+                aria-pressed=${pressed ? "true" : "false"}
+                @click=${() => void setFilters({ rating: pressed ? undefined : star })}
+              >
+                <span>${starLabel(star)}</span>
+                <span data-cl-part="reviews-bar-track" aria-hidden="true">
+                  <span data-cl-part="reviews-bar-fill" style=${`width:${pct}%`}></span>
+                </span>
+                <span data-cl-part="reviews-bar-count">${count}</span>
+              </button>
+            </li>
+          `;
+        })}
+      </ul>
+    `;
+  };
+
+  const renderHeader = (): TemplateResult => html`
+    <div data-cl-part="reviews-header">
+      <div data-cl-part="reviews-summary">
+        ${headingTag(options.headingLevel ?? 2, messages.title)}
+        <div data-cl-part="reviews-score-row">
+          ${averageTemplate()}
+          ${averageStarsTemplate()}
         </div>
-        <ul data-cl-part="reviews-histogram" aria-label=${messages.filterLabel}>
-          ${([5, 4, 3, 2, 1] as const).map((star) => {
-            const count = summary.counts[String(star) as "1" | "2" | "3" | "4" | "5"] ?? 0;
-            const pct = summary.count > 0 ? Math.round((count / summary.count) * 100) : 0;
-            const starLabel =
-              star === 1
-                ? formatReviewsMessage(messages.starLabelOne, { count: star })
-                : formatReviewsMessage(messages.starLabelMany, { count: star });
-            const pressed = filterRating === star;
-            return html`
-              <li>
-                <button
-                  type="button"
-                  data-cl-part="reviews-bar-row"
-                  aria-pressed=${pressed ? "true" : "false"}
-                  @click=${() => {
-                    filterRating = pressed ? undefined : star;
-                    void loadThread({ preserve: true });
-                  }}
-                >
-                  <span>${starLabel}</span>
-                  <span data-cl-part="reviews-bar-track" aria-hidden="true">
-                    <span data-cl-part="reviews-bar-fill" style=${`width:${pct}%`}></span>
-                  </span>
-                  <span data-cl-part="reviews-bar-count">${count}</span>
-                </button>
-              </li>
-            `;
-          })}
-        </ul>
+        ${countTemplate()}
+      </div>
+      ${breakdownTemplate()}
+    </div>
+  `;
+
+  const hasFilters = () => filterRating !== undefined || filterWithMedia || filterVerified;
+
+  const setFilters = (filters: Partial<ReviewFilters>): Promise<void> => {
+    if ("rating" in filters) filterRating = filters.rating;
+    filterWithMedia = filters.withMedia ?? filterWithMedia;
+    filterVerified = filters.verified ?? filterVerified;
+    return loadThread({ preserve: true });
+  };
+
+  const setSort = (next: DiscussionThreadSort): Promise<void> => {
+    sort = next;
+    return loadThread({ preserve: true });
+  };
+
+  const filtersTemplate = (): TemplateResult => {
+    const chip = (label: string, pressed: boolean, filters: Partial<ReviewFilters>) => html`
+      <button
+        type="button"
+        data-cl-part="reviews-chip"
+        aria-pressed=${pressed ? "true" : "false"}
+        @click=${() => void setFilters(filters)}
+      >
+        ${label}
+      </button>
+    `;
+    return html`
+      <div data-cl-part="reviews-filters" role="group" aria-label=${messages.filterLabel}>
+        ${chip(messages.withMedia, filterWithMedia, { withMedia: !filterWithMedia })}
+        ${chip(messages.verifiedOnly, filterVerified, { verified: !filterVerified })}
+        ${
+          hasFilters()
+            ? html`<button
+                type="button"
+                data-cl-part="review-action"
+                @click=${() =>
+                  void setFilters({ rating: undefined, withMedia: false, verified: false })}
+              >
+                ${messages.clearFilters}
+              </button>`
+            : nothing
+        }
       </div>
     `;
   };
 
-  const renderToolbar = (): TemplateResult => {
-    const hasFilters = filterRating !== undefined || filterWithMedia || filterVerified;
+  const sortTemplate = (): TemplateResult => {
+    // The app's own element takes its value before its options are drawn, so one is marked too.
+    const option = (value: DiscussionThreadSort, name: string) =>
+      html`<option value=${value} ?selected=${composed && value === sort}>${name}</option>`;
     return html`
-      <div data-cl-part="reviews-toolbar">
-        <div data-cl-part="reviews-filters" role="group" aria-label=${messages.filterLabel}>
-          <button
-            type="button"
-            data-cl-part="reviews-chip"
-            aria-pressed=${filterWithMedia ? "true" : "false"}
-            @click=${() => {
-              filterWithMedia = !filterWithMedia;
-              void loadThread({ preserve: true });
-            }}
-          >
-            ${messages.withMedia}
-          </button>
-          <button
-            type="button"
-            data-cl-part="reviews-chip"
-            aria-pressed=${filterVerified ? "true" : "false"}
-            @click=${() => {
-              filterVerified = !filterVerified;
-              void loadThread({ preserve: true });
-            }}
-          >
-            ${messages.verifiedOnly}
-          </button>
-          ${
-            hasFilters
-              ? html`<button
-                  type="button"
-                  data-cl-part="review-action"
-                  @click=${() => {
-                    filterRating = undefined;
-                    filterWithMedia = false;
-                    filterVerified = false;
-                    void loadThread({ preserve: true });
-                  }}
-                >
-                  ${messages.clearFilters}
-                </button>`
-              : nothing
-          }
-        </div>
-        <div data-cl-part="reviews-controls-right">
-          <label data-cl-part="reviews-sort">
-            <span>${messages.sortLabel}</span>
-            <select
-              data-cl-part="reviews-select"
-              .value=${live(sort)}
-              @change=${(e: Event) => {
-                sort = (e.target as HTMLSelectElement).value as DiscussionThreadSort;
-                void loadThread({ preserve: true });
-              }}
-            >
-              <option value="newest">${messages.sortNewest}</option>
-              <option value="top">${messages.sortTop}</option>
-              <option value="highest">${messages.sortHighest}</option>
-              <option value="lowest">${messages.sortLowest}</option>
-            </select>
-          </label>
-          ${
-            session
-              ? html`<button type="button" data-cl-button="outline" @click=${() => void handleSignOut()}>
-                  ${messages.signOut}
-                </button>`
-              : signingIn
-                ? nothing
-                : html`<button type="button" data-cl-button="outline" @click=${() => void handleSignInClick()}>
-                  ${messages.signIn}
-                </button>`
-          }
-        </div>
-      </div>
+      <select
+        data-cl-part="reviews-select"
+        aria-label=${composed ? messages.sortLabel : nothing}
+        .value=${live(sort)}
+        @change=${(e: Event) =>
+          void setSort((e.target as HTMLSelectElement).value as DiscussionThreadSort)}
+      >
+        ${option("newest", messages.sortNewest)}
+        ${option("top", messages.sortTop)}
+        ${option("highest", messages.sortHighest)}
+        ${option("lowest", messages.sortLowest)}
+      </select>
     `;
   };
+
+  const accountButton = (label: string, onClick: () => void): TemplateResult =>
+    html`<button type="button" data-cl-button="outline" @click=${onClick}>
+      ${label}
+    </button>`;
+
+  const signInTemplate = () =>
+    session || signingIn ? nothing : accountButton(messages.signIn, () => void handleSignInClick());
+
+  const signOutTemplate = () =>
+    session ? accountButton(messages.signOut, () => void handleSignOut()) : nothing;
+
+  const renderToolbar = (): TemplateResult => html`
+    <div data-cl-part="reviews-toolbar">
+      ${filtersTemplate()}
+      <div data-cl-part="reviews-controls-right">
+        <label data-cl-part="reviews-sort">
+          <span>${messages.sortLabel}</span>
+          ${sortTemplate()}
+        </label>
+        ${signOutTemplate()}
+        ${signInTemplate()}
+      </div>
+    </div>
+  `;
 
   /** Pictures that didn't load, whose authors show by their initial. */
   const brokenAvatars = new Set<string>();
@@ -1132,15 +1263,122 @@ function makeReviews(
     `;
   };
 
-  const renderComposerArea = (): TemplateResult | typeof nothing => {
-    if (thread?.status === "closed") {
-      return html`<p data-cl-part="reviews-notice">${messages.closed}</p>`;
-    }
-    if (restriction) {
-      return html`<p data-cl-part="reviews-notice">
-        ${restriction.status === "banned" ? messages.restrictedBanned : messages.restrictedSuspended}
-      </p>`;
-    }
+  const noticeText = (text: string): TemplateResult =>
+    html`<p data-cl-part="reviews-notice">${text}</p>`;
+
+  /** Why nobody, or this reader, can write a review, when signing in wouldn't help. */
+  const cannotReview = (): string | undefined => {
+    if (thread?.status === "closed") return messages.closed;
+    if (!restriction) return undefined;
+    return restriction.status === "banned"
+      ? messages.restrictedBanned
+      : messages.restrictedSuspended;
+  };
+
+  const canReview = () =>
+    !loading &&
+    !loadError &&
+    Boolean(session) &&
+    !cannotReview() &&
+    (Boolean(editingReview) || !viewerReview);
+
+  /** In the app's layout there may be no label around a field, so it needs a name. */
+  const fieldLabel = (label: string) => (composed ? label : nothing);
+
+  const titleInputTemplate = (): TemplateResult | typeof nothing =>
+    options.showTitle === false
+      ? nothing
+      : html`<input
+          type="text"
+          maxlength=${String(POST_TITLE_MAX_LENGTH)}
+          data-cl-part="reviews-input"
+          aria-label=${fieldLabel(messages.titleLabel)}
+          placeholder=${messages.titlePlaceholder}
+          .value=${live((editingReview ? editDraft : newDraft).title)}
+          @input=${(e: Event) => typeDraft({ title: (e.target as HTMLInputElement).value })}
+        />`;
+
+  const bodyInputTemplate = (): TemplateResult => html`<textarea
+    rows="3"
+    required
+    maxlength=${String(POST_BODY_MAX_LENGTH)}
+    data-cl-part="reviews-input"
+    aria-label=${fieldLabel(messages.bodyLabel)}
+    placeholder=${messages.bodyPlaceholder}
+    .value=${live((editingReview ? editDraft : newDraft).body)}
+    @input=${(e: Event) => typeDraft({ body: (e.target as HTMLTextAreaElement).value })}
+  ></textarea>`;
+
+  const formErrorTemplate = () =>
+    errorTemplate({ part: "reviews-error", message: editingReview ? editError : formError });
+
+  const submitTemplate = (): TemplateResult =>
+    editingReview
+      ? submitButton(messages.saveChanges, editSaving)
+      : submitButton(messages.submit, submitting);
+
+  const cancelButton = (variant: string, onClick: () => void): TemplateResult => html`<button
+    type="button"
+    data-cl-button=${variant}
+    @click=${onClick}
+  >
+    ${messages.cancel}
+  </button>`;
+
+  const cancelTemplate = () => (editingReview ? cancelButton("outline", cancelEdit) : nothing);
+
+  /** Writes a review, or changes the reader's own. */
+  const formTemplate = (): TemplateResult => html`
+    <form
+      data-cl-part="reviews-form"
+      @submit=${(e: Event) => {
+        e.preventDefault();
+        void submit();
+      }}
+    >
+      <div data-cl-part="reviews-field">
+        <span data-cl-part="reviews-label">${messages.ratingLabel}</span>
+        ${renderStarPicker()}
+      </div>
+      ${
+        options.showTitle !== false
+          ? html`
+              <label data-cl-part="reviews-field">
+                <span data-cl-part="reviews-label">${messages.titleLabel}</span>
+                ${titleInputTemplate()}
+              </label>
+            `
+          : nothing
+      }
+      <label data-cl-part="reviews-field">
+        <span data-cl-part="reviews-label">${messages.bodyLabel}</span>
+        ${bodyInputTemplate()}
+      </label>
+      ${formErrorTemplate()}
+      <div data-cl-part="reviews-auth-row">
+        ${submitTemplate()}
+        ${cancelTemplate()}
+      </div>
+    </form>
+  `;
+
+  /** Where the reader's own review was, with a button to change it. */
+  const ownReviewTemplate = (review: WidgetPost): TemplateResult => html`
+    <div data-cl-part="reviews-own-banner">
+      <span>
+        <strong>${messages.yourReview}</strong>
+        ${review.status === "pending" ? html` · ${messages.pending}` : nothing}
+        ${review.rating !== null ? html` · ${reviewStarsTemplate(review, 14)}` : nothing}
+      </span>
+      <button type="button" data-cl-button="outline" @click=${() => startEditReview(review)}>
+        ${messages.editYourReview}
+      </button>
+    </div>
+  `;
+
+  const renderComposerArea = (): TemplateResult => {
+    const reason = cannotReview();
+    if (reason) return noticeText(reason);
     if (!session) {
       return html`
         <div data-cl-part="reviews-own-banner">
@@ -1151,218 +1389,248 @@ function makeReviews(
         </div>
       `;
     }
-    if (editingReview) {
-      return html`
-        <div data-cl-part="reviews-compose-card">
-          <strong>${messages.editYourReview}</strong>
-          <form data-cl-part="reviews-form" @submit=${(e: Event) => void handleSaveEdit(e)}>
-            <div data-cl-part="reviews-field">
-              <span data-cl-part="reviews-label">${messages.ratingLabel}</span>
-              ${renderStarPicker(
-                editRating,
-                editHoverRating,
-                (value) => {
-                  editRating = value;
-                  draw();
-                },
-                (value) => {
-                  editHoverRating = value;
-                  draw();
-                },
-              )}
-            </div>
-            ${
-              options.showTitle !== false
-                ? html`
-                    <label data-cl-part="reviews-field">
-                      <span data-cl-part="reviews-label">${messages.titleLabel}</span>
-                      <input
-                        type="text"
-                        maxlength=${String(POST_TITLE_MAX_LENGTH)}
-                        data-cl-part="reviews-input"
-                        placeholder=${messages.titlePlaceholder}
-                        .value=${live(editTitle)}
-                        @input=${(e: Event) => {
-                          editTitle = (e.target as HTMLInputElement).value;
-                        }}
-                      />
-                    </label>
-                  `
-                : nothing
-            }
-            <label data-cl-part="reviews-field">
-              <span data-cl-part="reviews-label">${messages.bodyLabel}</span>
-              <textarea
-                rows="3"
-                required
-                maxlength=${String(POST_BODY_MAX_LENGTH)}
-                data-cl-part="reviews-input"
-                placeholder=${messages.bodyPlaceholder}
-                .value=${live(editBody)}
-                @input=${(e: Event) => {
-                  editBody = (e.target as HTMLTextAreaElement).value;
-                }}
-              ></textarea>
-            </label>
-            ${errorTemplate({ part: "reviews-error", message: editError })}
-            <div data-cl-part="reviews-auth-row">
-              ${submitButton(messages.saveChanges, editSaving)}
-              <button
-                type="button"
-                data-cl-button="outline"
-                @click=${() => {
-                  editingReview = null;
-                  editError = null;
-                  draw();
-                }}
-              >
-                ${messages.cancel}
-              </button>
-            </div>
-          </form>
-        </div>
-      `;
-    }
-    if (viewerReview) {
-      return html`
-        <div data-cl-part="reviews-own-banner">
-          <span>
-            <strong>${messages.yourReview}</strong>
-            ${viewerReview.status === "pending" ? html` · ${messages.pending}` : nothing}
-            ${
-              viewerReview.rating !== null
-                ? html` · ${starsTemplate(
-                    viewerReview.rating,
-                    formatReviewsMessage(messages.ratingValueLabel, {
-                      rating: viewerReview.rating,
-                    }),
-                    options.icons,
-                    14,
-                  )}`
-                : nothing
-            }
-          </span>
-          <button
-            type="button"
-            data-cl-button="outline"
-            @click=${() => startEditReview(viewerReview!)}
-          >
-            ${messages.editYourReview}
-          </button>
-        </div>
-      `;
-    }
+    if (viewerReview && !editingReview) return ownReviewTemplate(viewerReview);
     return html`
       <div data-cl-part="reviews-compose-card">
-        <strong>${messages.writeReview}</strong>
-        <form data-cl-part="reviews-form" @submit=${(e: Event) => void handleSubmitReview(e)}>
-          <div data-cl-part="reviews-field">
-            <span data-cl-part="reviews-label">${messages.ratingLabel}</span>
-            ${renderStarPicker(
-              draftRating,
-              hoverRating,
-              (value) => {
-                draftRating = value;
-                formError = null;
-                draw();
-              },
-              (value) => {
-                hoverRating = value;
-                draw();
-              },
-            )}
-          </div>
-          ${
-            options.showTitle !== false
-              ? html`
-                  <label data-cl-part="reviews-field">
-                    <span data-cl-part="reviews-label">${messages.titleLabel}</span>
-                    <input
-                      type="text"
-                      maxlength=${String(POST_TITLE_MAX_LENGTH)}
-                      data-cl-part="reviews-input"
-                      placeholder=${messages.titlePlaceholder}
-                      .value=${live(draftTitle)}
-                      @input=${(e: Event) => {
-                        draftTitle = (e.target as HTMLInputElement).value;
-                      }}
-                    />
-                  </label>
-                `
-              : nothing
-          }
-          <label data-cl-part="reviews-field">
-            <span data-cl-part="reviews-label">${messages.bodyLabel}</span>
-            <textarea
-              rows="3"
-              required
-              maxlength=${String(POST_BODY_MAX_LENGTH)}
-              data-cl-part="reviews-input"
-              placeholder=${messages.bodyPlaceholder}
-              .value=${live(draftBody)}
-              @input=${(e: Event) => {
-                draftBody = (e.target as HTMLTextAreaElement).value;
-              }}
-            ></textarea>
-          </label>
-          ${errorTemplate({ part: "reviews-error", message: formError })}
-          <div data-cl-part="reviews-auth-row">
-            ${submitButton(messages.submit, submitting)}
-          </div>
-        </form>
+        <strong>${editingReview ? messages.editYourReview : messages.writeReview}</strong>
+        ${formTemplate()}
       </div>
     `;
   };
 
-  const renderReviewItem = (post: WidgetPost): TemplateResult => {
-    const visible =
-      post.body !== null &&
-      (post.status === "published" ||
-        post.status === "limited" ||
-        (post.own && post.status === "pending"));
-    const avatarUrl = isSafeMediaUrl(post.author.avatarUrl) ? post.author.avatarUrl : null;
-    const authorName = visible
-      ? post.author.name
-      : post.status === "deleted"
-        ? messages.deletedPlaceholder
-        : messages.removedPlaceholder;
+  const reviewStarsTemplate = (post: WidgetPost, size = 15) =>
+    post.rating === null
+      ? nothing
+      : starsTemplate(
+          post.rating,
+          formatReviewsMessage(messages.ratingValueLabel, { rating: post.rating }),
+          options.icons,
+          size,
+        );
 
+  /** Someone's picture, unless it isn't safe to show or didn't load. */
+  const avatarUrl = (url: string | null): string | undefined =>
+    url && isSafeMediaUrl(url) && !brokenAvatars.has(url) ? url : undefined;
+
+  const reviewAvatarTemplate = ({ author }: WidgetPost): TemplateResult => {
+    const url = avatarUrl(author.avatarUrl);
+    return avatarTemplate({
+      part: "review-avatar",
+      name: author.name,
+      url,
+      onError: () => {
+        if (url) brokenAvatars.add(url);
+        draw();
+      },
+    });
+  };
+
+  /** Who wrote it, or that it's gone. */
+  const authorName = (post: WidgetPost): string => {
+    if (post.parentId || isVisible(post)) return post.author.name;
+    return post.status === "deleted" ? messages.deletedPlaceholder : messages.removedPlaceholder;
+  };
+
+  const authorTemplate = (post: WidgetPost): TemplateResult =>
+    html`<span data-cl-part="review-author">${authorName(post)}</span>`;
+
+  const verifiedTemplate = (post: WidgetPost) =>
+    post.verified
+      ? html`<span data-cl-part="review-verified">
+          ${iconTemplate("verified", options.icons, undefined, 13)}
+          ${messages.verified}
+        </span>`
+      : nothing;
+
+  const dateTemplate = (post: WidgetPost) =>
+    post.createdAt === undefined
+      ? nothing
+      : html`<span data-cl-part="review-date">${formatDate(post.createdAt, server)}</span>`;
+
+  const headlineTemplate = (post: WidgetPost) =>
+    post.title ? html`<h3 data-cl-part="review-title">${post.title}</h3>` : nothing;
+
+  const bodyTemplate = (post: WidgetPost) =>
+    post.body ? html`<p data-cl-part="review-body">${post.body}</p>` : nothing;
+
+  const noteText = (text: string): TemplateResult =>
+    html`<p data-cl-part="review-note">${text}</p>`;
+
+  const maskedNoteTemplate = (post: WidgetPost) =>
+    post.own && post.masked && post.body ? noteText(messages.maskedNote) : nothing;
+
+  const attachmentsTemplate = (post: WidgetPost) =>
+    post.attachments.length
+      ? html`
+          <div data-cl-part="review-attachments">
+            ${post.attachments.map((att) =>
+              isSafeMediaUrl(att.url)
+                ? att.type === "video"
+                  ? html`<span data-cl-part="review-attachment">
+                      <video src=${att.url} poster=${isSafeMediaUrl(att.previewUrl) ? att.previewUrl : nothing} controls preload="metadata"></video>
+                    </span>`
+                  : html`<a data-cl-part="review-attachment" href=${isSafeHttpUrl(att.url) ? att.url : nothing} target="_blank" rel="noopener noreferrer">
+                      <img src=${isSafeMediaUrl(att.previewUrl) ? att.previewUrl : att.url} alt="" />
+                    </a>`
+                : nothing,
+            )}
+          </div>
+        `
+      : nothing;
+
+  const actionTemplate = (label: string, onClick: () => void): TemplateResult => html`<button
+    type="button"
+    data-cl-part="review-action"
+    @click=${onClick}
+  >
+    ${label}
+  </button>`;
+
+  const likeTemplate = (post: WidgetPost) =>
+    thread?.settings.reactions && post.status !== "pending"
+      ? html`<button
+          type="button"
+          data-cl-part="review-action"
+          aria-pressed=${post.liked ? "true" : "false"}
+          @click=${() => void handleToggleLike(post)}
+        >
+          ${iconTemplate("like", options.icons, undefined, 14)}
+          ${
+            post.likes > 0
+              ? formatReviewsMessage(messages.helpfulCount, { count: post.likes })
+              : messages.helpful
+          }
+        </button>`
+      : nothing;
+
+  const replyTemplate = (post: WidgetPost) =>
+    options.allowReplies !== false && thread?.status === "open" && post.status !== "pending"
+      ? actionTemplate(messages.reply, () => {
+          if (!session) {
+            void handleSignInClick();
+            return;
+          }
+          replyingTo = replyingTo === post.id ? null : post.id;
+          replyBody = "";
+          replyError = null;
+          draw();
+        })
+      : nothing;
+
+  const editTemplate = (post: WidgetPost) =>
+    post.own ? actionTemplate(messages.edit, () => startEditReview(post)) : nothing;
+
+  const deleteTemplate = (post: WidgetPost) =>
+    post.own
+      ? actionTemplate(messages.delete, () => {
+          if (typeof confirm === "function" && !confirm(messages.deleteConfirm)) return;
+          void deleteReview(post);
+        })
+      : nothing;
+
+  const reportTemplate = (post: WidgetPost) =>
+    !post.own && session && post.status !== "pending"
+      ? actionTemplate(messages.report, () => {
+          reportingPost = reportingPost === post.id ? null : post.id;
+          reportReason = "";
+          draw();
+        })
+      : nothing;
+
+  const reportFormTemplate = (post: WidgetPost) =>
+    reportingPost === post.id
+      ? html`
+          <form
+            data-cl-part="reviews-form"
+            @submit=${(e: Event) => {
+              e.preventDefault();
+              void reportReview(post.id, reportReason);
+            }}
+          >
+            <input
+              type="text"
+              data-cl-part="reviews-input"
+              placeholder=${messages.reportPlaceholder}
+              .value=${live(reportReason)}
+              @input=${(e: Event) => {
+                reportReason = (e.target as HTMLInputElement).value;
+              }}
+            />
+            <div data-cl-part="reviews-auth-row">
+              <button type="submit" data-cl-button="primary">${messages.report}</button>
+              ${cancelButton("bare", () => {
+                reportingPost = null;
+                draw();
+              })}
+            </div>
+          </form>
+        `
+      : nothing;
+
+  const replyFormTemplate = (post: WidgetPost) =>
+    replyingTo === post.id
+      ? html`
+          <form
+            data-cl-part="reviews-form"
+            @submit=${(e: Event) => {
+              e.preventDefault();
+              void postReply(post, replyBody);
+            }}
+          >
+            <textarea
+              rows="2"
+              required
+              maxlength=${String(POST_BODY_MAX_LENGTH)}
+              data-cl-part="reviews-input"
+              placeholder=${messages.replyPlaceholder}
+              .value=${live(replyBody)}
+              @input=${(e: Event) => {
+                replyBody = (e.target as HTMLTextAreaElement).value;
+              }}
+            ></textarea>
+            ${errorTemplate({ part: "reviews-error", message: replyError })}
+            <div data-cl-part="reviews-auth-row">
+              ${submitButton(messages.postReply, replySaving)}
+              ${cancelButton("bare", () => {
+                replyingTo = null;
+                draw();
+              })}
+            </div>
+          </form>
+        `
+      : nothing;
+
+  const replyItemTemplate = (reply: WidgetPost): TemplateResult => html`
+    <li data-cl-part="review-reply">
+      <header data-cl-part="review-head">
+        ${authorTemplate(reply)}
+        ${verifiedTemplate(reply)}
+        ${dateTemplate(reply)}
+      </header>
+      ${bodyTemplate(reply)}
+      ${maskedNoteTemplate(reply)}
+    </li>
+  `;
+
+  const repliesTemplate = (post: WidgetPost) =>
+    options.allowReplies !== false && post.replies?.length
+      ? html`
+          <ol data-cl-part="review-replies" aria-label=${messages.replies}>
+            ${post.replies.map(replyItemTemplate)}
+          </ol>
+        `
+      : nothing;
+
+  const renderReviewItem = (post: WidgetPost): TemplateResult => {
+    const visible = isVisible(post);
     return html`
       <li>
-        <article data-cl-part="review" aria-label=${authorName} data-cl-review-id=${post.id}>
+        <article data-cl-part="review" aria-label=${authorName(post)} data-cl-review-id=${post.id}>
           <header data-cl-part="review-head">
-            ${
-              visible && post.rating !== null
-                ? starsTemplate(
-                    post.rating,
-                    formatReviewsMessage(messages.ratingValueLabel, { rating: post.rating }),
-                    options.icons,
-                    15,
-                  )
-                : nothing
-            }
-            ${
-              visible
-                ? avatarTemplate({
-                    part: "review-avatar",
-                    name: post.author.name,
-                    url: avatarUrl && !brokenAvatars.has(avatarUrl) ? avatarUrl : undefined,
-                    onError: () => {
-                      if (avatarUrl) brokenAvatars.add(avatarUrl);
-                      draw();
-                    },
-                  })
-                : nothing
-            }
-            <span data-cl-part="review-author">${authorName}</span>
-            ${
-              visible && post.verified
-                ? html`<span data-cl-part="review-verified">
-                    ${iconTemplate("verified", options.icons, undefined, 13)}
-                    ${messages.verified}
-                  </span>`
-                : nothing
-            }
+            ${visible ? reviewStarsTemplate(post) : nothing}
+            ${visible ? reviewAvatarTemplate(post) : nothing}
+            ${authorTemplate(post)}
+            ${visible ? verifiedTemplate(post) : nothing}
             ${
               visible && post.featured
                 ? html`<span data-cl-part="review-badge">${messages.featured}</span>`
@@ -1373,333 +1641,330 @@ function makeReviews(
                 ? html`<span data-cl-part="review-badge">${messages.pending}</span>`
                 : nothing
             }
-            ${post.createdAt === undefined ? nothing : html`<span data-cl-part="review-date">${formatDate(post.createdAt, server)}</span>`}
+            ${dateTemplate(post)}
             ${
               post.editedAt
                 ? html`<span data-cl-part="review-date">(${messages.edited})</span>`
                 : nothing
             }
           </header>
-          ${visible && post.title ? html`<h3 data-cl-part="review-title">${post.title}</h3>` : nothing}
-          ${visible && post.body ? html`<p data-cl-part="review-body">${post.body}</p>` : nothing}
-          ${
-            visible && post.own && post.masked
-              ? html`<p data-cl-part="review-note">${messages.maskedNote}</p>`
-              : nothing
-          }
-          ${
-            visible && post.attachments.length
-              ? html`
-                  <div data-cl-part="review-attachments">
-                    ${post.attachments.map((att) =>
-                      isSafeMediaUrl(att.url)
-                        ? att.type === "video"
-                          ? html`<span data-cl-part="review-attachment">
-                              <video src=${att.url} poster=${isSafeMediaUrl(att.previewUrl) ? att.previewUrl : nothing} controls preload="metadata"></video>
-                            </span>`
-                          : html`<a data-cl-part="review-attachment" href=${isSafeHttpUrl(att.url) ? att.url : nothing} target="_blank" rel="noopener noreferrer">
-                              <img src=${isSafeMediaUrl(att.previewUrl) ? att.previewUrl : att.url} alt="" />
-                            </a>`
-                        : nothing,
-                    )}
-                  </div>
-                `
-              : nothing
-          }
           ${
             visible
               ? html`
+                  ${headlineTemplate(post)}
+                  ${bodyTemplate(post)}
+                  ${maskedNoteTemplate(post)}
+                  ${attachmentsTemplate(post)}
                   <div data-cl-part="review-actions">
-                    ${
-                      thread?.settings.reactions && post.status !== "pending"
-                        ? html`<button
-                            type="button"
-                            data-cl-part="review-action"
-                            aria-pressed=${post.liked ? "true" : "false"}
-                            @click=${() => void handleToggleLike(post)}
-                          >
-                            ${iconTemplate("like", options.icons, undefined, 14)}
-                            ${
-                              post.likes > 0
-                                ? formatReviewsMessage(messages.helpfulCount, { count: post.likes })
-                                : messages.helpful
-                            }
-                          </button>`
-                        : nothing
-                    }
-                    ${
-                      options.allowReplies !== false &&
-                      thread?.status === "open" &&
-                      post.status !== "pending"
-                        ? html`<button
-                            type="button"
-                            data-cl-part="review-action"
-                            @click=${() => {
-                              if (!session) {
-                                void handleSignInClick();
-                                return;
-                              }
-                              replyingTo = replyingTo === post.id ? null : post.id;
-                              replyBody = "";
-                              replyError = null;
-                              draw();
-                            }}
-                          >
-                            ${messages.reply}
-                          </button>`
-                        : nothing
-                    }
-                    ${
-                      post.own
-                        ? html`
-                            <button
-                              type="button"
-                              data-cl-part="review-action"
-                              @click=${() => startEditReview(post)}
-                            >
-                              ${messages.edit}
-                            </button>
-                            <button
-                              type="button"
-                              data-cl-part="review-action"
-                              @click=${() => void handleDelete(post)}
-                            >
-                              ${messages.delete}
-                            </button>
-                          `
-                        : session && post.status !== "pending"
-                          ? html`<button
-                              type="button"
-                              data-cl-part="review-action"
-                              @click=${() => {
-                                reportingPost = reportingPost === post.id ? null : post.id;
-                                reportReason = "";
-                                draw();
-                              }}
-                            >
-                              ${messages.report}
-                            </button>`
-                          : nothing
-                    }
+                    ${likeTemplate(post)}
+                    ${replyTemplate(post)}
+                    ${editTemplate(post)}
+                    ${deleteTemplate(post)}
+                    ${reportTemplate(post)}
                   </div>
                 `
               : nothing
           }
-          ${
-            reportingPost === post.id
-              ? html`
-                  <form data-cl-part="reviews-form" @submit=${(e: Event) => void handleSubmitReport(e, post.id)}>
-                    <input
-                      type="text"
-                      data-cl-part="reviews-input"
-                      placeholder=${messages.reportPlaceholder}
-                      .value=${live(reportReason)}
-                      @input=${(e: Event) => {
-                        reportReason = (e.target as HTMLInputElement).value;
-                      }}
-                    />
-                    <div data-cl-part="reviews-auth-row">
-                      <button type="submit" data-cl-button="primary">${messages.report}</button>
-                      <button
-                        type="button"
-                        data-cl-button="bare"
-                        @click=${() => {
-                          reportingPost = null;
-                          draw();
-                        }}
-                      >
-                        ${messages.cancel}
-                      </button>
-                    </div>
-                  </form>
-                `
-              : nothing
-          }
-          ${
-            replyingTo === post.id
-              ? html`
-                  <form data-cl-part="reviews-form" @submit=${(e: Event) => void handleSubmitReply(e, post)}>
-                    <textarea
-                      rows="2"
-                      required
-                      maxlength=${String(POST_BODY_MAX_LENGTH)}
-                      data-cl-part="reviews-input"
-                      placeholder=${messages.replyPlaceholder}
-                      .value=${live(replyBody)}
-                      @input=${(e: Event) => {
-                        replyBody = (e.target as HTMLTextAreaElement).value;
-                      }}
-                    ></textarea>
-                    ${errorTemplate({ part: "reviews-error", message: replyError })}
-                    <div data-cl-part="reviews-auth-row">
-                      ${submitButton(messages.postReply, replySaving)}
-                      <button
-                        type="button"
-                        data-cl-button="bare"
-                        @click=${() => {
-                          replyingTo = null;
-                          draw();
-                        }}
-                      >
-                        ${messages.cancel}
-                      </button>
-                    </div>
-                  </form>
-                `
-              : nothing
-          }
-          ${
-            options.allowReplies !== false && post.replies?.length
-              ? html`
-                  <ol data-cl-part="review-replies" aria-label=${messages.replies}>
-                    ${post.replies.map(
-                      (reply) => html`
-                        <li data-cl-part="review-reply">
-                          <header data-cl-part="review-head">
-                            <span data-cl-part="review-author">${reply.author.name}</span>
-                            ${
-                              reply.verified
-                                ? html`<span data-cl-part="review-verified">
-                                    ${iconTemplate("verified", options.icons, undefined, 13)}
-                                    ${messages.verified}
-                                  </span>`
-                                : nothing
-                            }
-                            ${reply.createdAt === undefined ? nothing : html`<span data-cl-part="review-date">${formatDate(reply.createdAt, server)}</span>`}
-                          </header>
-                          ${reply.body ? html`<p data-cl-part="review-body">${reply.body}</p>` : nothing}
-                          ${
-                            reply.own && reply.masked && reply.body
-                              ? html`<p data-cl-part="review-note">${messages.maskedNote}</p>`
-                              : nothing
-                          }
-                        </li>
-                      `,
-                    )}
-                  </ol>
-                `
-              : nothing
-          }
+          ${reportFormTemplate(post)}
+          ${replyFormTemplate(post)}
+          ${repliesTemplate(post)}
         </article>
       </li>
     `;
   };
 
+  const messageTemplate = (message: string): TemplateResult =>
+    html`<p data-cl-part="reviews-status" role="status">${message}</p>`;
+
+  const loadingTemplate = (): TemplateResult =>
+    noticeTemplate({
+      part: "reviews-notice",
+      tone: "loading",
+      message: messages.loading,
+      icons: options.icons,
+    });
+
+  const loadErrorTemplate = (message: string): TemplateResult =>
+    noticeTemplate({
+      part: "reviews-notice",
+      tone: "error",
+      message,
+      action: { label: messages.retry, onClick: () => void loadThread() },
+    });
+
+  const listTemplate = (): TemplateResult => html`<ol data-cl-part="reviews-list">
+    ${repeat(posts, (post) => post.id, renderReviewItem)}
+  </ol>`;
+
+  const emptyTemplate = (): TemplateResult =>
+    noticeTemplate({
+      part: "reviews-notice",
+      tone: "empty",
+      message: hasFilters() ? messages.noMatches : messages.empty,
+    });
+
+  const loadMore = async (): Promise<void> => {
+    if (nextCursor) await loadThread({ cursor: nextCursor });
+  };
+
+  const loadMoreTemplate = (): TemplateResult =>
+    buttonTemplate({
+      label: messages.loadMore,
+      busy: loadingMore,
+      icons: options.icons,
+      onClick: () => void loadMore(),
+    });
+
+  const brandingTemplate = (): TemplateResult | typeof nothing =>
+    thread?.settings.branding
+      ? html`
+          <div data-cl-part="reviews-branding">
+            <a
+              href=${COMMENTS_BRANDING_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label=${messages.brandingLabel}
+            >
+              ${(server ? brandLogoMarkup : createBrandLogo)("reviews-branding-logo")}
+              <span>${messages.branding}</span>
+            </a>
+          </div>
+        `
+      : nothing;
+
   const template = (): TemplateResult => {
-    const hasFilters = filterRating !== undefined || filterWithMedia || filterVerified;
+    const loaded = !loading && !loadError;
     return html`
       <div data-cl-part="reviews-content">
         ${renderHeader()}
         ${renderToolbar()}
         ${renderAuthBox()}
-        ${formStatus ? html`<p data-cl-part="reviews-status" role="status">${formStatus}</p>` : nothing}
-        ${reportStatus ? html`<p data-cl-part="reviews-status" role="status">${reportStatus}</p>` : nothing}
-        ${
-          loading
-            ? noticeTemplate({
-                part: "reviews-notice",
-                tone: "loading",
-                message: messages.loading,
-                icons: options.icons,
-              })
-            : nothing
-        }
-        ${
-          loadError
-            ? noticeTemplate({
-                part: "reviews-notice",
-                tone: "error",
-                message: loadError,
-                action: { label: messages.retry, onClick: () => void loadThread() },
-              })
-            : nothing
-        }
-        ${!loading && !loadError ? renderComposerArea() : nothing}
-        ${
-          !loading && !loadError
-            ? posts.length
-              ? html`<ol data-cl-part="reviews-list">
-                  ${repeat(posts, (post) => post.id, renderReviewItem)}
-                </ol>`
-              : noticeTemplate({
-                  part: "reviews-notice",
-                  tone: "empty",
-                  message: hasFilters ? messages.noMatches : messages.empty,
-                })
-            : nothing
-        }
-        ${
-          nextCursor
-            ? html`<div>
-                ${buttonTemplate({
-                  label: messages.loadMore,
-                  busy: loadingMore,
-                  icons: options.icons,
-                  onClick: () => void loadThread({ cursor: nextCursor }),
-                })}
-              </div>`
-            : nothing
-        }
-        ${
-          thread?.settings.branding
-            ? html`
-                <div data-cl-part="reviews-branding">
-                  <a
-                    href=${COMMENTS_BRANDING_URL}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    aria-label=${messages.brandingLabel}
-                  >
-                    ${(element ? createBrandLogo : brandLogoMarkup)("reviews-branding-logo")}
-                    <span>${messages.branding}</span>
-                  </a>
-                </div>
-              `
-            : nothing
-        }
+        ${formStatus ? messageTemplate(formStatus) : nothing}
+        ${reportStatus ? messageTemplate(reportStatus) : nothing}
+        ${loading ? loadingTemplate() : nothing}
+        ${loadError ? loadErrorTemplate(loadError) : nothing}
+        ${loaded ? renderComposerArea() : nothing}
+        ${loaded ? (posts.length ? listTemplate() : emptyTemplate()) : nothing}
+        ${nextCursor ? html`<div>${loadMoreTemplate()}</div>` : nothing}
+        ${brandingTemplate()}
       </div>
     `;
   };
 
-  const draw = () => {
+  /** A review or a reply, as it is now. */
+  const find = (id: string): WidgetPost | undefined =>
+    posts.flatMap((post) => [post, ...(post.replies ?? [])]).find((post) => post.id === id) ??
+    (viewerReview?.id === id ? viewerReview : undefined);
+
+  /** One part of a review, or of a reply, which has fewer. */
+  const postPiece = (name: string, post: WidgetPost): TemplateResult | typeof nothing => {
+    const reply = Boolean(post.parentId);
+    if (name === "item") return reply ? replyItemTemplate(post) : renderReviewItem(post);
+    if (name === "author") return authorTemplate(post);
+    if (name === "time") return dateTemplate(post);
+    if (!reply) {
+      if (name === "replies") return repliesTemplate(post);
+      if (name === "reply-form") return replyFormTemplate(post);
+      if (name === "report-form") return reportFormTemplate(post);
+      if (!isVisible(post)) return nothing;
+    }
+    switch (name) {
+      case "stars":
+        return reviewStarsTemplate(post);
+      case "avatar":
+        return reviewAvatarTemplate(post);
+      case "verified":
+        return verifiedTemplate(post);
+      case "headline":
+        return headlineTemplate(post);
+      case "body":
+        return bodyTemplate(post);
+      case "note":
+        return post.status === "pending" ? noteText(messages.pending) : maskedNoteTemplate(post);
+      case "attachments":
+        return attachmentsTemplate(post);
+    }
+    if (reply) return nothing;
+    switch (name) {
+      case "like":
+        return likeTemplate(post);
+      case "reply":
+        return replyTemplate(post);
+      case "edit":
+        return editTemplate(post);
+      case "delete":
+        return deleteTemplate(post);
+      case "report":
+        return reportTemplate(post);
+      default:
+        return nothing;
+    }
+  };
+
+  /** One part of the widget, for a layout of the app's own. */
+  const piece: PieceTemplates = (name, key) => {
+    const id = (key as WidgetPost | undefined)?.id;
+    if (id !== undefined) {
+      const post = find(id);
+      return post ? postPiece(name, post) : nothing;
+    }
+    const loaded = !loading && !loadError;
+    switch (name) {
+      case "title":
+        return headingTag(options.headingLevel ?? 2, messages.title);
+      case "average":
+        return averageTemplate();
+      case "stars":
+        return averageStarsTemplate();
+      case "count":
+        return countTemplate();
+      case "breakdown":
+        return breakdownTemplate();
+      case "filters":
+        return filtersTemplate();
+      case "sort":
+        return sortTemplate();
+      case "sign-in":
+        return signInTemplate();
+      case "sign-out":
+        return signOutTemplate();
+      case "sign-in-form":
+        return renderAuthBox();
+      case "status":
+        if (loadError) return loadErrorTemplate(loadError);
+        return loading ? loadingTemplate() : nothing;
+      case "message": {
+        const { message } = getState();
+        return message ? messageTemplate(message) : nothing;
+      }
+      case "notice": {
+        const reason = cannotReview() ?? (session ? undefined : messages.signInToReview);
+        return loaded && reason ? noticeText(reason) : nothing;
+      }
+      case "own-review":
+        return loaded && session && viewerReview && !editingReview && !cannotReview()
+          ? ownReviewTemplate(viewerReview)
+          : nothing;
+      case "list":
+        return loaded && posts.length ? listTemplate() : nothing;
+      case "empty":
+        return loaded && !posts.length ? emptyTemplate() : nothing;
+      case "load-more":
+        return nextCursor ? loadMoreTemplate() : nothing;
+      case "error":
+        return formErrorTemplate();
+      case "branding":
+        return brandingTemplate();
+    }
+    if (!canReview()) return nothing;
+    switch (name) {
+      case "form":
+        return formTemplate();
+      case "rating-input":
+        return renderStarPicker();
+      case "title-input":
+        return titleInputTemplate();
+      case "body-input":
+        return bodyInputTemplate();
+      case "submit":
+        return submitTemplate();
+      case "cancel":
+        return cancelTemplate();
+      default:
+        return nothing;
+    }
+  };
+
+  /** A review as it is now, which later changes leave alone. */
+  const copyOf = (post: WidgetPost): WidgetPost => ({
+    ...post,
+    author: { ...post.author, avatarUrl: avatarUrl(post.author.avatarUrl) ?? null },
+    replies: post.replies?.map(copyOf),
+  });
+
+  const getState = (): ReviewsWidgetState => {
+    snapshot ??= {
+      status: loading ? "loading" : loadError ? "error" : "loaded",
+      reviews: loading || loadError ? [] : posts.map(copyOf),
+      summary: summary(),
+      sort,
+      filters: { rating: filterRating, withMedia: filterWithMedia, verified: filterVerified },
+      hasMore: Boolean(nextCursor),
+      loadingMore,
+      author: session?.author ?? null,
+      signingIn: authStep !== "closed" && !session,
+      closed: thread?.status === "closed",
+      restriction,
+      ownReview: viewerReview && copyOf(viewerReview),
+      canReview: canReview(),
+      editing: Boolean(editingReview),
+      draft: editingReview ? editDraft : newDraft,
+      submitting: editingReview ? editSaving : submitting,
+      error:
+        loadError ??
+        (editingReview ? editError : formError) ??
+        replyError ??
+        authError ??
+        undefined,
+      message: [formStatus, reportStatus].filter(Boolean).join(" ") || undefined,
+    };
+    return snapshot;
+  };
+
+  const redraw = () => {
     if (destroyed) return;
     container.setAttribute("data-cl-widget", "reviews");
     container.setAttribute("aria-busy", String(loading));
-    render(template(), container);
+    if (layout) layout.render();
+    else render(template(), container);
   };
 
-  if (page) {
-    const { settings } = page.thread;
-    thread = { status: "open", ...page.thread, settings: settings ?? {} } as ReviewsThread;
-    posts = publicReviews(page);
-    nextCursor = page.nextCursor ?? null;
-    loading = false;
-  }
-  if (server) {
-    // A token for this reader signs them in as soon as the widget loads
-    const author = options.token && decodeClientToken(options.token)?.claims.a;
-    if (author)
-      session = { author: { authorId: author.u, name: author.n ?? "" } } as SavedAuthorSession;
-    return templateHtml(template());
-  }
+  const draw = () => {
+    snapshot = undefined;
+    redraw();
+  };
 
-  session = readAuthorSession(options.projectId);
-  api.session = session?.session;
-  unsubscribeSession = subscribeAuthorSession(options.projectId, (next) => {
-    session = next;
-    api.session = next?.session;
-    draw();
-  });
-
-  signingIn = !session;
-  draw();
-  void (async () => {
-    await ensureTokenSession(false);
-    signingIn = false;
-    await loadThread();
-  })();
-
-  return {
+  const widget: ReviewsWidget = {
+    get state() {
+      return getState();
+    },
+    setDraft(draft) {
+      changeDraft(draft);
+      draw();
+    },
+    submit,
+    edit({ id }) {
+      const review = find(id);
+      if (review) startEditReview(review);
+    },
+    cancelEdit,
+    async remove({ id }) {
+      formError = null;
+      const post = find(id);
+      if (post) await deleteReview(post);
+    },
+    async like({ id }) {
+      formError = null;
+      const post = find(id);
+      if (post) await handleToggleLike(post);
+    },
+    async reply({ id }, body) {
+      const post = find(id);
+      if (session) return post ? postReply(post, body) : false;
+      await handleSignInClick();
+      return false;
+    },
+    async report({ id }, reason = "") {
+      formError = null;
+      if (session) return reportReview(id, reason);
+      await handleSignInClick();
+      return false;
+    },
+    setSort,
+    setFilters,
+    loadMore,
+    signIn: handleSignInClick,
+    signOut: handleSignOut,
     update(next: ReviewsWidgetOptions) {
       const prevKey = activeKey;
       options = next;
@@ -1725,7 +1990,7 @@ function makeReviews(
         void (async () => {
           await ensureTokenSession(false);
           if (session?.session !== beforeSession) await loadThread({ preserve: true });
-          else draw();
+          else redraw();
         })();
       }
     },
@@ -1737,18 +2002,78 @@ function makeReviews(
       abortController?.abort();
       unsubscribeLive?.();
       unsubscribeSession?.();
+      if (!layout) return;
+      container.removeAttribute("aria-busy");
+      applySiteTheme(container, undefined);
+      layout.use(undefined);
     },
   };
-}
+
+  if (page) {
+    const { settings } = page.thread;
+    thread = { status: "open", ...page.thread, settings: settings ?? {} } as ReviewsThread;
+    posts = publicReviews(page);
+    nextCursor = page.nextCursor ?? null;
+    loading = false;
+  }
+  if (server) {
+    // A token for this reader signs them in as soon as the widget loads
+    const author = options.token && decodeClientToken(options.token)?.claims.a;
+    if (author)
+      session = { author: { authorId: author.u, name: author.n ?? "" } } as SavedAuthorSession;
+    return { widget, template, piece };
+  }
+
+  session = readAuthorSession(options.projectId);
+  api.session = session?.session;
+  unsubscribeSession = subscribeAuthorSession(options.projectId, (next) => {
+    session = next;
+    api.session = next?.session;
+    draw();
+  });
+
+  signingIn = !session;
+  layout?.use(piece);
+  draw();
+  void (async () => {
+    await ensureTokenSession(false);
+    signingIn = false;
+    await loadThread({ preserve: Boolean(page) });
+  })();
+
+  return { widget, template, piece };
+};
 
 export const createReviewsWidget = (
   container: HTMLElement,
   options: ReviewsWidgetOptions,
   onReady?: () => void,
-): ReviewsWidget => makeReviews(container, options, onReady);
+): ReviewsWidget => makeReviews(container, options, { onReady }).widget;
+
+/** What `CalmLensReviews.Root` takes. */
+export interface ReviewsRootOptions extends ReviewsWidgetOptions {
+  /** An anonymous first page, to show in the server's HTML and until the reader's reviews load. */
+  initialPage?: ReviewsInitialPage;
+}
+
+/** Runs the widget in `container`, drawing only the parts the app gave a place in `layout`. */
+export const createReviewsPieces = (
+  container: HTMLElement,
+  { initialPage: page, ...options }: ReviewsRootOptions,
+  layout: PieceLayout,
+): ReviewsWidget => makeReviews(container, options, { layout, page }).widget;
+
+/** The widget's parts as they're first drawn, for a layout of the app's own. */
+export const reviewsPieces = ({
+  initialPage: page,
+  ...options
+}: ReviewsRootOptions): PiecesPreview<ReviewsWidgetState> => {
+  const { piece, widget } = makeReviews(ServerRoot.element(), options, { composed: true, page });
+  return { templates: piece, state: widget.state };
+};
 
 /** A first page of reviews as HTML, as its reader sees it, or that it's loading. */
 export const reviewsPreviewHtml = (
   options: ReviewsWidgetOptions,
   page?: ReviewsInitialPage,
-): string => makeReviews(undefined, options, undefined, page);
+): string => templateHtml(makeReviews(ServerRoot.element(), options, { page }).template());

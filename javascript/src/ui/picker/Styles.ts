@@ -1,5 +1,8 @@
 export const PICKER_STYLES = `
-[data-cl-widget="picker"], [data-cl-part="picker-browse"], [data-cl-part="picker-panel"] { display: grid; gap: 12px; min-width: 0; }
+[data-cl-widget="picker"]:where(:not([data-cl-composed])), [data-cl-part="picker-browse"], [data-cl-part="picker-panel"] { display: grid; gap: 12px; min-width: 0; }
+[data-cl-part="picker-source"] { display: grid; gap: 12px; min-width: 0; }
+[data-cl-part="picker-source"] + [data-cl-part="picker-source"] { margin-block-start: 12px; }
+[data-cl-part="picker-source-head"] { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 [data-cl-part="picker-browse"][data-cl-dragging] { outline: 2px dashed var(--calmlens-accent); outline-offset: 6px; border-radius: var(--calmlens-radius); }
 [data-cl-part="picker-panel"]:focus { outline: none; }
 [data-cl-part="picker-toolbar"] { display: flex; gap: 8px; align-items: center; }

@@ -1,5 +1,6 @@
 import { nothing, render, type TemplateResult } from "lit-html";
 import type { WidgetIcons } from "./Icons";
+import { type PieceLayout, type PieceTemplates, partSelector } from "./Pieces";
 import { templateHtml } from "./ServerHtml";
 import type { SiteTheme, SiteThemeFont } from "./SiteTheme";
 import { type ThemeSync, themeSync } from "./UploaderTheme";
@@ -46,25 +47,39 @@ export class ServerRoot {
   }
 }
 
-/** A widget drawn into an element of the page, from its options and its own state. */
-export abstract class MountedWidget<O extends WidgetLook> implements WidgetHandle<O> {
+/** A widget as a server draws it for a layout of the app's own: its parts, and what it shows. */
+export interface PiecesPreview<S> {
+  templates: PieceTemplates;
+  state: S;
+}
+
+/**
+ * A widget drawn into an element of the page, from its options and its own state. With a
+ * `layout`, what's inside the element is the app's, and the widget draws only its `piece`s there.
+ */
+export abstract class MountedWidget<O extends WidgetLook, S extends object = object>
+  implements WidgetHandle<O>
+{
   protected options: O;
   protected destroyed = false;
   /** Whether this only makes HTML: it has no element, and nothing it does may reach outside. */
   protected readonly server: boolean;
   readonly #before!: Comment;
   readonly #theme!: ThemeSync;
+  #state: S | undefined;
 
   constructor(
     protected readonly root: HTMLElement,
     name: string,
     options: O,
+    protected readonly layout?: PieceLayout,
   ) {
     this.options = options;
     this.server = ServerRoot.is(root);
     if (this.server) return;
     this.#theme = themeSync(root);
     root.setAttribute("data-cl-widget", name);
+    if (layout) return;
     // A marker of this widget's own, so mounting again on the same element starts afresh.
     this.#before = root.ownerDocument.createComment("");
     root.replaceChildren(this.#before);
@@ -72,7 +87,10 @@ export abstract class MountedWidget<O extends WidgetLook> implements WidgetHandl
 
   mount(): this {
     this.#theme.update(this.options);
-    this.render();
+    if (this.layout) {
+      this.#state = undefined;
+      this.layout.use((name, key) => this.piece(name, key));
+    } else this.render();
     return this;
   }
 
@@ -89,6 +107,10 @@ export abstract class MountedWidget<O extends WidgetLook> implements WidgetHandl
     if (this.destroyed) return;
     this.destroyed = true;
     this.#theme.stop();
+    if (this.layout) {
+      this.layout.use(undefined);
+      return;
+    }
     render(nothing, this.root, { renderBefore: this.#before });
     this.root.replaceChildren();
   }
@@ -99,13 +121,40 @@ export abstract class MountedWidget<O extends WidgetLook> implements WidgetHandl
     return template === nothing ? "" : templateHtml(template as TemplateResult);
   }
 
+  /** The widget's parts as they're first drawn, for a server to send. */
+  pieces(): PiecesPreview<S> {
+    return { templates: (name, key) => this.piece(name, key), state: this.state };
+  }
+
+  /** What the widget shows now: the same object until it draws again. */
+  get state(): S {
+    this.#state ??= this.snapshot();
+    return this.#state;
+  }
+
+  protected snapshot(): S {
+    return {} as S;
+  }
+
   protected abstract template(): TemplateResult | typeof nothing;
+
+  /** One part of the widget, with one element around it, or `nothing` while it has no use. */
+  protected piece(_name: string, _key?: unknown): TemplateResult | typeof nothing {
+    return nothing;
+  }
+
+  /** The elements of one part, whether the widget drew them or the app did. */
+  protected parts<E extends HTMLElement = HTMLElement>(name: string): E[] {
+    return [...this.root.querySelectorAll<E>(partSelector(name))];
+  }
 
   protected optionsChanged(_previous: O): void {}
 
   protected render(): void {
-    if (!this.destroyed && !this.server)
-      render(this.template(), this.root, { renderBefore: this.#before });
+    if (this.destroyed || this.server) return;
+    this.#state = undefined;
+    if (this.layout) this.layout.render();
+    else render(this.template(), this.root, { renderBefore: this.#before });
   }
 
   /** The language of the page around the widget, for dates. */

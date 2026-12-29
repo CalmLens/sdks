@@ -2,13 +2,17 @@
 
 import { appendAssetLocation, assetUrlOf, getAssetInfo } from "../../client/CalmLensCdn";
 import type { ViewerClaims } from "../../client/CalmLensTypes";
-import { type Child, type Draw, pageDraw } from "../Dom";
+import type { Child, Draw } from "../Dom";
 import { effectiveClaims } from "../Image";
+import type { PiecesPreview } from "../MountedWidget";
+import type { PieceLayout } from "../Pieces";
+import { eventAttributes } from "../TemplateDraw";
 import {
   TIMELINE_OPTION_NAMES,
   Timeline,
   type TimelineOptions,
   type TimelineWidget,
+  type TimelineWidgetState,
   timelinePreview,
 } from "../timeline/Timeline";
 import { SEGMENT_PITCH, SHAPE_HEIGHT, shapePath, WAVEFORM_SIZES } from "./Shape";
@@ -29,7 +33,15 @@ export const WAVEFORM_OPTION_NAMES = [
   "viewerClaims",
 ] as const satisfies readonly (keyof WaveformOptions)[];
 
-export type WaveformWidget = TimelineWidget<WaveformOptions>;
+/** What the waveform shows, for a layout of your own. */
+export interface WaveformWidgetState extends TimelineWidgetState {
+  /** How loud the audio is along its length, from 0 to 1. Empty until they're read from `src`. */
+  peaks: readonly number[];
+}
+
+export type WaveformWidget = TimelineWidget<WaveformOptions, WaveformWidgetState>;
+
+const NO_PEAKS: readonly number[] = [];
 
 const drawShape = (draw: Draw, peaks: readonly number[], played: boolean) =>
   draw.el(
@@ -53,7 +65,11 @@ const drawShape = (draw: Draw, peaks: readonly number[], played: boolean) =>
   );
 
 /** The preview still, for an asset that has no peaks: ones processed before there were any. */
-const drawStill = (draw: Draw, { src, peaks, viewerClaims }: WaveformOptions) =>
+const drawStill = (
+  draw: Draw,
+  { src, peaks, viewerClaims }: WaveformOptions,
+  events?: Record<string, () => void>,
+) =>
   src &&
   peaks?.length === 0 &&
   draw.el("img", {
@@ -63,18 +79,25 @@ const drawStill = (draw: Draw, { src, peaks, viewerClaims }: WaveformOptions) =>
       viewerClaims: effectiveClaims(src, viewerClaims),
     }),
     alt: "",
+    ...eventAttributes(events),
   });
 
-const shape = (draw: Draw, options: WaveformOptions): Child[] => {
-  const { peaks } = options;
+const shape = (
+  draw: Draw,
+  options: WaveformOptions,
+  stillEvents?: Record<string, () => void>,
+): Child[] => {
+  const peaks = options.peaks ?? NO_PEAKS;
   return [
-    drawStill(draw, options),
-    drawShape(draw, peaks ?? [], false),
-    drawShape(draw, peaks ?? [], true),
+    drawStill(draw, options, stillEvents),
+    drawShape(draw, peaks, false),
+    drawShape(draw, peaks, true),
   ];
 };
 
-const preview = /* @__PURE__ */ timelinePreview("waveform", shape);
+const preview = /* @__PURE__ */ timelinePreview<WaveformOptions>("waveform", (draw, options) =>
+  shape(draw, options),
+);
 
 /** The waveform as it first shows, for a server to send. */
 export const renderWaveformPreview = (options: WaveformOptions): string => preview.html(options);
@@ -83,11 +106,18 @@ export const waveformServerRoot = (options: WaveformOptions) => preview.root(opt
 /** The waveform in an element of its own, for another widget to mount it on. */
 export const drawWaveformWidget = (draw: Draw, options: WaveformOptions) =>
   preview.widget(draw, options);
+/** The waveform's parts as they first show, for a layout of the app's own. */
+export const waveformPieces = (options: WaveformOptions): PiecesPreview<WaveformWidgetState> => {
+  const { templates, state } = preview.pieces(options);
+  return { templates, state: { ...state, peaks: options.peaks ?? NO_PEAKS } };
+};
 
-class Waveform extends Timeline<WaveformOptions> {
+class Waveform extends Timeline<WaveformOptions, WaveformWidgetState> {
   /** The peaks read from `src`. */
   #loaded: { key: string; peaks?: readonly number[]; duration?: number } | undefined;
   #loading: AbortController | undefined;
+  /** The asset whose still couldn't be shown in a layout of the app's own. */
+  #failedStill: string | undefined;
 
   override destroy(): void {
     this.#loading?.abort();
@@ -98,9 +128,21 @@ class Waveform extends Timeline<WaveformOptions> {
     return this.options.peaks ?? this.#loaded?.peaks;
   }
 
-  protected override art(): Child[] {
+  protected override snapshot(state: TimelineWidgetState): WaveformWidgetState {
+    return { ...state, peaks: this.#peaks ?? NO_PEAKS };
+  }
+
+  protected override art(draw: Draw): Child[] {
     const { src, viewerClaims } = this.options;
-    return shape(pageDraw, { peaks: this.#peaks, src, viewerClaims });
+    const options = { peaks: this.#peaks, src, viewerClaims };
+    if (!this.layout) return shape(draw, options);
+    if (src === this.#failedStill) options.src = undefined;
+    return shape(draw, options, {
+      error: () => {
+        this.#failedStill = src;
+        this.redraw();
+      },
+    });
   }
 
   protected override artKey(): unknown {
@@ -147,5 +189,8 @@ class Waveform extends Timeline<WaveformOptions> {
 }
 
 /** Makes an element audio's waveform and its controls. */
-export const createWaveform = (root: HTMLElement, options: WaveformOptions): WaveformWidget =>
-  new Waveform(root, "waveform", options).mount();
+export const createWaveform = (
+  root: HTMLElement,
+  options: WaveformOptions,
+  layout?: PieceLayout,
+): WaveformWidget => new Waveform(root, "waveform", options, layout).mount();

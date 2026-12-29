@@ -9,14 +9,12 @@ import {
 } from "../ui/pages/Widget";
 import { pageStripSheets } from "../ui/ReactStyleSheets";
 import { createWidgetComponent, type WidgetProps } from "../ui/ReactWidget";
+import { pageStripPieces } from "./Pieces";
 
 export type CalmLensPageStripProps = WidgetProps<PageStripOptions>;
 
-/**
- * A PDF's pages in a row. With `onPagesChange` they can be dragged into order, left out and added
- * back, and `onSelect` says which one was picked. It draws them with pdf.js: see `enablePdf`.
- */
-export const CalmLensPageStrip = /* @__PURE__ */ createWidgetComponent<
+/** The page strip with its own layout. */
+const StyledPageStrip = /* @__PURE__ */ createWidgetComponent<
   PageStripOptions,
   PageStripWidget,
   never
@@ -29,3 +27,17 @@ export const CalmLensPageStrip = /* @__PURE__ */ createWidgetComponent<
   sheets: pageStripSheets,
   preview: renderPageStripPreview,
 });
+
+/**
+ * A PDF's pages in a row. With `onPagesChange` they can be dragged into order, left out and added
+ * back, and `onSelect` says which one was picked. It draws them with pdf.js: see `enablePdf`.
+ *
+ * For a layout of your own, put its pieces inside `CalmLensPageStrip.Root`.
+ */
+export const CalmLensPageStrip = /* @__PURE__ */ Object.assign(StyledPageStrip, pageStripPieces);
+
+export {
+  type PageStripItemProps,
+  type UseCalmLensPageStripResult,
+  useCalmLensPageStrip,
+} from "./Pieces";

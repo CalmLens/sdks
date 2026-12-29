@@ -4,7 +4,9 @@ export {
   createPageStrip,
   PAGE_STRIP_OPTION_NAMES,
   type PageStripDocument,
+  type PageStripItem,
   type PageStripOptions,
+  type PageStripState,
   type PageStripWidget,
   renderPageStripPreview,
 } from "./Widget";

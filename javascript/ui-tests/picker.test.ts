@@ -150,6 +150,32 @@ describe.each(MEDIA_BINDINGS)("CalmLensMediaPicker, beyond choosing ($name)", ({
       button(name);
   });
 
+  it("lists several sources, each with its own token, and the page's own files", async () => {
+    const api = fakeApi([asset("ast_a")]);
+    mounted = mount("picker", {
+      messages,
+      projectId: PROJECT,
+      fetch: api.fetch,
+      sources: [
+        { id: "page", label: "On the page", items: [asset("ast_hero")] },
+        {
+          id: "yours",
+          label: "Yours",
+          token: await sign({ read: true, upload: { uploaderId: UPLOADER, singleUse: false } }),
+        },
+      ],
+    });
+    await choose("ast_hero");
+    await choose("ast_a");
+    expect(
+      view()
+        .getAllByRole("listbox")
+        .map((grid) => grid.getAttribute("aria-label")),
+    ).toEqual(["On the page", "Yours"]);
+    expect(view().getAllByRole("option", { selected: true })).toHaveLength(1);
+    expect(view().getAllByRole("button", { name: messages.pickerAdd })).toHaveLength(1);
+  });
+
   it("renames and describes a file, keeping what was typed when it fails", async () => {
     const api = fakeApi([asset("ast_a")]);
     mounted = mount("picker", {
@@ -346,4 +372,27 @@ describe("createMediaPicker uploads", () => {
       timeout: 6000,
     });
   }, 10_000);
+});
+
+it("keeps a source's files, and what was chosen from it, when another goes", async () => {
+  const api = fakeApi([asset("ast_a")]);
+  const token = await sign({ read: true });
+  const container = document.body.appendChild(document.createElement("div"));
+  const onSelectionChange = mock();
+  const yours = { id: "yours", token };
+  const page = (...ids: string[]) => ({ id: "page", items: ids.map((id) => asset(id)) });
+  const options = { projectId: PROJECT, multiple: true, fetch: api.fetch, onSelectionChange };
+  picker = createMediaPicker(container, { ...options, sources: [page("ast_x", "ast_y"), yours] });
+  const chosen = () => picker!.selected.map(({ id }) => id);
+  for (const name of [/ast_a/, /ast_x/, /ast_y/])
+    fireEvent.click(await within(container).findByRole("option", { name }));
+  const listed = api.requests.length;
+
+  picker.update({ ...options, sources: [page("ast_y"), yours] });
+  expect(chosen()).toEqual(["ast_a", "ast_y"]);
+  picker.update({ ...options, sources: [yours] });
+  expect(chosen()).toEqual(["ast_a"]);
+  expect(onSelectionChange).toHaveBeenCalledTimes(5);
+  expect(within(container).getAllByRole("option")).toHaveLength(1);
+  expect(api.requests).toHaveLength(listed);
 });

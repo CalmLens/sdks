@@ -1,6 +1,8 @@
 import { WIDGET_STYLES } from "../WidgetStyles";
 
 export const REPORT_RULES = `
+/* The app's own open dialog, which the server can't make a modal one. */
+:where([data-cl-piece="report-dialog"][open]:not(:modal)) { position: fixed; inset: 0; z-index: 2147483647; margin: auto; }
 [data-cl-part="report-dialog"] {
   inline-size: min(30rem, calc(100vw - 32px)); max-block-size: calc(100dvh - 32px); margin: auto; padding: 24px;
   overflow-y: auto; overscroll-behavior: contain; color: var(--calmlens-site-text, var(--calmlens-default-text, CanvasText));

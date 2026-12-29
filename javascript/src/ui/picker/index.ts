@@ -19,5 +19,11 @@ export {
   PickerApiError,
 } from "./Api";
 export { renderPickerPreview } from "./Preview";
-export type { MediaPicker, MediaPickerOptions } from "./Widget";
+export type { PickerSource, PickerSourceItem } from "./Source";
+export type {
+  MediaPicker,
+  MediaPickerOptions,
+  MediaPickerState,
+  PickerSourceState,
+} from "./Widget";
 export { createMediaPicker, MEDIA_PICKER_OPTION_NAMES } from "./Widget";

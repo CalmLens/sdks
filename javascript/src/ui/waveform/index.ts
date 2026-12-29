@@ -5,4 +5,5 @@ export {
   WAVEFORM_OPTION_NAMES,
   type WaveformOptions,
   type WaveformWidget,
+  type WaveformWidgetState,
 } from "./Widget";

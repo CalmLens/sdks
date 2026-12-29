@@ -437,7 +437,7 @@ export class CalmLensImage extends CalmLensWidget<ImageHostOptions, object> {
   host: { style: "display: block" },
 })
 export class CalmLensMediaPicker extends CalmLensWidget<MediaPickerOptions, MediaPickerHandle> {
-  readonly projectId = input.required<MediaPickerOptions["projectId"]>();
+  readonly projectId = input<MediaPickerOptions["projectId"]>();
   readonly initialPage = input<MediaPickerOptions["initialPage"]>();
   readonly token = input<MediaPickerOptions["token"]>();
   readonly getToken = input<MediaPickerOptions["getToken"]>();
@@ -447,6 +447,7 @@ export class CalmLensMediaPicker extends CalmLensWidget<MediaPickerOptions, Medi
   readonly accept = input<MediaPickerOptions["accept"]>();
   readonly folderId = input<MediaPickerOptions["folderId"]>();
   readonly crop = input<MediaPickerOptions["crop"]>();
+  readonly sources = input<MediaPickerOptions["sources"]>();
   readonly defaultSelected = input<MediaPickerOptions["defaultSelected"]>();
   readonly baseUrl = input<MediaPickerOptions["baseUrl"]>();
   readonly messages = input<MediaPickerOptions["messages"]>();

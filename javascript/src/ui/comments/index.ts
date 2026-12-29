@@ -6,6 +6,7 @@ import type {
   CommentsThread,
   CommentsWidget,
   CommentsWidgetOptions,
+  CommentsWidgetState,
 } from "./Widget";
 
 export { mergeIcons } from "../Icons";
@@ -44,7 +45,13 @@ export { renderCommentsPreview } from "./Preview";
 export { readAuthorSession, writeAuthorSession } from "./Session";
 export { COMMENTS_STYLES } from "./Styles";
 export { createCommentsWidget } from "./Widget";
-export type { ClientTokenSource, CommentsThread, CommentsWidget, CommentsWidgetOptions };
+export type {
+  ClientTokenSource,
+  CommentsThread,
+  CommentsWidget,
+  CommentsWidgetOptions,
+  CommentsWidgetState,
+};
 
 /** Every option the comments widget reads; the bindings pass anything else to the element. */
 export const COMMENTS_OPTION_NAMES = [

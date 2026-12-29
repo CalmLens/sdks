@@ -5,7 +5,9 @@ export {
   createPhotoEditor,
   type EditorPhoto,
   PHOTO_EDITOR_OPTION_NAMES,
+  type PhotoEditorItem,
   type PhotoEditorOptions,
+  type PhotoEditorState,
   type PhotoEditorWidget,
   renderPhotoEditorPreview,
 } from "./Widget";

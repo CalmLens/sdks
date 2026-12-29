@@ -40,7 +40,9 @@ export const WIDGET_STYLES = `
   --calmlens-background: var(--calmlens-site-background, ${CALMLENS_THEME.background});
 }
 [data-cl-widget] * { box-sizing: border-box; }
-[data-cl-part="sr"] {
+/* A part on an element of the app's own, which is otherwise the app's to style. */
+[data-cl-piece][hidden] { display: none !important; }
+[data-cl-part="sr"], :where([data-cl-piece="sr"]) {
   position: absolute; inline-size: 1px; block-size: 1px; padding: 0; margin: -1px;
   overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0;
 }

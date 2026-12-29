@@ -4,7 +4,7 @@ import { mergeIcons } from "../ui/Icons";
 import { useCalmLensContext } from "../ui/ReactContext";
 import { audioSheets } from "../ui/ReactStyleSheets";
 import { WidgetStyles } from "../ui/ReactStyles";
-import { CalmLensWaveform } from "../waveform/React";
+import { StyledWaveform } from "../waveform/Styled";
 import { PlayerElement } from "./ReactParts";
 
 export type CalmLensAudioProps = AudioOptions &
@@ -64,7 +64,7 @@ export const CalmLensAudio = /* @__PURE__ */ forwardRef<HTMLAudioElement, CalmLe
         <WidgetStyles sheets={audioSheets} unstyled={unstyled} nonce={styleNonce} />
         <div className={className} style={style} data-cl-widget="audio">
           {waveform !== false && (
-            <CalmLensWaveform
+            <StyledWaveform
               media={media}
               src={src}
               peaks={peaks}

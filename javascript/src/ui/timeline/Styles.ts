@@ -1,8 +1,14 @@
+// Parts, whether the widget drew their element or the app did.
+const TRACK = ':is([data-cl-part="timeline-track"], [data-cl-piece="timeline-track"])';
+const PLAY = ':is([data-cl-part="timeline-play"], [data-cl-piece="timeline-play"])';
+
 /** The control waveforms and filmstrips share. */
 export const TIMELINE_RULES = `
-:is([data-cl-widget="waveform"], [data-cl-widget="filmstrip"]):not([hidden]) {
+:is([data-cl-widget="waveform"], [data-cl-widget="filmstrip"]) {
   /* What hasn't played is grey with at least 3:1 on the page, in light and dark. */
   --calmlens-timeline-line: var(--calmlens-waveform-color, color-mix(in srgb, currentColor 47%, transparent));
+}
+:is([data-cl-widget="waveform"], [data-cl-widget="filmstrip"]):not([hidden]):where(:not([data-cl-composed])) {
   display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; column-gap: 12px; row-gap: 4px;
   max-width: 100%; direction: ltr;
 }
@@ -11,11 +17,11 @@ export const TIMELINE_RULES = `
   display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border-radius: 50%;
 }
 [data-cl-part="timeline-play"] svg { grid-area: 1 / 1; }
-[data-cl-part="timeline-play"] [data-cl-solid]:not([data-cl-icon="spinner"]) { fill: currentColor; }
-[data-cl-part="timeline-play"] [data-cl-icon="pause"][data-cl-solid] { stroke-width: 4; stroke-linecap: butt; }
+${PLAY} [data-cl-solid]:not([data-cl-icon="spinner"]) { fill: currentColor; }
+${PLAY} [data-cl-icon="pause"][data-cl-solid] { stroke-width: 4; stroke-linecap: butt; }
 [data-cl-part="timeline-play"] svg:not([data-cl-shown]) { display: none; }
 @media (prefers-reduced-motion: no-preference) {
-  [data-cl-part="timeline-play"] [data-cl-icon="spinner"] { animation: calmlens-spin 800ms linear infinite; }
+  ${PLAY} [data-cl-icon="spinner"] { animation: calmlens-spin 800ms linear infinite; }
 }
 [data-cl-button][data-cl-part="timeline-unmute"] { width: 44px; height: 44px; }
 [data-cl-part="timeline-unmute"][hidden] { display: none; }
@@ -24,6 +30,12 @@ export const TIMELINE_RULES = `
   container: calmlens-timeline / inline-size; cursor: pointer; border-radius: 4px;
   touch-action: pan-y; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent;
 }
+/* What the track can't work without, on an element the app places. */
+:where([data-cl-piece="timeline-track"]) {
+  position: relative; min-width: 0; height: var(--calmlens-timeline-height, var(--calmlens-waveform-height, 64px));
+  container: calmlens-timeline / inline-size; cursor: pointer; touch-action: pan-y; user-select: none; -webkit-user-select: none;
+}
+:where([data-cl-piece="timeline-track"][data-cl-trims]) { margin-inline: 12px; }
 [data-cl-part="timeline-track"][data-cl-disabled] { cursor: default; }
 /* The handles stand outside the clip, so there's room for them at both ends. */
 [data-cl-part="timeline-track"][data-cl-trims] { margin-inline: 12px; }
@@ -32,9 +44,9 @@ export const TIMELINE_RULES = `
   border-radius: 1px; background: currentColor; pointer-events: none;
 }
 [data-cl-part="timeline-cursor"] { left: var(--calmlens-pointer, 0%); opacity: 0; background: var(--calmlens-timeline-line); }
-[data-cl-part="timeline-track"][data-cl-hover]:not([data-cl-dragging]) [data-cl-part="timeline-cursor"] { opacity: 1; }
+${TRACK}[data-cl-hover]:not([data-cl-dragging]) [data-cl-part="timeline-cursor"] { opacity: 1; }
 /* Outside the clip, what's drawn is faint. */
-[data-cl-part="timeline-track"][data-cl-ranged] > [data-cl-art] {
+${TRACK}[data-cl-ranged] > [data-cl-art] {
   mask-image: linear-gradient(to right, rgb(0 0 0 / 0.35) var(--calmlens-clip-start, 0%), #000 0 var(--calmlens-clip-end, 100%), rgb(0 0 0 / 0.35) 0);
 }
 [data-cl-part="timeline-clip"] {
@@ -50,12 +62,12 @@ export const TIMELINE_RULES = `
   content: ""; position: absolute; inset: 35% 5px; border-radius: 1px; background: var(--calmlens-accent-text);
 }
 /* The browser's own sliders, unseen: they take the keyboard and speak to assistive technology. */
-[data-cl-part="timeline-track"] input {
+${TRACK} input {
   position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; padding: 0; border: 0; opacity: 0;
   appearance: none; pointer-events: none;
 }
-[data-cl-part="timeline-track"]:not([data-cl-pointed]):has(> input:focus-visible),
-[data-cl-part="timeline-track"]:not([data-cl-pointed]) [data-cl-part="timeline-handle"]:has(input:focus-visible) {
+${TRACK}:not([data-cl-pointed]):has(> input:focus-visible),
+${TRACK}:not([data-cl-pointed]) [data-cl-part="timeline-handle"]:has(input:focus-visible) {
   outline: var(--calmlens-focus-width) solid var(--calmlens-focus-ring); outline-offset: var(--calmlens-focus-offset);
 }
 [data-cl-part="timeline-times"] {

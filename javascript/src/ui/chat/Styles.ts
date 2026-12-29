@@ -2,7 +2,9 @@ import { COMPOSER_RULES } from "../composer/Styles";
 import { WIDGET_STYLES } from "../WidgetStyles";
 
 export const CHAT_RULES = `
-[data-cl-widget="chat"] {
+/* A log starts from its end wherever the app puts it. */
+:where([data-cl-piece="chat-log"]) { display: flex; flex-direction: column-reverse; overflow-y: auto; overflow-anchor: none; }
+[data-cl-widget="chat"]:where(:not([data-cl-composed])) {
   display: flex; flex-direction: column; min-block-size: 0; block-size: var(--calmlens-chat-height, 32rem);
 }
 [data-cl-part="chat-frame"] { position: relative; flex: 1; min-block-size: 0; }

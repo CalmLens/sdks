@@ -15,9 +15,16 @@ import { VIEWER_RULES } from "./viewers/ViewerStyles";
 import { WIDGET_STYLES } from "./WidgetStyles";
 import { WAVEFORM_RULES } from "./waveform/Styles";
 
+/** A part of an upload, whether the uploader drew its element or the app did. */
+const uploadPart = (name: string) => `:is([data-cl-part="${name}"], [data-cl-piece="${name}"])`;
+
+/** The box an asset is in: the finished component itself, or its content in the app's own layout. */
+const ASSET_BOX =
+  ':is([data-cl-widget="asset"]:where(:not([data-cl-composed])), [data-cl-piece="asset"])';
+
 export const UPLOADER_STYLES = `
 /* Given a height, the drop zone and the crop step fill it. */
-[data-cl-widget="uploader"] { display: flex; flex-direction: column; gap: 12px; }
+[data-cl-widget="uploader"]:where(:not([data-cl-composed])) { display: flex; flex-direction: column; gap: 12px; }
 [data-cl-widget="uploader"] > [data-cl-part="dropzone"] { flex: 1 0 auto; }
 [data-cl-widget="uploader"] > [hidden],
 [data-cl-widget="uploader"] [data-cl-part="upload"] [hidden] { display: none; }
@@ -80,11 +87,13 @@ export const UPLOADER_STYLES = `
   font-size: 0.6875em; font-weight: 700; text-transform: uppercase;
   overflow: hidden; overflow: clip; isolation: isolate;
 }
-[data-cl-part="upload-thumb"] > img {
+/* A picture fits, and a rejected one is blurred, in an element the app places too. */
+:where([data-cl-piece="upload-thumb"]) { position: relative; overflow: hidden; }
+${uploadPart("upload-thumb")} > img {
   display: block; width: 100%; height: 100%; min-width: 0; min-height: 0; object-fit: cover;
 }
 [data-cl-part="upload-thumb"][data-cl-kind="file"] { background: none; border: none; }
-[data-cl-part="upload"][data-cl-outcome="rejected"] [data-cl-part="upload-thumb"] > img {
+${uploadPart("upload")}[data-cl-outcome="rejected"] ${uploadPart("upload-thumb")} > img {
   position: absolute; inset: -14px; width: calc(100% + 28px); height: calc(100% + 28px);
   max-width: none; max-height: none; filter: blur(6px);
 }
@@ -140,17 +149,23 @@ ${CROP_RULES}[data-cl-part="upload-actions"] { display: flex; flex-wrap: wrap; g
 `;
 
 export const ASSET_STYLES = `
-[data-cl-widget="asset"] {
-  position: relative; display: block; overflow: hidden; overflow: clip; isolation: isolate; margin: 0; border-radius: var(--calmlens-media-radius, 0);
+[data-cl-widget="asset"] { isolation: isolate; }
+[data-cl-widget="asset"]:where(:not([data-cl-composed])) {
+  position: relative; display: block; overflow: hidden; overflow: clip; margin: 0; border-radius: var(--calmlens-media-radius, 0);
   background: var(--calmlens-surface);
 }
+/* What the content can't work without, in a box the app places. */
+:where([data-cl-piece="asset"]) { position: relative; overflow: hidden; isolation: isolate; }
+:where([data-cl-piece="asset"]:not([data-cl-sized]):is([data-cl-kind="age-restricted"], [data-cl-kind="file"], [data-cl-kind="pending"], [data-cl-state="error"])) { min-height: 160px; }
+:where([data-cl-piece="asset"][data-cl-kind="website"]) { display: flex; flex-direction: column; }
+:where([data-cl-piece="asset"][data-cl-kind="audio"]) { display: grid; gap: 8px; }
 /* The average colour stands in while the content loads; transparent content and notices show the surface. */
-[data-cl-widget="asset"]:not([data-cl-state="loaded"], [data-cl-state="error"], [data-cl-kind="unavailable"]) { background-color: var(--calmlens-average-color, var(--calmlens-surface)); }
+[data-cl-widget="asset"]:where(:not([data-cl-composed])):not([data-cl-state="loaded"], [data-cl-state="error"], [data-cl-kind="unavailable"]) { background-color: var(--calmlens-average-color, var(--calmlens-surface)); }
 [data-cl-part="asset-placeholder"], [data-cl-part="asset-content"] {
   position: absolute; inset: 0; width: 100%; height: 100%; object-fit: var(--calmlens-fit, contain);
   object-position: var(--calmlens-position, center);
 }
-[data-cl-widget="asset"]:not([data-cl-sized]) [data-cl-part="asset-content"] { position: relative; height: auto; }
+${ASSET_BOX}:not([data-cl-sized]) [data-cl-part="asset-content"] { position: relative; height: auto; }
 [data-cl-widget="asset"]:not([data-cl-sized])[data-cl-kind="age-restricted"], [data-cl-widget="asset"]:not([data-cl-sized])[data-cl-kind="unavailable"],
 [data-cl-widget="asset"]:not([data-cl-sized])[data-cl-state="error"] { min-height: 160px; }
 [data-cl-part="asset-placeholder"] {
@@ -161,33 +176,33 @@ export const ASSET_STYLES = `
 /* The file an image was uploaded from, until CalmLens serves the image. */
 [data-cl-part="asset-content"][data-cl-stand-in] { opacity: 1; }
 [data-cl-part="asset-placeholder"]:has(~ [data-cl-stand-in]) { visibility: hidden; }
-[data-cl-widget="asset"][data-cl-state="loaded"] [data-cl-part="asset-content"] { opacity: 1; }
-[data-cl-widget="asset"][data-cl-state="loaded"]:not([data-cl-kind="age-restricted"]) [data-cl-part="asset-placeholder"] { opacity: 0; visibility: hidden; }
+${ASSET_BOX}[data-cl-state="loaded"] [data-cl-part="asset-content"] { opacity: 1; }
+${ASSET_BOX}[data-cl-state="loaded"]:not([data-cl-kind="age-restricted"]) [data-cl-part="asset-placeholder"] { opacity: 0; visibility: hidden; }
 @media (prefers-reduced-motion: no-preference) {
-  [data-cl-widget="asset"][data-cl-state="loaded"]:not([data-cl-instant]) { transition: background-color 250ms; }
-  [data-cl-widget="asset"][data-cl-state="loaded"]:not([data-cl-instant]) [data-cl-part="asset-content"] { transition: opacity 250ms; }
-  [data-cl-widget="asset"][data-cl-state="loaded"]:not([data-cl-kind="age-restricted"], [data-cl-instant]) [data-cl-part="asset-placeholder"] {
+  ${ASSET_BOX}[data-cl-state="loaded"]:not([data-cl-instant]) { transition: background-color 250ms; }
+  ${ASSET_BOX}[data-cl-state="loaded"]:not([data-cl-instant]) [data-cl-part="asset-content"] { transition: opacity 250ms; }
+  ${ASSET_BOX}[data-cl-state="loaded"]:not([data-cl-kind="age-restricted"], [data-cl-instant]) [data-cl-part="asset-placeholder"] {
     transition: opacity 250ms, visibility 0s linear 250ms;
   }
 }
-[data-cl-widget="asset"][data-cl-kind="video"] [data-cl-part="asset-content"], [data-cl-widget="asset"][data-cl-kind="audio"] [data-cl-part="asset-content"] { opacity: 1; }
+${ASSET_BOX}[data-cl-kind="video"] [data-cl-part="asset-content"], ${ASSET_BOX}[data-cl-kind="audio"] [data-cl-part="asset-content"] { opacity: 1; }
 /* Documents, text and spreadsheets fill the box with their viewer; a document shows its first
    page's still and an open link until the viewer loads. */
 [data-cl-part="asset-viewer"] { position: absolute; inset: 0; }
 /* A default height only: any height the page gives the element (a class, a style) wins. */
-:where([data-cl-widget="asset"]:not([data-cl-sized]):is([data-cl-kind="document"], [data-cl-kind="text"], [data-cl-kind="spreadsheet"])) { height: 480px; }
-[data-cl-widget="asset"][data-cl-kind="document"] [data-cl-part="asset-content"] { opacity: 1; }
+:where(${ASSET_BOX}:not([data-cl-sized]):is([data-cl-kind="document"], [data-cl-kind="text"], [data-cl-kind="spreadsheet"])) { height: 480px; }
+${ASSET_BOX}[data-cl-kind="document"] [data-cl-part="asset-content"] { opacity: 1; }
 [data-cl-part="asset-open"] { position: absolute; right: 8px; bottom: 8px; text-decoration: none; }
 /* A website's screenshot scrolls beneath the link to its page. */
 [data-cl-widget="asset"][data-cl-kind="website"] { display: flex; flex-direction: column; }
 [data-cl-part="asset-bar"] { position: relative; z-index: 1; padding: 8px; }
 [data-cl-part="asset-scroll"] { position: relative; flex: 1; overflow: auto; }
-[data-cl-widget="asset"][data-cl-kind="website"] [data-cl-part="asset-content"] { position: relative; height: auto; object-fit: initial; }
+${ASSET_BOX}[data-cl-kind="website"] [data-cl-part="asset-content"] { position: relative; height: auto; object-fit: initial; }
 [data-cl-part="asset-file"] { position: absolute; inset: 0; display: grid; place-items: center; }
 [data-cl-widget="asset"]:not([data-cl-sized])[data-cl-kind="file"], [data-cl-widget="asset"]:not([data-cl-sized])[data-cl-kind="pending"] { min-height: 160px; }
 [data-cl-widget="asset"][data-cl-kind="audio"] { background: none; display: grid; gap: 8px; }
 /* The browser's own height for its player: Chrome gives audio no height with auto. */
-[data-cl-widget="asset"][data-cl-kind="audio"] [data-cl-part="asset-content"] { position: static; height: revert; }
+${ASSET_BOX}[data-cl-kind="audio"] [data-cl-part="asset-content"] { position: static; height: revert; }
 [data-cl-part="asset-notice"] {
   position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 6px;
   padding: 12px; text-align: center; color: #fff; background: rgba(0, 0, 0, 0.45);

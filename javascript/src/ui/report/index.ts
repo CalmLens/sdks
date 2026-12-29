@@ -4,6 +4,7 @@ export {
   createReportDialog,
   REPORT_DIALOG_OPTION_NAMES,
   type ReportDialogOptions,
+  type ReportDialogState,
   type ReportDialogWidget,
   type ReportReason,
   type ReportSubmission,

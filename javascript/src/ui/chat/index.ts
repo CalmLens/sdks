@@ -21,6 +21,7 @@ export {
   type ChatReactionChoice,
   type ChatRevealed,
   type ChatWidget,
+  type ChatWidgetState,
   createChat,
   DEFAULT_CHAT_REACTIONS,
 } from "./Widget";

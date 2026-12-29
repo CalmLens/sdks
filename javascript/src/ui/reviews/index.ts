@@ -2,10 +2,13 @@
 // Svelte components mount the same one.
 
 import type {
+  ReviewDraft,
+  ReviewFilters,
   ReviewsThread,
   ReviewsTokenSource,
   ReviewsWidget,
   ReviewsWidgetOptions,
+  ReviewsWidgetState,
 } from "./Widget";
 
 export type {
@@ -37,7 +40,15 @@ export {
   reviewsJsonLd,
 } from "./Summaries";
 export { createReviewsWidget } from "./Widget";
-export type { ReviewsThread, ReviewsTokenSource, ReviewsWidget, ReviewsWidgetOptions };
+export type {
+  ReviewDraft,
+  ReviewFilters,
+  ReviewsThread,
+  ReviewsTokenSource,
+  ReviewsWidget,
+  ReviewsWidgetOptions,
+  ReviewsWidgetState,
+};
 
 /** Every option the reviews widget reads; bindings pass anything else to the root element. */
 export const REVIEWS_OPTION_NAMES = [

@@ -1,4 +1,4 @@
-import { nothing, render } from "lit-html";
+import { nothing, render, type TemplateResult } from "lit-html";
 import CalmLensAppClient from "../../client/CalmLensAppClient";
 import { CalmLensError } from "../../client/CalmLensError";
 import type { AssetModerationStatus } from "../../client/CalmLensTypes";
@@ -6,6 +6,8 @@ import { decodeClientToken } from "../../contract/ClientToken.js";
 import { browserDefaultHumanCheck, createUploadController } from "../BrowserUpload";
 import type { WidgetIcons } from "../Icons";
 import { isUploadItemBusy } from "../Messages";
+import { type PiecesPreview, ServerRoot } from "../MountedWidget";
+import { type PieceLayout, partSelector } from "../Pieces";
 import type { SiteTheme, SiteThemeFont } from "../SiteTheme";
 import { tokenRequestHeaders } from "../TokenRequest";
 import type {
@@ -18,8 +20,10 @@ import { syncUploaderTheme, uploaderThemeKey } from "../UploaderTheme";
 import { type ComposerMessages, resolveComposerMessages } from "./Messages";
 import {
   type ComposerAttachmentItem,
+  type ComposerViewProps,
   composerAttachmentProps,
   composerOptionProps,
+  composerPart,
   composerTemplate,
   DEFAULT_ACCEPT,
 } from "./View";
@@ -139,10 +143,33 @@ export const COMPOSER_OPTION_NAMES = [
   "onError",
 ] as const satisfies readonly (keyof ComposerOptions)[];
 
+/** What the composer shows, for a layout of your own. */
+export interface ComposerState {
+  value: string;
+  attachments: readonly ComposerAttachmentItem[];
+  /** Whether there's room for another file, and files can be added now. */
+  canAttach: boolean;
+  /** Whether there's something to submit, and it can be submitted now. */
+  canSubmit: boolean;
+  submitting: boolean;
+  /** Why it couldn't be submitted, or a file couldn't be added. */
+  error?: string;
+}
+
 export interface ComposerWidget {
   readonly value: string;
   readonly files: readonly File[];
+  /** What it shows now: the same object until something changes. */
+  readonly state: ComposerState;
   update(options: ComposerOptions): void;
+  /** Replaces the text, as if the reader had typed it. */
+  setValue(value: string): void;
+  addFiles(files: readonly File[]): Promise<void>;
+  /** Takes out an attachment, by its `key`. */
+  removeAttachment(key: string): void;
+  /** Uploads an attachment that failed again, by its `key`. */
+  retryAttachment(key: string): void;
+  submit(): Promise<void>;
   clear(): void;
   focus(): void;
   destroy(): void;
@@ -180,6 +207,7 @@ const hasVisualOptionChange = (
   prev.maxFiles !== next.maxFiles ||
   prev.maxFileSizeInBytes !== next.maxFileSizeInBytes ||
   prev.maxFileSize !== next.maxFileSize ||
+  prev.allowEmpty !== next.allowEmpty ||
   prev.disabled !== next.disabled ||
   prev.submitOnEnter !== next.submitOnEnter ||
   prev.submitLabel !== next.submitLabel ||
@@ -196,15 +224,17 @@ let nextComposerId = 0;
 
 class ComposerWidgetView implements ComposerWidget {
   readonly #root: HTMLElement;
-  readonly #renderBefore: Comment;
-  readonly #errorId = `calmlens-composer-error-${++nextComposerId}`;
+  readonly #renderBefore!: Comment;
+  /** Where the app laid the composer's parts out, unless it uses the composer's own layout. */
+  readonly #layout: PieceLayout | undefined;
+  readonly #errorId: string;
+  #state: ComposerState | undefined;
   #options: ComposerOptions;
   #messages: ComposerMessages;
   #value: string;
   #busy = false;
   #attaching = false;
   #error: string | undefined;
-  #form: HTMLFormElement | undefined;
   #controller: UploadController<File> | undefined;
   #unsubscribe: (() => void) | undefined;
   #items: readonly UploadItem<File>[] = [];
@@ -217,22 +247,54 @@ class ComposerWidgetView implements ComposerWidget {
   #stopTheme: (() => void) | undefined;
   #destroyed = false;
 
-  constructor(root: HTMLElement, options: ComposerOptions = {}) {
+  constructor(root: HTMLElement, options: ComposerOptions = {}, layout?: PieceLayout) {
     this.#root = root;
     this.#options = options;
+    this.#layout = layout;
     this.#messages = resolveComposerMessages(options.messages);
     this.#value = options.value ?? options.defaultValue ?? "";
+    const server = ServerRoot.is(root);
+    this.#errorId = `calmlens-composer-error-${server ? "server" : ++nextComposerId}`;
+    if (server) return;
+    // What was typed into the server's HTML before the page was ready.
+    if (layout) this.#value = options.value ?? this.#input?.value ?? this.#value;
     this.#root.setAttribute("data-cl-widget", "composer");
-    // Render before a per-instance marker so destroy() + remount on the same element gets a fresh lit-html part.
-    this.#renderBefore = root.ownerDocument.createComment("");
-    this.#root.replaceChildren(this.#renderBefore);
+    if (!layout) {
+      // Render before a per-instance marker so destroy() + remount on the same element gets a fresh lit-html part.
+      this.#renderBefore = root.ownerDocument.createComment("");
+      this.#root.replaceChildren(this.#renderBefore);
+    }
     this.#syncTheme();
     this.#syncControllerOptions();
-    this.#render();
+    if (layout) layout.use((name, key) => this.piece(name, key));
+    else this.#render();
+  }
+
+  get #input(): HTMLTextAreaElement | null {
+    return this.#root.querySelector<HTMLTextAreaElement>(partSelector("composer-input"));
   }
 
   get value(): string {
     return this.#value;
+  }
+
+  get state(): ComposerState {
+    if (!this.#state) {
+      const { allowEmpty, disabled } = this.#options;
+      const { value, busy, error, attachments } = this.#props;
+      const items = attachments?.items ?? [];
+      const ready = !disabled && !busy;
+      const filled = Boolean(value.trim()) || items.some((item) => item.stage !== "failed");
+      this.#state = {
+        value,
+        attachments: items,
+        canAttach: Boolean(ready && attachments?.canAdd && !attachments.busy),
+        canSubmit: ready && (Boolean(allowEmpty) || filled),
+        submitting: Boolean(busy),
+        error,
+      };
+    }
+    return this.#state;
   }
 
   get files(): readonly File[] {
@@ -274,6 +336,33 @@ class ComposerWidgetView implements ComposerWidget {
     }
   }
 
+  setValue(value: string): void {
+    this.#setValue(value);
+    this.#render();
+  }
+
+  #setValue(value: string): void {
+    this.#value = value;
+    this.#clearInlineErrorOnInput();
+    this.#options.onChange?.(value);
+  }
+
+  async addFiles(files: readonly File[]): Promise<void> {
+    if (this.#options.attachments !== false) await this.#addFiles([...files]);
+  }
+
+  removeAttachment(key: string): void {
+    this.#controller?.remove(key);
+    if (this.#options.startAttachments && this.#controller?.getSnapshot().items.length === 0) {
+      this.#resetAttachments();
+      this.#render();
+    }
+  }
+
+  retryAttachment(key: string): void {
+    this.#controller?.retry(key);
+  }
+
   clear(): void {
     this.#submitAbort?.abort();
     this.#submitAbort = undefined;
@@ -284,7 +373,7 @@ class ComposerWidgetView implements ComposerWidget {
   }
 
   focus(): void {
-    this.#form?.querySelector("textarea")?.focus();
+    this.#input?.focus();
   }
 
   destroy(): void {
@@ -297,9 +386,12 @@ class ComposerWidgetView implements ComposerWidget {
     this.#unsubscribe = undefined;
     this.#controller?.clear();
     this.#controller = undefined;
+    if (this.#layout) {
+      this.#layout.use(undefined);
+      return;
+    }
     render(nothing, this.#root, { renderBefore: this.#renderBefore });
     this.#root.replaceChildren();
-    this.#form = undefined;
   }
 
   get #autoUpload(): boolean {
@@ -605,7 +697,7 @@ class ComposerWidgetView implements ComposerWidget {
     });
   }
 
-  async #submit(): Promise<void> {
+  async submit(): Promise<void> {
     if (this.#busy || this.#options.disabled) return;
     const text = this.#value.trim();
     const currentAttachments = this.#items.filter((item) => item.stage !== "failed");
@@ -683,8 +775,8 @@ class ComposerWidgetView implements ComposerWidget {
     this.#render();
   }
 
-  #render(): void {
-    if (this.#destroyed) return;
+  /** What the parts are drawn from. */
+  get #props(): ComposerViewProps {
     const o = this.#options;
     const m = this.#messages;
 
@@ -704,69 +796,67 @@ class ComposerWidgetView implements ComposerWidget {
         (item.canRetryCheck || !isFileRejection(item.errorCode)),
       error: item.stage === "failed" ? this.#errorMessage(item.errorCode) : undefined,
     }));
+    const onAddFiles = (files: File[]) => void this.#addFiles(files);
 
-    render(
-      composerTemplate({
-        ...composerOptionProps(o, m),
-        value: this.#value,
-        busy: this.#busy,
-        error: this.#error,
-        errorId: this.#errorId,
-        attachments: attachmentsEnabled
-          ? {
-              ...composerAttachmentProps(o, m),
-              items: mappedItems,
-              canAdd: !multiple || mappedItems.length < maxFiles,
-              busy: this.#attaching,
-              onAddFiles: (files) => {
-                void this.#addFiles(files);
-              },
-              onRemove: (key) => {
-                this.#controller?.remove(key);
-                if (
-                  this.#options.startAttachments &&
-                  this.#controller?.getSnapshot().items.length === 0
-                ) {
-                  this.#resetAttachments();
-                  this.#render();
-                }
-              },
-              onRetry: (key) => {
-                this.#controller?.retry(key);
-              },
-              onDirectoryDropped: () => {
-                this.#error = m.fileDirectory;
-                this.#render();
-              },
-            }
-          : undefined,
-        onInput: (nextValue) => {
-          this.#value = nextValue;
-          this.#clearInlineErrorOnInput();
-          this.#options.onChange?.(nextValue);
-        },
-        onSubmit: () => {
-          void this.#submit();
-        },
-        onCancel: o.onCancel,
-        onPasteFiles: attachmentsEnabled
-          ? (files) => {
-              void this.#addFiles(files);
-            }
-          : undefined,
-      }),
-      this.#root,
-      { renderBefore: this.#renderBefore },
-    );
+    return {
+      ...composerOptionProps(o, m),
+      value: this.#value,
+      busy: this.#busy,
+      error: this.#error,
+      errorId: this.#errorId,
+      attachments: attachmentsEnabled
+        ? {
+            ...composerAttachmentProps(o, m),
+            items: mappedItems,
+            canAdd: !multiple || mappedItems.length < maxFiles,
+            busy: this.#attaching,
+            onAddFiles,
+            onRemove: (key) => this.removeAttachment(key),
+            onRetry: (key) => this.retryAttachment(key),
+            onDirectoryDropped: () => {
+              this.#error = m.fileDirectory;
+              this.#render();
+            },
+          }
+        : undefined,
+      onInput: (value) => {
+        this.#setValue(value);
+        this.#state = undefined;
+        this.#layout?.notify();
+      },
+      onSubmit: () => void this.submit(),
+      onCancel: o.onCancel && (() => this.#options.onCancel?.()),
+      onPasteFiles: attachmentsEnabled ? onAddFiles : undefined,
+    };
+  }
 
-    this.#form = this.#root.querySelector("form") ?? undefined;
+  /** One part of the composer, for a layout of the app's own. */
+  piece(name: string, key?: unknown): TemplateResult | typeof nothing {
+    return composerPart(name, this.#props, key);
+  }
+
+  #render(): void {
+    if (this.#destroyed) return;
+    this.#state = undefined;
+    if (this.#layout) this.#layout.render();
+    else render(composerTemplate(this.#props), this.#root, { renderBefore: this.#renderBefore });
   }
 }
 
 /**
  * Mounts the shared composer into `element`, which it owns the children of: an auto-sizing
  * textarea, optional drag-and-drop/paste/picker attachments, submit/cancel actions and inline
- * error feedback.
+ * error feedback. With `layout`, what's inside `element` is the app's, and the composer draws only
+ * the parts the app gave a place.
  */
-export const createComposer = (element: HTMLElement, options?: ComposerOptions): ComposerWidget =>
-  new ComposerWidgetView(element, options);
+export const createComposer = (
+  element: HTMLElement,
+  options?: ComposerOptions,
+  layout?: PieceLayout,
+): ComposerWidget => new ComposerWidgetView(element, options, layout);
+
+/** The composer's parts as they're first drawn, for a layout of the app's own. */
+export const composerPieces = (options: ComposerOptions): PiecesPreview<ComposerState> => {
+  const composer = new ComposerWidgetView(ServerRoot.element(), options);
+  return { templates: (name, key) => composer.piece(name, key), state: composer.state };
+};

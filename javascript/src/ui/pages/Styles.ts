@@ -1,7 +1,14 @@
 import { WIDGET_STYLES } from "../WidgetStyles";
 
 export const PAGE_STRIP_RULES = `
-[data-cl-widget="pages"]:not([hidden]) { display: block; position: relative; min-inline-size: 0; }
+/* What the parts need wherever the app puts them. */
+:where([data-cl-widget="pages"]) { position: relative; }
+:where([data-cl-piece="pages-show"] canvas) { display: block; max-inline-size: 100%; }
+:where([data-cl-piece="pages-show"] canvas:not([data-cl-drawn])) { inline-size: 102px; block-size: 144px; }
+:where([data-cl-piece="pages-handle"]:not([data-cl-disabled])) { cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; }
+:where([data-cl-piece="pages-item"][data-cl-dragging]) { position: relative; z-index: 1; pointer-events: none; }
+:where([data-cl-piece="pages-marker"]) { position: absolute; z-index: 2; inset-block: 0; inline-size: 3px; pointer-events: none; }
+[data-cl-widget="pages"]:not([hidden]):where(:not([data-cl-composed])) { display: block; position: relative; min-inline-size: 0; }
 /* Room on every side for focus rings and a lifted page. */
 /* No wider than its place, even in a grid that would grow to fit it. */
 [data-cl-part="pages-row"] {

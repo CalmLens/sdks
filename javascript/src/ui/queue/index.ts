@@ -6,6 +6,7 @@ export {
   REVIEW_QUEUE_OPTION_NAMES,
   type ReviewQueueOptions,
   type ReviewQueuePage,
+  type ReviewQueueState,
   type ReviewQueueVerdict,
   type ReviewQueueWidget,
   renderReviewQueuePreview,

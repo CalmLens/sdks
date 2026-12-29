@@ -7,7 +7,6 @@ import { html, nothing, render, type TemplateResult } from "lit-html";
 import { live } from "lit-html/directives/live.js";
 import { repeat } from "lit-html/directives/repeat.js";
 import { canCrop } from "../BrowserCrop";
-import { createUploadController, type UploadItem } from "../BrowserUpload";
 import type { ImageCrop } from "../cropper/CropArea";
 import { type CropPanel, createCropPanel, loadCropImage } from "../cropper/Panel";
 import { pageDraw } from "../Dom";
@@ -20,16 +19,16 @@ import {
   formatMessage,
   resolveMessages,
 } from "../Messages";
-import { ServerRoot } from "../MountedWidget";
+import { type PiecesPreview, ServerRoot } from "../MountedWidget";
 import type { NoticeTone } from "../Notice";
+import { type PieceLayout, partSelector } from "../Pieces";
 import { isSafeMediaUrl } from "../SafeUrl";
 import { type Markup, templateHtml } from "../ServerHtml";
 import { applySiteTheme, type SiteTheme } from "../SiteTheme";
-import type { CropOptions, UploadController } from "../UploadController";
+import type { CropOptions, UploadSnapshot } from "../UploadController";
 import { buttonTemplate, errorTemplate, iconTemplate, loadingTemplate } from "../WidgetTemplates";
 import {
   type PickedAsset,
-  PickerApi,
   PickerApiError,
   type PickerFetch,
   type PickerFolder,
@@ -37,10 +36,11 @@ import {
   type PickerPermissions,
   type PickerTokenSource,
 } from "./Api";
+import { type PickerSource, SourceList } from "./Source";
 
 export interface MediaPickerOptions {
-  /** The project's ID, `proj_…`, whose assets are listed. */
-  projectId: string;
+  /** The project's ID, `proj_…`, whose assets are listed. Not needed when your app lists every source itself. */
+  projectId?: string;
   /** A first page already authorized for this reader, project, folder and filter. */
   initialPage?: PickerPage;
   /**
@@ -66,6 +66,11 @@ export interface MediaPickerOptions {
    * comes with its `crop`, to save with it and show with `cropTransform(crop)`.
    */
   crop?: boolean | Pick<CropOptions, "aspectRatio" | "shapes">;
+  /**
+   * Several places to choose from, listed one after another: folders, each with its own token if you
+   * like, and files your app lists itself. `folderId` and `accept` are then each source's own.
+   */
+  sources?: readonly PickerSource[];
   /** Assets chosen to begin with, such as the ones your app saved, with their crops. */
   defaultSelected?: readonly { id: string; crop?: ImageCrop | null }[];
   /** The API's base URL, for local development. */
@@ -99,6 +104,7 @@ export const MEDIA_PICKER_OPTION_NAMES = [
   "accept",
   "folderId",
   "crop",
+  "sources",
   "defaultSelected",
   "baseUrl",
   "messages",
@@ -110,6 +116,35 @@ export const MEDIA_PICKER_OPTION_NAMES = [
   "fetch",
 ] as const satisfies readonly (keyof MediaPickerOptions)[];
 
+/** One of the picker's sources, as it stands. */
+export interface PickerSourceState {
+  id: string;
+  label?: string;
+  /** Its files, with the ones just added first. */
+  assets: readonly PickedAsset[];
+  folders: readonly PickerFolder[];
+  /** The folders opened to get here, or none at the top. */
+  trail: readonly PickerFolder[];
+  loading: boolean;
+  /** Why it couldn't be listed. */
+  errorCode?: string;
+  hasMore: boolean;
+  /** What its token allows, once there is one. */
+  permissions?: PickerPermissions;
+  uploads: UploadSnapshot<File>["items"];
+}
+
+/** What the picker shows, for a layout of your own. */
+export interface MediaPickerState {
+  sources: readonly PickerSourceState[];
+  selected: readonly PickedAsset[];
+  search: string;
+  /** The file being cropped, edited or deleted, which the panel shows. */
+  panel?: { kind: "crop" | "edit" | "delete"; asset: PickedAsset };
+  /** Whether everything chosen can be used, so `select` does something. */
+  canSelect: boolean;
+}
+
 export interface MediaPicker {
   /** Shows the latest options; the list loads again only when the project, token source or filter changed. */
   update(options: MediaPickerOptions): void;
@@ -117,6 +152,27 @@ export interface MediaPicker {
   readonly selected: readonly PickedAsset[];
   /** Clears the choice. */
   clearSelection(): void;
+  /** What it shows now: the same object until something changes. */
+  readonly state: MediaPickerState;
+  /** Chooses a file, or no longer. */
+  toggle(asset: PickedAsset): void;
+  /** Calls `onSelect` with the chosen files. */
+  select(): void;
+  /** Puts text in the search box, and searches every source for it. */
+  setSearch(text: string): void;
+  /** Opens a folder a source lists, or with none, goes back to its top. */
+  openFolder(folder?: PickerFolder, sourceId?: string): void;
+  loadMore(sourceId?: string): void;
+  /** Uploads files, when the source's token allows it. */
+  addFiles(files: readonly File[], sourceId?: string): void;
+  /** Keeps part of an image, or with none, all of it. */
+  setCrop(assetId: string, crop?: ImageCrop): void;
+  /** Changes a file's details. Rejects when they can't be saved. */
+  edit(assetId: string, changes: { name?: string; altText?: string }): Promise<void>;
+  /** Deletes a file. Rejects when it can't be. */
+  remove(assetId: string): Promise<void>;
+  /** Shows the panel that crops, edits or deletes a file, or with nothing, closes it. */
+  openPanel(kind?: "crop" | "edit" | "delete", asset?: PickedAsset): void;
   destroy(): void;
 }
 
@@ -137,12 +193,6 @@ const sameRecord = <T extends Record<string, unknown>>(
   return true;
 };
 
-/** How soon to look again at files that are being checked, and the longest wait between looks. */
-const CHECK_AGAIN_MS = 3000;
-const CHECK_AGAIN_MAX_MS = 30_000;
-/** The most files one look can ask for. */
-const CHECK_AGAIN_FILES = 100;
-
 const isAvailable = (asset: PickedAsset) => !asset.status || asset.status === "available";
 
 /** What takes the place of the files while one of them is changed. */
@@ -152,88 +202,111 @@ type PickerPanel = { asset: PickedAsset; busy?: boolean; errorCode?: string } & 
   | { kind: "delete" }
 );
 
+/** Which file a piece draws, and the source it's listed in. */
+interface ItemKey {
+  asset: PickedAsset;
+  source?: string;
+}
+
+/** The sources the options ask for: with none, the one the picker's own options describe. */
+const sourcesOf = (options: MediaPickerOptions): readonly PickerSource[] => {
+  const { token, getToken, tokenUrl, accept, folderId, sources } = options;
+  if (!sources) return [{ id: "", token, getToken, tokenUrl, accept, folderId }];
+  return sources.map((source) => ({
+    ...(source.token || source.getToken || source.tokenUrl ? {} : { token, getToken, tokenUrl }),
+    accept,
+    ...source,
+  }));
+};
+
 let nextPickerId = 0;
 
 class Picker implements MediaPicker {
   readonly #root: HTMLElement;
   readonly #renderBefore!: Comment;
+  /** Where the app laid the picker's parts out, unless it uses the picker's own layout. */
+  readonly #layout: PieceLayout | undefined;
   #options: MediaPickerOptions;
-  #api: PickerApi;
-  #apiKey: string;
   #themeKey: string;
   #iconsSig: string;
   #messages: CalmLensMessages;
   readonly #id: string;
 
-  #rootFolderId: string | undefined;
-  #trail: PickerFolder[] = [];
+  #lists: SourceList[] = [];
   #search = "";
   #searchInputValue = "";
-  #items: PickedAsset[] = [];
-  #folders: PickerFolder[] = [];
-  #cursor: string | null | undefined;
-  #loading = false;
-  #errorCode: string | undefined;
-  #announcement = "";
   #selected = new Map<string, PickedAsset>();
+  /** The source each chosen file came from, which can change it. */
+  readonly #origins = new Map<string, SourceList>();
   readonly #crops = new Map<string, ImageCrop>();
-  /** Files listed first where the picker opened: the ones it began with, and new uploads. */
-  #first: PickedAsset[] = [];
   #panel: PickerPanel | undefined;
-  #uploads: UploadController<File> | undefined;
-  #uploadsKey = "";
-  /** Finished uploads looked up already, with whether the token can list them. */
-  readonly #lookedUp = new Map<string, "listing" | "unlisted">();
-  /** New uploads to choose once they've been checked. */
-  readonly #chooseWhenReady = new Set<string>();
-  #checkTimer: ReturnType<typeof setTimeout> | undefined;
-  #checkDelay = CHECK_AGAIN_MS;
   #dragging = false;
-  /** The asset whose option is in the tab order. */
-  #active: string | undefined;
-  #request: AbortController | undefined;
   #searchTimer: ReturnType<typeof setTimeout> | undefined;
   #destroyed = false;
+  #state: MediaPickerState | undefined;
   readonly #fileIcons = new Map<string, { sig: string; node: SVGSVGElement }>();
 
-  constructor(root: HTMLElement, options: MediaPickerOptions) {
+  constructor(root: HTMLElement, options: MediaPickerOptions, layout?: PieceLayout) {
     this.#root = root;
     this.#options = options;
+    this.#layout = layout;
     this.#messages = resolveMessages(options.messages);
-    this.#api = this.#createApi();
-    this.#apiKey = this.#apiKeyOf(options);
     this.#themeKey = JSON.stringify(options.theme ?? null);
     this.#iconsSig = JSON.stringify(options.icons ?? null);
-    this.#rootFolderId = options.folderId;
-    this.#trail = [];
     const { initialPage } = options;
-    if (initialPage) {
-      this.#items = [...initialPage.items];
-      this.#folders = [...initialPage.folders];
-      this.#cursor = initialPage.nextCursor;
-    }
+    this.#lists = sourcesOf(options).map(
+      (source, index) => new SourceList(this.#host, source, index ? undefined : initialPage),
+    );
     const server = ServerRoot.is(root);
     this.#id = `calmlens-picker-${server ? "server" : ++nextPickerId}`;
     if (server) {
-      this.#loading = !initialPage;
+      this.#lists.forEach((list, index) => {
+        list.loading = !list.given && (index > 0 || !initialPage);
+      });
       return;
     }
 
     root.setAttribute("data-cl-widget", "picker");
-    // Render before a per-instance marker so destroy() + remount on the same element gets a fresh lit-html part.
-    this.#renderBefore = root.ownerDocument.createComment("");
-    root.replaceChildren(this.#renderBefore);
+    if (!layout) {
+      // Render before a per-instance marker so destroy() + remount on the same element gets a fresh lit-html part.
+      this.#renderBefore = root.ownerDocument.createComment("");
+      root.replaceChildren(this.#renderBefore);
+    }
     this.#applyTheme();
-    if (initialPage) {
+    layout?.use((name, key) => this.piece(name, key));
+    this.#lists.forEach((list, index) => {
+      if (index || !initialPage) {
+        void list.load();
+        return;
+      }
       this.#render();
       // What the token allows isn't known until there is one.
-      if (!options.token)
-        void this.#api.ready().then(
+      if (!list.source.token)
+        void list.ready().then(
           () => this.#render(),
           () => {},
         );
-    } else void this.#load();
+    });
     void this.#loadDefaultSelected();
+  }
+
+  get #host() {
+    const picker = this;
+    return {
+      root: this.#root,
+      get options() {
+        return picker.#options;
+      },
+      get messages() {
+        return picker.#messages;
+      },
+      get search() {
+        return picker.#search;
+      },
+      changed: () => this.#render(),
+      replace: (assets: readonly PickedAsset[]) => this.#replace(assets),
+      choose: (asset: PickedAsset) => this.#choose(asset),
+    };
   }
 
   /** The first page, or that it's loading, for a server to send. */
@@ -253,59 +326,67 @@ class Picker implements MediaPicker {
     });
   }
 
-  /** What the token allows, on a page: a server draws the picker before anything is allowed. */
-  get #permissions(): PickerPermissions | undefined {
-    return ServerRoot.is(this.#root) ? undefined : this.#api.permissions;
+  get state(): MediaPickerState {
+    this.#state ??= {
+      sources: this.#lists.map((list) => ({
+        id: list.id,
+        label: list.source.label,
+        assets: [...list.visible],
+        folders: list.folders,
+        trail: list.trail,
+        loading: list.loading,
+        errorCode: list.errorCode,
+        hasMore: Boolean(list.cursor),
+        permissions: this.#permissionsOf(list),
+        uploads: list.uploads?.getSnapshot().items ?? [],
+      })),
+      selected: this.selected,
+      search: this.#searchInputValue,
+      panel: this.#panel && { kind: this.#panel.kind, asset: this.#panel.asset },
+      canSelect: this.#canSelect,
+    };
+    return this.#state;
   }
 
-  get #visible(): PickedAsset[] {
-    if (this.#search || this.#trail.length) return this.#items;
-    const first = new Set(this.#first.map((asset) => asset.id));
-    return first.size
-      ? [...this.#first, ...this.#items.filter((asset) => !first.has(asset.id))]
-      : this.#items;
+  /** What a source's token allows, on a page: a server draws the picker before anything is allowed. */
+  #permissionsOf(list: SourceList | undefined): PickerPermissions | undefined {
+    return ServerRoot.is(this.#root) ? undefined : list?.permissions;
+  }
+
+  #list(id: unknown): SourceList | undefined {
+    return typeof id === "string" ? this.#lists.find((list) => list.id === id) : this.#lists[0];
+  }
+
+  /** The source that can change a file, which may be another than the one it was chosen from. */
+  #ownerOf(id: string): SourceList | undefined {
+    const origin = this.#origins.get(id);
+    return [...(origin ? [origin] : []), ...this.#lists.filter((list) => list.has(id))].find(
+      ({ permissions }) => permissions?.update || permissions?.delete,
+    );
   }
 
   async #loadDefaultSelected() {
     const { defaultSelected = [], multiple } = this.#options;
     const wanted = multiple ? defaultSelected : defaultSelected.slice(0, 1);
     if (!wanted.length) return;
-    const api = this.#api;
-    const found = await api.get(wanted.map(({ id }) => id)).catch(() => []);
+    const lists = this.#lists;
+    const ids = wanted.map(({ id }) => id);
+    const found = await Promise.all(lists.map((list) => list.find(ids)));
     // The reader may have chosen something else by now.
-    if (this.#destroyed || api !== this.#api || this.#selected.size) return;
-    const byId = new Map(found.map((asset) => [asset.id, asset]));
+    if (this.#destroyed || lists !== this.#lists || this.#selected.size) return;
+    const first = new Map<SourceList, PickedAsset[]>();
     for (const { id, crop } of wanted) {
-      const asset = byId.get(id);
-      if (!asset) continue;
+      const index = found.findIndex((assets) => assets.some((asset) => asset.id === id));
+      const list = lists[index];
+      const asset = found[index]?.find((other) => other.id === id);
+      if (!list || !asset) continue;
       this.#selected.set(id, asset);
-      this.#first.push(asset);
+      this.#origins.set(id, list);
+      first.set(list, [...(first.get(list) ?? []), asset]);
       if (crop) this.#crops.set(id, crop);
     }
+    for (const [list, assets] of first) list.putFirst(assets);
     this.#render();
-  }
-
-  #apiKeyOf(options: MediaPickerOptions) {
-    return JSON.stringify([
-      options.projectId,
-      options.token,
-      options.tokenUrl,
-      options.baseUrl,
-      options.accept,
-    ]);
-  }
-
-  #createApi() {
-    const { projectId, token, tokenUrl, baseUrl, fetch } = this.#options;
-    return new PickerApi({
-      projectId,
-      token,
-      tokenUrl,
-      baseUrl,
-      fetch,
-      // Read at call time, so a changed function is used without listing again.
-      getToken: this.#options.getToken ? () => this.#options.getToken!() : undefined,
-    });
   }
 
   update(options: MediaPickerOptions) {
@@ -314,29 +395,37 @@ class Picker implements MediaPicker {
     this.#options = options;
     this.#messages = resolveMessages(options.messages);
     const messagesChanged = !sameRecord(prevMessages, this.#messages);
-    const key = this.#apiKeyOf(options);
-    let reload = false;
+    const reload: SourceList[] = [];
     let selectionCleared = false;
-    if (key !== this.#apiKey || Boolean(options.getToken) !== Boolean(previous.getToken)) {
-      this.#apiKey = key;
-      this.#api = this.#createApi();
-      selectionCleared = this.#selected.size > 0;
-      this.#selected.clear();
-      this.#crops.clear();
-      this.#first = [];
-      this.#closePanel(false);
-      this.#stopUploads();
-      reload = true;
+    let sourcesChanged = false;
+    const sources = sourcesOf(options);
+    const kept = new Set<SourceList>();
+    const lists = sources.map((source) => {
+      const list = this.#lists.find(({ id }) => id === source.id);
+      if (!list) {
+        const added = new SourceList(this.#host, source);
+        reload.push(added);
+        return added;
+      }
+      kept.add(list);
+      const before = list.source;
+      const change = list.update(source);
+      if (change) reload.push(list);
+      if (change === "other") selectionCleared = this.#forget(list) || selectionCleared;
+      sourcesChanged ||= before.label !== source.label || before.items !== source.items;
+      if (before.items !== source.items) selectionCleared = this.#recheck(list) || selectionCleared;
+      return list;
+    });
+    for (const list of this.#lists) {
+      if (kept.has(list)) continue;
+      selectionCleared = this.#forget(list) || selectionCleared;
+      list.stop();
     }
-    if (
-      (options.folderId ?? undefined) !== (previous.folderId ?? undefined) ||
-      key !== this.#apiKey
-    ) {
-      this.#rootFolderId = options.folderId;
-      this.#trail = [];
-      reload = true;
+    if (lists.length !== this.#lists.length || lists.some((list, at) => list !== this.#lists[at])) {
+      this.#lists = lists;
+      sourcesChanged = true;
     }
-    if (reload) clearTimeout(this.#searchTimer);
+    if (reload.length) clearTimeout(this.#searchTimer);
     let selectionTrimmed = false;
     if (!options.multiple && this.#selected.size > 1) {
       const [first] = this.#selected;
@@ -356,22 +445,53 @@ class Picker implements MediaPicker {
       this.#iconsSig = JSON.stringify(options.icons ?? null);
       this.#fileIcons.clear();
     }
-    const multipleChanged = Boolean(options.multiple) !== Boolean(previous.multiple);
     const visualChanged =
-      reload ||
+      sourcesChanged ||
       messagesChanged ||
-      multipleChanged ||
       iconsChanged ||
       selectionCleared ||
       selectionTrimmed ||
+      Boolean(options.multiple) !== Boolean(previous.multiple) ||
       Boolean(options.crop) !== Boolean(previous.crop) ||
       Boolean(options.onSelect) !== Boolean(previous.onSelect) ||
       Boolean(options.onCancel) !== Boolean(previous.onCancel);
-    if (reload) void this.#load();
-    else if (visualChanged) this.#render();
+    for (const list of reload) void list.load();
+    if (!reload.length && visualChanged) this.#render();
     if (selectionCleared || selectionTrimmed) {
       this.#options.onSelectionChange?.([...this.selected]);
     }
+  }
+
+  /** Takes the latest copy of what was chosen from the app's own list, or lets it go. */
+  #recheck(list: SourceList): boolean {
+    let any = false;
+    for (const [id, chosen] of this.#selected) {
+      if (this.#origins.get(id) !== list) continue;
+      const asset = list.get(id);
+      if (asset === chosen) continue;
+      if (asset) this.#selected.set(id, asset);
+      else {
+        this.#selected.delete(id);
+        this.#origins.delete(id);
+        this.#crops.delete(id);
+      }
+      // A file that has been checked, or is gone, changes what `selected` has.
+      any ||= !asset || isAvailable(asset) !== isAvailable(chosen);
+    }
+    return any;
+  }
+
+  /** Lets go of what was chosen from a source whose files are other ones now. */
+  #forget(list: SourceList): boolean {
+    let any = false;
+    for (const [id, origin] of this.#origins) {
+      if (origin !== list) continue;
+      any = this.#selected.delete(id) || any;
+      this.#origins.delete(id);
+      this.#crops.delete(id);
+    }
+    if (this.#panel && !this.#selected.has(this.#panel.asset.id)) this.#closePanel(false);
+    return any;
   }
 
   clearSelection() {
@@ -383,108 +503,80 @@ class Picker implements MediaPicker {
   destroy() {
     this.#destroyed = true;
     clearTimeout(this.#searchTimer);
-    clearTimeout(this.#checkTimer);
     this.#closePanel(false);
-    this.#stopUploads();
-    this.#request?.abort();
+    for (const list of this.#lists) list.stop();
     this.#fileIcons.clear();
     applySiteTheme(this.#root, undefined);
-    render(nothing, this.#root, { renderBefore: this.#renderBefore });
-    this.#root.replaceChildren();
+    if (this.#layout) this.#layout.use(undefined);
+    else {
+      render(nothing, this.#root, { renderBefore: this.#renderBefore });
+      this.#root.replaceChildren();
+    }
     this.#root.removeAttribute("data-cl-widget");
   }
 
-  #gridElement(): HTMLElement | null {
-    return this.#root.querySelector<HTMLElement>(`#${CSS.escape(this.#id)}-grid`);
+  #gridOf(list: SourceList): HTMLElement | undefined {
+    return [...this.#root.querySelectorAll<HTMLElement>(partSelector("picker-grid"))].find(
+      (grid) => (grid.dataset.clSource ?? "") === list.id,
+    );
   }
 
-  async #load(more = false) {
+  async #loadMore(list: SourceList, button?: HTMLElement) {
     const doc = this.#root.ownerDocument;
-    const moreButton = this.#root.querySelector<HTMLElement>('[data-cl-part="picker-more-button"]');
-    const wasMoreFocused = more && Boolean(moreButton && doc.activeElement === moreButton);
-    const prevCount = this.#items.length;
-
-    this.#request?.abort();
-    const request = new AbortController();
-    this.#request = request;
-    this.#loading = true;
-    this.#errorCode = undefined;
-    if (!more) {
-      this.#items = [];
-      this.#folders = [];
-      this.#cursor = undefined;
-      this.#active = undefined;
-    }
-    this.#render();
-    try {
-      const page = await this.#api.list(
-        {
-          folderId: this.#trail.at(-1)?.id ?? this.#rootFolderId,
-          search: this.#search,
-          accept: this.#options.accept,
-          cursor: more ? this.#cursor : undefined,
-        },
-        request.signal,
-      );
-      if (request.signal.aborted || this.#destroyed) return;
-      const known = new Set(this.#items.map((item) => item.id));
-      this.#items = [...this.#items, ...page.items.filter((item) => !known.has(item.id))];
-      if (!more) this.#folders = this.#search ? [] : page.folders;
-      this.#cursor = page.nextCursor;
-      const count = this.#items.length;
-      this.#announcement = `${new Intl.NumberFormat().format(count)} ${
-        count === 1 ? this.#messages.pickerFile : this.#messages.pickerFiles
-      }`;
-    } catch (error) {
-      if (request.signal.aborted || this.#destroyed) return;
-      this.#errorCode = error instanceof PickerApiError ? error.code : "sdk/network-error";
-      this.#announcement = "";
-    }
-    if (this.#destroyed) return;
-    this.#loading = false;
-    this.#checkDelay = CHECK_AGAIN_MS;
-    this.#render();
-    this.#checkAgainLater();
-
-    if (wasMoreFocused && !this.#cursor && !this.#errorCode) {
-      const nextFocusId = this.#items[prevCount]?.id ?? this.#active;
-      if (nextFocusId) {
-        this.#active = nextFocusId;
-        this.#render();
-        this.#focusActive();
-      } else {
-        this.#root.querySelector<HTMLElement>('[data-cl-part="picker-search"]')?.focus();
-      }
-    }
+    const focused = Boolean(button && doc.activeElement === button);
+    const before = list.visible.length;
+    await list.load(true);
+    if (this.#destroyed || !focused || list.loading || list.cursor || list.errorCode) return;
+    const next = list.visible[before]?.id ?? list.active;
+    if (next) {
+      list.active = next;
+      this.#render();
+      this.#focusActive(list);
+    } else this.#focusSearch();
   }
 
-  #openTrail(trail: PickerFolder[], restoreFocusFrom?: "folder" | "crumb") {
+  #focusSearch() {
+    this.#root.querySelector<HTMLElement>(partSelector("picker-search"))?.focus();
+  }
+
+  #openTrail(list: SourceList, trail: PickerFolder[], restoreFocusFrom?: "folder" | "crumb") {
     clearTimeout(this.#searchTimer);
-    this.#trail = trail;
+    list.trail = trail;
+    const others = this.#search ? this.#lists.filter((other) => other !== list) : [];
     this.#search = "";
     this.#searchInputValue = "";
-    void this.#load().then(() => {
-      if (this.#destroyed || !restoreFocusFrom) return;
+    for (const other of others) void other.load();
+    void list.load().then(() => {
+      if (this.#destroyed || restoreFocusFrom !== "folder") return;
       const doc = this.#root.ownerDocument;
       if (doc.activeElement && this.#root.contains(doc.activeElement)) return;
-      if (restoreFocusFrom === "folder") {
-        const currentCrumb =
-          this.#root.querySelector<HTMLElement>(
-            '[data-cl-part="picker-crumb"][aria-current="location"]',
-          ) ?? this.#root.querySelector<HTMLElement>('[data-cl-part="picker-search"]');
-        currentCrumb?.focus();
-      }
+      const path = [...this.#root.querySelectorAll<HTMLElement>(partSelector("picker-path"))].find(
+        (nav) => (nav.dataset.clSource ?? "") === list.id,
+      );
+      const crumb = path?.querySelector<HTMLElement>('[aria-current="location"]');
+      if (crumb) crumb.focus();
+      else this.#focusSearch();
     });
   }
 
-  #toggle(asset: PickedAsset) {
+  toggle(asset: PickedAsset) {
+    this.#toggle(
+      asset,
+      this.#lists.find((list) => list.has(asset.id)),
+    );
+  }
+
+  #toggle(asset: PickedAsset, list?: SourceList) {
     const { multiple, maxSelected } = this.#options;
     if (this.#selected.has(asset.id)) this.#selected.delete(asset.id);
     else if (!multiple) this.#selected = new Map([[asset.id, asset]]);
     else if (maxSelected === undefined || this.#selected.size < maxSelected)
       this.#selected.set(asset.id, asset);
     else return;
-    this.#active = asset.id;
+    if (list) {
+      list.active = asset.id;
+      this.#origins.set(asset.id, list);
+    }
     this.#selectionChanged();
   }
 
@@ -497,16 +589,57 @@ class Picker implements MediaPicker {
     return this.#selected.size > 0 && [...this.#selected.values()].every(isAvailable);
   }
 
-  #select() {
+  select() {
     if (this.#canSelect) this.#options.onSelect?.([...this.selected]);
+  }
+
+  setSearch(text: string) {
+    this.#searchInputValue = text;
+    this.#render();
+    this.#searchSoon();
+  }
+
+  #searchSoon() {
+    clearTimeout(this.#searchTimer);
+    this.#searchTimer = setTimeout(() => {
+      this.#search = this.#searchInputValue.trim();
+      for (const list of this.#lists) void list.load();
+    }, SEARCH_DELAY_MS);
+  }
+
+  openFolder(folder?: PickerFolder, sourceId?: string) {
+    const list = this.#list(sourceId);
+    if (!list || list.given) return;
+    const at = list.trail.findIndex(({ id }) => id === folder?.id);
+    this.#openTrail(
+      list,
+      !folder ? [] : at < 0 ? [...list.trail, folder] : list.trail.slice(0, at + 1),
+    );
+  }
+
+  loadMore(sourceId?: string) {
+    const list = this.#list(sourceId);
+    if (list?.cursor && !list.loading) void this.#loadMore(list);
+  }
+
+  addFiles(files: readonly File[], sourceId?: string) {
+    const list =
+      sourceId === undefined
+        ? (this.#lists.find((other) => this.#permissionsOf(other)?.upload) ?? this.#lists[0])
+        : this.#list(sourceId);
+    list?.addFiles(files);
+  }
+
+  setCrop(assetId: string, crop?: ImageCrop) {
+    if (crop) this.#crops.set(assetId, crop);
+    else this.#crops.delete(assetId);
+    this.#selectionChanged();
   }
 
   /** Uses the latest copy of files already shown or chosen. */
   #replace(assets: readonly PickedAsset[]) {
     const byId = new Map(assets.map((asset) => [asset.id, asset]));
-    const latest = (asset: PickedAsset) => byId.get(asset.id) ?? asset;
-    this.#items = this.#items.map(latest);
-    this.#first = this.#first.map(latest);
+    for (const list of this.#lists) list.replace(byId);
     let chosen = false;
     for (const id of this.#selected.keys()) {
       const asset = byId.get(id);
@@ -516,25 +649,6 @@ class Picker implements MediaPicker {
     }
     if (chosen) this.#selectionChanged();
     else this.#render();
-  }
-
-  /** Looks again at listed files that are still being checked, less often the longer they take. */
-  #checkAgainLater() {
-    clearTimeout(this.#checkTimer);
-    const checking = this.#visible.filter((asset) => asset.status === "checking");
-    if (this.#destroyed || !checking.length) return;
-    this.#checkTimer = setTimeout(async () => {
-      const api = this.#api;
-      const found = await api
-        .get(checking.slice(0, CHECK_AGAIN_FILES).map((asset) => asset.id))
-        .catch(() => []);
-      if (this.#destroyed || api !== this.#api) return;
-      const settled = found.filter((asset) => asset.status !== "checking");
-      if (settled.length) this.#replace(settled);
-      for (const asset of settled) if (this.#chooseWhenReady.delete(asset.id)) this.#choose(asset);
-      this.#checkDelay = Math.min(this.#checkDelay * 1.5, CHECK_AGAIN_MAX_MS);
-      this.#checkAgainLater();
-    }, this.#checkDelay);
   }
 
   /** Chooses a file the reader just added, unless that would replace what they chose since. */
@@ -547,71 +661,20 @@ class Picker implements MediaPicker {
         : this.#selected.size
     )
       return;
-    this.#toggle(asset);
+    this.toggle(asset);
   }
 
-  #stopUploads() {
-    this.#uploads?.clear();
-    this.#uploads = undefined;
-    this.#lookedUp.clear();
-    this.#chooseWhenReady.clear();
-  }
-
-  #addFiles(files: readonly File[]) {
-    const uploaderId = this.#permissions?.uploaderId;
-    if (!uploaderId || !files.length) return;
-    const { projectId, accept, baseUrl, fetch, messages, icons } = this.#options;
-    const options = {
-      projectId,
-      uploaderId,
-      getToken: () => this.#api.uploadToken(),
-      accept,
-      multiple: true,
-      baseUrl,
-      messages,
-      icons,
-      element: () => this.#root,
-      ...(fetch ? { fetch: fetch as typeof globalThis.fetch } : {}),
-    };
-    if (this.#uploads && this.#uploadsKey === uploaderId) this.#uploads.setOptions(options);
-    else {
-      this.#stopUploads();
-      this.#uploadsKey = uploaderId;
-      const uploads = createUploadController(options);
-      this.#uploads = uploads;
-      // The project's human check setting, for uploaders that ask for one.
-      void uploads.loadTheme().catch(() => {});
-      uploads.subscribe(({ items }) => {
-        if (uploads !== this.#uploads) return;
-        for (const item of items) void this.#listUpload(uploads, item);
-        this.#render();
-      });
-    }
-    this.#uploads!.addFiles(files);
-  }
-
-  /** Swaps a finished upload for the file it became, when the token can list it. */
-  async #listUpload(uploads: UploadController<File>, item: UploadItem) {
-    const { key, assetId } = item;
-    if (item.stage !== "complete" || !assetId || this.#lookedUp.has(key)) return;
-    this.#lookedUp.set(key, "listing");
-    const [asset] = await this.#api.get([assetId]).catch(() => []);
-    if (this.#destroyed || uploads !== this.#uploads) return;
-    if (!asset) {
-      this.#lookedUp.set(key, "unlisted");
-      this.#render();
+  openPanel(kind?: PickerPanel["kind"], asset?: PickedAsset) {
+    const file = asset ?? this.#onlySelected;
+    if (!kind || !file) {
+      this.#closePanel();
       return;
     }
-    this.#first = [asset, ...this.#first.filter((other) => other.id !== asset.id)];
-    if (asset.status === "checking") this.#chooseWhenReady.add(asset.id);
-    uploads.remove(key);
-    this.#choose(asset);
-    this.#render();
-    this.#checkDelay = CHECK_AGAIN_MS;
-    this.#checkAgainLater();
-  }
-
-  #openPanel(panel: PickerPanel) {
+    this.#closePanel(false);
+    const panel: PickerPanel =
+      kind === "edit"
+        ? { kind, asset: file, name: file.name, altText: file.altText ?? "" }
+        : { kind, asset: file };
     this.#panel = panel;
     this.#render();
     this.#focus("panel");
@@ -625,7 +688,8 @@ class Picker implements MediaPicker {
     this.#panel = undefined;
     if (!render) return;
     this.#render();
-    if (!this.#focus(panel.kind)) this.#focusActive();
+    if (!this.#focus(panel.kind))
+      this.#focusActive(this.#lists.find((list) => list.has(panel.asset.id)));
   }
 
   #focus(key: string): boolean {
@@ -694,50 +758,74 @@ class Picker implements MediaPicker {
   }
 
   #save(panel: PickerPanel & { kind: "edit" }) {
-    const { asset } = panel;
     const name = panel.name.trim();
-    const altText = panel.altText.trim();
     if (!name) return;
+    void this.#change(panel, () =>
+      this.edit(panel.asset.id, { name, altText: panel.altText.trim() }),
+    );
+  }
+
+  async edit(assetId: string, given: { name?: string; altText?: string }) {
+    const list = this.#ownerOf(assetId);
+    if (!list)
+      throw new PickerApiError("asset/not-found", "The file isn't in a list that can change it");
+    const asset = this.#selected.get(assetId) ?? list.visible.find((other) => other.id === assetId);
+    const { name, altText } = given;
     const changes = {
-      ...(name === asset.name ? {} : { name }),
-      ...(altText === (asset.altText ?? "") ? {} : { altText }),
+      ...(name === undefined || name === asset?.name ? {} : { name }),
+      ...(altText === undefined || altText === (asset?.altText ?? "") ? {} : { altText }),
     };
-    void this.#change(panel, async () => {
-      if (Object.keys(changes).length) this.#replace([await this.#api.update(asset.id, changes)]);
-    });
+    if (Object.keys(changes).length) this.#replace([await list.change(assetId, changes)]);
   }
 
-  #delete(panel: PickerPanel & { kind: "delete" }) {
-    const { id } = panel.asset;
-    void this.#change(panel, async () => {
-      await this.#api.delete(id);
-      this.#items = this.#items.filter((asset) => asset.id !== id);
-      this.#first = this.#first.filter((asset) => asset.id !== id);
-      this.#crops.delete(id);
-      if (this.#selected.delete(id)) this.#options.onSelectionChange?.([...this.selected]);
-    });
+  async remove(assetId: string) {
+    const list = this.#ownerOf(assetId);
+    if (!list)
+      throw new PickerApiError("asset/not-found", "The file isn't in a list that can change it");
+    await list.delete(assetId);
+    if (this.#destroyed) return;
+    this.#crops.delete(assetId);
+    this.#origins.delete(assetId);
+    const chosen = this.#selected.delete(assetId);
+    this.#render();
+    if (chosen) this.#options.onSelectionChange?.([...this.selected]);
   }
 
-  #fileIconNode(asset: PickedAsset): SVGSVGElement | Markup {
+  /** Each list has its own, as an element is only ever in one place. */
+  #fileIconNode(list: SourceList, asset: PickedAsset): SVGSVGElement | Markup {
     const info = getFileIcon({ name: asset.name, type: asset.mimeType });
     if (ServerRoot.is(this.#root)) return fileIconMarkup(info, THUMB_SIZE, this.#options.icons);
     const sig = `${info.family}:${info.extension}:${this.#iconsSig}`;
-    const cached = this.#fileIcons.get(asset.id);
+    const key = `${list.id} ${asset.id}`;
+    const cached = this.#fileIcons.get(key);
     if (cached && cached.sig === sig) return cached.node;
     const node = createFileIconSvg(info, THUMB_SIZE, this.#options.icons);
-    this.#fileIcons.set(asset.id, { sig, node });
+    this.#fileIcons.set(key, { sig, node });
     return node;
   }
 
   #render() {
     if (this.#destroyed) return;
-    const doc = this.#root.ownerDocument;
-    const gridBefore = this.#gridElement();
-    const hadGridFocus = Boolean(gridBefore?.contains(doc.activeElement));
+    this.#state = undefined;
+    // Not until the constructor has made every list.
+    if (!this.#lists.length && this.#options.sources?.length) return;
+    this.#settleActive();
+    const { activeElement } = this.#root.ownerDocument;
+    const focused = this.#lists.find((list) => this.#gridOf(list)?.contains(activeElement));
 
-    render(this.#template(), this.#root, { renderBefore: this.#renderBefore });
+    if (this.#layout) this.#layout.render();
+    else render(this.#template(), this.#root, { renderBefore: this.#renderBefore });
 
-    if (hadGridFocus) this.#focusActive();
+    if (focused) this.#focusActive(focused);
+  }
+
+  /** Keeps one option of each source in the tab order. */
+  #settleActive() {
+    for (const list of this.#lists) {
+      const items = list.visible;
+      if (list.active && items.some((item) => item.id === list.active)) continue;
+      list.active = items.find((item) => this.#selected.has(item.id))?.id ?? items[0]?.id;
+    }
   }
 
   /** Everything a file's change needs, in place of the files so it's never far from its buttons. */
@@ -805,7 +893,7 @@ class Picker implements MediaPicker {
               data-cl-button="outline"
               data-cl-tone="danger"
               aria-busy=${busy ? "true" : nothing}
-              @click=${() => this.#delete(panel)}
+              @click=${() => void this.#change(panel, () => this.remove(asset.id))}
             >${m.pickerDelete}</button>
           </div>
         </div>
@@ -859,34 +947,104 @@ class Picker implements MediaPicker {
     `;
   }
 
-  /** The button that adds files, when the token allows it. */
-  #addTemplate(): TemplateResult | typeof nothing {
-    if (!this.#permissions?.uploaderId) return nothing;
+  /** Part of the picker, for a layout of the app's own. */
+  piece(name: string, key?: unknown): TemplateResult | typeof nothing {
+    switch (name) {
+      case "browse":
+        return this.#browseTemplate(nothing);
+      case "search":
+        return this.#searchTemplate();
+      case "select":
+        return this.#selectTemplate();
+      case "cancel":
+        return this.#cancelTemplate();
+      case "count":
+        return this.#countTemplate();
+      case "crop":
+      case "edit":
+      case "delete":
+        return this.#actionTemplate(name);
+      case "panel":
+        return this.#panel
+          ? html`<div data-cl-part="picker-panel-place">${this.#panelTemplate(this.#panel)}</div>`
+          : nothing;
+      case "item":
+      case "item-image":
+      case "item-name":
+      case "item-status": {
+        const { asset, source } = key as ItemKey;
+        const list = this.#list(source);
+        if (!list) return nothing;
+        if (name === "item") return this.#itemTemplate(list, asset);
+        if (name === "item-image") return this.#thumbTemplate(list, asset);
+        return name === "item-name" ? this.#nameTemplate(asset) : this.#tagTemplate(asset);
+      }
+    }
+    const list = this.#list(key);
+    if (!list) return nothing;
+    switch (name) {
+      case "upload":
+        return this.#permissionsOf(list)?.upload
+          ? this.#addTemplate(() => this.#openFiles(list))
+          : nothing;
+      case "uploads":
+        return this.#uploadsTemplate(list);
+      case "path":
+        return list.given ? nothing : this.#pathTemplate(list);
+      case "folders":
+        return this.#foldersTemplate(list);
+      case "grid":
+        return this.#gridTemplate(list);
+      case "status":
+        return this.#moreTemplate(list);
+      default:
+        return nothing;
+    }
+  }
+
+  /** Opens the browser's own file picker for a source. */
+  #openFiles(list: SourceList) {
+    const input = this.#root.ownerDocument.createElement("input");
+    input.type = "file";
+    input.multiple = true;
+    input.accept = toInputAccept(list.source.accept) ?? "";
+    input.addEventListener("change", () => list.addFiles([...(input.files ?? [])]));
+    input.click();
+  }
+
+  #addTemplate(open: (event: Event) => void): TemplateResult {
+    return html`<button
+      type="button"
+      data-cl-button="outline"
+      data-cl-part="picker-add"
+      @click=${open}
+    >${iconTemplate("add", this.#options.icons)}${this.#messages.pickerAdd}</button>`;
+  }
+
+  /** The button that adds files, with its input, when the token allows it. */
+  #addFilesTemplate(list: SourceList): TemplateResult | typeof nothing {
+    if (!this.#permissionsOf(list)?.upload) return nothing;
     return html`
       <input
         type="file"
         hidden
         multiple
-        accept=${toInputAccept(this.#options.accept) || nothing}
+        accept=${toInputAccept(list.source.accept) || nothing}
         @change=${(event: Event) => {
           const input = event.currentTarget as HTMLInputElement;
-          this.#addFiles([...(input.files ?? [])]);
+          list.addFiles([...(input.files ?? [])]);
           input.value = "";
         }}
       />
-      <button
-        type="button"
-        data-cl-button="outline"
-        data-cl-part="picker-add"
-        @click=${(event: Event) =>
-          ((event.currentTarget as HTMLElement).previousElementSibling as HTMLInputElement).click()}
-      >${iconTemplate("add", this.#options.icons)}${this.#messages.pickerAdd}</button>
+      ${this.#addTemplate((event) =>
+        ((event.currentTarget as HTMLElement).previousElementSibling as HTMLInputElement).click(),
+      )}
     `;
   }
 
   /** Files on their way, until they can be listed. */
-  #uploadsTemplate(): TemplateResult | typeof nothing {
-    const uploads = this.#uploads;
+  #uploadsTemplate(list: SourceList): TemplateResult | typeof nothing {
+    const { uploads } = list;
     const items = uploads?.getSnapshot().items ?? [];
     if (!uploads || !items.length) return nothing;
     const m = this.#messages;
@@ -897,9 +1055,7 @@ class Picker implements MediaPicker {
       (item) => {
         const view = describeUploadItem(item, m, icons);
         const unlisted =
-          this.#lookedUp.get(item.key) === "unlisted" &&
-          view.outcome !== "rejected" &&
-          item.status !== "pending";
+          list.isUnlisted(item.key) && view.outcome !== "rejected" && item.status !== "pending";
         return html`
           <li data-cl-part="picker-upload" data-cl-outcome=${view.outcome ?? nothing}>
             ${
@@ -930,10 +1086,7 @@ class Picker implements MediaPicker {
                 ? buttonTemplate({
                     label: m.retry,
                     small: true,
-                    onClick: () => {
-                      this.#lookedUp.delete(item.key);
-                      uploads.retry(item.key);
-                    },
+                    onClick: () => list.retryUpload(item.key),
                   })
                 : nothing
             }
@@ -949,36 +1102,28 @@ class Picker implements MediaPicker {
     )}</ul>`;
   }
 
-  /** What can be done with the one chosen file. */
-  #actionsTemplate(): TemplateResult | typeof nothing {
+  get #onlySelected(): PickedAsset | undefined {
     const [asset, another] = this.#selected.values();
-    if (!asset || another) return nothing;
+    return another ? undefined : asset;
+  }
+
+  /** A button for something that can be done with the one chosen file. */
+  #actionTemplate(kind: PickerPanel["kind"]): TemplateResult | typeof nothing {
+    const asset = this.#onlySelected;
+    if (!asset) return nothing;
     const m = this.#messages;
-    const permissions = this.#permissions;
-    const canCropAsset =
-      this.#options.crop && isAvailable(asset) && canCrop({ type: asset.mimeType });
-    const action = (kind: PickerPanel["kind"], label: string, open: () => void) =>
-      buttonTemplate({ label, focusKey: kind, onClick: open });
-    return html`${
-      canCropAsset
-        ? action("crop", m.pickerCrop!, () => this.#openPanel({ kind: "crop", asset }))
-        : nothing
-    }${
-      permissions?.update
-        ? action("edit", m.pickerEdit!, () =>
-            this.#openPanel({
-              kind: "edit",
-              asset,
-              name: asset.name,
-              altText: asset.altText ?? "",
-            }),
-          )
-        : nothing
-    }${
-      permissions?.delete
-        ? action("delete", m.pickerDelete!, () => this.#openPanel({ kind: "delete", asset }))
-        : nothing
-    }`;
+    const permissions = this.#permissionsOf(this.#ownerOf(asset.id));
+    const { allowed, label } = {
+      crop: {
+        allowed: this.#options.crop && isAvailable(asset) && canCrop({ type: asset.mimeType }),
+        label: m.pickerCrop!,
+      },
+      edit: { allowed: permissions?.update, label: m.pickerEdit! },
+      delete: { allowed: permissions?.delete, label: m.pickerDelete! },
+    }[kind];
+    return allowed
+      ? buttonTemplate({ label, focusKey: kind, onClick: () => this.openPanel(kind, asset) })
+      : nothing;
   }
 
   /** Something about a file that its picture doesn't show. */
@@ -996,13 +1141,14 @@ class Picker implements MediaPicker {
   }
 
   #onDrag(event: DragEvent) {
-    if (!this.#permissions?.uploaderId || this.#panel) return;
+    const list = this.#lists.find((other) => this.#permissionsOf(other)?.upload);
+    if (!list || this.#panel) return;
     if (!event.dataTransfer?.types.includes("Files")) return;
     event.preventDefault();
     const over =
       event.type === "dragover" ||
       (event.type === "dragleave" && this.#root.contains(event.relatedTarget as Node | null));
-    if (event.type === "drop") this.#addFiles([...event.dataTransfer.files]);
+    if (event.type === "drop") list.addFiles([...event.dataTransfer.files]);
     if (over === this.#dragging) return;
     this.#dragging = over;
     this.#render();
@@ -1010,74 +1156,94 @@ class Picker implements MediaPicker {
 
   #template(): TemplateResult {
     if (this.#panel) return this.#panelTemplate(this.#panel);
-    const items = this.#visible;
-    if (!this.#active || !items.some((item) => item.id === this.#active)) {
-      this.#active = items.find((item) => this.#selected.has(item.id))?.id ?? items[0]?.id;
-    }
+    const [only, another] = this.#lists;
+    return this.#browseTemplate(html`
+      <div data-cl-part="picker-toolbar">
+        ${this.#searchTemplate()}
+        ${only && !another ? this.#addFilesTemplate(only) : nothing}
+      </div>
+      ${
+        only && !another
+          ? this.#sourceTemplate(only)
+          : repeat(
+              this.#lists.filter((list) => !list.given || list.visible.length),
+              (list) => list.id,
+              (list) => html`
+                <section data-cl-part="picker-source" aria-label=${list.source.label ?? nothing}>
+                  <div data-cl-part="picker-source-head">
+                    <p data-cl-part="picker-title">${list.source.label}</p>
+                    ${this.#addFilesTemplate(list)}
+                  </div>
+                  ${this.#sourceTemplate(list)}
+                </section>
+              `,
+            )
+      }
+      <div data-cl-part="picker-footer">
+        ${this.#countTemplate()}
+        ${this.#actionTemplate("crop")}${this.#actionTemplate("edit")}${this.#actionTemplate("delete")}
+        ${this.#cancelTemplate()}
+        ${this.#selectTemplate()}
+      </div>
+    `);
+  }
 
-    const m = this.#messages;
-    const crumbs = [{ id: this.#rootFolderId ?? null, name: m.pickerAllFiles }, ...this.#trail];
-    const error = this.#errorCode;
-    const empty =
-      !this.#loading &&
-      !error &&
-      items.length === 0 &&
-      (Boolean(this.#search) || Boolean(this.#options.accept) || this.#folders.length === 0);
-    const statusText = this.#loading
-      ? m.pickerLoading
-      : error
-        ? m[error] || m.pickerFailed
-        : empty
-          ? this.#search
-            ? m.pickerNoMatches
-            : m.pickerEmpty
-          : "";
-    // With nothing listed, the status stands in for the files.
-    const tone: NoticeTone | undefined =
-      items.length || !statusText
-        ? undefined
-        : this.#loading
-          ? "loading"
-          : error
-            ? "error"
-            : "empty";
-    const currentFolder = this.#trail.at(-1);
-    const searchPlaceholder = currentFolder
-      ? formatMessage(m.pickerSearchFolder ?? "Search in {folder}", { folder: currentFolder.name })
-      : m.pickerSearch;
-    const count = this.#selected.size;
-    const countText = count ? formatMessage(m.pickerSelectedCount, { count: String(count) }) : "";
-
+  #browseTemplate(content: unknown): TemplateResult {
+    const onDrag = (event: DragEvent) => this.#onDrag(event);
     return html`
       <div
         data-cl-part="picker-browse"
         data-cl-dragging=${this.#dragging ? "" : nothing}
-        @dragover=${(event: DragEvent) => this.#onDrag(event)}
-        @dragleave=${(event: DragEvent) => this.#onDrag(event)}
-        @drop=${(event: DragEvent) => this.#onDrag(event)}
+        ?hidden=${Boolean(this.#panel)}
+        @dragover=${onDrag}
+        @dragleave=${onDrag}
+        @drop=${onDrag}
+      >${content}</div>
+    `;
+  }
+
+  #searchTemplate(): TemplateResult {
+    const m = this.#messages;
+    const [only, another] = this.#lists;
+    const folder = another ? undefined : only?.trail.at(-1);
+    return html`<input
+      type="search"
+      data-cl-part="picker-search"
+      autocomplete="off"
+      aria-label=${m.pickerSearch}
+      placeholder=${
+        folder
+          ? formatMessage(m.pickerSearchFolder ?? "Search in {folder}", { folder: folder.name })
+          : m.pickerSearch
+      }
+      .value=${live(this.#searchInputValue)}
+      @input=${(event: InputEvent) => {
+        this.#searchInputValue = (event.currentTarget as HTMLInputElement).value;
+        this.#state = undefined;
+        this.#searchSoon();
+      }}
+    />`;
+  }
+
+  #sourceTemplate(list: SourceList): TemplateResult {
+    return html`
+      ${this.#uploadsTemplate(list)}
+      ${list.given ? nothing : this.#pathTemplate(list)}
+      ${this.#foldersTemplate(list)}
+      ${this.#gridTemplate(list)}
+      ${this.#moreTemplate(list)}
+    `;
+  }
+
+  #pathTemplate(list: SourceList): TemplateResult {
+    const m = this.#messages;
+    const crumbs = [{ id: null, name: m.pickerAllFiles }, ...list.trail];
+    return html`
+      <nav
+        data-cl-part="picker-path"
+        data-cl-source=${list.id || nothing}
+        aria-label=${m.pickerPath}
       >
-      <div data-cl-part="picker-toolbar">
-        <input
-          type="search"
-          data-cl-part="picker-search"
-          autocomplete="off"
-          aria-label=${m.pickerSearch}
-          placeholder=${searchPlaceholder}
-          .value=${live(this.#searchInputValue)}
-          @input=${(event: InputEvent) => {
-            const input = event.currentTarget as HTMLInputElement;
-            this.#searchInputValue = input.value;
-            clearTimeout(this.#searchTimer);
-            this.#searchTimer = setTimeout(() => {
-              this.#search = this.#searchInputValue.trim();
-              void this.#load();
-            }, SEARCH_DELAY_MS);
-          }}
-        />
-        ${this.#addTemplate()}
-      </div>
-      ${this.#uploadsTemplate()}
-      <nav data-cl-part="picker-path" aria-label=${m.pickerPath}>
         <ol>
           ${crumbs.map((crumb, index) => {
             const current = index === crumbs.length - 1 && !this.#search;
@@ -1087,162 +1253,217 @@ class Picker implements MediaPicker {
                   type="button"
                   data-cl-part="picker-crumb"
                   aria-current=${current ? "location" : nothing}
-                  @click=${() => this.#openTrail(this.#trail.slice(0, index), "crumb")}
+                  @click=${() => this.#openTrail(list, list.trail.slice(0, index), "crumb")}
                 >${crumb.name}</button>
               </li>
             `;
           })}
         </ol>
       </nav>
+    `;
+  }
+
+  #foldersTemplate(list: SourceList): TemplateResult {
+    return html`
       <ul
         data-cl-part="picker-folders"
-        aria-label=${m.pickerFolders}
-        ?hidden=${this.#folders.length === 0}
+        aria-label=${this.#messages.pickerFolders}
+        ?hidden=${list.folders.length === 0}
       >
         ${repeat(
-          this.#folders,
+          list.folders,
           (folder) => folder.id,
           (folder) => html`
             <li>
               <button
                 type="button"
                 data-cl-part="picker-folder"
-                @click=${() => this.#openTrail([...this.#trail, folder], "folder")}
+                @click=${() => this.#openTrail(list, [...list.trail, folder], "folder")}
               >${iconTemplate("folder", this.#options.icons)}<span>${folder.name}</span></button>
             </li>
           `,
         )}
       </ul>
+    `;
+  }
+
+  #gridTemplate(list: SourceList): TemplateResult {
+    const items = list.visible;
+    return html`
       <div
         role="listbox"
         data-cl-part="picker-grid"
-        id="${this.#id}-grid"
-        aria-label=${m.pickerFiles}
+        data-cl-source=${list.id || nothing}
+        id="${this.#id}-${this.#index(list)}grid"
+        aria-label=${list.source.label ?? this.#messages.pickerFiles}
         aria-orientation="horizontal"
         aria-multiselectable=${this.#options.multiple ? "true" : nothing}
-        aria-busy=${String(this.#loading)}
+        aria-busy=${String(list.loading)}
         ?hidden=${items.length === 0}
-        @keydown=${(event: KeyboardEvent) => this.#onGridKey(event)}
+        @keydown=${(event: KeyboardEvent) => this.#onGridKey(event, list)}
       >
         ${repeat(
           items,
           (asset) => asset.id,
-          (asset) => {
-            const selected = this.#selected.has(asset.id);
-            const safePreview =
-              asset.previewUrl && isSafeMediaUrl(asset.previewUrl) ? asset.previewUrl : undefined;
-            return html`
-              <div
-                role="option"
-                id="${this.#id}-${asset.id}"
-                data-cl-part="picker-item"
-                aria-selected=${String(selected)}
-                data-cl-state=${asset.status && !isAvailable(asset) ? asset.status : nothing}
-                tabindex=${asset.id === this.#active ? 0 : -1}
-                data-cl-asset-id=${asset.id}
-                @click=${() => this.#toggle(asset)}
-                @dblclick=${() => {
-                  if (!this.#selected.has(asset.id)) this.#toggle(asset);
-                  this.#select();
-                }}
-              >${
-                safePreview
-                  ? html`<img
-                    data-cl-part="picker-thumb"
-                    src=${safePreview}
-                    alt=""
-                    loading="lazy"
-                    decoding="async"
-                  />`
-                  : html`<span
-                    data-cl-part="picker-thumb"
-                    data-cl-kind="file"
-                    aria-hidden="true"
-                  >${this.#fileIconNode(asset)}</span>`
-              }<span
-                  data-cl-part="picker-check"
-                  aria-hidden="true"
-                >${iconTemplate("check", this.#options.icons)}</span><span
-                  data-cl-part="picker-name"
-                  title=${asset.name}
-                  dir="auto"
-                >${asset.name}</span>${this.#tagTemplate(asset)}</div>
-            `;
-          },
+          (asset) => this.#itemTemplate(list, asset),
         )}
       </div>
+    `;
+  }
+
+  /** Sets the ids of one source's parts apart from another's. */
+  #index(list: SourceList): string {
+    const index = this.#lists.indexOf(list);
+    return index > 0 ? `${index}-` : "";
+  }
+
+  #itemTemplate(list: SourceList, asset: PickedAsset): TemplateResult {
+    const selected = this.#selected.has(asset.id);
+    return html`
+      <div
+        role="option"
+        id="${this.#id}-${this.#index(list)}${asset.id}"
+        data-cl-part="picker-item"
+        aria-selected=${String(selected)}
+        data-cl-state=${asset.status && !isAvailable(asset) ? asset.status : nothing}
+        tabindex=${asset.id === list.active ? 0 : -1}
+        data-cl-asset-id=${asset.id}
+        @click=${() => this.#toggle(asset, list)}
+        @dblclick=${() => {
+          if (!this.#selected.has(asset.id)) this.#toggle(asset, list);
+          this.select();
+        }}
+      >${this.#thumbTemplate(list, asset)}<span
+          data-cl-part="picker-check"
+          aria-hidden="true"
+        >${iconTemplate("check", this.#options.icons)}</span>${this.#nameTemplate(asset)}${this.#tagTemplate(asset)}</div>
+    `;
+  }
+
+  #thumbTemplate(list: SourceList, asset: PickedAsset): TemplateResult {
+    return asset.previewUrl && isSafeMediaUrl(asset.previewUrl)
+      ? html`<img
+          data-cl-part="picker-thumb"
+          src=${asset.previewUrl}
+          alt=""
+          loading="lazy"
+          decoding="async"
+        />`
+      : html`<span
+          data-cl-part="picker-thumb"
+          data-cl-kind="file"
+          aria-hidden="true"
+        >${this.#fileIconNode(list, asset)}</span>`;
+  }
+
+  #nameTemplate(asset: PickedAsset): TemplateResult {
+    return html`<span
+      data-cl-part="picker-name"
+      title=${asset.name}
+      dir="auto"
+    >${asset.name}</span>`;
+  }
+
+  /** What a source's list is doing, when it's empty, and more of it. */
+  #moreTemplate(list: SourceList): TemplateResult {
+    const m = this.#messages;
+    const { errorCode: error, loading } = list;
+    const items = list.visible;
+    const empty =
+      !loading &&
+      !error &&
+      items.length === 0 &&
+      (Boolean(this.#search) || Boolean(list.source.accept) || list.folders.length === 0);
+    const statusText = loading
+      ? m.pickerLoading!
+      : error
+        ? (m[error] ?? "") || m.pickerFailed!
+        : empty
+          ? this.#search
+            ? m.pickerNoMatches!
+            : m.pickerEmpty!
+          : "";
+    // With nothing listed, the status stands in for the files.
+    const tone: NoticeTone | undefined =
+      items.length || !statusText ? undefined : loading ? "loading" : error ? "error" : "empty";
+    return html`
       <div data-cl-part="picker-more" data-cl-notice=${tone ?? nothing}>
         <p data-cl-part="picker-status" role="status" data-cl-state=${error ? "error" : nothing} ?hidden=${!statusText}>${
-          this.#loading ? loadingTemplate(statusText, this.#options.icons) : statusText
+          loading ? loadingTemplate(statusText, this.#options.icons) : statusText
         }</p>
         ${
-          !statusText && this.#announcement
-            ? html`<span data-cl-part="sr" aria-live="polite">${this.#announcement}</span>`
+          !statusText && list.announcement
+            ? html`<span data-cl-part="sr" aria-live="polite">${list.announcement}</span>`
             : nothing
         }
         <button
           type="button"
           data-cl-button="outline"
           ?hidden=${!error}
-          @click=${() => void this.#load()}
+          @click=${() => void list.load()}
         >${m.retry}</button>
         <button
           type="button"
           data-cl-button="outline"
           data-cl-part="picker-more-button"
-          ?hidden=${this.#loading || Boolean(error) || !this.#cursor}
-          @click=${() => void this.#load(true)}
+          ?hidden=${loading || Boolean(error) || !list.cursor}
+          @click=${(event: Event) => void this.#loadMore(list, event.currentTarget as HTMLElement)}
         >${m.pickerLoadMore}</button>
-      </div>
-      <div data-cl-part="picker-footer">
-        <span data-cl-part="picker-count" aria-live="polite">${countText}</span>
-        ${this.#actionsTemplate()}
-        <button
-          type="button"
-          data-cl-button="outline"
-          ?hidden=${!this.#options.onCancel}
-          @click=${() => this.#options.onCancel?.()}
-        >${m.pickerCancel}</button>
-        <button
-          type="button"
-          data-cl-button="primary"
-          ?hidden=${!this.#options.onSelect}
-          ?disabled=${!this.#canSelect}
-          @click=${() => this.#select()}
-        >${m.pickerSelect}</button>
-      </div>
       </div>
     `;
   }
 
-  #focusActive() {
-    if (!this.#active) return;
-    this.#gridElement()
-      ?.querySelector<HTMLElement>(`[data-cl-asset-id="${CSS.escape(this.#active)}"]`)
+  #countTemplate(): TemplateResult {
+    const count = this.#selected.size;
+    return html`<span data-cl-part="picker-count" aria-live="polite">${
+      count ? formatMessage(this.#messages.pickerSelectedCount, { count: String(count) }) : ""
+    }</span>`;
+  }
+
+  #cancelTemplate(): TemplateResult {
+    return html`<button
+      type="button"
+      data-cl-button="outline"
+      ?hidden=${!this.#options.onCancel}
+      @click=${() => this.#options.onCancel?.()}
+    >${this.#messages.pickerCancel}</button>`;
+  }
+
+  #selectTemplate(): TemplateResult {
+    return html`<button
+      type="button"
+      data-cl-button="primary"
+      ?hidden=${!this.#options.onSelect}
+      ?disabled=${!this.#canSelect}
+      @click=${() => this.select()}
+    >${this.#messages.pickerSelect}</button>`;
+  }
+
+  #focusActive(list = this.#lists[0]) {
+    if (!list?.active) return;
+    this.#gridOf(list)
+      ?.querySelector<HTMLElement>(`[data-cl-asset-id="${CSS.escape(list.active)}"]`)
       ?.focus();
   }
 
   /** How many options sit in a row of the grid, from computed tracks or laid-out rows. */
-  #columns() {
-    const grid = this.#gridElement();
-    if (!grid) return 1;
+  #columns(grid: HTMLElement) {
     if (typeof getComputedStyle === "function") {
       const tracks = getComputedStyle(grid).gridTemplateColumns.trim().split(/\s+/);
       if (tracks.length > 0 && tracks.every((track) => track.endsWith("px"))) return tracks.length;
     }
-    const options = [...grid.children] as HTMLElement[];
+    const options = [...grid.querySelectorAll<HTMLElement>('[role="option"]')];
     const top = options[0]?.offsetTop;
     const columns = options.findIndex((option) => option.offsetTop !== top);
     return columns > 0 ? columns : Math.max(1, options.length);
   }
 
-  #onGridKey(event: KeyboardEvent) {
-    const grid = this.#gridElement();
-    if (!grid) return;
-    const items = this.#visible;
-    const index = items.findIndex((item) => item.id === this.#active);
+  #onGridKey(event: KeyboardEvent, list: SourceList) {
+    const grid = event.currentTarget as HTMLElement;
+    const items = list.visible;
+    const index = items.findIndex((item) => item.id === list.active);
     if (index < 0) return;
-    const columns = this.#columns();
+    const columns = this.#columns(grid);
     const last = items.length - 1;
     const rtl =
       typeof getComputedStyle === "function" && getComputedStyle(grid).direction === "rtl";
@@ -1258,34 +1479,46 @@ class Picker implements MediaPicker {
     };
     if (event.key in moves) {
       event.preventDefault();
-      const previousActive = this.#active;
+      const previousActive = list.active;
       const next = Math.min(last, Math.max(0, moves[event.key]!));
-      this.#active = items[next]!.id;
-      if (previousActive && previousActive !== this.#active) {
+      list.active = items[next]!.id;
+      if (previousActive && previousActive !== list.active) {
         grid
           .querySelector<HTMLElement>(`[data-cl-asset-id="${CSS.escape(previousActive)}"]`)
           ?.setAttribute("tabindex", "-1");
       }
       const nextOption = grid.querySelector<HTMLElement>(
-        `[data-cl-asset-id="${CSS.escape(this.#active)}"]`,
+        `[data-cl-asset-id="${CSS.escape(list.active)}"]`,
       );
       nextOption?.setAttribute("tabindex", "0");
       nextOption?.focus();
     } else if (event.key === " ") {
       event.preventDefault();
-      this.#toggle(items[index]!);
+      this.#toggle(items[index]!, list);
     } else if (event.key === "Enter") {
       event.preventDefault();
-      if (!this.#selected.has(items[index]!.id)) this.#toggle(items[index]!);
-      this.#select();
+      if (!this.#selected.has(items[index]!.id)) this.#toggle(items[index]!, list);
+      this.select();
     }
   }
 }
 
-/** Mounts the media picker into `root`, which it owns until `destroy`. */
-export const createMediaPicker = (root: HTMLElement, options: MediaPickerOptions): MediaPicker =>
-  new Picker(root, options);
+/**
+ * Mounts the media picker into `root`, which it owns until `destroy`. With `layout`, what's inside
+ * `root` is the app's, and the picker draws only the parts the app gave a place.
+ */
+export const createMediaPicker = (
+  root: HTMLElement,
+  options: MediaPickerOptions,
+  layout?: PieceLayout,
+): MediaPicker => new Picker(root, options, layout);
 
 /** The picker's first page, or that it's loading, until it mounts. */
 export const pickerPreviewHtml = (options: Partial<MediaPickerOptions>): string =>
   new Picker(ServerRoot.element(), options as MediaPickerOptions).html();
+
+/** The picker as a server draws it for a layout of the app's own: its parts, and its state. */
+export const pickerPreview = (options: MediaPickerOptions): PiecesPreview<MediaPickerState> => {
+  const picker = new Picker(ServerRoot.element(), options);
+  return { templates: (name, key) => picker.piece(name, key), state: picker.state };
+};

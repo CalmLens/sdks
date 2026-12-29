@@ -20,6 +20,8 @@ export const REVIEW_RULES = `
 }
 [data-cl-widget="reviews"] *::before, [data-cl-widget="reviews"] *::after { box-sizing: border-box; }
 [data-cl-widget="reviews"] [hidden] { display: none; }
+/* A review keeps its line breaks wherever the app puts it. */
+:where([data-cl-piece="review-body"]) { white-space: pre-wrap; overflow-wrap: anywhere; }
 [data-cl-part="reviews-content"] { display: grid; gap: 20px; padding: var(--calmlens-reviews-padding, 0); }
 [data-cl-part="reviews-header"] {
   display: grid;

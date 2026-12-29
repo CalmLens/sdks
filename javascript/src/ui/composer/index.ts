@@ -17,6 +17,7 @@ export {
   type ComposerAttachment,
   type ComposerBundleStart,
   type ComposerOptions,
+  type ComposerState,
   type ComposerSubmission,
   type ComposerSubmittedResult,
   type ComposerWidget,

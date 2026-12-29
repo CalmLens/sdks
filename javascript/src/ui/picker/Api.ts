@@ -34,6 +34,7 @@ export interface PickerPage {
 
 /** What the client token lets its holder do besides list files. */
 export interface PickerPermissions {
+  upload: boolean;
   /** The uploader new files go through. */
   uploaderId?: string;
   /** Rename files and change their alt text. */
@@ -144,6 +145,7 @@ export class PickerApi {
     if (!this.#token) return undefined;
     const claims = decodeClientToken(this.#token)?.claims;
     return {
+      upload: Boolean(claims?.u?.u),
       uploaderId: claims?.u?.u,
       update: claims?.w === true,
       delete: claims?.d === true,

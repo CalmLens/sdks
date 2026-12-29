@@ -23,7 +23,15 @@ import {
   turnClockwise,
   turnCropArea,
 } from "./CropArea";
-import { type CropChoice, createCropTools, getCropChoices, MAX_ZOOM } from "./Tools";
+import {
+  type CropActions,
+  type CropChoice,
+  type CropToolsState,
+  createCropFrame,
+  createCropTools,
+  getCropChoices,
+  MAX_ZOOM,
+} from "./Tools";
 
 /** The edges first, so a corner is on top where they meet. */
 const HANDLES: readonly Handle[] = ["n", "e", "s", "w", "nw", "ne", "sw", "se"];
@@ -48,21 +56,35 @@ export const loadCropImage = async (src: string): Promise<HTMLImageElement | und
   return image.naturalWidth && image.naturalHeight ? image : undefined;
 };
 
-export interface CropPanelOptions extends Pick<CropOptions, "aspectRatio" | "shapes"> {
+interface CropControlsOptions extends Pick<CropOptions, "aspectRatio" | "shapes"> {
   image: HTMLImageElement;
   /** The image's size, when what's shown is a smaller copy. */
   natural: Size;
   messages: CalmLensMessages;
-  icons?: WidgetIcons;
-  label?: string;
   disabled?: boolean;
-  /** Buttons beside the one that starts again. */
-  actions?: readonly HTMLElement[];
   onChange?: (crop: ImageCrop) => void;
+  /** Shows the buttons as `tools` has them, and what's in the frame in it. */
+  onDraw: () => void;
 }
 
-export interface CropPanel {
-  element: HTMLElement;
+export interface CropPanelOptions extends Omit<CropControlsOptions, "onDraw"> {
+  icons?: WidgetIcons;
+  label?: string;
+  /** Buttons beside the one that starts again. */
+  actions?: readonly HTMLElement[];
+}
+
+/** The image with what is selected of it, for a frame and buttons drawn elsewhere. */
+export interface CropControls {
+  /** What goes in the frame. */
+  readonly contents: HTMLElement[];
+  readonly frameEvents: Record<string, (event: any) => void>;
+  readonly choices: readonly CropChoice[];
+  readonly tools: CropToolsState;
+  /** What the buttons do when pressed. */
+  readonly actions: CropActions;
+  /** Starts again. The button for it also moves the focus, as it goes. */
+  reset(): void;
   /** What is selected, in the turned image's own pixels. */
   readonly state: { area: CropArea; turn: CropTurn; shape: Shape };
   readonly crop: ImageCrop;
@@ -74,17 +96,19 @@ export interface CropPanel {
   focus(): void;
 }
 
-export const createCropPanel = ({
+export interface CropPanel extends CropControls {
+  element: HTMLElement;
+}
+
+export const createCropControls = ({
   image,
   natural,
   messages,
-  icons,
-  label,
   disabled,
-  actions = [],
   onChange,
+  onDraw,
   ...options
-}: CropPanelOptions): CropPanel => {
+}: CropControlsOptions): CropControls => {
   const choices = getCropChoices(options, messages, natural);
 
   let reported = "";
@@ -111,15 +135,19 @@ export const createCropPanel = ({
   );
   const dimensions = el("output", { "data-cl-part": "crop-size" });
   const stage = el("div", { "data-cl-part": "crop-stage" }, [image, selection]);
-  const frame = el("div", { "data-cl-part": "crop-frame" }, [stage, dimensions]);
   // Without the stylesheet too, or the image would resize the frame it is fitted to
-  frame.style.position = "relative";
   for (const part of [stage, image, selection]) part.style.position = "absolute";
 
+  /** The frame's size, which is none while the app shows no frame. */
+  const getRoom = () => {
+    const { clientWidth: width = 0, clientHeight: height = 0 } = stage.parentElement ?? {};
+    return { width, height };
+  };
   /** CSS pixels to one of the image's. */
   const getScale = () => {
-    const width = frame.clientWidth - 2 * FRAME_PADDING;
-    const height = frame.clientHeight - 2 * FRAME_PADDING;
+    const room = getRoom();
+    const width = room.width - 2 * FRAME_PADDING;
+    const height = room.height - 2 * FRAME_PADDING;
     // Nothing is laid out yet
     if (width <= 0) return zoom;
     return (
@@ -128,13 +156,14 @@ export const createCropPanel = ({
   };
   /** Keeps an image larger than the frame over it, and any other in its middle. */
   const keepInFrame = (scale: number) => {
-    const keep = (value: number, side: number, room: number) => {
-      const half = (room / 2 - FRAME_PADDING) / scale;
+    const room = getRoom();
+    const keep = (value: number, side: number, length: number) => {
+      const half = (length / 2 - FRAME_PADDING) / scale;
       return half * 2 >= side ? side / 2 : clamp(value, half, side - half);
     };
     center = {
-      x: keep(center.x, size.width, frame.clientWidth),
-      y: keep(center.y, size.height, frame.clientHeight),
+      x: keep(center.x, size.width, room.width),
+      y: keep(center.y, size.height, room.height),
     };
   };
   const isUnchanged = () => {
@@ -149,7 +178,24 @@ export const createCropPanel = ({
       )
     );
   };
+  const resizes =
+    typeof ResizeObserver === "undefined" ? undefined : new ResizeObserver(() => draw());
+  let isStarted = false;
+  let watched: HTMLElement | undefined;
+  /** Follows the size of the frame, or until there is one, the stage, whose size changes in it. */
+  const watchFrame = () => {
+    const frame = stage.parentElement;
+    const next = frame ?? stage;
+    if (!isStarted || next === watched) return;
+    if (watched) resizes?.unobserve(watched);
+    watched = next;
+    resizes?.observe(next);
+    if (frame && getComputedStyle(frame).position === "static") frame.style.position = "relative";
+  };
   const draw = () => {
+    onDraw();
+    watchFrame();
+    const room = getRoom();
     const scale = getScale();
     keepInFrame(scale);
     const width = size.width * scale;
@@ -157,8 +203,8 @@ export const createCropPanel = ({
     Object.assign(stage.style, {
       width: `${width}px`,
       height: `${height}px`,
-      left: `${frame.clientWidth / 2 - center.x * scale}px`,
-      top: `${frame.clientHeight / 2 - center.y * scale}px`,
+      left: `${room.width / 2 - center.x * scale}px`,
+      top: `${room.height / 2 - center.y * scale}px`,
     });
     const isSideways = turn.quarters % 2 === 1;
     Object.assign(image.style, {
@@ -176,17 +222,6 @@ export const createCropPanel = ({
     selection.dataset.clShape = choice.shape;
     selection.toggleAttribute("data-cl-ratio", Boolean(choice.ratio));
     dimensions.textContent = `${Math.round(area.width)} × ${Math.round(area.height)}`;
-    for (const [index, button] of choiceButtons.entries())
-      button.setAttribute("aria-pressed", String(choices[index] === choice));
-    slider.value = String(zoom);
-    slider.setAttribute("aria-valuetext", `${Math.round(zoom * 100)}%`);
-    zoomOut.disabled = zoom <= 1;
-    zoomIn.disabled = zoom >= MAX_ZOOM;
-    reset.hidden = isUnchanged();
-    for (const control of disabled
-      ? [...choiceButtons, rotate, mirror, zoomOut, slider, zoomIn, reset]
-      : [])
-      control.disabled = true;
     const crop = toImageCrop(area, natural, turn, choice.shape);
     const key = JSON.stringify(crop);
     if (reported && key !== reported) onChange?.(crop);
@@ -216,57 +251,41 @@ export const createCropPanel = ({
     draw();
   };
 
-  const tools = createCropTools(pageDraw, {
-    choices,
-    messages,
-    icons,
-    resetElsewhere: actions.length > 0,
-  });
-  const { choiceButtons, rotate, mirror, zoomOut, slider, zoomIn, reset } = tools;
-  for (const [index, button] of choiceButtons.entries())
-    button.addEventListener("click", () => {
-      const next = choices[index]!;
-      if (choice !== next) start(next);
-    });
-  rotate.addEventListener("click", () => {
-    area = turnCropArea(area, size);
-    size = { width: size.height, height: size.width };
-    turn = turnClockwise(turn);
-    // A ratio is of what is seen, so a turned one no longer has it
-    if (choice.ratio && choice.ratio !== 1) area = largestCropArea(size, choice.ratio);
-    zoom = 1;
-    draw();
-  });
-  mirror.addEventListener("click", () => {
-    area = mirrorCropArea(area, size);
-    center = { ...center, x: size.width - center.x };
-    turn = { ...turn, mirrored: !turn.mirrored };
-    draw();
-  });
-  zoomOut.addEventListener("click", () => zoomToArea(zoom / ZOOM_STEP));
-  zoomIn.addEventListener("click", () => zoomToArea(zoom * ZOOM_STEP));
-  slider.addEventListener("input", () => zoomToArea(Number(slider.value)));
-  reset.addEventListener("click", () => {
+  const reset = () => {
     turn = { quarters: 0, mirrored: false };
     size = natural;
     start(choices[0]!);
-    // It has just gone from under the focus
-    selection.focus({ preventScroll: true });
-  });
-  const panel = el(
-    "div",
-    {
-      "data-cl-part": "crop",
-      "data-cl-disabled": disabled,
-      role: "group",
-      "aria-label": label || messages.cropTitle,
+  };
+  const focus = () => selection.focus({ preventScroll: true });
+  const actions: CropActions = {
+    choose(index) {
+      const next = choices[index]!;
+      if (choice !== next) start(next);
     },
-    [
-      frame,
-      tools.element,
-      actions.length > 0 && el("div", { "data-cl-part": "crop-actions" }, [reset, ...actions]),
-    ],
-  );
+    rotate() {
+      area = turnCropArea(area, size);
+      size = { width: size.height, height: size.width };
+      turn = turnClockwise(turn);
+      // A ratio is of what is seen, so a turned one no longer has it
+      if (choice.ratio && choice.ratio !== 1) area = largestCropArea(size, choice.ratio);
+      zoom = 1;
+      draw();
+    },
+    mirror() {
+      area = mirrorCropArea(area, size);
+      center = { ...center, x: size.width - center.x };
+      turn = { ...turn, mirrored: !turn.mirrored };
+      draw();
+    },
+    zoomOut: () => zoomToArea(zoom / ZOOM_STEP),
+    zoomIn: () => zoomToArea(zoom * ZOOM_STEP),
+    zoomTo: zoomToArea,
+    reset() {
+      reset();
+      // It has just gone from under the focus
+      focus();
+    },
+  };
 
   const pointAt = ({ clientX, clientY }: { clientX: number; clientY: number }): Point => {
     const { left, top } = stage.getBoundingClientRect();
@@ -308,7 +327,7 @@ export const createCropPanel = ({
     if (!pointers.delete(event.pointerId)) return;
     pinch = undefined;
     drag = undefined;
-    frame.removeAttribute("data-cl-dragging");
+    stage.parentElement?.removeAttribute("data-cl-dragging");
     if (!pointers.size) stopFollowing();
   };
   const stopFollowing = () => {
@@ -316,7 +335,7 @@ export const createCropPanel = ({
     window.removeEventListener("pointerup", onEnd);
     window.removeEventListener("pointercancel", onEnd);
   };
-  frame.addEventListener("pointerdown", (event) => {
+  const onPointerDown = (event: PointerEvent) => {
     if (disabled || event.button !== 0 || pointers.size > 1) return;
     event.preventDefault();
     selection.focus({ preventScroll: true });
@@ -360,24 +379,20 @@ export const createCropPanel = ({
         draw();
       };
     }
-    frame.toggleAttribute("data-cl-dragging", Boolean(drag));
-  });
-  frame.addEventListener(
-    "wheel",
-    (event) => {
-      // A trackpad's pinch is a wheel with Control. Otherwise the page scrolls, unless zoomed in.
-      if (event.ctrlKey || event.metaKey) {
-        event.preventDefault();
-        zoomTo(zoom * Math.exp(-event.deltaY / 200), pointAt(event));
-      } else if (zoom > 1) {
-        event.preventDefault();
-        const scale = getScale();
-        center = { x: center.x + event.deltaX / scale, y: center.y + event.deltaY / scale };
-        draw();
-      }
-    },
-    { passive: false },
-  );
+    stage.parentElement?.toggleAttribute("data-cl-dragging", Boolean(drag));
+  };
+  const onWheel = (event: WheelEvent) => {
+    // A trackpad's pinch is a wheel with Control. Otherwise the page scrolls, unless zoomed in.
+    if (event.ctrlKey || event.metaKey) {
+      event.preventDefault();
+      zoomTo(zoom * Math.exp(-event.deltaY / 200), pointAt(event));
+    } else if (zoom > 1) {
+      event.preventDefault();
+      const scale = getScale();
+      center = { x: center.x + event.deltaX / scale, y: center.y + event.deltaY / scale };
+      draw();
+    }
+  };
   selection.addEventListener("keydown", (event) => {
     const step = Math.max(1, (Math.max(size.width, size.height) * KEY_STEP) / zoom);
     const [dx, dy] = {
@@ -406,11 +421,16 @@ export const createCropPanel = ({
     if (zoom > 1) center = middleOfArea();
     draw();
   });
-  const resizes =
-    typeof ResizeObserver === "undefined" ? undefined : new ResizeObserver(() => draw());
 
   return {
-    element: panel,
+    contents: [stage, dimensions],
+    frameEvents: { pointerdown: onPointerDown, wheel: onWheel },
+    choices,
+    get tools() {
+      return { choice: choices.indexOf(choice), zoom, changed: !isUnchanged(), disabled };
+    },
+    actions,
+    reset,
     get state() {
       return { area, turn, shape: choice.shape };
     },
@@ -437,13 +457,79 @@ export const createCropPanel = ({
       draw();
     },
     start() {
+      isStarted = true;
       draw();
-      resizes?.observe(frame);
     },
     stop() {
+      isStarted = false;
+      watched = undefined;
       resizes?.disconnect();
       stopFollowing();
     },
-    focus: () => selection.focus({ preventScroll: true }),
+    focus,
   };
+};
+
+/** The image and its buttons in the uploader's, picker's and cropper's own layout. */
+export const createCropPanel = ({
+  icons,
+  label,
+  actions: buttons = [],
+  ...options
+}: CropPanelOptions): CropPanel => {
+  const { messages, disabled } = options;
+  const controls = createCropControls({ ...options, onDraw: () => show() });
+  const { choices, actions } = controls;
+  const frame = createCropFrame(pageDraw, controls.contents);
+  frame.style.position = "relative";
+  frame.addEventListener("pointerdown", controls.frameEvents.pointerdown!);
+  frame.addEventListener("wheel", controls.frameEvents.wheel!, { passive: false });
+
+  const tools = createCropTools(pageDraw, {
+    choices,
+    messages,
+    icons,
+    resetElsewhere: buttons.length > 0,
+  });
+  const { choiceButtons, rotate, mirror, zoomOut, slider, zoomIn, reset } = tools;
+  for (const [index, button] of choiceButtons.entries())
+    button.addEventListener("click", () => actions.choose(index));
+  for (const [button, press] of [
+    [rotate, actions.rotate],
+    [mirror, actions.mirror],
+    [zoomOut, actions.zoomOut],
+    [zoomIn, actions.zoomIn],
+    [reset, actions.reset],
+  ] as const)
+    button.addEventListener("click", press);
+  slider.addEventListener("input", () => actions.zoomTo(Number(slider.value)));
+  const show = () => {
+    const { choice, zoom, changed } = controls.tools;
+    for (const [index, button] of choiceButtons.entries())
+      button.setAttribute("aria-pressed", String(index === choice));
+    slider.value = String(zoom);
+    slider.setAttribute("aria-valuetext", `${Math.round(zoom * 100)}%`);
+    zoomOut.disabled = zoom <= 1;
+    zoomIn.disabled = zoom >= MAX_ZOOM;
+    reset.hidden = !changed;
+    for (const control of disabled
+      ? [...choiceButtons, rotate, mirror, zoomOut, slider, zoomIn, reset]
+      : [])
+      control.disabled = true;
+  };
+  const element = el(
+    "div",
+    {
+      "data-cl-part": "crop",
+      "data-cl-disabled": disabled,
+      role: "group",
+      "aria-label": label || messages.cropTitle,
+    },
+    [
+      frame,
+      tools.element,
+      buttons.length > 0 && el("div", { "data-cl-part": "crop-actions" }, [reset, ...buttons]),
+    ],
+  );
+  return Object.assign(controls, { element });
 };

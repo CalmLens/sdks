@@ -1,11 +1,14 @@
 // A video's frames along its length, which are also its controls. Every binding mounts this one.
 
 import { type Child, type Draw, pageDraw } from "../Dom";
+import type { PiecesPreview } from "../MountedWidget";
+import type { PieceLayout } from "../Pieces";
 import {
   TIMELINE_OPTION_NAMES,
   Timeline,
   type TimelineOptions,
   type TimelineWidget,
+  type TimelineWidgetState,
   timelinePreview,
 } from "../timeline/Timeline";
 
@@ -27,20 +30,25 @@ export type FilmstripWidget = TimelineWidget<FilmstripOptions>;
 const MIN_FRAMES = 4;
 const MAX_FRAMES = 16;
 
-const strip = (draw: Draw): Child[] => [
-  draw.el("div", {
-    "data-cl-part": "filmstrip-frames",
-    "data-cl-art": true,
-    "aria-hidden": "true",
-  }),
+const strip = (draw: Draw, frames: HTMLCanvasElement[] = []): Child[] => [
+  draw.el(
+    "div",
+    { "data-cl-part": "filmstrip-frames", "data-cl-art": true, "aria-hidden": "true" },
+    frames,
+  ),
 ];
 
-const preview = /* @__PURE__ */ timelinePreview<FilmstripOptions>("filmstrip", strip);
+const preview = /* @__PURE__ */ timelinePreview<FilmstripOptions>("filmstrip", (draw) =>
+  strip(draw),
+);
 
 /** The filmstrip as it first shows, for a server to send: its frames come from the browser. */
 export const renderFilmstripPreview = (options: FilmstripOptions): string => preview.html(options);
 /** The attributes on the filmstrip's own element, for a server to send. */
 export const filmstripServerRoot = (options: FilmstripOptions) => preview.root(options);
+/** The filmstrip's parts as they first show, for a layout of the app's own. */
+export const filmstripPieces = (options: FilmstripOptions): PiecesPreview<TimelineWidgetState> =>
+  preview.pieces(options);
 
 class Filmstrip extends Timeline<FilmstripOptions> {
   #src: string | undefined;
@@ -55,16 +63,12 @@ class Filmstrip extends Timeline<FilmstripOptions> {
     super.destroy();
   }
 
-  protected override art(): Child[] {
-    return strip(pageDraw);
+  protected override art(draw: Draw): Child[] {
+    return strip(draw, this.#frames);
   }
 
   protected override artKey(): unknown {
     return "";
-  }
-
-  protected override drawn(track: HTMLElement): void {
-    track.querySelector('[data-cl-part="filmstrip-frames"]')?.replaceChildren(...this.#frames);
   }
 
   protected override load(): void {
@@ -120,8 +124,8 @@ class Filmstrip extends Timeline<FilmstripOptions> {
       () => {
         const { videoWidth: width, videoHeight: height, duration } = video;
         const box = this.root.querySelector('[data-cl-part="filmstrip-frames"]');
-        if (!width || !height || !Number.isFinite(duration) || !box) return;
-        const { width: boxWidth, height: boxHeight } = box.getBoundingClientRect();
+        if (!width || !height || !Number.isFinite(duration)) return;
+        const { width: boxWidth = 0, height: boxHeight = 0 } = box?.getBoundingClientRect() ?? {};
         const fits = Math.round(boxWidth / ((boxHeight || 1) * (width / height)));
         const count = Math.min(MAX_FRAMES, Math.max(MIN_FRAMES, fits || 0));
         // Twice the strip's height, for sharp screens.
@@ -132,7 +136,8 @@ class Filmstrip extends Timeline<FilmstripOptions> {
           canvas.height = Math.round(height * scale);
           return canvas;
         });
-        box.replaceChildren(...this.#frames);
+        if (this.layout) this.redraw();
+        else box?.replaceChildren(...this.#frames);
         seek();
       },
       { signal, once: true },
@@ -155,5 +160,8 @@ class Filmstrip extends Timeline<FilmstripOptions> {
 }
 
 /** Makes an element a video's frames and its controls. */
-export const createFilmstrip = (root: HTMLElement, options: FilmstripOptions): FilmstripWidget =>
-  new Filmstrip(root, "filmstrip", options).mount();
+export const createFilmstrip = (
+  root: HTMLElement,
+  options: FilmstripOptions,
+  layout?: PieceLayout,
+): FilmstripWidget => new Filmstrip(root, "filmstrip", options, layout).mount();

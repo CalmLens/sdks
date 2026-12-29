@@ -1,5 +1,8 @@
 import { WIDGET_STYLES } from "../WidgetStyles";
 
+/** The frame, whether the widget drew its element or the app did. */
+const FRAME = ':is([data-cl-part="crop-frame"], [data-cl-piece="crop-frame"])';
+
 /** The crop controls, in the uploader and on their own. */
 export const CROP_RULES = `
 [data-cl-part="crop"] { display: flex; flex-direction: column; gap: 12px; }
@@ -7,6 +10,10 @@ export const CROP_RULES = `
 [data-cl-part="crop-frame"] {
   position: relative; overflow: hidden; min-block-size: min(50vh, 360px); border-radius: var(--calmlens-radius);
   background: #18181b; touch-action: none; user-select: none; -webkit-user-select: none;
+}
+/* What the frame can't work without, on an element the app places. */
+:where([data-cl-piece="crop-frame"]) {
+  position: relative; overflow: hidden; min-block-size: 240px; touch-action: none; user-select: none; -webkit-user-select: none;
 }
 [data-cl-part="crop-stage"] {
   position: absolute; line-height: 0;
@@ -29,7 +36,7 @@ export const CROP_RULES = `
     linear-gradient(to right, transparent 33.3%, rgb(255 255 255 / 0.6) 33.3% calc(33.3% + 1px), transparent calc(33.3% + 1px) 66.6%, rgb(255 255 255 / 0.6) 66.6% calc(66.6% + 1px), transparent calc(66.6% + 1px)),
     linear-gradient(to bottom, transparent 33.3%, rgb(255 255 255 / 0.6) 33.3% calc(33.3% + 1px), transparent calc(33.3% + 1px) 66.6%, rgb(255 255 255 / 0.6) 66.6% calc(66.6% + 1px), transparent calc(66.6% + 1px));
 }
-[data-cl-part="crop-frame"][data-cl-dragging] [data-cl-part="crop-area"]::before,
+${FRAME}[data-cl-dragging] [data-cl-part="crop-area"]::before,
 [data-cl-part="crop-area"]:focus-visible::before { opacity: 1; }
 /* Each is larger than it looks, mostly outside the selection so a small one can still be moved. */
 [data-cl-part="crop-handle"] { position: absolute; }
@@ -64,7 +71,7 @@ export const CROP_RULES = `
   background: rgb(0 0 0 / 0.75); color: #fff; font-size: 0.8125em; line-height: 1.4; font-variant-numeric: tabular-nums;
   white-space: nowrap; pointer-events: none; opacity: 0;
 }
-[data-cl-part="crop-frame"][data-cl-dragging] [data-cl-part="crop-size"] { opacity: 1; }
+${FRAME}[data-cl-dragging] [data-cl-part="crop-size"] { opacity: 1; }
 [data-cl-part="crop-tools"], [data-cl-part="crop-shapes"], [data-cl-part="crop-adjust"], [data-cl-part="crop-actions"] {
   display: flex; flex-wrap: wrap; align-items: center; gap: 4px;
 }
@@ -90,13 +97,13 @@ export const CROP_RULES = `
   [data-cl-part="crop-shapes"] [aria-pressed="true"] { border-color: Highlight; }
 }
 [data-cl-part="crop"], [data-cl-part="crop-frame"] { flex: 1 0 auto; }
-[data-cl-part="crop"][data-cl-disabled] [data-cl-part="crop-handle"] { display: none; }
-[data-cl-part="crop"][data-cl-disabled] [data-cl-part="crop-area"] { cursor: default; }
-[data-cl-widget="cropper"]:not([hidden]) { display: flex; flex-direction: column; }
+:is([data-cl-part="crop"], [data-cl-piece="crop-frame"])[data-cl-disabled] [data-cl-part="crop-handle"] { display: none; }
+:is([data-cl-part="crop"], [data-cl-piece="crop-frame"])[data-cl-disabled] [data-cl-part="crop-area"] { cursor: default; }
+[data-cl-widget="cropper"]:not([hidden]):where(:not([data-cl-composed])) { display: flex; flex-direction: column; }
 /* Kept in its place, so the page around it doesn't move. */
 [data-cl-widget="cropper"] [data-cl-part="crop-tools"] [hidden] { display: inline-block; visibility: hidden; }
 /* Until it can be cropped, the image is where it will be. */
-[data-cl-part="crop-frame"] > [data-cl-part="crop-image"] {
+${FRAME} > [data-cl-part="crop-image"] {
   inset: 20px; inline-size: calc(100% - 40px); block-size: calc(100% - 40px); object-fit: contain;
 }
 /* What the crop's shadow makes of it, so it doesn't darken. */

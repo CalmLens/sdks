@@ -224,7 +224,7 @@ export const CalmLensAudio = /* @__PURE__ */ defineComponent({
 export const CalmLensMediaPicker = /* @__PURE__ */ defineComponent({
   name: "CalmLensMediaPicker",
   props: {
-    projectId: { type: String, required: true as const },
+    projectId: /* @__PURE__ */ optional(String),
     initialPage: /* @__PURE__ */ optional(Object as PropType<PickerPage>),
     token: /* @__PURE__ */ optional(String),
     getToken: /* @__PURE__ */ optional(Function as PropType<PickerTokenSource>),
@@ -237,6 +237,9 @@ export const CalmLensMediaPicker = /* @__PURE__ */ defineComponent({
       type: [Boolean, Object] as PropType<NonNullable<MediaPickerOptions["crop"]>>,
       default: false,
     },
+    sources: /* @__PURE__ */ optional(
+      Array as unknown as PropType<NonNullable<MediaPickerOptions["sources"]>>,
+    ),
     defaultSelected: /* @__PURE__ */ optional(
       Array as unknown as PropType<NonNullable<MediaPickerOptions["defaultSelected"]>>,
     ),
