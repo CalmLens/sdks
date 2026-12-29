@@ -1,5 +1,11 @@
 # @calmlens/sdk-go
 
+## 0.79.0
+
+### Minor Changes
+
+- 0363f08: Lenses take `renderOnUpload`, which renders each image through the lens as soon as it is uploaded and allowed, so the CDN has it ready. The `calmlens` CLI's configuration file takes it too.
+
 ## 0.78.0
 
 ### Minor Changes
