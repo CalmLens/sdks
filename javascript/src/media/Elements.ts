@@ -722,9 +722,8 @@ export class CalmLensAudioElement extends PlayerElement<HTMLAudioElement> {
     return this.#locale ?? (this.getAttribute("locale") || undefined);
   }
   set locale(value: LocaleInput | undefined) {
-    this.#locale = value;
-    if (typeof value === "string") setStringAttr(this, "locale", value);
-    else if (value === undefined) this.removeAttribute("locale");
+    this.#locale = typeof value === "string" ? undefined : value;
+    setStringAttr(this, "locale", typeof value === "string" ? value : undefined);
     this.render();
   }
 

@@ -1,13 +1,8 @@
 import { widgetButton } from "../Button";
-import { clearClassNames, syncClassNames, type WidgetClassNames } from "../ClassNames";
+import { clearClassNames, syncClassNames } from "../ClassNames";
 import { type Child, el, pageDraw } from "../Dom";
 import { renderWidgetCrashFallback } from "../ErrorFallback";
-import {
-  clearLocaleAttributes,
-  type LocaleInput,
-  resolveLocaleMessages,
-  syncLocaleAttributes,
-} from "../Locale";
+import { clearLocaleAttributes, resolveLocaleMessages, syncLocaleAttributes } from "../Locale";
 import type { ViewerOptions } from "./ViewerAsset";
 import { drawError, drawLoading } from "./ViewerContent";
 import { resolveViewerMessages, type ViewerMessages } from "./ViewerMessages";
@@ -79,9 +74,7 @@ export abstract class ViewerBase<O extends ViewerOptions> implements AssetViewer
   update(options: O): void {
     this.options = options;
     if (this.urls) this.urls.options = options;
-    const { asset, viewerClaims, label, messages } = options;
-    const classNames = (options as { classNames?: WidgetClassNames }).classNames;
-    const locale = (options as { locale?: LocaleInput }).locale;
+    const { asset, viewerClaims, label, messages, classNames, locale } = options;
     // The asset URL isn't part of the key: a fresh signed URL for the same asset loads nothing again.
     const key = JSON.stringify([
       asset.projectId,

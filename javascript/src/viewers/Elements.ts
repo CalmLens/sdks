@@ -4,6 +4,7 @@
 
 import type { ViewerClaims } from "../client/CalmLensTypes";
 import { type AttachableWidget, createElementWidget, type ElementOptions } from "../ui/Attach";
+import type { WidgetClassNames } from "../ui/ClassNames";
 import {
   BaseElement,
   claimsAttribute,
@@ -14,6 +15,7 @@ import {
   upgradeProperties,
 } from "../ui/ElementUtils";
 import type { WidgetIcons } from "../ui/Icons";
+import type { LocaleInput } from "../ui/Locale";
 import {
   ASSET_VIEWERS,
   type AssetViewer,
@@ -38,6 +40,8 @@ const VIEWERS_PROPERTIES = [
   "text",
   "icons",
   "messages",
+  "classNames",
+  "locale",
   "pdf",
 ] as const;
 
@@ -50,7 +54,14 @@ const VIEWERS_PROPERTIES = [
  * Dispatches `calmlens-unavailable` when the viewer cannot show the asset.
  */
 abstract class ViewerElement<K extends AssetViewerName> extends BaseElement {
-  static observedAttributes = ["src", "label", "viewer-claims", "page-size", "initial-page"];
+  static observedAttributes = [
+    "src",
+    "label",
+    "viewer-claims",
+    "page-size",
+    "initial-page",
+    "locale",
+  ];
 
   protected abstract readonly kind: K;
   #viewer?: AssetViewer<AssetViewerOptionsByKind[K]>;
@@ -62,6 +73,8 @@ abstract class ViewerElement<K extends AssetViewerName> extends BaseElement {
   #icons?: WidgetIcons;
   #messages?: Partial<ViewerMessages>;
   #pdf?: PdfAssetOptions;
+  #classNames?: WidgetClassNames;
+  #locale?: LocaleInput;
 
   get src(): string {
     return this.getAttribute("src") ?? "";
@@ -149,6 +162,25 @@ abstract class ViewerElement<K extends AssetViewerName> extends BaseElement {
     if (!this.#upgrading) this.#render();
   }
 
+  /** Your own CSS classes by part name, with `root` for the element itself. */
+  get classNames(): WidgetClassNames | undefined {
+    return this.#classNames;
+  }
+  set classNames(value: WidgetClassNames | undefined) {
+    this.#classNames = value;
+    if (!this.#upgrading) this.#render();
+  }
+
+  /** The language of its text: a registered tag or a `CalmLensLocale`. Also the `locale` attribute. */
+  get locale(): LocaleInput | undefined {
+    return this.#locale ?? (this.getAttribute("locale") || undefined);
+  }
+  set locale(value: LocaleInput | undefined) {
+    this.#locale = typeof value === "string" ? undefined : value;
+    setStringAttr(this, "locale", typeof value === "string" ? value : undefined);
+    if (!this.#upgrading) this.#render();
+  }
+
   /** Where a document viewer's pdf.js loads its worker, fonts and decoders from. */
   get pdf(): PdfAssetOptions | undefined {
     return this.#pdf;
@@ -189,6 +221,8 @@ abstract class ViewerElement<K extends AssetViewerName> extends BaseElement {
       text: this.#text,
       icons: this.#icons,
       messages: this.#messages,
+      classNames: this.#classNames,
+      locale: this.locale,
       pdf: this.#pdf,
       label: this.getAttribute("label") ?? undefined,
       viewerClaims: claimsAttribute(this),

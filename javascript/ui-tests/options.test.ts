@@ -9,8 +9,10 @@ import { DEFAULT_PAGE_STRIP_MESSAGES } from "../src/ui/pages/Messages";
 import { DEFAULT_PHOTO_EDITOR_MESSAGES } from "../src/ui/photos/Messages";
 import { DEFAULT_REVIEW_QUEUE_MESSAGES } from "../src/ui/queue/Messages";
 import { DEFAULT_REPORT_MESSAGES } from "../src/ui/report/Messages";
+import { DEFAULT_VIEWER_MESSAGES } from "../src/ui/viewers/ViewerMessages";
 import { BINDINGS, type Mounted } from "./bindings";
 import { MEDIA_BINDINGS } from "./media-bindings";
+import { VIEWER_BINDINGS } from "./viewer-bindings";
 import { WIDGET_BINDINGS, type WidgetName } from "./widget-mount";
 
 const ASSET = "https://cdn.calmlens.com/v1/assets/proj_1/ast_1";
@@ -27,6 +29,7 @@ const he: CalmLensLocale = {
   photos: translated(DEFAULT_PHOTO_EDITOR_MESSAGES),
   queue: translated(DEFAULT_REVIEW_QUEUE_MESSAGES),
   report: translated(DEFAULT_REPORT_MESSAGES),
+  viewer: translated(DEFAULT_VIEWER_MESSAGES),
 };
 
 const photo = (name = "photo.png") => new File([new Uint8Array(3)], name, { type: "image/png" });
@@ -343,3 +346,26 @@ for (const { name, mount } of WIDGET_BINDINGS) {
     },
   );
 }
+
+describe.each(VIEWER_BINDINGS)("$name asset viewers", (binding) => {
+  it.each(["text", "document", "spreadsheet"] as const)(
+    "shows a %s in its language, with its classes",
+    async (kind) => {
+      mounted = binding.mount(kind, {
+        src: ASSET,
+        asset: { id: "ast_1", projectId: "proj_1", type: "plaintext-document" },
+        // Still loading, which every kind says in words.
+        ...(kind === "document" ? {} : { getText: () => new Promise<string>(() => {}) }),
+        locale: he,
+        classNames: { root: "mine" },
+      });
+      await waitFor(() => {
+        const viewer = root("viewer");
+        expect(viewer.getAttribute("lang")).toBe("he");
+        expect(viewer.getAttribute("dir")).toBe("rtl");
+        expect(viewer.classList.contains("mine")).toBe(true);
+        expect(viewer.textContent).toContain("he:");
+      });
+    },
+  );
+});

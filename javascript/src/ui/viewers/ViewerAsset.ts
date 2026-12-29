@@ -1,5 +1,7 @@
 import type { AssetAvailability, ViewerClaims } from "../../client/CalmLensTypes";
+import type { WidgetClassNames } from "../ClassNames";
 import type { WidgetIcons } from "../Icons";
+import type { LocaleInput } from "../Locale";
 import type { ViewerMessages } from "./ViewerMessages";
 
 /** An asset's displayable file, as `content.rendered` describes it. */
@@ -125,6 +127,10 @@ export interface ViewerOptions {
   /** Replaces some or all of the text the viewer shows. */
   messages?: Partial<ViewerMessages>;
   icons?: WidgetIcons;
+  /** Your own CSS classes by part name, with `root` for the viewer's element. */
+  classNames?: WidgetClassNames;
+  /** The language of its text: a registered tag, such as `"es"`, or a `CalmLensLocale`. */
+  locale?: LocaleInput;
 }
 
 /** Where the text and spreadsheet viewers read their text. */

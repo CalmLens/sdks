@@ -1,5 +1,6 @@
 import { widgetButtonAttrs } from "../Button";
 import type { Child } from "../Dom";
+import { resolveLocaleMessages } from "../Locale";
 import { serverDraw } from "../ServerHtml";
 import { serverRoot } from "../ServerTheme";
 import type { SpreadsheetViewerOptions } from "./ViewerAsset";
@@ -25,7 +26,7 @@ type ViewerKind = "text" | "document" | "spreadsheet";
 
 /** The attributes a viewer sets on its own element, for the server's. */
 export const viewerServerRoot = (kind: ViewerKind, options: SpreadsheetViewerOptions) => ({
-  ...serverRoot("viewer"),
+  ...serverRoot("viewer", { classNames: options.classNames, locale: options.locale }),
   "data-cl-kind": kind,
   "data-cl-state": kind !== "document" && viewerText(options) !== undefined ? "loaded" : "loading",
 });
@@ -34,7 +35,9 @@ export const viewerServerRoot = (kind: ViewerKind, options: SpreadsheetViewerOpt
 export function renderViewerPreview(kind: ViewerKind, options: SpreadsheetViewerOptions): string {
   const { asset, label, pageSize } = options;
   const { el } = serverDraw;
-  const messages = resolveViewerMessages(options.messages);
+  const messages = resolveViewerMessages(
+    resolveLocaleMessages("viewer", options.locale, options.messages),
+  );
   const frame = (...children: Child[]) =>
     String(el("div", { "data-cl-part": "viewer-frame" }, children));
 

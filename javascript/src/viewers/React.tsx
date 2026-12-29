@@ -14,8 +14,10 @@ import {
   useRef,
   useState,
 } from "react";
+import { mergeClassNames } from "../ui/ClassNames";
 import { mergeIcons } from "../ui/Icons";
 import { useCalmLensContext } from "../ui/ReactContext";
+import { lookAttributes } from "../ui/ReactLook";
 import { viewerSheets } from "../ui/ReactStyleSheets";
 import { WidgetStyles } from "../ui/ReactStyles";
 import { WidgetErrorBoundary } from "../ui/ReactWidget";
@@ -74,6 +76,8 @@ function Viewer<K extends AssetViewerName>({
         ? { ...ctx?.messages, ...rawOptions.messages }
         : undefined,
     icons: mergeIcons(ctx?.icons, rawOptions.icons),
+    classNames: mergeClassNames(ctx?.classNames, rawOptions.classNames),
+    locale: rawOptions.locale ?? ctx?.locale,
   } as AssetViewerOptionsByKind[K];
 
   const root = useRef<HTMLDivElement>(null);
@@ -122,7 +126,7 @@ function Viewer<K extends AssetViewerName>({
         {...attributes}
         ref={root}
         dangerouslySetInnerHTML={{ __html: preview }}
-        className={className}
+        {...lookAttributes(className, options.classNames, options.locale)}
         data-cl-widget="viewer"
         data-cl-kind={kind}
       />

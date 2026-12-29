@@ -10,6 +10,8 @@ export const VIEWER_OPTION_NAMES = [
   "label",
   "messages",
   "icons",
+  "classNames",
+  "locale",
   "text",
   "getText",
   "pageSize",

@@ -14,7 +14,9 @@ import {
   watch,
 } from "vue";
 import type { ViewerClaims } from "../client/CalmLensTypes";
+import { mergeClassNames, type WidgetClassNames } from "../ui/ClassNames";
 import { mergeIcons, type WidgetIcons } from "../ui/Icons";
+import type { LocaleInput } from "../ui/Locale";
 import { toTrustedHtml } from "../ui/TrustedHtml";
 import { hasVueListener, useCalmLensProvided } from "../ui/VueContext";
 import {
@@ -41,6 +43,8 @@ const COMMON_VIEWER_PROPS = {
   label: /* @__PURE__ */ optional(String),
   icons: /* @__PURE__ */ optional(Object as PropType<WidgetIcons>),
   messages: /* @__PURE__ */ optional(Object as PropType<Partial<ViewerMessages>>),
+  classNames: /* @__PURE__ */ optional(Object as PropType<WidgetClassNames>),
+  locale: /* @__PURE__ */ optional([String, Object] as PropType<LocaleInput>),
 };
 
 const TEXT_VIEWER_PROPS = {
@@ -89,6 +93,8 @@ const setupViewer =
             ? { ...defaults?.messages, ...props.messages }
             : undefined,
         icons: mergeIcons(defaults?.icons, props.icons),
+        classNames: mergeClassNames(defaults?.classNames, props.classNames),
+        locale: props.locale ?? defaults?.locale,
         onUnavailable: hasVueListener(instance?.vnode.props, "onUnavailable")
           ? () => emit("unavailable")
           : undefined,

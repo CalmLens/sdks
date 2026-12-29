@@ -2,7 +2,7 @@
   // Mounts one of the shared asset viewers (preview) into its element; the named viewer
   // components wrap it.
   import { onMount, untrack } from "svelte";
-  import { mergeIcons, type WidgetIcons } from "../ui/Icons.js";
+  import { withProvidedLook } from "../ui/context.js";
   import {
     ASSET_VIEWERS,
     type AssetViewer,
@@ -19,6 +19,8 @@
     "viewerClaims",
     "label",
     "icons",
+    "classNames",
+    "locale",
     "messages",
     "text",
     "getText",
@@ -55,12 +57,11 @@
       provided?.messages || options.messages
         ? { ...provided?.messages, ...(options.messages as Record<string, unknown> | undefined) }
         : undefined;
-    const icons = mergeIcons(provided?.icons, options.icons as WidgetIcons | undefined);
     const viewerOptions = {
       ...options,
       ...(viewerClaims ? { viewerClaims } : {}),
       ...(messages ? { messages } : {}),
-      ...(icons ? { icons } : {}),
+      ...withProvidedLook(provided, options),
     };
     return { viewerOptions, dom };
   });

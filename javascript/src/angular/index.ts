@@ -362,6 +362,8 @@ export class CalmLensDocument extends CalmLensWidget<DocumentViewerOptions, obje
   readonly viewerClaims = input<DocumentViewerOptions["viewerClaims"]>();
   readonly label = input<DocumentViewerOptions["label"]>();
   readonly messages = input<DocumentViewerOptions["messages"]>();
+  readonly locale = input<DocumentViewerOptions["locale"]>();
+  readonly classNames = input<DocumentViewerOptions["classNames"]>();
   readonly icons = input<DocumentViewerOptions["icons"]>();
   readonly pdf = input<DocumentViewerOptions["pdf"]>();
   readonly initialPage = input<DocumentViewerOptions["initialPage"]>();
@@ -692,6 +694,8 @@ export class CalmLensSpreadsheet extends CalmLensWidget<SpreadsheetViewerOptions
   readonly viewerClaims = input<SpreadsheetViewerOptions["viewerClaims"]>();
   readonly label = input<SpreadsheetViewerOptions["label"]>();
   readonly messages = input<SpreadsheetViewerOptions["messages"]>();
+  readonly locale = input<SpreadsheetViewerOptions["locale"]>();
+  readonly classNames = input<SpreadsheetViewerOptions["classNames"]>();
   readonly icons = input<SpreadsheetViewerOptions["icons"]>();
   readonly text = input<SpreadsheetViewerOptions["text"]>();
   readonly getText = input<SpreadsheetViewerOptions["getText"]>();
@@ -716,6 +720,8 @@ export class CalmLensText extends CalmLensWidget<TextViewerOptions, object> {
   readonly viewerClaims = input<TextViewerOptions["viewerClaims"]>();
   readonly label = input<TextViewerOptions["label"]>();
   readonly messages = input<TextViewerOptions["messages"]>();
+  readonly locale = input<TextViewerOptions["locale"]>();
+  readonly classNames = input<TextViewerOptions["classNames"]>();
   readonly icons = input<TextViewerOptions["icons"]>();
   readonly text = input<TextViewerOptions["text"]>();
   readonly getText = input<TextViewerOptions["getText"]>();
