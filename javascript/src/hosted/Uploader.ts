@@ -1,10 +1,11 @@
 import { renderUploaderPreview } from "../ElementPreviews";
 import type { UploaderProps } from "../ui/BrowserUpload";
+import type { WidgetLook } from "../ui/MountedWidget";
 import type { UploadController } from "../ui/UploadController";
 import { CalmLensUploaderElement, UPLOADER_PROPERTIES } from "../uploader/Elements";
 import { type HostedWidget, hostElement, takeDefaults } from "./Hosted";
 
-export type UploaderOptions = UploaderProps<File>;
+export type UploaderOptions = UploaderProps<File> & Pick<WidgetLook, "classNames" | "locale">;
 export interface UploaderHandle {
   /** The upload queue, for reading items or calling `start`, `retry`, `remove` and `clear`. */
   controller(): UploadController<File> | undefined;
@@ -16,7 +17,10 @@ export interface UploaderHandle {
 }
 
 const queueOf = (root: HTMLElement) => (root as CalmLensUploaderElement).controller;
-const PROPERTIES = /* @__PURE__ */ UPLOADER_PROPERTIES.filter((name) => name !== "name");
+// What only a form reads goes to the element, as any other attribute does
+const PROPERTIES = /* @__PURE__ */ UPLOADER_PROPERTIES.filter(
+  (name) => name !== "name" && name !== "required",
+);
 
 export const hostedUploader: HostedWidget<UploaderOptions, UploaderHandle> =
   /* @__PURE__ */ hostElement<UploaderOptions, UploaderHandle>({

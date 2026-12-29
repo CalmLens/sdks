@@ -18,6 +18,21 @@ export async function frame(root: Locator) {
   });
 }
 
+// A widget that has just redrawn can be captured before the browser has painted it, as a blank
+// box. Capture until two in a row are the same, so only what stays on the screen is compared.
+async function settled(root: Locator) {
+  let last = await root.screenshot({ animations: "disabled" });
+  for (let attempt = 0; attempt < 10; attempt++) {
+    await root.evaluate(
+      () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
+    );
+    const next = await root.screenshot({ animations: "disabled" });
+    if (next.equals(last)) break;
+    last = next;
+  }
+  return last;
+}
+
 export async function captureStates(page: Page, shots: Map<string, Buffer>) {
   const root = (id: string) => page.locator(`#${id}`);
   const button = (el: Locator, name: string) => el.getByRole("button", { name, exact: true });
@@ -26,7 +41,7 @@ export async function captureStates(page: Page, shots: Map<string, Buffer>) {
     await frame(el);
     await expect(ready).toBeVisible();
     await page.mouse.move(0, 0);
-    shots.set(name, await el.screenshot({ animations: "disabled" }));
+    shots.set(name, await settled(el));
   };
   const read = async (id: keyof typeof extra, text: string) =>
     show(id, id, root(id).getByText(text, { exact: false }).first());

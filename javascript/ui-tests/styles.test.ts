@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from "bun:test";
+import { afterEach, beforeEach, describe, expect, it, spyOn } from "bun:test";
 import { createElement, Fragment } from "react";
 import { renderToString } from "react-dom/server";
 import "../src/elements";
@@ -11,8 +11,19 @@ const SRC = "https://cdn.calmlens.com/v1/assets/proj_8fK2mQx7Lp4NvB3tRz9Y/asset_
 const asset = { src: SRC, alt: "A cat" };
 const STYLESHEET_RULE = '[data-cl-widget="asset"] {';
 
+/** A stylesheet with its cascade layers as media blocks: happy-dom reads those, but not layers. */
+const readable = (css: string) =>
+  css.replace(/@layer [^{;]+;/g, "").replace(/@layer [^{;]+\{/g, "@media all {");
+
 let mounted: Mounted | undefined;
+let request: { mockRestore(): void };
+// The assets' details are never answered, so no request reaches the network or reports an error in
+// another test
+beforeEach(() => {
+  request = spyOn(globalThis, "fetch").mockImplementation((() => new Promise(() => {})) as never);
+});
 afterEach(() => {
+  request.mockRestore();
   mounted?.unmount();
   mounted = undefined;
   for (const style of document.querySelectorAll("style")) style.remove();
@@ -51,7 +62,7 @@ describe("the components' stylesheet", () => {
 
   it("lets a composer inside comments inherit custom properties while standalone composer keeps defaults", () => {
     const style = document.head.appendChild(document.createElement("style"));
-    style.textContent = `${COMMENTS_STYLES}\n${COMPOSER_STYLES}`;
+    style.textContent = readable(`${COMMENTS_STYLES}\n${COMPOSER_STYLES}`);
 
     const standalone = document.body.appendChild(document.createElement("calmlens-composer"));
     const comments = document.body.appendChild(document.createElement("div"));
@@ -68,7 +79,9 @@ describe("the components' stylesheet", () => {
       // The rule declaring --calmlens-accent / --calmlens-surface / --calmlens-radius scopes
       // to top-level widgets only (:not([data-cl-widget] [data-cl-widget])), so neither
       // [data-cl-part="composer"] nor a nested [data-cl-widget="composer"] resets them.
-      const rules = [...(style.sheet?.cssRules ?? [])];
+      const rules = [...(style.sheet?.cssRules ?? [])].flatMap((rule) => [
+        ...(rule as CSSMediaRule).cssRules,
+      ]);
       const themeRules = rules.filter((rule) => rule.cssText.includes("--calmlens-accent:"));
       expect(themeRules).toHaveLength(2);
       for (const rule of themeRules) {
