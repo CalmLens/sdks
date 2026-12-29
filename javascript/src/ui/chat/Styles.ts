@@ -1,7 +1,8 @@
 import { COMPOSER_RULES } from "../composer/Styles";
+import { inComponentLayer } from "../StyleLayer";
 import { WIDGET_STYLES } from "../WidgetStyles";
 
-export const CHAT_RULES = `
+export const CHAT_RULES = /* @__PURE__ */ inComponentLayer(`
 /* A log starts from its end wherever the app puts it. */
 :where([data-cl-piece="chat-log"]) { display: flex; flex-direction: column-reverse; overflow-y: auto; overflow-anchor: none; }
 [data-cl-widget="chat"]:where(:not([data-cl-composed])) {
@@ -88,6 +89,6 @@ export const CHAT_RULES = `
   display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end;
 }
 [data-cl-widget="chat"] [data-cl-part="composer-footer"] { padding: 6px; }
-`;
+`);
 
 export const CHAT_STYLES = /* @__PURE__ */ [WIDGET_STYLES, COMPOSER_RULES, CHAT_RULES].join("");

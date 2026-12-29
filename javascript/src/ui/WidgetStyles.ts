@@ -1,9 +1,14 @@
 import { BUTTON_STYLES } from "./Button";
+import { inBaseLayer } from "./StyleLayer";
 import { CALMLENS_THEME } from "./Theme";
 import { SCHEME_COLORS } from "./ThemeColors";
 
 /** Shared by the standalone stylesheets and included once on pages with multiple widgets. */
-export const WIDGET_STYLES = `
+export const WIDGET_STYLES = /* @__PURE__ */ inBaseLayer(`
+/* Reserve block flow for custom elements before upgrade so they don't collapse inline. */
+:where(calmlens-uploader, calmlens-asset, calmlens-comments, calmlens-reviews, calmlens-media-picker, calmlens-composer, calmlens-chat, calmlens-photo-editor, calmlens-review-queue, calmlens-cropper, calmlens-page-strip):not(:defined):not([hidden]) {
+  display: block;
+}
 /* Zero specificity, so a page's own --calmlens-* values win even on the same element. A site's
    theme sets the --calmlens-site-* values, worked out for contrast, which come first. */
 :where([data-cl-widget]:not([data-cl-widget] [data-cl-widget])) {
@@ -119,4 +124,4 @@ ${BUTTON_STYLES}
 :is([data-cl-widget="uploader"], [data-cl-widget="picker"], [data-cl-widget="composer"], [data-cl-widget="chat"], [data-cl-widget="report"], [data-cl-widget="photos"], [data-cl-widget="queue"], [data-cl-widget="cropper"], [data-cl-widget="pages"])[data-cl-scheme] {
   color: var(--calmlens-site-text, var(--calmlens-default-text)); font-family: var(--calmlens-site-font, inherit);
 }
-`;
+`);

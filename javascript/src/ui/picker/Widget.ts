@@ -7,9 +7,11 @@ import { html, nothing, render, type TemplateResult } from "lit-html";
 import { live } from "lit-html/directives/live.js";
 import { repeat } from "lit-html/directives/repeat.js";
 import { canCrop } from "../BrowserCrop";
+import { clearClassNames, syncClassNames, type WidgetClassNames } from "../ClassNames";
 import type { ImageCrop } from "../cropper/CropArea";
 import { type CropPanel, createCropPanel, loadCropImage } from "../cropper/Panel";
 import { pageDraw } from "../Dom";
+import { renderWidgetCrashFallback } from "../ErrorFallback";
 import { toInputAccept } from "../FileAccept";
 import { createFileIconSvg, fileIconMarkup, getFileIcon } from "../FileIcons";
 import type { WidgetIcons } from "../Icons";
@@ -77,6 +79,9 @@ export interface MediaPickerOptions {
   baseUrl?: string;
   messages?: Partial<CalmLensMessages>;
   icons?: WidgetIcons;
+  classNames?: WidgetClassNames;
+  /** Called if rendering throws an unexpected error (crash isolation). */
+  onError?: (error: unknown) => void;
   /**
    * The project's theme, as the comments widget takes it: its colours are worked out for contrast
    * and drawn with the picker's own background.
@@ -109,6 +114,8 @@ export const MEDIA_PICKER_OPTION_NAMES = [
   "baseUrl",
   "messages",
   "icons",
+  "classNames",
+  "onError",
   "theme",
   "onSelect",
   "onCancel",
@@ -502,6 +509,7 @@ class Picker implements MediaPicker {
 
   destroy() {
     this.#destroyed = true;
+    clearClassNames(this.#root);
     clearTimeout(this.#searchTimer);
     this.#closePanel(false);
     for (const list of this.#lists) list.stop();
@@ -813,10 +821,14 @@ class Picker implements MediaPicker {
     const { activeElement } = this.#root.ownerDocument;
     const focused = this.#lists.find((list) => this.#gridOf(list)?.contains(activeElement));
 
-    if (this.#layout) this.#layout.render();
-    else render(this.#template(), this.#root, { renderBefore: this.#renderBefore });
-
-    if (focused) this.#focusActive(focused);
+    try {
+      if (this.#layout) this.#layout.render();
+      else render(this.#template(), this.#root, { renderBefore: this.#renderBefore });
+      syncClassNames(this.#root, this.#options.classNames);
+      if (focused) this.#focusActive(focused);
+    } catch (error) {
+      renderWidgetCrashFallback(this.#root, error, this.#options.onError);
+    }
   }
 
   /** Keeps one option of each source in the tab order. */

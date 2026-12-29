@@ -13,6 +13,7 @@ import {
   useSyncExternalStore,
 } from "react";
 import { createUploadController } from "./BrowserUpload";
+import { mergeClassNames } from "./ClassNames";
 import { mergeIcons } from "./Icons";
 import type { CalmLensMessages } from "./Messages";
 import { CalmLensContext, type CalmLensContextValue, useCalmLensContext } from "./ReactContext";
@@ -59,6 +60,7 @@ export function CalmLensProvider<F extends UploadFile = File>({
     theme,
     messages,
     icons,
+    classNames,
     styleNonce,
   } = options;
   const value = useMemo(
@@ -81,6 +83,7 @@ export function CalmLensProvider<F extends UploadFile = File>({
         theme: theme !== undefined ? theme : outer?.theme,
         messages: outer?.messages || messages ? { ...outer?.messages, ...messages } : undefined,
         icons: mergeIcons(outer?.icons, icons),
+        classNames: mergeClassNames(outer?.classNames, classNames),
         styleNonce,
       }) as CalmLensContextValue<F>,
     [
@@ -99,6 +102,7 @@ export function CalmLensProvider<F extends UploadFile = File>({
       theme,
       messages,
       icons,
+      classNames,
       styleNonce,
     ],
   );

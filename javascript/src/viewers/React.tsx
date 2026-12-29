@@ -18,6 +18,7 @@ import { mergeIcons } from "../ui/Icons";
 import { useCalmLensContext } from "../ui/ReactContext";
 import { viewerSheets } from "../ui/ReactStyleSheets";
 import { WidgetStyles } from "../ui/ReactStyles";
+import { WidgetErrorBoundary } from "../ui/ReactWidget";
 import {
   ASSET_VIEWERS,
   type AssetViewer,
@@ -115,7 +116,7 @@ function Viewer<K extends AssetViewerName>({
   });
 
   return (
-    <>
+    <WidgetErrorBoundary name="viewer">
       <WidgetStyles sheets={viewerSheets} unstyled={unstyled} nonce={styleNonce} />
       <div
         {...attributes}
@@ -125,7 +126,7 @@ function Viewer<K extends AssetViewerName>({
         data-cl-widget="viewer"
         data-cl-kind={kind}
       />
-    </>
+    </WidgetErrorBoundary>
   );
 }
 

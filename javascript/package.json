@@ -279,6 +279,138 @@
       },
       "default": "./esm/reviews.css"
     },
+    "./uploader.css": {
+      "import": {
+        "types": "./esm/uploader.css.d.ts",
+        "default": "./esm/uploader.css"
+      },
+      "require": {
+        "types": "./cjs/uploader.css.d.ts",
+        "default": "./esm/uploader.css"
+      },
+      "default": "./esm/uploader.css"
+    },
+    "./media.css": {
+      "import": {
+        "types": "./esm/media.css.d.ts",
+        "default": "./esm/media.css"
+      },
+      "require": {
+        "types": "./cjs/media.css.d.ts",
+        "default": "./esm/media.css"
+      },
+      "default": "./esm/media.css"
+    },
+    "./picker.css": {
+      "import": {
+        "types": "./esm/picker.css.d.ts",
+        "default": "./esm/picker.css"
+      },
+      "require": {
+        "types": "./cjs/picker.css.d.ts",
+        "default": "./esm/picker.css"
+      },
+      "default": "./esm/picker.css"
+    },
+    "./composer.css": {
+      "import": {
+        "types": "./esm/composer.css.d.ts",
+        "default": "./esm/composer.css"
+      },
+      "require": {
+        "types": "./cjs/composer.css.d.ts",
+        "default": "./esm/composer.css"
+      },
+      "default": "./esm/composer.css"
+    },
+    "./chat.css": {
+      "import": {
+        "types": "./esm/chat.css.d.ts",
+        "default": "./esm/chat.css"
+      },
+      "require": {
+        "types": "./cjs/chat.css.d.ts",
+        "default": "./esm/chat.css"
+      },
+      "default": "./esm/chat.css"
+    },
+    "./cropper.css": {
+      "import": {
+        "types": "./esm/cropper.css.d.ts",
+        "default": "./esm/cropper.css"
+      },
+      "require": {
+        "types": "./cjs/cropper.css.d.ts",
+        "default": "./esm/cropper.css"
+      },
+      "default": "./esm/cropper.css"
+    },
+    "./photos.css": {
+      "import": {
+        "types": "./esm/photos.css.d.ts",
+        "default": "./esm/photos.css"
+      },
+      "require": {
+        "types": "./cjs/photos.css.d.ts",
+        "default": "./esm/photos.css"
+      },
+      "default": "./esm/photos.css"
+    },
+    "./report.css": {
+      "import": {
+        "types": "./esm/report.css.d.ts",
+        "default": "./esm/report.css"
+      },
+      "require": {
+        "types": "./cjs/report.css.d.ts",
+        "default": "./esm/report.css"
+      },
+      "default": "./esm/report.css"
+    },
+    "./queue.css": {
+      "import": {
+        "types": "./esm/queue.css.d.ts",
+        "default": "./esm/queue.css"
+      },
+      "require": {
+        "types": "./cjs/queue.css.d.ts",
+        "default": "./esm/queue.css"
+      },
+      "default": "./esm/queue.css"
+    },
+    "./timeline.css": {
+      "import": {
+        "types": "./esm/timeline.css.d.ts",
+        "default": "./esm/timeline.css"
+      },
+      "require": {
+        "types": "./cjs/timeline.css.d.ts",
+        "default": "./esm/timeline.css"
+      },
+      "default": "./esm/timeline.css"
+    },
+    "./pages.css": {
+      "import": {
+        "types": "./esm/pages.css.d.ts",
+        "default": "./esm/pages.css"
+      },
+      "require": {
+        "types": "./cjs/pages.css.d.ts",
+        "default": "./esm/pages.css"
+      },
+      "default": "./esm/pages.css"
+    },
+    "./viewers.css": {
+      "import": {
+        "types": "./esm/viewers.css.d.ts",
+        "default": "./esm/viewers.css"
+      },
+      "require": {
+        "types": "./cjs/viewers.css.d.ts",
+        "default": "./esm/viewers.css"
+      },
+      "default": "./esm/viewers.css"
+    },
     "./testing": {
       "import": {
         "types": "./esm/testing.d.ts",

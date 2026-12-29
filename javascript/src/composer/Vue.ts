@@ -23,6 +23,7 @@ import {
 import { mergeIcons, type WidgetIcons } from "../ui/Icons";
 import { serverTheme } from "../ui/ServerTheme";
 import type { SiteTheme, SiteThemeFont } from "../ui/SiteTheme";
+import { toTrustedHtml } from "../ui/TrustedHtml";
 import type { UploadControllerOptions } from "../ui/UploadController";
 import { hasVueListener, useCalmLensProvided } from "../ui/VueContext";
 
@@ -151,7 +152,7 @@ export const CalmLensComposer = /* @__PURE__ */ defineComponent({
       focus: () => composer?.focus(),
     });
     const first = options();
-    const innerHTML = renderComposerPreview(first);
+    const innerHTML = toTrustedHtml(renderComposerPreview(first));
     const theme = serverTheme(first);
     return () => h("div", { ref: root, "data-cl-widget": "composer", ...theme, innerHTML });
   },

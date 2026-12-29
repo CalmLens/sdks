@@ -56,6 +56,7 @@ export const REVIEW_QUEUE_OPTION_NAMES = [
   "theme",
   "font",
   "icons",
+  "classNames",
   "onError",
 ] as const satisfies readonly (keyof ReviewQueueOptions)[];
 

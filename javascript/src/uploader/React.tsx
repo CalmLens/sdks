@@ -6,6 +6,7 @@ import { drawPart } from "../ui/NativePieces";
 import type { StyleOptions } from "../ui/ReactProps";
 import { uploaderSheets } from "../ui/ReactStyleSheets";
 import { WidgetStyles } from "../ui/ReactStyles";
+import { WidgetErrorBoundary } from "../ui/ReactWidget";
 import type { UploadController, UploadFile } from "../ui/UploadController";
 import { dropzone, files, useUploader } from "./Parts";
 import { uploaderPieces } from "./Pieces";
@@ -63,12 +64,14 @@ const StyledUploader = /* @__PURE__ */ forwardRef<
   );
 
   return (
-    <div {...domProps} ref={root} className={className} data-cl-widget="uploader" style={style}>
-      <WidgetStyles sheets={uploaderSheets} unstyled={unstyled} nonce={styleNonce} />
-      {drawPart("div", dropzone(uploader))}
-      {inputs()}
-      {drawPart("ul", files(uploader))}
-    </div>
+    <WidgetErrorBoundary name="uploader">
+      <div {...domProps} ref={root} className={className} data-cl-widget="uploader" style={style}>
+        <WidgetStyles sheets={uploaderSheets} unstyled={unstyled} nonce={styleNonce} />
+        {drawPart("div", dropzone(uploader))}
+        {inputs()}
+        {drawPart("ul", files(uploader))}
+      </div>
+    </WidgetErrorBoundary>
   );
 });
 

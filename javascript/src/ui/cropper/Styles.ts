@@ -1,10 +1,11 @@
+import { inComponentLayer } from "../StyleLayer";
 import { WIDGET_STYLES } from "../WidgetStyles";
 
 /** The frame, whether the widget drew its element or the app did. */
 const FRAME = ':is([data-cl-part="crop-frame"], [data-cl-piece="crop-frame"])';
 
 /** The crop controls, in the uploader and on their own. */
-export const CROP_RULES = `
+export const CROP_RULES = /* @__PURE__ */ inComponentLayer(`
 [data-cl-part="crop"] { display: flex; flex-direction: column; gap: 12px; }
 /* Dark in every theme, as photos are judged against it. */
 [data-cl-part="crop-frame"] {
@@ -112,6 +113,6 @@ ${FRAME} > [data-cl-part="crop-image"] {
   margin: 0; padding: 40px 24px; text-align: center; color: var(--calmlens-muted);
   border: 1px solid var(--calmlens-border); border-radius: var(--calmlens-radius); background: var(--calmlens-surface);
 }
-`;
+`);
 
 export const CROPPER_STYLES = /* @__PURE__ */ [WIDGET_STYLES, CROP_RULES].join("");

@@ -1,9 +1,10 @@
+import { inComponentLayer } from "../StyleLayer";
 import { WIDGET_STYLES } from "../WidgetStyles";
 
 /**
  * Shared styles for `CalmLensComposer` and the composers inside `CalmLensComments`.
  */
-export const COMPOSER_RULES = `
+export const COMPOSER_RULES = /* @__PURE__ */ inComponentLayer(`
 [data-cl-part="composer"] { display: grid; gap: 8px; }
 [data-cl-part="composer-input"] {
   inline-size: 100%; min-block-size: 3em; padding-block: 10px; padding-inline: 12px;
@@ -105,6 +106,6 @@ span[data-cl-part="composer-error"] { margin: 0; font-size: 0.875em; color: var(
 @media (prefers-reduced-motion: reduce) {
   [data-cl-part="composer-box"] { transition: none; }
 }
-`;
+`);
 
 export const COMPOSER_STYLES = /* @__PURE__ */ [WIDGET_STYLES, COMPOSER_RULES].join("");

@@ -1,3 +1,4 @@
+import { inComponentLayer } from "../StyleLayer";
 import { WIDGET_STYLES } from "../WidgetStyles";
 
 /**
@@ -6,7 +7,7 @@ import { WIDGET_STYLES } from "../WidgetStyles";
  * or it takes the image's shape, or a default height for documents, text and spreadsheets. Set
  * `--calmlens-viewer-background` and `--calmlens-viewer-text` to match a page's own colours.
  */
-export const VIEWER_RULES = `
+export const VIEWER_RULES = /* @__PURE__ */ inComponentLayer(`
 [data-cl-widget="viewer"] *::before, [data-cl-widget="viewer"] *::after { box-sizing: border-box; }
 [data-cl-widget="viewer"] { display: block; position: relative; width: 100%; height: 100%; }
 [data-cl-part="viewer-frame"] {
@@ -71,6 +72,6 @@ p[data-cl-part="viewer-notice"] { margin: 0; padding: 12px 16px; text-align: cen
 [data-cl-part="viewer-pager"] p { margin: 0; }
 [data-cl-part="viewer-notes"] { padding: 8px 16px; border-top: 1px solid var(--calmlens-border); font-size: 0.875rem; }
 [data-cl-part="viewer-notes"] ul { margin: 0; padding-left: 1.25em; }
-`;
+`);
 
 export const VIEWER_STYLES = /* @__PURE__ */ [WIDGET_STYLES, VIEWER_RULES].join("");

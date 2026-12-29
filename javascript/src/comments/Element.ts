@@ -2,6 +2,7 @@
 // renders into the page (no shadow DOM), so `calmlens/styles.css` and your own CSS apply.
 
 import { type AttachableWidget, createElementWidget, type ElementOptions } from "../ui/Attach";
+import type { WidgetClassNames } from "../ui/ClassNames";
 import type {
   CommentsApiError,
   CommentsFetch,
@@ -27,6 +28,7 @@ import {
   upgradeProperties,
 } from "../ui/ElementUtils";
 import type { WidgetIcons } from "../ui/Icons";
+import type { WidgetLoading } from "../ui/LazyMount";
 import { serverRoot } from "../ui/ServerTheme";
 
 const COMMENTS_PROPERTIES = [
@@ -44,6 +46,8 @@ const COMMENTS_PROPERTIES = [
   "live",
   "getToken",
   "icons",
+  "classNames",
+  "loading",
   "messages",
   "fetch",
   "WebSocket",
@@ -86,6 +90,7 @@ export class CalmLensCommentsElement extends BaseElement {
     "base-url",
     "cdn-base-url",
     "no-live",
+    "loading",
   ];
 
   #widget?: CommentsWidget;
@@ -93,6 +98,7 @@ export class CalmLensCommentsElement extends BaseElement {
   #connected = false;
   #getToken?: ClientTokenSource;
   #icons?: WidgetIcons;
+  #classNames?: WidgetClassNames;
   #messages?: Partial<CommentsMessages>;
   #fetch?: CommentsFetch;
   #WebSocket?: typeof WebSocket;
@@ -211,6 +217,19 @@ export class CalmLensCommentsElement extends BaseElement {
     this.#icons = value;
     if (!this.#upgrading) this.#render();
   }
+  get classNames(): WidgetClassNames | undefined {
+    return this.#classNames;
+  }
+  set classNames(value: WidgetClassNames | undefined) {
+    this.#classNames = value;
+    if (!this.#upgrading) this.#render();
+  }
+  get loading(): WidgetLoading {
+    return this.getAttribute("loading") === "lazy" ? "lazy" : "eager";
+  }
+  set loading(value: WidgetLoading | undefined) {
+    setStringAttr(this, "loading", value === "lazy" ? "lazy" : undefined);
+  }
 
   /** The `fetch` the widget calls, such as a test's. */
   get fetch(): CommentsFetch | undefined {
@@ -291,6 +310,8 @@ export class CalmLensCommentsElement extends BaseElement {
       baseUrl: attribute("base-url"),
       cdnBaseUrl: attribute("cdn-base-url"),
       icons: this.#icons,
+      classNames: this.#classNames,
+      loading: this.loading,
       messages: this.#messages,
       live: !this.hasAttribute("no-live"),
       fetch: this.#fetch,

@@ -1,6 +1,7 @@
 // `CalmLensReviews`: CalmLens Reviews for Vue 3.
 
 import { defineComponent, h, onBeforeUnmount, onMounted, type PropType, ref, watch } from "vue";
+import { mergeClassNames, type WidgetClassNames } from "../ui/ClassNames";
 import type {
   CommentsApiError,
   CommentsFetch,
@@ -11,6 +12,7 @@ import type {
 } from "../ui/comments/Api";
 import type { WidgetIcons } from "../ui/Icons";
 import { mergeIcons } from "../ui/Icons";
+import type { WidgetLoading } from "../ui/LazyMount";
 import type { ReviewsMessages } from "../ui/reviews/Messages";
 import {
   type ReviewsInitialPage,
@@ -24,6 +26,7 @@ import {
   type ReviewsWidgetOptions,
 } from "../ui/reviews/Widget";
 import { serverTheme } from "../ui/ServerTheme";
+import { toTrustedHtml } from "../ui/TrustedHtml";
 import { useCalmLensProvided } from "../ui/VueContext";
 
 const optional = <T>(type: PropType<T>) => ({ type, default: undefined });
@@ -43,7 +46,9 @@ export const CalmLensReviewsPreview = /* @__PURE__ */ defineComponent({
       h("div", {
         "data-cl-widget": "reviews",
         ...serverTheme(props.page?.thread.settings ?? {}),
-        innerHTML: renderReviewsPreview(props.page, props.messages, props.icons, props.options),
+        innerHTML: toTrustedHtml(
+          renderReviewsPreview(props.page, props.messages, props.icons, props.options),
+        ),
       });
   },
 });
@@ -69,6 +74,8 @@ export const CalmLensReviews = /* @__PURE__ */ defineComponent({
     origin: /* @__PURE__ */ optional(String),
     cdnBaseUrl: /* @__PURE__ */ optional(String),
     icons: /* @__PURE__ */ optional(Object as PropType<WidgetIcons>),
+    classNames: /* @__PURE__ */ optional(Object as PropType<WidgetClassNames>),
+    loading: /* @__PURE__ */ optional(String as PropType<WidgetLoading>),
     messages: /* @__PURE__ */ optional(Object as PropType<Partial<ReviewsMessages>>),
     live: { type: Boolean, default: true },
     fetch: /* @__PURE__ */ optional(Function as PropType<CommentsFetch>),
@@ -104,6 +111,7 @@ export const CalmLensReviews = /* @__PURE__ */ defineComponent({
         baseUrl: props.baseUrl ?? defaults?.baseUrl,
         cdnBaseUrl: props.cdnBaseUrl ?? defaults?.cdnBaseUrl,
         icons: mergeIcons(defaults?.icons, props.icons),
+        classNames: mergeClassNames(defaults?.classNames, props.classNames),
         onReviewPosted: (review) => emit("review-posted", review),
         onSummaryChange: (summary) => emit("summary-change", summary),
         onSessionChange: (author) => emit("session-change", author),

@@ -1,6 +1,7 @@
+import { inComponentLayer } from "../StyleLayer";
 import { WIDGET_STYLES } from "../WidgetStyles";
 
-export const PAGE_STRIP_RULES = `
+export const PAGE_STRIP_RULES = /* @__PURE__ */ inComponentLayer(`
 /* What the parts need wherever the app puts them. */
 :where([data-cl-widget="pages"]) { position: relative; }
 :where([data-cl-piece="pages-show"] canvas) { display: block; max-inline-size: 100%; }
@@ -70,6 +71,6 @@ export const PAGE_STRIP_RULES = `
   [data-cl-part="pages-marker"] { background: Highlight; }
   [data-cl-part="pages-show"][aria-current] { border-color: Highlight; }
 }
-`;
+`);
 
 export const PAGE_STRIP_STYLES = /* @__PURE__ */ [WIDGET_STYLES, PAGE_STRIP_RULES].join("");

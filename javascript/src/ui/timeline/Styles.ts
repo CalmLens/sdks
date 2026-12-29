@@ -1,9 +1,11 @@
+import { inComponentLayer } from "../StyleLayer";
+
 // Parts, whether the widget drew their element or the app did.
 const TRACK = ':is([data-cl-part="timeline-track"], [data-cl-piece="timeline-track"])';
 const PLAY = ':is([data-cl-part="timeline-play"], [data-cl-piece="timeline-play"])';
 
 /** The control waveforms and filmstrips share. */
-export const TIMELINE_RULES = `
+export const TIMELINE_RULES = /* @__PURE__ */ inComponentLayer(`
 :is([data-cl-widget="waveform"], [data-cl-widget="filmstrip"]) {
   /* What hasn't played is grey with at least 3:1 on the page, in light and dark. */
   --calmlens-timeline-line: var(--calmlens-waveform-color, color-mix(in srgb, currentColor 47%, transparent));
@@ -81,4 +83,4 @@ ${TRACK}:not([data-cl-pointed]) [data-cl-part="timeline-handle"]:has(input:focus
   [data-cl-part="timeline-playhead"] { background: CanvasText; forced-color-adjust: none; }
   [data-cl-part="timeline-handle"] { background: Highlight; forced-color-adjust: none; }
 }
-`;
+`);

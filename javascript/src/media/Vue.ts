@@ -27,6 +27,7 @@ import { createMediaPicker, type MediaPicker, type MediaPickerOptions } from "..
 import { renderPickerPreview } from "../ui/ServerPreview";
 import { serverTheme } from "../ui/ServerTheme";
 import type { SiteTheme } from "../ui/SiteTheme";
+import { toTrustedHtml } from "../ui/TrustedHtml";
 import { getVideoView } from "../ui/Video";
 import { hasVueListener, useCalmLensProvided } from "../ui/VueContext";
 import { CalmLensWaveform } from "../waveform/Vue";
@@ -293,7 +294,7 @@ export const CalmLensMediaPicker = /* @__PURE__ */ defineComponent({
       clearSelection: () => picker?.clearSelection(),
     });
     const first = options();
-    const innerHTML = renderPickerPreview(first);
+    const innerHTML = toTrustedHtml(renderPickerPreview(first));
     const theme = serverTheme(first);
     return () => h("div", { ref: root, "data-cl-widget": "picker", ...theme, innerHTML });
   },

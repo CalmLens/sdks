@@ -1,6 +1,7 @@
 // `<calmlens-media-picker>`: the media picker as a web component.
 
 import { type AttachableWidget, createElementWidget, type ElementOptions } from "../ui/Attach";
+import type { WidgetClassNames } from "../ui/ClassNames";
 import {
   BaseElement,
   dispatchElementEvent,
@@ -37,6 +38,7 @@ const PICKER_PROPERTIES = [
   "disabled",
   "getToken",
   "icons",
+  "classNames",
   "messages",
   "theme",
   "fetch",
@@ -81,6 +83,7 @@ export class CalmLensMediaPickerElement extends BaseElement {
   #sources?: MediaPickerOptions["sources"];
   #getToken?: PickerTokenSource;
   #icons?: WidgetIcons;
+  #classNames?: WidgetClassNames;
   #messages?: Partial<CalmLensMessages>;
   #theme?: SiteTheme | null;
   #fetch?: PickerFetch;
@@ -206,6 +209,13 @@ export class CalmLensMediaPickerElement extends BaseElement {
     this.#icons = value;
     if (!this.#upgrading) this.#update();
   }
+  get classNames(): WidgetClassNames | undefined {
+    return this.#classNames;
+  }
+  set classNames(value: WidgetClassNames | undefined) {
+    this.#classNames = value;
+    if (!this.#upgrading) this.#update();
+  }
 
   /** The project's theme, as the comments widget takes it. */
   get theme(): SiteTheme | null | undefined {
@@ -267,6 +277,7 @@ export class CalmLensMediaPickerElement extends BaseElement {
       defaultSelected: this.defaultSelected,
       baseUrl: this.baseUrl,
       icons: this.#icons,
+      classNames: this.#classNames,
       messages: this.#messages,
       theme: this.#theme,
       fetch: this.#fetch,

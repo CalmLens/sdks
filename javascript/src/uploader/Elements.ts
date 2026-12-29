@@ -5,6 +5,7 @@ import { type AttachableWidget, createElementWidget, type ElementOptions } from 
 import type { UploadControllerOptions, UploadItem } from "../ui/BrowserUpload";
 import { createUploadController } from "../ui/BrowserUpload";
 import { widgetButtons } from "../ui/Button";
+import { clearClassNames, syncClassNames, type WidgetClassNames } from "../ui/ClassNames";
 import { el, pageDraw } from "../ui/Dom";
 import type { CalmLensElementEvents } from "../ui/ElementEvents";
 import {
@@ -17,7 +18,9 @@ import {
   syncMultipleFormValue,
   upgradeProperties,
 } from "../ui/ElementUtils";
+import { renderWidgetCrashFallback } from "../ui/ErrorFallback";
 import { toInputAccept } from "../ui/FileAccept";
+import { createFileIconSvg, getFileIcon } from "../ui/FileIcons";
 import { createIcon, OUTCOME_ICONS, type WidgetIcons } from "../ui/Icons";
 import {
   type CalmLensMessages,
@@ -32,16 +35,11 @@ import type { UploadController } from "../ui/UploadController";
 import { drawUploader } from "../ui/UploaderContent";
 import { syncUploaderTheme, uploaderThemeKey } from "../ui/UploaderTheme";
 
-/** A row's file-type icon, from the SDK's own SVG markup. */
-const fileThumbnail = (svg: string) => {
-  const thumbnail = el("span", {
-    "data-cl-part": "upload-thumb",
-    "data-cl-kind": "file",
-    "aria-hidden": "true",
-  });
-  thumbnail.innerHTML = svg;
-  return thumbnail;
-};
+/** A row's file-type icon, built with DOM nodes (Trusted-Types-safe, no `innerHTML`). */
+const fileThumbnail = (file: File, icons?: WidgetIcons) =>
+  el("span", { "data-cl-part": "upload-thumb", "data-cl-kind": "file", "aria-hidden": "true" }, [
+    createFileIconSvg(getFileIcon(file), 40, icons),
+  ]);
 
 interface UploadRow {
   element: HTMLLIElement;
@@ -70,6 +68,7 @@ export const UPLOADER_PROPERTIES = [
   "concurrency",
   "decisionTimeoutMs",
   "disabled",
+  "required",
   "capture",
   "camera",
   "baseUrl",
@@ -84,6 +83,7 @@ export const UPLOADER_PROPERTIES = [
   "createClient",
   "fetch",
   "icons",
+  "classNames",
   "messages",
   "theme",
   "font",
@@ -117,6 +117,7 @@ export class CalmLensUploaderElement extends BaseElement {
     "concurrency",
     "decision-timeout-ms",
     "disabled",
+    "required",
     "capture",
     "camera",
     "base-url",
@@ -138,6 +139,7 @@ export class CalmLensUploaderElement extends BaseElement {
   #createClient?: UploadControllerOptions["createClient"];
   #fetch?: UploadControllerOptions["fetch"];
   #icons?: WidgetIcons;
+  #classNames?: WidgetClassNames;
   #messages?: Partial<CalmLensMessages>;
   #theme?: SiteTheme | null;
   #font?: SiteThemeFont;
@@ -267,6 +269,29 @@ export class CalmLensUploaderElement extends BaseElement {
     setBooleanAttr(this, "disabled", value);
   }
 
+  get required(): boolean {
+    return this.hasAttribute("required");
+  }
+  set required(value: boolean) {
+    setBooleanAttr(this, "required", value);
+  }
+
+  get validity(): ValidityState | undefined {
+    return this.#internals?.validity;
+  }
+  get validationMessage(): string {
+    return this.#internals?.validationMessage ?? "";
+  }
+  get willValidate(): boolean {
+    return this.#internals?.willValidate ?? false;
+  }
+  checkValidity(): boolean {
+    return this.#internals?.checkValidity ? this.#internals.checkValidity() : true;
+  }
+  reportValidity(): boolean {
+    return this.#internals?.reportValidity ? this.#internals.reportValidity() : true;
+  }
+
   get capture(): "user" | "environment" | undefined {
     return (this.getAttribute("capture") as "user" | "environment" | null) ?? undefined;
   }
@@ -381,6 +406,13 @@ export class CalmLensUploaderElement extends BaseElement {
     this.#icons = value;
     if (!this.#upgrading) this.#render();
   }
+  get classNames(): WidgetClassNames | undefined {
+    return this.#classNames;
+  }
+  set classNames(value: WidgetClassNames | undefined) {
+    this.#classNames = value;
+    if (!this.#upgrading) syncClassNames(this, value);
+  }
 
   /**
    * The site's theme, as the comments widget draws it: its colours are worked out for contrast,
@@ -446,11 +478,29 @@ export class CalmLensUploaderElement extends BaseElement {
       .items.filter((item) => item.stage === "complete" && item.assetId)
       .map((item) => item.assetId!);
     syncMultipleFormValue(this.#internals, this.name || "calmlens", ids);
+    if (this.#internals?.setValidity) {
+      if (this.required && !this.disabled && ids.length === 0) {
+        const anchor =
+          this.querySelector<HTMLElement>('[data-cl-part="dropzone"] button') ??
+          this.#input ??
+          undefined;
+        this.#internals.setValidity(
+          { valueMissing: true },
+          resolveMessages(this.#messages).chooseFile,
+          anchor,
+        );
+      } else {
+        this.#internals.setValidity({});
+      }
+    }
   }
 
   formDisabledCallback(disabled: boolean): void {
     this.#formDisabled = disabled;
-    if (!this.#upgrading) this.#render();
+    if (!this.#upgrading) {
+      this.#render();
+      this.#syncFormValue();
+    }
   }
 
   formResetCallback(): void {
@@ -524,6 +574,7 @@ export class CalmLensUploaderElement extends BaseElement {
   }
 
   disconnectedCallback() {
+    clearClassNames(this);
     this.#themeApplied?.remove();
     this.#themeApplied = undefined;
     this.#unsubscribe?.();
@@ -541,6 +592,14 @@ export class CalmLensUploaderElement extends BaseElement {
 
   #render() {
     if (!this.isConnected) return;
+    try {
+      this.#renderBody();
+    } catch (error) {
+      renderWidgetCrashFallback(this, error);
+    }
+  }
+
+  #renderBody() {
     this.#updateOptions();
     this.#syncTheme();
     const { multiple } = this.controller.options;
@@ -612,6 +671,7 @@ export class CalmLensUploaderElement extends BaseElement {
     if (cropStep) nodes.push(cropStep);
     this.replaceChildren(...nodes);
     this.#renderItems();
+    syncClassNames(this, this.#classNames);
   }
 
   #openPicker() {
@@ -623,7 +683,7 @@ export class CalmLensUploaderElement extends BaseElement {
       ? el("span", { "data-cl-part": "upload-thumb" }, [
           el("img", { src: item.previewUrl, alt: "" }),
         ])
-      : fileThumbnail(view.fileIcon);
+      : fileThumbnail(item.file, this.#icons);
     const progress = el("progress", { "data-cl-part": "upload-progress", max: 100 });
     const statusText = el("span");
     const status = el("p", { "data-cl-part": "upload-message", role: "status" }, [statusText]);
@@ -729,6 +789,7 @@ export class CalmLensUploaderElement extends BaseElement {
       const fallback = rows[Math.min(focusIndex, rows.length - 1)]?.remove;
       (fallback ?? zone.querySelector("button"))?.focus();
     }
+    syncClassNames(this, this.#classNames);
   }
 }
 

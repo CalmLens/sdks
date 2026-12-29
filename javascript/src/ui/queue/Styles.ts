@@ -1,6 +1,7 @@
+import { inComponentLayer } from "../StyleLayer";
 import { WIDGET_STYLES } from "../WidgetStyles";
 
-export const REVIEW_QUEUE_RULES = `
+export const REVIEW_QUEUE_RULES = /* @__PURE__ */ inComponentLayer(`
 [data-cl-widget="queue"]:where(:not([data-cl-composed])) { container-type: inline-size; }
 [data-cl-part="queue"] { display: grid; gap: 20px; }
 [data-cl-part="queue-header"] { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
@@ -45,6 +46,6 @@ export const REVIEW_QUEUE_RULES = `
 @container (min-width: 40rem) {
   [data-cl-part="queue-item"] { grid-template-columns: minmax(0, 1fr) 15rem; gap: 28px; }
 }
-`;
+`);
 
 export const REVIEW_QUEUE_STYLES = /* @__PURE__ */ [WIDGET_STYLES, REVIEW_QUEUE_RULES].join("");

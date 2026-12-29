@@ -1,7 +1,8 @@
+import { inComponentLayer } from "../StyleLayer";
 import { TIMELINE_RULES } from "../timeline/Styles";
 import { WIDGET_STYLES } from "../WidgetStyles";
 
-export const WAVEFORM_RULES = `
+export const WAVEFORM_RULES = /* @__PURE__ */ inComponentLayer(`
 /* Room above and below for the segments' round ends. */
 [data-cl-part="waveform-shape"] { position: absolute; inset: 0; box-sizing: border-box; padding-block: 3px; pointer-events: none; }
 /* Clear of the clip's outline. */
@@ -41,7 +42,7 @@ export const WAVEFORM_RULES = `
   [data-cl-part="waveform-shape"] svg { stroke: GrayText; forced-color-adjust: none; }
   [data-cl-part="waveform-shape"][data-cl-played] svg { stroke: Highlight; }
 }
-`;
+`);
 
 export const WAVEFORM_STYLES = /* @__PURE__ */ [WIDGET_STYLES, TIMELINE_RULES, WAVEFORM_RULES].join(
   "",

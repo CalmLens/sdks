@@ -11,10 +11,12 @@ import {
   useRef,
   useState,
 } from "react";
+import { mergeClassNames } from "../ui/ClassNames";
 import { mergeIcons } from "../ui/Icons";
 import { useCalmLensContext } from "../ui/ReactContext";
 import { reviewSheets } from "../ui/ReactStyleSheets";
 import { WidgetStyles } from "../ui/ReactStyles";
+import { WidgetErrorBoundary } from "../ui/ReactWidget";
 import { REVIEWS_OPTION_NAMES } from "../ui/reviews";
 import type { ReviewsInitialPage } from "../ui/reviews/Preview";
 import {
@@ -64,6 +66,7 @@ const StyledReviews = /* @__PURE__ */ forwardRef<CalmLensReviewsHandle, CalmLens
       baseUrl: rawOptions.baseUrl ?? ctx?.baseUrl,
       cdnBaseUrl: rawOptions.cdnBaseUrl ?? ctx?.cdnBaseUrl,
       icons: mergeIcons(ctx?.icons, rawOptions.icons),
+      classNames: mergeClassNames(ctx?.classNames, rawOptions.classNames),
     };
 
     // Without a page, it says it's loading
@@ -128,8 +131,11 @@ const StyledReviews = /* @__PURE__ */ forwardRef<CalmLensReviewsHandle, CalmLens
       widget.current?.update(latest.current);
     });
 
+    const mergedClassName = [className, effectiveOptions.classNames?.root]
+      .filter(Boolean)
+      .join(" ");
     return (
-      <>
+      <WidgetErrorBoundary name="reviews" onError={effectiveOptions.onError}>
         <WidgetStyles sheets={reviewSheets} unstyled={unstyled} nonce={styleNonce} />
         {showing && (
           <CalmLensReviewsPreview
@@ -139,18 +145,18 @@ const StyledReviews = /* @__PURE__ */ forwardRef<CalmLensReviewsHandle, CalmLens
             options={effectiveOptions}
             unstyled
             styleNonce={styleNonce ?? ctx?.styleNonce}
-            className={className}
+            className={mergedClassName || undefined}
             style={attributes.style}
           />
         )}
         <div
           {...attributes}
           ref={root}
-          className={className}
+          className={mergedClassName || undefined}
           data-cl-widget="reviews"
           style={showing ? { ...attributes.style, display: "none" } : attributes.style}
         />
-      </>
+      </WidgetErrorBoundary>
     );
   },
 );

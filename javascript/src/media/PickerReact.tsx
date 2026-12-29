@@ -10,6 +10,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { mergeClassNames } from "../ui/ClassNames";
 import { mergeIcons } from "../ui/Icons";
 import type { PickedAsset } from "../ui/picker/Api";
 import {
@@ -21,6 +22,7 @@ import {
 import { useCalmLensContext } from "../ui/ReactContext";
 import { pickerSheets } from "../ui/ReactStyleSheets";
 import { WidgetStyles } from "../ui/ReactStyles";
+import { WidgetErrorBoundary } from "../ui/ReactWidget";
 import { renderPickerPreview } from "../ui/ServerPreview";
 import { serverTheme } from "../ui/ServerTheme";
 import { pickerPieces } from "./PickerPieces";
@@ -65,6 +67,7 @@ const StyledMediaPicker = /* @__PURE__ */ forwardRef<
     baseUrl: rawOptions.baseUrl ?? ctx?.baseUrl,
     theme: rawOptions.theme !== undefined ? rawOptions.theme : ctx?.theme,
     icons: mergeIcons(ctx?.icons, rawOptions.icons),
+    classNames: mergeClassNames(ctx?.classNames, rawOptions.classNames),
   };
 
   const root = useRef<HTMLDivElement>(null);
@@ -118,8 +121,9 @@ const StyledMediaPicker = /* @__PURE__ */ forwardRef<
     picker.current?.update(latest.current);
   });
 
+  const mergedClassName = [className, effectiveOptions.classNames?.root].filter(Boolean).join(" ");
   return (
-    <>
+    <WidgetErrorBoundary name="picker" onError={effectiveOptions.onError}>
       <WidgetStyles sheets={pickerSheets} unstyled={unstyled} nonce={styleNonce} />
       <div
         {...scheme}
@@ -127,10 +131,10 @@ const StyledMediaPicker = /* @__PURE__ */ forwardRef<
         ref={root}
         style={themeStyle ? { ...themeStyle, ...attributes.style } : attributes.style}
         dangerouslySetInnerHTML={html}
-        className={className}
+        className={mergedClassName || undefined}
         data-cl-widget="picker"
       />
-    </>
+    </WidgetErrorBoundary>
   );
 });
 

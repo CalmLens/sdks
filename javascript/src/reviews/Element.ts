@@ -2,6 +2,7 @@
 // DOM) so `calmlens/styles.css`, `calmlens/reviews.css` and your own CSS apply.
 
 import { type AttachableWidget, createElementWidget, type ElementOptions } from "../ui/Attach";
+import type { WidgetClassNames } from "../ui/ClassNames";
 import type {
   CommentsApiError,
   CommentsFetch,
@@ -20,6 +21,7 @@ import {
   upgradeProperties,
 } from "../ui/ElementUtils";
 import type { WidgetIcons } from "../ui/Icons";
+import type { WidgetLoading } from "../ui/LazyMount";
 import type { ReviewsMessages } from "../ui/reviews/Messages";
 import { type ReviewsInitialPage, renderReviewsPreview } from "../ui/reviews/Preview";
 import {
@@ -47,6 +49,8 @@ const REVIEWS_PROPERTIES = [
   "live",
   "getToken",
   "icons",
+  "classNames",
+  "loading",
   "messages",
   "fetch",
   "WebSocket",
@@ -76,6 +80,7 @@ export class CalmLensReviewsElement extends BaseElement {
     "base-url",
     "cdn-base-url",
     "no-live",
+    "loading",
     "no-title",
     "no-replies",
   ];
@@ -85,6 +90,7 @@ export class CalmLensReviewsElement extends BaseElement {
   #connected = false;
   #getToken?: ReviewsTokenSource;
   #icons?: WidgetIcons;
+  #classNames?: WidgetClassNames;
   #messages?: Partial<ReviewsMessages>;
   #fetch?: CommentsFetch;
   #WebSocket?: typeof WebSocket;
@@ -216,6 +222,19 @@ export class CalmLensReviewsElement extends BaseElement {
     this.#icons = value;
     if (!this.#upgrading) this.#render();
   }
+  get classNames(): WidgetClassNames | undefined {
+    return this.#classNames;
+  }
+  set classNames(value: WidgetClassNames | undefined) {
+    this.#classNames = value;
+    if (!this.#upgrading) this.#render();
+  }
+  get loading(): WidgetLoading {
+    return this.getAttribute("loading") === "lazy" ? "lazy" : "eager";
+  }
+  set loading(value: WidgetLoading | undefined) {
+    setStringAttr(this, "loading", value === "lazy" ? "lazy" : undefined);
+  }
 
   get fetch(): CommentsFetch | undefined {
     return this.#fetch;
@@ -291,6 +310,8 @@ export class CalmLensReviewsElement extends BaseElement {
       baseUrl: attribute("base-url"),
       cdnBaseUrl: attribute("cdn-base-url"),
       icons: this.#icons,
+      classNames: this.#classNames,
+      loading: this.loading,
       messages: this.#messages,
       live: !this.hasAttribute("no-live"),
       fetch: this.#fetch,

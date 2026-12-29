@@ -54,6 +54,7 @@ export const REPORT_DIALOG_OPTION_NAMES = [
   "theme",
   "font",
   "icons",
+  "classNames",
   "onReport",
   "onClose",
   "onError",

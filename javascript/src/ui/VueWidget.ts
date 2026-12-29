@@ -8,9 +8,11 @@ import {
   ref,
   watch,
 } from "vue";
+import { mergeClassNames } from "./ClassNames";
 import { mergeIcons } from "./Icons";
 import type { WidgetHandle, WidgetLook } from "./MountedWidget";
 import { serverTheme } from "./ServerTheme";
+import { toTrustedHtml } from "./TrustedHtml";
 import { type CalmLensVueProvidedOptions, useCalmLensProvided } from "./VueContext";
 
 /**
@@ -72,6 +74,7 @@ export const createWidgetComponent = <
           theme: context?.theme,
           ...given,
           icons: mergeIcons(context?.icons, (given as WidgetLook).icons),
+          classNames: mergeClassNames(context?.classNames, (given as WidgetLook).classNames),
         } as unknown as O;
       };
       onMounted(() => {
@@ -104,12 +107,13 @@ export const createWidgetComponent = <
         ),
       );
       const first = options();
-      const innerHTML = preview?.(first) ?? "";
+      const innerHTML = preview ? toTrustedHtml(preview(first)) : "";
       const theme = serverTheme(first);
       return () =>
         h("div", {
           ref: root,
           "data-cl-widget": name,
+          class: first.classNames?.root || undefined,
           ...theme,
           ...attributes?.(options()),
           innerHTML,

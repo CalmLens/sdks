@@ -10,6 +10,7 @@ import { PICKER_STYLES } from "./picker/Styles";
 import { REVIEW_QUEUE_RULES } from "./queue/Styles";
 import { REPORT_RULES } from "./report/Styles";
 import { REVIEW_RULES } from "./reviews/Styles";
+import { inComponentLayer } from "./StyleLayer";
 import { TIMELINE_RULES } from "./timeline/Styles";
 import { VIEWER_RULES } from "./viewers/ViewerStyles";
 import { WIDGET_STYLES } from "./WidgetStyles";
@@ -22,7 +23,8 @@ const uploadPart = (name: string) => `:is([data-cl-part="${name}"], [data-cl-pie
 const ASSET_BOX =
   ':is([data-cl-widget="asset"]:where(:not([data-cl-composed])), [data-cl-piece="asset"])';
 
-export const UPLOADER_STYLES = `
+export const UPLOADER_STYLES = /* @__PURE__ */ [
+  inComponentLayer(`
 /* Given a height, the drop zone and the crop step fill it. */
 [data-cl-widget="uploader"]:where(:not([data-cl-composed])) { display: flex; flex-direction: column; gap: 12px; }
 [data-cl-widget="uploader"] > [data-cl-part="dropzone"] { flex: 1 0 auto; }
@@ -130,7 +132,7 @@ ${uploadPart("upload")}[data-cl-outcome="rejected"] ${uploadPart("upload-thumb")
 }
 /* The crop step takes the place of the drop zone and list. */
 [data-cl-widget="uploader"][data-cl-cropping] > :not([data-cl-part="crop"]) { display: none; }
-${CROP_RULES}[data-cl-part="upload-actions"] { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-inline-start: auto; }
+[data-cl-part="upload-actions"] { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-inline-start: auto; }
 @media (prefers-reduced-motion: reduce) {
   [data-cl-part="dropzone"], [data-cl-part="dropzone-icon"] { transition: none; }
   [data-cl-part="upload-progress"]:indeterminate {
@@ -145,10 +147,11 @@ ${CROP_RULES}[data-cl-part="upload-actions"] { display: flex; flex-wrap: wrap; g
   [data-cl-part="upload-progress"]::-webkit-progress-value { background: Highlight; }
   [data-cl-part="upload-progress"]::-moz-progress-bar { background: Highlight; }
 }
+`),
+  CROP_RULES,
+].join("");
 
-`;
-
-export const ASSET_STYLES = `
+export const ASSET_STYLES = /* @__PURE__ */ inComponentLayer(`
 [data-cl-widget="asset"] { isolation: isolate; }
 [data-cl-widget="asset"]:where(:not([data-cl-composed])) {
   position: relative; display: block; overflow: hidden; overflow: clip; margin: 0; border-radius: var(--calmlens-media-radius, 0);
@@ -225,7 +228,7 @@ ${ASSET_BOX}[data-cl-kind="audio"] [data-cl-part="asset-content"] { position: st
   border: 1px solid var(--calmlens-border);
   border-radius: inherit;
 }
-`;
+`);
 
 /** The complete stylesheet for web components, Vue and Svelte. React includes only the parts it uses. */
 export const CALMLENS_STYLES = /* @__PURE__ */ [

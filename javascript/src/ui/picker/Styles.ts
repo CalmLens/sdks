@@ -1,4 +1,6 @@
-export const PICKER_STYLES = `
+import { inComponentLayer } from "../StyleLayer";
+
+export const PICKER_STYLES = /* @__PURE__ */ inComponentLayer(`
 [data-cl-widget="picker"]:where(:not([data-cl-composed])), [data-cl-part="picker-browse"], [data-cl-part="picker-panel"] { display: grid; gap: 12px; min-width: 0; }
 [data-cl-part="picker-source"] { display: grid; gap: 12px; min-width: 0; }
 [data-cl-part="picker-source"] + [data-cl-part="picker-source"] { margin-block-start: 12px; }
@@ -80,4 +82,4 @@ textarea[data-cl-part="picker-input"] { resize: vertical; }
     background: Highlight; color: HighlightText; border: 1px solid HighlightText; forced-color-adjust: none;
   }
 }
-`;
+`);

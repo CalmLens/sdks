@@ -9,6 +9,7 @@ import {
   toValue,
 } from "vue";
 import type { ViewerClaims } from "../client/CalmLensTypes";
+import { mergeClassNames, type WidgetClassNames } from "./ClassNames";
 import type { WidgetIcons } from "./Icons";
 import type { CalmLensMessages } from "./Messages";
 import type { SiteTheme } from "./SiteTheme";
@@ -24,6 +25,7 @@ export interface CalmLensVueProvidedOptions<F extends UploadFile = File>
   theme?: SiteTheme | null;
   messages?: Partial<CalmLensMessages>;
   icons?: WidgetIcons;
+  classNames?: WidgetClassNames;
 }
 
 const mergeVueProvided = <F extends UploadFile>(
@@ -39,6 +41,7 @@ const mergeVueProvided = <F extends UploadFile>(
   messages:
     outer?.messages || inner.messages ? { ...outer?.messages, ...inner.messages } : undefined,
   icons: outer?.icons || inner.icons ? { ...outer?.icons, ...inner.icons } : undefined,
+  classNames: mergeClassNames(outer?.classNames, inner.classNames),
 });
 
 export const CALMLENS_PROVIDED_KEY: InjectionKey<ComputedRef<CalmLensVueProvidedOptions<any>>> =

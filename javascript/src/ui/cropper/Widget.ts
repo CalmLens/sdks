@@ -52,7 +52,9 @@ export const CROPPER_OPTION_NAMES = [
   "theme",
   "font",
   "icons",
+  "classNames",
   "onChange",
+  "onError",
 ] as const satisfies readonly (keyof CropperOptions)[];
 
 /** A shape and proportions that can be chosen. */

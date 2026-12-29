@@ -1,6 +1,7 @@
+import { inComponentLayer } from "../StyleLayer";
 import { WIDGET_STYLES } from "../WidgetStyles";
 
-export const REPORT_RULES = `
+export const REPORT_RULES = /* @__PURE__ */ inComponentLayer(`
 /* The app's own open dialog, which the server can't make a modal one. */
 :where([data-cl-piece="report-dialog"][open]:not(:modal)) { position: fixed; inset: 0; z-index: 2147483647; margin: auto; }
 [data-cl-part="report-dialog"] {
@@ -35,6 +36,6 @@ export const REPORT_RULES = `
 [data-cl-part="report-form"] :is(input, textarea):focus-visible {
   outline: var(--calmlens-focus-width) solid var(--calmlens-focus-ring); outline-offset: var(--calmlens-focus-offset);
 }
-`;
+`);
 
 export const REPORT_STYLES = /* @__PURE__ */ [WIDGET_STYLES, REPORT_RULES].join("");

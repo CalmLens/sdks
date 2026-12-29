@@ -109,6 +109,7 @@ export const PHOTO_EDITOR_OPTION_NAMES = [
   "theme",
   "font",
   "icons",
+  "classNames",
   "onAdd",
   "onRemove",
   "onReorder",

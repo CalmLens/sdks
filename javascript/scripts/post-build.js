@@ -216,19 +216,29 @@ function runMockClientSanityCheck(targetDir) {
 
 /** The components' stylesheets as files, for pages whose CSP refuses injected styles. */
 function writeStylesheet() {
-  const { CALMLENS_STYLES, COMMENTS_STYLES, REVIEWS_STYLES } = require(
-    path.join(__dirname, "..", "cjs", "ui.js"),
-  );
-  fs.writeFileSync(path.join(__dirname, "..", "esm", "styles.css"), `${CALMLENS_STYLES.trim()}\n`);
-  fs.writeFileSync(
-    path.join(__dirname, "..", "esm", "comments.css"),
-    `${COMMENTS_STYLES.trim()}\n`,
-  );
-  fs.writeFileSync(path.join(__dirname, "..", "esm", "reviews.css"), `${REVIEWS_STYLES.trim()}\n`);
-  for (const targetDir of ["esm", "cjs"]) {
-    fs.writeFileSync(path.join(__dirname, "..", targetDir, "styles.css.d.ts"), "export {};\n");
-    fs.writeFileSync(path.join(__dirname, "..", targetDir, "comments.css.d.ts"), "export {};\n");
-    fs.writeFileSync(path.join(__dirname, "..", targetDir, "reviews.css.d.ts"), "export {};\n");
+  const ui = require(path.join(__dirname, "..", "cjs", "ui.js"));
+  const sheets = {
+    "styles.css": ui.CALMLENS_STYLES,
+    "comments.css": ui.COMMENTS_STYLES,
+    "reviews.css": ui.REVIEWS_STYLES,
+    "uploader.css": `${ui.WIDGET_STYLES}${ui.UPLOADER_STYLES}`,
+    "media.css": `${ui.WIDGET_STYLES}${ui.MEDIA_STYLES}${ui.ASSET_STYLES}${ui.AUDIO_STYLES}${ui.TIMELINE_RULES}${ui.WAVEFORM_RULES}${ui.VIEWER_RULES}`,
+    "picker.css": `${ui.WIDGET_STYLES}${ui.CROP_RULES}${ui.PICKER_STYLES}`,
+    "composer.css": ui.COMPOSER_STYLES,
+    "chat.css": ui.CHAT_STYLES,
+    "cropper.css": ui.CROPPER_STYLES,
+    "photos.css": ui.PHOTO_EDITOR_STYLES,
+    "report.css": ui.REPORT_STYLES,
+    "queue.css": ui.REVIEW_QUEUE_STYLES,
+    "timeline.css": `${ui.WIDGET_STYLES}${ui.TIMELINE_RULES}${ui.WAVEFORM_RULES}${ui.FILMSTRIP_RULES}`,
+    "pages.css": ui.PAGE_STRIP_STYLES,
+    "viewers.css": ui.VIEWER_STYLES,
+  };
+  for (const [fileName, css] of Object.entries(sheets)) {
+    fs.writeFileSync(path.join(__dirname, "..", "esm", fileName), `${css.trim()}\n`);
+    for (const targetDir of ["esm", "cjs"]) {
+      fs.writeFileSync(path.join(__dirname, "..", targetDir, `${fileName}.d.ts`), "export {};\n");
+    }
   }
 }
 

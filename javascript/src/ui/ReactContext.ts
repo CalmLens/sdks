@@ -2,6 +2,7 @@
 
 import { createContext, useContext } from "react";
 import type { ViewerClaims } from "../client/CalmLensTypes";
+import type { WidgetClassNames } from "./ClassNames";
 import type { WidgetIcons } from "./Icons";
 import type { CalmLensMessages } from "./Messages";
 import type { SiteTheme } from "./SiteTheme";
@@ -17,6 +18,8 @@ export interface CalmLensContextValue<F extends UploadFile = File>
   messages?: Partial<CalmLensMessages>;
   /** Custom icon paths merged across widgets. */
   icons?: WidgetIcons;
+  /** Extra CSS classes merged across widgets by part name (`root` for the widget container). */
+  classNames?: WidgetClassNames;
   /** CSP nonce applied to hoisted `<style>` tags injected by widgets. */
   styleNonce?: string;
 }

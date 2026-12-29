@@ -1,11 +1,12 @@
 import { COMPOSER_RULES } from "../composer/Styles";
+import { inComponentLayer } from "../StyleLayer";
 import { WIDGET_STYLES } from "../WidgetStyles";
 
 /**
  * Styles for `<calmlens-reviews>` (`[data-cl-widget="reviews"]`) and compact summary badges
  * (`[data-calmlens-review-summary]`). Uses the same `--calmlens-*` theme tokens as Comments.
  */
-export const REVIEW_RULES = `
+export const REVIEW_RULES = /* @__PURE__ */ inComponentLayer(`
 :where([data-cl-widget="reviews"]) {
   --calmlens-reviews-background: transparent;
   --calmlens-reviews-text: var(--calmlens-site-text, var(--calmlens-default-text, inherit));
@@ -233,7 +234,7 @@ export const REVIEW_RULES = `
 [data-calmlens-review-summary] {
   display: inline-flex; align-items: center; gap: 6px; font-variant-numeric: tabular-nums;
 }
-`;
+`);
 
 export const REVIEWS_STYLES = /* @__PURE__ */ [WIDGET_STYLES, COMPOSER_RULES, REVIEW_RULES].join(
   "",

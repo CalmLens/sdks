@@ -22,6 +22,7 @@ import {
   isMountedViewerKind,
 } from "../ui/AssetViewerMount";
 import { type AttachableWidget, createElementWidget, type ElementOptions } from "../ui/Attach";
+import { clearClassNames, syncClassNames, type WidgetClassNames } from "../ui/ClassNames";
 import { type Child, pageDraw } from "../ui/Dom";
 import {
   BaseElement,
@@ -33,9 +34,11 @@ import {
   setStringAttr,
   upgradeProperties,
 } from "../ui/ElementUtils";
-import { renderFileIconSvg } from "../ui/FileIcons";
+import { renderWidgetCrashFallback } from "../ui/ErrorFallback";
+import { createFileIconSvg } from "../ui/FileIcons";
 import type { WidgetIcons } from "../ui/Icons";
 import type { ImageView } from "../ui/Image";
+import { type WidgetLoading, whenNearViewport } from "../ui/LazyMount";
 import { MediaStreamPlayer } from "../ui/MediaStream";
 import { type CalmLensMessages, resolveMessages } from "../ui/Messages";
 import { hasFailed, PendingImage } from "../ui/PendingImage";
@@ -65,6 +68,8 @@ export const ASSET_PROPERTIES = [
   "initialPage",
   "pageSize",
   "icons",
+  "classNames",
+  "loading",
   "messages",
   "info",
   "onExpired",
@@ -96,6 +101,7 @@ export class CalmLensAssetElement extends BaseElement {
     "fit",
     "aspect-ratio",
     "eager",
+    "loading",
     "fetch-priority",
     "lens",
     "transform",
@@ -112,7 +118,10 @@ export class CalmLensAssetElement extends BaseElement {
 
   #upgrading = false;
   #icons?: WidgetIcons;
+  #classNames?: WidgetClassNames;
   #messages?: Partial<CalmLensMessages>;
+  #stopLazy?: () => void;
+  #nearViewport = false;
   #info?: ViewerAsset;
   #onExpired?: () => string | Promise<string>;
   #pdf?: PdfAssetOptions;
@@ -239,6 +248,21 @@ export class CalmLensAssetElement extends BaseElement {
   }
   set sizes(value: string | undefined) {
     setStringAttr(this, "sizes", value);
+  }
+
+  get loading(): WidgetLoading {
+    return this.getAttribute("loading") === "lazy" ? "lazy" : "eager";
+  }
+  set loading(value: WidgetLoading | undefined) {
+    setStringAttr(this, "loading", value === "lazy" ? "lazy" : undefined);
+  }
+
+  get classNames(): WidgetClassNames | undefined {
+    return this.#classNames;
+  }
+  set classNames(value: WidgetClassNames | undefined) {
+    this.#classNames = value;
+    if (!this.#upgrading) syncClassNames(this, value);
   }
 
   get controls(): boolean {
@@ -380,6 +404,10 @@ export class CalmLensAssetElement extends BaseElement {
   }
 
   disconnectedCallback() {
+    clearClassNames(this);
+    this.#stopLazy?.();
+    this.#stopLazy = undefined;
+    this.#nearViewport = false;
     this.#streams.stop();
     this.#viewers.destroy();
     this.#waveform?.destroy();
@@ -451,7 +479,28 @@ export class CalmLensAssetElement extends BaseElement {
 
   #render() {
     if (!this.isConnected) return;
+    try {
+      this.#renderBody();
+      syncClassNames(this, this.#classNames);
+    } catch (error) {
+      renderWidgetCrashFallback(this, error);
+    }
+  }
+
+  #renderBody() {
     const options = this.#options();
+    if (this.loading === "lazy" && !this.#nearViewport && !options.info) {
+      if (!this.#stopLazy) {
+        this.#stopLazy = whenNearViewport(this, () => {
+          this.#stopLazy = undefined;
+          this.#nearViewport = true;
+          this.#render();
+        });
+      }
+      return;
+    }
+    this.#stopLazy?.();
+    this.#stopLazy = undefined;
     const state = this.#session.update(options);
     this.#session.load();
     // The `alt` attribute, or the asset's own alt text once its info arrives.
@@ -642,10 +691,8 @@ export class CalmLensAssetElement extends BaseElement {
       });
     } else if (view.kind === "file") {
       present(...draw());
-      part("asset-file").innerHTML = renderFileIconSvg(
-        { family: view.icon, extension: "" },
-        ASSET_FILE_ICON_SIZE,
-        this.#icons,
+      part("asset-file").replaceChildren(
+        createFileIconSvg({ family: view.icon, extension: "" }, ASSET_FILE_ICON_SIZE, this.#icons),
       );
     } else {
       present(placeholder);

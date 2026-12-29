@@ -4,6 +4,8 @@ import { CalmLensError } from "../../client/CalmLensError";
 import type { AssetModerationStatus } from "../../client/CalmLensTypes";
 import { decodeClientToken } from "../../contract/ClientToken.js";
 import { browserDefaultHumanCheck, createUploadController } from "../BrowserUpload";
+import { clearClassNames, syncClassNames, type WidgetClassNames } from "../ClassNames";
+import { renderWidgetCrashFallback } from "../ErrorFallback";
 import type { WidgetIcons } from "../Icons";
 import { isUploadItemBusy } from "../Messages";
 import { type PiecesPreview, ServerRoot } from "../MountedWidget";
@@ -93,6 +95,7 @@ export interface ComposerOptions {
   font?: SiteThemeFont;
   messages?: Partial<ComposerMessages>;
   icons?: WidgetIcons;
+  classNames?: WidgetClassNames;
   onChange?: (text: string) => void;
   onAttachmentsChange?: (files: readonly File[]) => void;
   onSubmit?: (submission: ComposerSubmission) => void | Promise<void>;
@@ -135,6 +138,7 @@ export const COMPOSER_OPTION_NAMES = [
   "font",
   "messages",
   "icons",
+  "classNames",
   "onChange",
   "onAttachmentsChange",
   "onSubmit",
@@ -378,6 +382,7 @@ class ComposerWidgetView implements ComposerWidget {
 
   destroy(): void {
     this.#destroyed = true;
+    clearClassNames(this.#root);
     this.#submitAbort?.abort();
     this.#submitAbort = undefined;
     this.#stopTheme?.();
@@ -838,8 +843,13 @@ class ComposerWidgetView implements ComposerWidget {
   #render(): void {
     if (this.#destroyed) return;
     this.#state = undefined;
-    if (this.#layout) this.#layout.render();
-    else render(composerTemplate(this.#props), this.#root, { renderBefore: this.#renderBefore });
+    try {
+      if (this.#layout) this.#layout.render();
+      else render(composerTemplate(this.#props), this.#root, { renderBefore: this.#renderBefore });
+      syncClassNames(this.#root, this.#options.classNames);
+    } catch (error) {
+      renderWidgetCrashFallback(this.#root, error, this.#options.onError);
+    }
   }
 }
 

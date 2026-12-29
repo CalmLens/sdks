@@ -68,8 +68,10 @@ export const PAGE_STRIP_OPTION_NAMES = [
   "theme",
   "font",
   "icons",
+  "classNames",
   "onPagesChange",
   "onSelect",
+  "onError",
 ] as const satisfies readonly (keyof PageStripOptions)[];
 
 /** A page's place in the strip. One can be kept twice. */

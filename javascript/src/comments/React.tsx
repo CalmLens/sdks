@@ -12,6 +12,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { mergeClassNames } from "../ui/ClassNames";
 import { COMMENTS_OPTION_NAMES } from "../ui/comments";
 import {
   type CommentsWidget,
@@ -22,6 +23,7 @@ import { mergeIcons } from "../ui/Icons";
 import { useCalmLensContext } from "../ui/ReactContext";
 import { commentSheets } from "../ui/ReactStyleSheets";
 import { WidgetStyles } from "../ui/ReactStyles";
+import { WidgetErrorBoundary } from "../ui/ReactWidget";
 import type { CommentsInitialPage } from "../ui/ServerPreview";
 import { commentsPieces } from "./Pieces";
 import { CalmLensCommentsPreview, type CalmLensCommentsPreviewProps } from "./Preview";
@@ -68,6 +70,7 @@ const StyledComments = /* @__PURE__ */ forwardRef<CalmLensCommentsHandle, CalmLe
       baseUrl: rawOptions.baseUrl ?? ctx?.baseUrl,
       cdnBaseUrl: rawOptions.cdnBaseUrl ?? ctx?.cdnBaseUrl,
       icons: mergeIcons(ctx?.icons, rawOptions.icons),
+      classNames: mergeClassNames(ctx?.classNames, rawOptions.classNames),
     };
 
     // Without a page, it says it's loading
@@ -132,8 +135,11 @@ const StyledComments = /* @__PURE__ */ forwardRef<CalmLensCommentsHandle, CalmLe
       widget.current?.update(latest.current);
     });
 
+    const mergedClassName = [className, effectiveOptions.classNames?.root]
+      .filter(Boolean)
+      .join(" ");
     return (
-      <>
+      <WidgetErrorBoundary name="comments" onError={effectiveOptions.onError}>
         <WidgetStyles sheets={commentSheets} unstyled={unstyled} nonce={styleNonce} />
         {showing && (
           <CalmLensCommentsPreview
@@ -149,10 +155,10 @@ const StyledComments = /* @__PURE__ */ forwardRef<CalmLensCommentsHandle, CalmLe
           {...attributes}
           ref={root}
           style={showing ? { ...attributes.style, display: "none" } : attributes.style}
-          className={className}
+          className={mergedClassName || undefined}
           data-cl-widget="comments"
         />
-      </>
+      </WidgetErrorBoundary>
     );
   },
 );

@@ -1,5 +1,7 @@
 import { widgetButton } from "../Button";
+import { clearClassNames, syncClassNames, type WidgetClassNames } from "../ClassNames";
 import { type Child, el, pageDraw } from "../Dom";
+import { renderWidgetCrashFallback } from "../ErrorFallback";
 import type { ViewerOptions } from "./ViewerAsset";
 import { drawError, drawLoading } from "./ViewerContent";
 import { resolveViewerMessages, type ViewerMessages } from "./ViewerMessages";
@@ -72,6 +74,7 @@ export abstract class ViewerBase<O extends ViewerOptions> implements AssetViewer
     this.options = options;
     if (this.urls) this.urls.options = options;
     const { asset, viewerClaims, label, messages } = options;
+    const classNames = (options as { classNames?: WidgetClassNames }).classNames;
     // The asset URL isn't part of the key: a fresh signed URL for the same asset loads nothing again.
     const key = JSON.stringify([
       asset.projectId,
@@ -87,7 +90,10 @@ export abstract class ViewerBase<O extends ViewerOptions> implements AssetViewer
       this.#refs !== undefined &&
       refs.length === this.#refs.length &&
       refs.every((value, index) => Object.is(value, this.#refs![index]));
-    if (key === this.#key && sameRefs) return;
+    if (key === this.#key && sameRefs) {
+      syncClassNames(this.root, classNames);
+      return;
+    }
     this.#key = key;
     this.#refs = refs;
     this.#abort?.abort();
@@ -97,19 +103,27 @@ export abstract class ViewerBase<O extends ViewerOptions> implements AssetViewer
     this.urls = new ViewerUrls(options);
     this.#error = undefined;
     this.state = "loading";
+    syncClassNames(this.root, classNames);
     void (async () => {
       try {
         await this.load(abort.signal);
+        if (!abort.signal.aborted) syncClassNames(this.root, classNames);
       } catch (error) {
         if (!abort.signal.aborted) {
           this.recordError(error);
-          this.fail();
+          try {
+            this.fail();
+            syncClassNames(this.root, classNames);
+          } catch (renderError) {
+            renderWidgetCrashFallback(this.root, renderError);
+          }
         }
       }
     })();
   }
 
   destroy(): void {
+    clearClassNames(this.root);
     this.#abort?.abort();
     this.#abort = undefined;
     this.#key = undefined;

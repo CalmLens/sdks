@@ -3,6 +3,7 @@
 // from these, so each widget is described once for both.
 
 import type { ViewerClaims } from "../client/CalmLensTypes";
+import { mergeClassNames, type WidgetClassNames } from "../ui/ClassNames";
 import { mergeIcons, type WidgetIcons } from "../ui/Icons";
 import type { CalmLensMessages } from "../ui/Messages";
 import type { WidgetHandle, WidgetLook } from "../ui/MountedWidget";
@@ -17,6 +18,7 @@ export interface HostedDefaults extends CalmLensProvidedOptions<File> {
   theme?: SiteTheme | null;
   messages?: Partial<CalmLensMessages>;
   icons?: WidgetIcons;
+  classNames?: WidgetClassNames;
 }
 
 export type ServerAttributes = Record<string, string | number | undefined>;
@@ -49,6 +51,7 @@ export const mergeDefaults = (outer: HostedDefaults, inner: HostedDefaults): Hos
     viewerClaims: both(outer.viewerClaims, inner.viewerClaims),
     messages: both(outer.messages, inner.messages),
     icons: both(outer.icons, inner.icons),
+    classNames: mergeClassNames(outer.classNames, inner.classNames),
   };
 };
 
@@ -67,6 +70,8 @@ export const takeDefaults =
     }
     const icons = mergeIcons(defaults.icons, own.icons);
     if (icons) merged.icons = icons;
+    const classNames = mergeClassNames(defaults.classNames, own.classNames);
+    if (classNames) merged.classNames = classNames;
     return merged as O;
   };
 

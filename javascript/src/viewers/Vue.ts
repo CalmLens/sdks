@@ -15,6 +15,7 @@ import {
 } from "vue";
 import type { ViewerClaims } from "../client/CalmLensTypes";
 import { mergeIcons, type WidgetIcons } from "../ui/Icons";
+import { toTrustedHtml } from "../ui/TrustedHtml";
 import { hasVueListener, useCalmLensProvided } from "../ui/VueContext";
 import {
   ASSET_VIEWERS,
@@ -107,7 +108,7 @@ const setupViewer =
       mounted = undefined;
     });
     expose({ element: root });
-    const innerHTML = renderViewerPreview(kind, options());
+    const innerHTML = toTrustedHtml(renderViewerPreview(kind, options()));
     return () =>
       h("div", { ref: root, "data-cl-widget": "viewer", "data-cl-kind": kind, innerHTML });
   };

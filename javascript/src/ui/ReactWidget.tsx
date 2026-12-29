@@ -1,22 +1,71 @@
 "use client";
 
 import {
+  Component,
   type CSSProperties,
   type ForwardRefExoticComponent,
   forwardRef,
   type HTMLAttributes,
+  type ReactNode,
   type RefAttributes,
   useEffect,
   useImperativeHandle,
   useRef,
   useState,
 } from "react";
+import { mergeClassNames } from "./ClassNames";
 import { mergeIcons } from "./Icons";
 import type { WidgetHandle, WidgetLook } from "./MountedWidget";
 import { type CalmLensContextValue, useCalmLensContext } from "./ReactContext";
 import { WidgetStyles } from "./ReactStyles";
 import type { StyleSheetEntry } from "./ReactStyleTags";
 import { serverTheme } from "./ServerTheme";
+
+interface WidgetErrorBoundaryProps {
+  name: string;
+  onError?: (error: unknown) => void;
+  children: ReactNode;
+}
+
+interface WidgetErrorBoundaryState {
+  hasError: boolean;
+}
+
+/** Isolates unexpected render errors inside a CalmLens widget from the host React tree. */
+export class WidgetErrorBoundary extends Component<
+  WidgetErrorBoundaryProps,
+  WidgetErrorBoundaryState
+> {
+  state: WidgetErrorBoundaryState = { hasError: false };
+
+  static getDerivedStateFromError(): WidgetErrorBoundaryState {
+    return { hasError: true };
+  }
+
+  componentDidCatch(error: unknown): void {
+    const { onError } = this.props;
+    if (onError) {
+      try {
+        onError(error);
+      } catch {}
+    } else if (typeof console !== "undefined") {
+      console.error("[calmlens] Widget render failed:", error);
+    }
+  }
+
+  render(): ReactNode {
+    if (this.state.hasError) {
+      return (
+        <div data-cl-widget={this.props.name}>
+          <div data-cl-notice="error" role="alert">
+            <p>Something went wrong.</p>
+          </div>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
 
 export type WidgetProps<O> = O &
   Omit<HTMLAttributes<HTMLDivElement>, "children" | keyof O> & {
@@ -66,10 +115,11 @@ export const createWidgetComponent = <
     for (const [key, value] of Object.entries(props)) {
       if (value !== undefined) (names.has(key) ? given : rest)[key] = value;
     }
-    const { unstyled, styleNonce, style, ...attributes } = rest as {
+    const { unstyled, styleNonce, style, className, ...attributes } = rest as {
       unstyled?: boolean;
       styleNonce?: string;
       style?: CSSProperties;
+      className?: string;
     };
     const look = given as WidgetLook;
     const options = {
@@ -77,7 +127,11 @@ export const createWidgetComponent = <
       theme: context?.theme,
       ...given,
       icons: mergeIcons(context?.icons, look.icons),
+      classNames: mergeClassNames(context?.classNames, look.classNames),
     } as unknown as O;
+    const mergedClassName = [className, (options as WidgetLook).classNames?.root]
+      .filter(Boolean)
+      .join(" ");
 
     const root = useRef<HTMLDivElement>(null);
     const widget = useRef<W>(undefined);
@@ -121,18 +175,19 @@ export const createWidgetComponent = <
     });
 
     return (
-      <>
+      <WidgetErrorBoundary name={name} onError={(options as WidgetLook).onError}>
         <WidgetStyles sheets={sheets} unstyled={unstyled} nonce={styleNonce} />
         <div
           {...scheme}
           {...ownAttributes?.(options)}
           {...attributes}
+          className={mergedClassName || undefined}
           ref={root}
           style={themeStyle ? { ...themeStyle, ...style } : style}
           dangerouslySetInnerHTML={html}
           data-cl-widget={name}
         />
-      </>
+      </WidgetErrorBoundary>
     );
   });
   Component.displayName = displayName;

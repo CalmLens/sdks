@@ -12,6 +12,7 @@ import {
   untracked,
 } from "@angular/core";
 import { createHostedHandle, type HostedWidget, hostedHtml } from "../hosted.js";
+import { toTrustedHtml } from "../ui.js";
 import { CALMLENS_DEFAULTS } from "./Defaults.js";
 
 /** What `widget` holds. Its methods do nothing until the widget is on the page. */
@@ -68,7 +69,9 @@ export abstract class CalmLensWidget<Options extends object, Handle extends obje
     // Angular also leaves an input's plain attribute on the element, where a title is a tooltip.
     if (this.#spec.optionNames.includes("title")) this.#host.removeAttribute("title");
     if (this.#isServer) {
-      this.#host.innerHTML = hostedHtml({ tag, server: withClass }, untracked(this.#read));
+      this.#host.innerHTML = toTrustedHtml(
+        hostedHtml({ tag, server: withClass }, untracked(this.#read)),
+      );
       return;
     }
     const served = this.#host.firstElementChild;

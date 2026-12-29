@@ -12,6 +12,7 @@ import type { AssetProps } from "../ui/Props";
 import type { StyleOptions } from "../ui/ReactProps";
 import { assetSheets } from "../ui/ReactStyleSheets";
 import { WidgetStyles } from "../ui/ReactStyles";
+import { WidgetErrorBoundary } from "../ui/ReactWidget";
 import { ageGate, content, unavailable, useAsset } from "./Parts";
 import { assetPieces } from "./Pieces";
 
@@ -56,23 +57,25 @@ const StyledAsset = /* @__PURE__ */ forwardRef<CalmLensAssetHandle, CalmLensAsse
     const { attributes: box, children } = content(asset);
     const { "data-cl-part": _, style: boxStyle, ...shown } = box;
     return (
-      <figure
-        {...attributes}
-        ref={root}
-        className={className}
-        data-cl-widget="asset"
-        {...shown}
-        style={{ ...boxStyle, ...style }}
-      >
-        <WidgetStyles sheets={assetSheets} unstyled={unstyled} nonce={styleNonce} />
-        {children}
-        {view.kind === "age-restricted" && renderAgeGate
-          ? renderAgeGate({ placeholderUrl: view.placeholderUrl, confirm })
-          : drawPart("figcaption", ageGate(asset))}
-        {view.kind === "unavailable" && renderUnavailable
-          ? renderUnavailable()
-          : drawPart("figcaption", unavailable(asset))}
-      </figure>
+      <WidgetErrorBoundary name="asset">
+        <figure
+          {...attributes}
+          ref={root}
+          className={className}
+          data-cl-widget="asset"
+          {...shown}
+          style={{ ...boxStyle, ...style }}
+        >
+          <WidgetStyles sheets={assetSheets} unstyled={unstyled} nonce={styleNonce} />
+          {children}
+          {view.kind === "age-restricted" && renderAgeGate
+            ? renderAgeGate({ placeholderUrl: view.placeholderUrl, confirm })
+            : drawPart("figcaption", ageGate(asset))}
+          {view.kind === "unavailable" && renderUnavailable
+            ? renderUnavailable()
+            : drawPart("figcaption", unavailable(asset))}
+        </figure>
+      </WidgetErrorBoundary>
     );
   },
 );

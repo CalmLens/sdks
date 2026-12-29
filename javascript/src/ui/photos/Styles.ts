@@ -1,6 +1,7 @@
+import { inComponentLayer } from "../StyleLayer";
 import { WIDGET_STYLES } from "../WidgetStyles";
 
-export const PHOTO_EDITOR_RULES = `
+export const PHOTO_EDITOR_RULES = /* @__PURE__ */ inComponentLayer(`
 [data-cl-widget="photos"]:where(:not([data-cl-composed])) { container-type: inline-size; }
 [data-cl-part="photos-list"] {
   display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 0; padding: 0; list-style: none;
@@ -61,6 +62,6 @@ export const PHOTO_EDITOR_RULES = `
   [data-cl-part="photos-list"] { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
   [data-cl-part="photos-slot"]:first-child { grid-row: auto; }
 }
-`;
+`);
 
 export const PHOTO_EDITOR_STYLES = /* @__PURE__ */ [WIDGET_STYLES, PHOTO_EDITOR_RULES].join("");

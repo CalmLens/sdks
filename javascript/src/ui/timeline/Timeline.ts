@@ -69,9 +69,11 @@ export const TIMELINE_OPTION_NAMES = [
   "theme",
   "font",
   "icons",
+  "classNames",
   "onSeek",
   "onPlayingChange",
   "onRangeChange",
+  "onError",
 ] as const satisfies readonly (keyof TimelineOptions)[];
 
 /** The options a custom element also takes as attributes. */

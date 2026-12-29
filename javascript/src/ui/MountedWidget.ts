@@ -1,4 +1,6 @@
 import { nothing, render, type TemplateResult } from "lit-html";
+import { clearClassNames, syncClassNames, type WidgetClassNames } from "./ClassNames";
+import { renderWidgetCrashFallback } from "./ErrorFallback";
 import type { WidgetIcons } from "./Icons";
 import { type PieceLayout, type PieceTemplates, partSelector } from "./Pieces";
 import { templateHtml } from "./ServerHtml";
@@ -11,6 +13,10 @@ export interface WidgetLook {
   theme?: SiteTheme | null;
   font?: SiteThemeFont;
   icons?: WidgetIcons;
+  /** Extra CSS classes for the root element (`root`) or any `data-cl-part` / `data-cl-piece`. */
+  classNames?: WidgetClassNames;
+  /** Called if rendering throws an unexpected error (crash isolation). */
+  onError?: (error: unknown) => void;
 }
 
 /** What each `create…` function returns. */
@@ -86,11 +92,17 @@ export abstract class MountedWidget<O extends WidgetLook, S extends object = obj
   }
 
   mount(): this {
-    this.#theme.update(this.options);
-    if (this.layout) {
-      this.#state = undefined;
-      this.layout.use((name, key) => this.piece(name, key));
-    } else this.render();
+    if (this.server) return this;
+    try {
+      this.#theme.update(this.options);
+      if (this.layout) {
+        this.#state = undefined;
+        this.layout.use((name, key) => this.piece(name, key));
+        syncClassNames(this.root, this.options.classNames);
+      } else this.render();
+    } catch (error) {
+      renderWidgetCrashFallback(this.root, error, this.options.onError);
+    }
     return this;
   }
 
@@ -98,14 +110,20 @@ export abstract class MountedWidget<O extends WidgetLook, S extends object = obj
     if (this.destroyed) return;
     const previous = this.options;
     this.options = options;
-    this.#theme.update(this.options);
-    this.optionsChanged(previous);
-    this.render();
+    if (this.server) return;
+    try {
+      this.#theme.update(this.options);
+      this.optionsChanged(previous);
+      this.render();
+    } catch (error) {
+      renderWidgetCrashFallback(this.root, error, this.options.onError);
+    }
   }
 
   destroy(): void {
     if (this.destroyed) return;
     this.destroyed = true;
+    clearClassNames(this.root);
     this.#theme.stop();
     if (this.layout) {
       this.layout.use(undefined);
@@ -153,8 +171,13 @@ export abstract class MountedWidget<O extends WidgetLook, S extends object = obj
   protected render(): void {
     if (this.destroyed || this.server) return;
     this.#state = undefined;
-    if (this.layout) this.layout.render();
-    else render(this.template(), this.root, { renderBefore: this.#before });
+    try {
+      if (this.layout) this.layout.render();
+      else render(this.template(), this.root, { renderBefore: this.#before });
+      syncClassNames(this.root, this.options.classNames);
+    } catch (error) {
+      renderWidgetCrashFallback(this.root, error, this.options.onError);
+    }
   }
 
   /** The language of the page around the widget, for dates. */

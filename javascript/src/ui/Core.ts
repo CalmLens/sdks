@@ -27,6 +27,9 @@ export {
 export type { AudioOptions, AudioView } from "./Audio";
 export { getAudioView } from "./Audio";
 export { createUploadController } from "./BrowserUpload";
+export type { WidgetClassNames } from "./ClassNames";
+export { clearClassNames, mergeClassNames, syncClassNames } from "./ClassNames";
+export { renderWidgetCrashFallback } from "./ErrorFallback";
 export type { FileType, UploadOptionsByType, UploadTypeOptions } from "./FileAccept";
 export { isFileAccepted, toInputAccept } from "./FileAccept";
 export type { IconName, WidgetIcons } from "./Icons";
@@ -40,6 +43,9 @@ export {
 } from "./Icons";
 export type { ImageOptions, ImageView } from "./Image";
 export { getImageView, IMAGE_PLACEHOLDER_PROPERTY, placeholderCssValue } from "./Image";
+export type { WidgetLoading } from "./LazyMount";
+export { whenNearViewport } from "./LazyMount";
+export { AUDIO_STYLES, MEDIA_STYLES } from "./MediaStyles";
 export type { CalmLensMessages, UploaderView, UploadItemView } from "./Messages";
 export {
   DEFAULT_MESSAGES,
@@ -62,9 +68,11 @@ export type {
   UploaderProps,
 } from "./Props";
 export { ASSET_FILE_ICON_SIZE } from "./Props";
-export { CALMLENS_STYLES } from "./Styles";
+export { PICKER_STYLES } from "./picker/Styles";
+export { ASSET_STYLES, CALMLENS_STYLES, UPLOADER_STYLES } from "./Styles";
 export type { CalmLensTheme } from "./Theme";
 export { CALMLENS_THEME, resolveTheme } from "./Theme";
+export { toTrustedHtml } from "./TrustedHtml";
 export type {
   CalmLensProvidedOptions,
   CalmLensUpload,
@@ -87,3 +95,5 @@ export type { UploaderThemeOptions } from "./UploaderTheme";
 export { syncUploaderTheme, uploaderColorScheme, uploaderThemeKey } from "./UploaderTheme";
 export type { VideoOptions, VideoView } from "./Video";
 export { getVideoView } from "./Video";
+export { VIEWER_RULES } from "./viewers/ViewerStyles";
+export { WIDGET_STYLES } from "./WidgetStyles";

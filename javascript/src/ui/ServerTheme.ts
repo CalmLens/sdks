@@ -36,8 +36,14 @@ export const styleText = (style: Record<string, string> | undefined): string | u
 /** The attributes a widget sets on its own element, for `renderWidget` to put on the server's. */
 export const serverRoot = (
   kind: string,
-  look: Pick<WidgetLook, "theme" | "font"> = {},
+  look: Pick<WidgetLook, "theme" | "font" | "classNames"> = {},
 ): Record<string, string | undefined> => {
   const { style, ...scheme } = serverTheme(look);
-  return { "data-cl-widget": kind, ...scheme, style: styleText(style) };
+  const rootClass = look.classNames?.root?.trim();
+  return {
+    "data-cl-widget": kind,
+    ...scheme,
+    style: styleText(style),
+    ...(rootClass ? { class: rootClass } : {}),
+  };
 };

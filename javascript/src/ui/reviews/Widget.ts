@@ -15,6 +15,7 @@ import {
 import { humanCheckAppearance } from "../../contract/HumanCheck";
 import { brandLogoMarkup, createBrandLogo } from "../BrandLogo";
 import { floatHumanCheckFrame } from "../BrowserHumanCheck";
+import { clearClassNames, syncClassNames, type WidgetClassNames } from "../ClassNames";
 import {
   COMMENTS_BRANDING_URL,
   CommentsApi,
@@ -41,7 +42,9 @@ import {
   writeAuthorSession,
   writeSignedOut,
 } from "../comments/Session";
+import { renderWidgetCrashFallback } from "../ErrorFallback";
 import type { WidgetIcons } from "../Icons";
+import { type WidgetLoading, whenNearViewport } from "../LazyMount";
 import { type PiecesPreview, SERVER_LOCALE, SERVER_TIME_ZONE, ServerRoot } from "../MountedWidget";
 import type { PieceLayout, PieceTemplates } from "../Pieces";
 import { isSafeHttpUrl, isSafeMediaUrl } from "../SafeUrl";
@@ -106,6 +109,11 @@ export interface ReviewsWidgetOptions {
   /** Replaces some or all widget text. */
   messages?: Partial<ReviewsMessages>;
   icons?: WidgetIcons;
+  classNames?: WidgetClassNames;
+  /** Defers loading reviews and live updates until near the viewport when `"lazy"`. Defaults to `"eager"`. */
+  loading?: WidgetLoading;
+  /** Called if rendering throws an unexpected error (crash isolation). */
+  onError?: (error: unknown) => void;
   /** Shows live updates over WebSocket. Defaults to `true`. */
   live?: boolean;
   onSignInRequest?: () => void;
@@ -1911,12 +1919,20 @@ const makeReviews = (
     return snapshot;
   };
 
+  let stopLazy: (() => void) | undefined;
+  let nearViewport = false;
+
   const redraw = () => {
     if (destroyed) return;
-    container.setAttribute("data-cl-widget", "reviews");
-    container.setAttribute("aria-busy", String(loading));
-    if (layout) layout.render();
-    else render(template(), container);
+    try {
+      container.setAttribute("data-cl-widget", "reviews");
+      container.setAttribute("aria-busy", String(loading));
+      if (layout) layout.render();
+      else render(template(), container);
+      syncClassNames(container, options.classNames);
+    } catch (error) {
+      renderWidgetCrashFallback(container, error, options.onError);
+    }
   };
 
   const draw = () => {
@@ -1981,6 +1997,27 @@ const makeReviews = (
         filterWithMedia = false;
         filterVerified = false;
         editingReview = null;
+        if (next.loading === "lazy" && !nearViewport) {
+          stopLazy ??= whenNearViewport(container, () => {
+            stopLazy = undefined;
+            nearViewport = true;
+            void (async () => {
+              await ensureTokenSession(false);
+              await loadThread();
+            })();
+          });
+          return;
+        }
+        stopLazy?.();
+        stopLazy = undefined;
+        void (async () => {
+          await ensureTokenSession(false);
+          await loadThread();
+        })();
+      } else if (next.loading !== "lazy" && stopLazy) {
+        stopLazy();
+        stopLazy = undefined;
+        nearViewport = true;
         void (async () => {
           await ensureTokenSession(false);
           await loadThread();
@@ -1999,6 +2036,9 @@ const makeReviews = (
     },
     destroy() {
       destroyed = true;
+      clearClassNames(container);
+      stopLazy?.();
+      stopLazy = undefined;
       abortController?.abort();
       unsubscribeLive?.();
       unsubscribeSession?.();
@@ -2035,11 +2075,23 @@ const makeReviews = (
   signingIn = !session;
   layout?.use(piece);
   draw();
-  void (async () => {
-    await ensureTokenSession(false);
-    signingIn = false;
-    await loadThread({ preserve: Boolean(page) });
-  })();
+  const startLoading = () => {
+    void (async () => {
+      await ensureTokenSession(false);
+      signingIn = false;
+      await loadThread({ preserve: Boolean(page) });
+    })();
+  };
+  if (options.loading === "lazy" && !page) {
+    stopLazy = whenNearViewport(container, () => {
+      stopLazy = undefined;
+      nearViewport = true;
+      startLoading();
+    });
+  } else {
+    nearViewport = true;
+    startLoading();
+  }
 
   return { widget, template, piece };
 };

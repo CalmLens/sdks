@@ -17,11 +17,14 @@ import {
 import { type HumanCheckRequiredDetails, humanCheckAppearance } from "../../contract/HumanCheck";
 import { brandLogoMarkup, createBrandLogo } from "../BrandLogo";
 import { floatHumanCheckFrame } from "../BrowserHumanCheck";
+import { clearClassNames, syncClassNames, type WidgetClassNames } from "../ClassNames";
 import { composerTemplate } from "../composer/View";
 import { formatDateTime } from "../DateTime";
 import { el } from "../Dom";
+import { renderWidgetCrashFallback } from "../ErrorFallback";
 import { isUploadItemBusy } from "../FileAccept";
 import { createIcon, type WidgetIcons } from "../Icons";
+import { type WidgetLoading, whenNearViewport } from "../LazyMount";
 import { type PiecesPreview, SERVER_LOCALE, SERVER_TIME_ZONE, ServerRoot } from "../MountedWidget";
 import { onceDrawn, type PieceLayout, partSelector } from "../Pieces";
 import { isSafeHttpUrl, isSafeMediaUrl } from "../SafeUrl";
@@ -117,6 +120,11 @@ export interface CommentsWidgetOptions {
   /** Replaces some or all of the text the widget shows. */
   messages?: Partial<CommentsMessages>;
   icons?: WidgetIcons;
+  classNames?: WidgetClassNames;
+  /** Defers loading the thread and live updates until near the viewport when `"lazy"`. Defaults to `"eager"`. */
+  loading?: WidgetLoading;
+  /** Called if rendering throws an unexpected error (crash isolation). */
+  onError?: (error: unknown) => void;
   /** Shows new comments as they arrive. Defaults to `true`. */
   live?: boolean;
   /** The reader pressed Sign in on a project whose readers sign in through your page. */
@@ -444,6 +452,8 @@ class CommentsWidgetView implements CommentsWidget {
   /** An element to focus after the next render, by its `data-cl-focus` key. */
   #focusAfterRender?: string;
   #onFirstRender?: () => void;
+  #stopLazy?: () => void;
+  #nearViewport = false;
   #accountOpen = false;
   #commentMenuId?: string;
 
@@ -830,6 +840,18 @@ class CommentsWidgetView implements CommentsWidget {
         this.#syncSessionWatcher(options.projectId);
       }
       if (ssoRemoved) this.#tokenTried = undefined;
+      if (options.loading === "lazy" && !this.#nearViewport && !this.#fromPage) {
+        if (!this.#stopLazy) {
+          this.#stopLazy = whenNearViewport(this.#root, () => {
+            this.#stopLazy = undefined;
+            this.#nearViewport = true;
+            void this.#reload({ ssoRemoved });
+          });
+        }
+        return;
+      }
+      this.#stopLazy?.();
+      this.#stopLazy = undefined;
       void this.#reload({ ssoRemoved });
       return;
     }
@@ -860,9 +882,17 @@ class CommentsWidgetView implements CommentsWidget {
       }
     }
     if (Boolean(options.live ?? true) !== Boolean(previous?.live ?? true)) this.#connect();
+    if (options.loading !== "lazy" && this.#stopLazy) {
+      this.#stopLazy();
+      this.#stopLazy = undefined;
+      this.#nearViewport = true;
+      void this.#reload({ ssoRemoved });
+      return;
+    }
     const visualChanged =
       messagesChanged ||
       iconsChanged ||
+      options.classNames !== previous?.classNames ||
       options.headingLevel !== previous?.headingLevel ||
       Boolean(options.getToken || options.tokenUrl || options.onSignInRequest) !==
         Boolean(previous?.getToken || previous?.tokenUrl || previous?.onSignInRequest);
@@ -875,6 +905,9 @@ class CommentsWidgetView implements CommentsWidget {
 
   destroy(): void {
     this.#destroyed = true;
+    clearClassNames(this.#root);
+    this.#stopLazy?.();
+    this.#stopLazy = undefined;
     this.#sizes?.disconnect();
     this.#stopSessionSync?.();
     this.#stopSessionSync = undefined;
@@ -2605,6 +2638,15 @@ class CommentsWidgetView implements CommentsWidget {
 
   #render() {
     if (this.#destroyed) return;
+    try {
+      this.#renderBody();
+      syncClassNames(this.#root, this.#options.classNames);
+    } catch (error) {
+      renderWidgetCrashFallback(this.#root, error, this.#options.onError);
+    }
+  }
+
+  #renderBody() {
     const active = this.#root.ownerDocument.activeElement as HTMLElement | null;
     const focusKey =
       this.#focusAfterRender ??

@@ -1,6 +1,7 @@
 // `<calmlens-composer>`: the text and media composer widget as a custom element.
 
 import { type AttachableWidget, createElementWidget, type ElementOptions } from "../ui/Attach";
+import type { WidgetClassNames } from "../ui/ClassNames";
 import type { ComposerMessages } from "../ui/composer/Messages";
 import { renderComposerPreview } from "../ui/composer/Preview";
 import {
@@ -41,6 +42,7 @@ const COMPOSER_PROPERTIES = [
   "allowEmpty",
   "clearOnSubmit",
   "disabled",
+  "required",
   "submitLabel",
   "cancelLabel",
   "attachments",
@@ -61,6 +63,7 @@ const COMPOSER_PROPERTIES = [
   "font",
   "messages",
   "icons",
+  "classNames",
   "onSubmit",
 ] as const;
 
@@ -98,6 +101,7 @@ export class CalmLensComposerElement extends BaseElement {
     "allow-empty",
     "no-clear-on-submit",
     "disabled",
+    "required",
     "submit-label",
     "cancel-label",
     "no-attachments",
@@ -125,6 +129,7 @@ export class CalmLensComposerElement extends BaseElement {
   #font?: SiteThemeFont;
   #messages?: Partial<ComposerMessages>;
   #icons?: WidgetIcons;
+  #classNames?: WidgetClassNames;
   #onSubmit?: (submission: ComposerSubmission) => void | Promise<void>;
 
   get form(): HTMLFormElement | null {
@@ -243,6 +248,29 @@ export class CalmLensComposerElement extends BaseElement {
   }
   set disabled(value: boolean) {
     setBooleanAttr(this, "disabled", value);
+  }
+
+  get required(): boolean {
+    return this.hasAttribute("required");
+  }
+  set required(value: boolean) {
+    setBooleanAttr(this, "required", value);
+  }
+
+  get validity(): ValidityState | undefined {
+    return this.#internals?.validity;
+  }
+  get validationMessage(): string {
+    return this.#internals?.validationMessage ?? "";
+  }
+  get willValidate(): boolean {
+    return this.#internals?.willValidate ?? false;
+  }
+  checkValidity(): boolean {
+    return this.#internals?.checkValidity ? this.#internals.checkValidity() : true;
+  }
+  reportValidity(): boolean {
+    return this.#internals?.reportValidity ? this.#internals.reportValidity() : true;
   }
 
   get submitLabel(): string | undefined {
@@ -392,6 +420,14 @@ export class CalmLensComposerElement extends BaseElement {
     if (!this.#upgrading) this.#render();
   }
 
+  get classNames(): WidgetClassNames | undefined {
+    return this.#classNames;
+  }
+  set classNames(value: WidgetClassNames | undefined) {
+    this.#classNames = value;
+    if (!this.#upgrading) this.#render();
+  }
+
   get onSubmit(): ((submission: ComposerSubmission) => void | Promise<void>) | undefined {
     return this.#onSubmit;
   }
@@ -411,7 +447,10 @@ export class CalmLensComposerElement extends BaseElement {
 
   formDisabledCallback(disabled: boolean): void {
     this.#formDisabled = disabled;
-    if (!this.#upgrading) this.#render();
+    if (!this.#upgrading) {
+      this.#render();
+      this.#syncFormValue(this.value);
+    }
   }
 
   formResetCallback(): void {
@@ -454,6 +493,19 @@ export class CalmLensComposerElement extends BaseElement {
 
   #syncFormValue(value: string) {
     this.#internals?.setFormValue?.(value ? value : null);
+    if (this.#internals?.setValidity) {
+      const empty = !value.trim() && this.files.length === 0;
+      if (this.required && !this.disabled && empty) {
+        const anchor = this.querySelector<HTMLElement>("textarea") ?? undefined;
+        this.#internals.setValidity(
+          { valueMissing: true },
+          this.placeholder || "Please fill out this field.",
+          anchor,
+        );
+      } else {
+        this.#internals.setValidity({});
+      }
+    }
   }
 
   #emit<K extends keyof CalmLensComposerEvents>(type: K, detail: CalmLensComposerEvents[K]) {
@@ -497,11 +549,15 @@ export class CalmLensComposerElement extends BaseElement {
       font: this.#font,
       messages: this.#messages,
       icons: this.#icons,
+      classNames: this.#classNames,
       onChange: (text) => {
         this.#syncFormValue(text);
         this.#emit("calmlens-text-change", text);
       },
-      onAttachmentsChange: (files) => this.#emit("calmlens-attachments-change", files),
+      onAttachmentsChange: (files) => {
+        this.#syncFormValue(this.value);
+        this.#emit("calmlens-attachments-change", files);
+      },
       onSubmit: this.#onSubmit,
       onSubmitted: (result) => {
         this.#syncFormValue(this.value);

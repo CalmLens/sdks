@@ -12,6 +12,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { mergeClassNames } from "../ui/ClassNames";
 import { renderComposerPreview } from "../ui/composer/Preview";
 import {
   COMPOSER_OPTION_NAMES,
@@ -23,6 +24,7 @@ import { mergeIcons } from "../ui/Icons";
 import { useCalmLensContext } from "../ui/ReactContext";
 import { composerSheets } from "../ui/ReactStyleSheets";
 import { WidgetStyles } from "../ui/ReactStyles";
+import { WidgetErrorBoundary } from "../ui/ReactWidget";
 import { serverTheme } from "../ui/ServerTheme";
 import { composerPieces } from "./Pieces";
 
@@ -75,6 +77,7 @@ const StyledComposer = /* @__PURE__ */ forwardRef<CalmLensComposerHandle, CalmLe
       upload: rawOptions.upload ?? ctx?.upload,
       theme: rawOptions.theme !== undefined ? rawOptions.theme : ctx?.theme,
       icons: mergeIcons(ctx?.icons, rawOptions.icons),
+      classNames: mergeClassNames(ctx?.classNames, rawOptions.classNames),
     };
 
     const root = useRef<HTMLDivElement>(null);
@@ -135,8 +138,11 @@ const StyledComposer = /* @__PURE__ */ forwardRef<CalmLensComposerHandle, CalmLe
       composer.current?.update(latest.current);
     });
 
+    const mergedClassName = [className, effectiveOptions.classNames?.root]
+      .filter(Boolean)
+      .join(" ");
     return (
-      <>
+      <WidgetErrorBoundary name="composer" onError={effectiveOptions.onError}>
         <WidgetStyles sheets={composerSheets} unstyled={unstyled} nonce={styleNonce} />
         <div
           {...scheme}
@@ -144,10 +150,10 @@ const StyledComposer = /* @__PURE__ */ forwardRef<CalmLensComposerHandle, CalmLe
           ref={root}
           style={themeStyle ? { ...themeStyle, ...attributes.style } : attributes.style}
           dangerouslySetInnerHTML={html}
-          className={className}
+          className={mergedClassName || undefined}
           data-cl-widget="composer"
         />
-      </>
+      </WidgetErrorBoundary>
     );
   },
 );

@@ -1,4 +1,5 @@
 import { COMPOSER_RULES } from "../composer/Styles";
+import { inComponentLayer } from "../StyleLayer";
 import { WIDGET_STYLES } from "../WidgetStyles";
 
 /**
@@ -7,7 +8,7 @@ import { WIDGET_STYLES } from "../WidgetStyles";
  * contrast (`ThemeColors.ts`); each `--calmlens-*` default below reads it, at zero specificity,
  * so a page's own `--calmlens-*` values on `calmlens-comments` (or `[data-cl-widget="comments"]`) still win.
  */
-export const COMMENT_RULES = `
+export const COMMENT_RULES = /* @__PURE__ */ inComponentLayer(`
 :where([data-cl-widget="comments"]) {
   --calmlens-comments-background: transparent;
   --calmlens-comments-text: var(--calmlens-site-text, var(--calmlens-default-text, inherit));
@@ -273,7 +274,7 @@ export const COMMENT_RULES = `
   [data-cl-part="comments-field"] input { border-color: CanvasText; }
   [data-cl-part="comments-action"][aria-pressed="true"] { color: Highlight; }
 }
-`;
+`);
 
 export const COMMENTS_STYLES = /* @__PURE__ */ [WIDGET_STYLES, COMPOSER_RULES, COMMENT_RULES].join(
   "",

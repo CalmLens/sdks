@@ -141,6 +141,7 @@ export const CHAT_OPTION_NAMES = [
   "theme",
   "font",
   "icons",
+  "classNames",
   "onSend",
   "onRetry",
   "onReveal",
