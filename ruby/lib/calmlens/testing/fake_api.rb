@@ -83,6 +83,7 @@ module CalmLens
       # Like the API, a reply's context uses the latest earlier posts within these limits, reading at
       # most CONTEXT_MAX_ITEM_CHARACTERS (Unicode code points) of each.
       CONTEXT_USED_ITEMS = 10
+      CONTEXT_MAX_DESCRIPTION = 1_000
       CONTEXT_USED_CHARACTERS = 8_000
       CONTEXT_MAX_ITEM_CHARACTERS = 2_000
       MAX_SEARCH_PAGE_SIZE = 20
@@ -2411,7 +2412,7 @@ module CalmLens
         processing = (options['processingOptions'] || {}).dup
         processing['retainContent'] = show_project_settings['settings']['retainContent'] if processing['retainContent'].nil?
         keep = processing.is_a?(Hash) && processing['retainContent'] == true
-        context = options['context'].is_a?(Hash) ? select_context(options['context'].fetch('items', [])) : nil
+        context = options['context'].is_a?(Hash) ? select_context(options['context'].fetch('items', []), options['context']['description']) : nil
         # Fields the API returns as null when they are not set.
         asset = { 'id' => @create_id.call('asset'), 'projectId' => @project_id, 'parentId' => options['parentId'], 'parentPages' => [],
                   'folderId' => options['folderId'], 'uploaderId' => options['uploaderId'], 'policyId' => options['policyId'],
@@ -3000,7 +3001,14 @@ module CalmLens
       # reference to an asset the project doesn't have counts for nothing and is listed in
       # `missingItems`; one to an asset whose content isn't retained is refused with
       # `context/content-not-retained`. nil when nothing was sent, or nothing sent counts.
-      def select_context(items)
+      def select_context(items, description = nil)
+        unless description.nil?
+          invalid!('validation/invalid-type', 'context.description', description) unless description.is_a?(String)
+          invalid!('validation/too-small', 'context.description', description) if description.strip.empty?
+          # The API counts UTF-16 units.
+          invalid!('validation/too-big', 'context.description', description) if description.strip.encode('UTF-16LE').bytesize / 2 > CONTEXT_MAX_DESCRIPTION
+        end
+        described = description.nil? ? {} : { 'description' => description.strip }
         # Like the API's schema, a reference that isn't an asset ID is refused before any lookup.
         Array(items).each_with_index do |item, index|
           asset_id = item.is_a?(Hash) ? item['assetId'] : nil
@@ -3032,9 +3040,10 @@ module CalmLens
           selected.unshift(item)
           characters += length
         end
-        return if selected.empty? && missing.empty?
+        return if selected.empty? && missing.empty? && described.empty?
 
-        missing.empty? ? { 'items' => selected } : { 'items' => selected, 'missingItems' => missing }
+        used = described.merge('items' => selected)
+        missing.empty? ? used : used.merge('missingItems' => missing)
       end
 
       # An earlier post's text, to the most CalmLens reads of one post; empty once its content is gone.

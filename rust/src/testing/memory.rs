@@ -1064,10 +1064,40 @@ fn check_context(context: &Value) -> Outcome<()> {
     let fields = context
         .as_object()
         .ok_or_else(|| validation(IssueCode::InvalidType, "context", Some(context)))?;
-    if let Some(key) = fields.keys().find(|key| *key != "items") {
+    if let Some(key) = fields
+        .keys()
+        .find(|key| *key != "items" && *key != "description")
+    {
         return Err(unknown_field("context", key));
     }
+    match fields.get("description") {
+        None | Some(Value::Null) => {}
+        Some(Value::String(text)) if text.trim().is_empty() => {
+            return Err(validation(
+                IssueCode::TooSmall,
+                "context.description",
+                fields.get("description"),
+            ));
+        }
+        // The API counts UTF-16 units.
+        Some(Value::String(text)) if text.trim().encode_utf16().count() > 1_000 => {
+            return Err(validation(
+                IssueCode::TooBig,
+                "context.description",
+                fields.get("description"),
+            ));
+        }
+        Some(Value::String(_)) => {}
+        other => {
+            return Err(validation(
+                IssueCode::InvalidType,
+                "context.description",
+                other,
+            ));
+        }
+    }
     let items = match fields.get("items") {
+        None => return Ok(()),
         Some(Value::Array(items)) => items,
         other => return Err(validation(IssueCode::InvalidType, "context.items", other)),
     };
@@ -3959,7 +3989,8 @@ impl Backend {
     /// and, as the API's schema refuses it before any lookup, one that isn't an asset ID with
     /// `validation/invalid-format` at `context.items.<index>.assetId`. `None` when nothing sent
     /// counts and none is missing.
-    fn used_context(&self, items: &[ModerationContextItem]) -> Outcome<Option<Value>> {
+    fn used_context(&self, sent: &ModerationContext) -> Outcome<Option<Value>> {
+        let items = &sent.items;
         if let Some(index) = items.iter().position(|item| !is_asset_id(&item.asset_id)) {
             return Err(validation(
                 IssueCode::InvalidFormat,
@@ -4007,10 +4038,13 @@ impl Backend {
             .iter()
             .map(|(item, _)| item)
             .collect();
-        if used.is_empty() && missing.is_empty() {
+        if used.is_empty() && missing.is_empty() && sent.description.is_none() {
             return Ok(None);
         }
         let mut context = json!({ "items": used });
+        if let Some(description) = &sent.description {
+            context["description"] = json!(description.trim());
+        }
         if !missing.is_empty() {
             context["missingItems"] = json!(missing);
         }
@@ -5896,7 +5930,7 @@ impl Backend {
                 check_context(context)?;
                 let context: ModerationContext = serde_json::from_value(context.clone())
                     .map_err(|_| validation(IssueCode::InvalidType, "context", Some(context)))?;
-                self.used_context(&context.items)?
+                self.used_context(&context)?
             }
         };
         let id = self.create_id("asset");

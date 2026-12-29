@@ -5,15 +5,19 @@ import java.util.List;
 import java.util.Optional;
 
 /**
- * Earlier posts in the conversation, oldest first. CalmLens moderates only the content and uses
- * these to read who it addresses, what it refers to and whether it quotes, reports, counters or
+ * Your description of the content, and the earlier posts in its conversation, oldest first.
+ * CalmLens moderates only the content and uses these to read who made it, who it addresses, what it refers to and whether it quotes, reports, counters or
  * mocks something.
  */
 public final class ModerationContext extends CalmLensObject {
+  private String description;
   @Required private List<ModerationContextItem> items;
   private List<ModerationContextItem> missingItems;
 
   private ModerationContext() {}
+
+  /** @return your description of what the content is and where it appears; empty when none was sent */
+  public Optional<String> getDescription() { return Optional.ofNullable(description); }
 
   /** @return the earlier posts, oldest first */
   public List<ModerationContextItem> getItems() { return required(items, "items"); }

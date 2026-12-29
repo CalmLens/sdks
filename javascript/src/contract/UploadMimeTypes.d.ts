@@ -1,2 +1,2 @@
-import { v as AssetType } from "./Asset-C3O4Pg52.js";
+import { v as AssetType } from "./Asset-Bku6RDvT.js";
 export declare const getAssetTypeFromMimeType: (mimeType: string) => AssetType;

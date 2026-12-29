@@ -4360,6 +4360,55 @@
           }
         },
         {
+          "operation": "text.classify",
+          "args": {
+            "text": "Log in to book your next class",
+            "context": {
+              "description": "  A page a member made with our website builder "
+            },
+            "processingOptions": {
+              "retainContent": true
+            }
+          },
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "context.description": "A page a member made with our website builder",
+              "context.items.length": 0
+            }
+          }
+        },
+        {
+          "operation": "assets.create",
+          "args": {
+            "name": "stray.png",
+            "content": {
+              "base64": "aGVsbG8=",
+              "type": "image/png"
+            },
+            "context": {
+              "description": " "
+            }
+          },
+          "expect": {
+            "error": {
+              "code": "validation/invalid-request",
+              "status": 400,
+              "message": "context.description: Too small: expected string to have >=1 characters",
+              "details": {
+                "issues": [
+                  {
+                    "path": "context.description",
+                    "message": "Too small: expected string to have >=1 characters",
+                    "code": "validation/too-small"
+                  }
+                ]
+              },
+              "kind": "bad-request"
+            }
+          }
+        },
+        {
           "operation": "assets.create",
           "args": {
             "name": "stray.png",

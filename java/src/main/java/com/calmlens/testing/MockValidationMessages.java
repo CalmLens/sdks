@@ -247,6 +247,9 @@ final class MockValidationMessages {
       index.put("assets.create contentType validation/too-small", 129);
       index.put("assets.create context validation/invalid-type", 22);
       index.put("assets.create context validation/unknown-field", 131);
+      index.put("assets.create context.description validation/invalid-type", 24);
+      index.put("assets.create context.description validation/too-big", 104);
+      index.put("assets.create context.description validation/too-small", 129);
       index.put("assets.create context.items validation/invalid-type", 19);
       index.put("assets.create context.items validation/too-big", 85);
       index.put("assets.create context.items.* validation/invalid-type", 22);
@@ -594,14 +597,14 @@ final class MockValidationMessages {
       index.put("domains.create hostname validation/too-big", 112);
       index.put("domains.create sharedPages validation/invalid-type", 20);
       index.put("domains.list  validation/unknown-field", 131);
-      index.put("domains.list cursor validation/invalid-type", 24);
-      index.put("domains.list cursor validation/too-big", 121);
-      index.put("domains.list cursor validation/too-small", 129);
     }
   }
 
   private static final class Keys1 {
     static void add(Map<String, Integer> index) {
+      index.put("domains.list cursor validation/invalid-type", 24);
+      index.put("domains.list cursor validation/too-big", 121);
+      index.put("domains.list cursor validation/too-small", 129);
       index.put("domains.list pageSize validation/invalid-type", 26);
       index.put("domains.list pageSize validation/too-big", 89);
       index.put("domains.list pageSize validation/too-small", 126);
@@ -999,14 +1002,14 @@ final class MockValidationMessages {
       index.put("policies.create settings.categorySettings.personal-information.allowances.*.name validation/too-small", 129);
       index.put("policies.create settings.categorySettings.personal-information.allowances.*.unless validation/invalid-type", 19);
       index.put("policies.create settings.categorySettings.personal-information.allowances.*.unless validation/too-big", 84);
-      index.put("policies.create settings.categorySettings.personal-information.allowances.*.unless validation/too-small", 123);
-      index.put("policies.create settings.categorySettings.personal-information.allowances.*.unless.* validation/invalid-value", 51);
-      index.put("policies.create settings.categorySettings.personal-information.allowances.*.when validation/invalid-type", 19);
     }
   }
 
   private static final class Keys2 {
     static void add(Map<String, Integer> index) {
+      index.put("policies.create settings.categorySettings.personal-information.allowances.*.unless validation/too-small", 123);
+      index.put("policies.create settings.categorySettings.personal-information.allowances.*.unless.* validation/invalid-value", 51);
+      index.put("policies.create settings.categorySettings.personal-information.allowances.*.when validation/invalid-type", 19);
       index.put("policies.create settings.categorySettings.personal-information.allowances.*.when validation/too-big", 84);
       index.put("policies.create settings.categorySettings.personal-information.allowances.*.when validation/too-small", 123);
       index.put("policies.create settings.categorySettings.personal-information.allowances.*.when.* validation/invalid-value", 51);
@@ -1404,14 +1407,14 @@ final class MockValidationMessages {
       index.put("posts.update revision validation/invalid-type", 26);
       index.put("posts.update revision validation/too-small", 126);
       index.put("projects.replaceSettings  validation/invalid-type", 22);
-      index.put("projects.replaceSettings  validation/unknown-field", 131);
-      index.put("projects.replaceSettings revision validation/invalid-type", 26);
-      index.put("projects.replaceSettings revision validation/too-small", 124);
     }
   }
 
   private static final class Keys3 {
     static void add(Map<String, Integer> index) {
+      index.put("projects.replaceSettings  validation/unknown-field", 131);
+      index.put("projects.replaceSettings revision validation/invalid-type", 26);
+      index.put("projects.replaceSettings revision validation/too-small", 124);
       index.put("projects.replaceSettings searchIndexingBudgetUnits validation/invalid-type", 26);
       index.put("projects.replaceSettings searchIndexingBudgetUnits validation/too-small", 125);
       index.put("projects.replaceSettings settings validation/invalid-type", 22);
@@ -1809,14 +1812,14 @@ final class MockValidationMessages {
       index.put("threads.list keys.* validation/too-big", 113);
       index.put("threads.list keys.* validation/too-small", 129);
       index.put("threads.list memberId validation/invalid-type", 24);
-      index.put("threads.list memberId validation/too-big", 113);
-      index.put("threads.list memberId validation/too-small", 129);
-      index.put("threads.list namespace validation/invalid-type", 24);
     }
   }
 
   private static final class Keys4 {
     static void add(Map<String, Integer> index) {
+      index.put("threads.list memberId validation/too-big", 113);
+      index.put("threads.list memberId validation/too-small", 129);
+      index.put("threads.list namespace validation/invalid-type", 24);
       index.put("threads.list namespace validation/too-big", 119);
       index.put("threads.list namespace validation/too-small", 129);
       index.put("threads.list pageSize validation/invalid-type", 26);

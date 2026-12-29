@@ -1,5 +1,7 @@
 /** The most characters of one earlier post's text CalmLens reads. */
 export declare const MODERATION_CONTEXT_MAX_ITEM_CHARACTERS = 2000;
+/** The longest description of what content is and where it appears. */
+export declare const MODERATION_CONTEXT_DESCRIPTION_MAX_LENGTH = 1000;
 /** An earlier post in the conversation: an asset of the project, read from it when it's used. */
 interface ModerationContextItem {
   assetId: string;

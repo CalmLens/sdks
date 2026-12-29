@@ -2433,6 +2433,8 @@ final class MockApi {
 
   /** The most earlier posts a reply's context may reference. */
   private static final int CONTEXT_MAX_ITEMS = 20;
+  /** The longest description of the content, in UTF-16 units as the API counts it. */
+  private static final int CONTEXT_MAX_DESCRIPTION = 1_000;
   /** The most recent earlier posts CalmLens uses. */
   private static final int CONTEXT_USED_ITEMS = 10;
   /** The most characters (Unicode code points) of earlier posts CalmLens uses. */
@@ -2452,9 +2454,18 @@ final class MockApi {
   private JsonElement usedContext(JsonElement context) throws Failure {
     if (context == null || context.isJsonNull()) return JsonNull.INSTANCE;
     if (!context.isJsonObject()) throw Failure.validation("validation/invalid-type", "context", context);
-    for (String key : context.getAsJsonObject().keySet()) if (!key.equals("items")) throw Failure.unknownField("context", key);
+    for (String key : context.getAsJsonObject().keySet()) if (!key.equals("items") && !key.equals("description")) throw Failure.unknownField("context", key);
+    JsonElement described = context.getAsJsonObject().get("description");
+    String description = null;
+    if (described != null && !described.isJsonNull()) {
+      if (!described.isJsonPrimitive() || !described.getAsJsonPrimitive().isString()) throw Failure.validation("validation/invalid-type", "context.description", described);
+      description = described.getAsString().strip();
+      if (description.isEmpty()) throw Failure.validation("validation/too-small", "context.description", described);
+      if (description.length() > CONTEXT_MAX_DESCRIPTION) throw Failure.validation("validation/too-big", "context.description", described);
+    }
     JsonElement given = context.getAsJsonObject().get("items");
-    if (given == null || !given.isJsonArray()) throw Failure.validation("validation/invalid-type", "context.items", given);
+    if (given == null) given = new JsonArray();
+    if (!given.isJsonArray()) throw Failure.validation("validation/invalid-type", "context.items", given);
     JsonArray items = given.getAsJsonArray();
     if (items.size() > CONTEXT_MAX_ITEMS) throw Failure.validation("validation/too-big", "context.items", given);
     // Like the API's schema, every reference is checked, a malformed asset ID included, before any lookup.
@@ -2495,7 +2506,7 @@ final class MockApi {
       selected.addFirst(ids.get(index));
       characters += lengths.get(index);
     }
-    if (selected.isEmpty() && missing.isEmpty()) return JsonNull.INSTANCE;
+    if (selected.isEmpty() && missing.isEmpty() && description == null) return JsonNull.INSTANCE;
     JsonArray used = new JsonArray();
     for (String id : selected) {
       JsonObject item = new JsonObject();
@@ -2503,6 +2514,7 @@ final class MockApi {
       used.add(item);
     }
     JsonObject result = new JsonObject();
+    if (description != null) result.addProperty("description", description);
     result.add("items", used);
     if (!missing.isEmpty()) result.add("missingItems", missing);
     return result;

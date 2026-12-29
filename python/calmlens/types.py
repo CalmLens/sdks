@@ -321,20 +321,29 @@ class ModerationContextItemParams(TypedDict):
 
 
 class ModerationContext(CalmLensObject):
-    """Earlier posts in the conversation, oldest first."""
+    """What surrounds the content: your description of it, and earlier posts, oldest first."""
+    description: Optional[str]
     items: list[ModerationContextItem]
 
 
 class UsedModerationContext(CalmLensObject):
-    """The earlier posts CalmLens used to read the content, oldest first, with any it couldn't find."""
+    """What CalmLens used to read the content: your description of it, and the earlier posts,
+    oldest first, with any it couldn't find."""
+    #: Your description of what the content is and where it appears. Left out (``None``) when none was sent.
+    description: Optional[str]
     items: list[ModerationContextItem]
     #: The posts sent that the project doesn't have, such as posts deleted since, in the order
     #: sent. They count for nothing. Left out (``None``) when every post sent was found.
     missing_items: Optional[list[ModerationContextItem]]
 
 
-class ModerationContextParams(TypedDict):
-    """Earlier posts in the conversation, oldest first."""
+class ModerationContextParams(TypedDict, total=False):
+    """What surrounds the content: a description of it, the earlier posts in its conversation, or both."""
+    #: What the content is, who made it and where it appears, in your own words, up to 1,000
+    #: characters. It isn't moderated and sets no rules. Write it on your server, without text your
+    #: users wrote.
+    description: Optional[str]
+    #: Earlier posts, oldest first.
     items: list[ModerationContextItemParams]
 
 

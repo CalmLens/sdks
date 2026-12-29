@@ -524,6 +524,7 @@ module CalmLens
     def preview: () -> Asset::Content::Preview?
   end
   class Asset::Context < Model
+    def description: () -> String?
     def items: () -> Array[Asset::Context::Item]
     def missing_items: () -> Array[Asset::Context::Item]?
   end

@@ -1,4 +1,4 @@
-import { f as AssetModerationStatus } from "./Asset-C3O4Pg52.js";
+import { f as AssetModerationStatus } from "./Asset-Bku6RDvT.js";
 import * as zod from "zod";
 declare const ASSET_SEARCH_MATCH_FIELD_SCHEMA: zod.ZodEnum<{
   altText: "altText";
@@ -66,6 +66,7 @@ declare const ASSET_SEARCH_RESULT_SCHEMA: zod.ZodObject<{
     externalUrl: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
     authorId: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
     context: zod.ZodOptional<zod.ZodNullable<zod.ZodObject<{
+      description: zod.ZodOptional<zod.ZodString>;
       items: zod.ZodArray<zod.ZodObject<{
         assetId: zod.ZodString;
       }, zod.core.$strict>>;

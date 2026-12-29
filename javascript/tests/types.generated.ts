@@ -239,7 +239,11 @@ type T_shared_1 = {
   createdAt: number;
   updatedAt?: number;
 };
-type T_shared_2 = { items: { assetId: string }[]; missingItems?: { assetId: string }[] };
+type T_shared_2 = {
+  description?: string;
+  items: { assetId: string }[];
+  missingItems?: { assetId: string }[];
+};
 type T_shared_3 = {
   status: "uploading" | "completed";
   updatedAt: number | null;
@@ -1682,7 +1686,7 @@ export function checkTypes(): void {
         folderId?: string | null;
         folder?: { path: string; createIfMissing?: boolean } | null;
         authorId?: string | null;
-        context?: { items: { assetId: string }[] } | null;
+        context?: { description?: string | null; items?: { assetId: string }[] } | null;
         overwrite?: boolean | string | null;
         returnExisting?: boolean | string | null;
         parentId?: string | null;

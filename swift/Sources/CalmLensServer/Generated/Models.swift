@@ -5887,6 +5887,7 @@ extension Asset {
   }
 
   public struct Context: CalmLensResult {
+    public var description: String?
     public var items: [Asset.Context.Item]
     public var missingItems: [Asset.Context.Item]?
     /// Fields this version of the SDK doesn't know, and fields the API sent as null, as the API sent them.
@@ -5894,15 +5895,17 @@ extension Asset {
     /// What the API answered to the request that returned this value; it takes no part in comparisons.
     @ResponseMetadata public var lastResponse: LastResponse?
 
-    public init(items: [Asset.Context.Item], missingItems: [Asset.Context.Item]? = nil) {
+    public init(description: String? = nil, items: [Asset.Context.Item], missingItems: [Asset.Context.Item]? = nil) {
+      self.description = description
       self.items = items
       self.missingItems = missingItems
     }
 
-    public static let knownKeys: Set<String> = ["items", "missingItems"]
+    public static let knownKeys: Set<String> = ["description", "items", "missingItems"]
 
     public init(from decoder: any Decoder) throws {
       let container = try decoder.container(keyedBy: JSONKey.self)
+      self.description = try container.decodeIfPresent(String.self, forKey: "description")
       self.items = try container.decode([Asset.Context.Item].self, forKey: "items")
       self.missingItems = try container.decodeIfPresent([Asset.Context.Item].self, forKey: "missingItems")
       self.additionalFields = try container.unknownFields(known: Self.knownKeys)
@@ -5910,6 +5913,7 @@ extension Asset {
 
     public func encode(to encoder: any Encoder) throws {
       var container = encoder.container(keyedBy: JSONKey.self)
+      try container.encodeIfPresent(self.description, forKey: "description", sentNull: additionalFields["description"] == .null)
       try container.encode(self.items, forKey: "items")
       try container.encodeIfPresent(self.missingItems, forKey: "missingItems", sentNull: additionalFields["missingItems"] == .null)
       try container.encodeUnknownFields(additionalFields, known: Self.knownKeys)
@@ -6097,25 +6101,29 @@ extension AssetsCreateOptions {
   }
 
   public struct Context: CalmLensModel {
-    public var items: [AssetsCreateOptions.Context.Item]
+    public var description: Nullable<String>?
+    public var items: [AssetsCreateOptions.Context.Item]?
     /// Fields this version of the SDK doesn't know, and fields the API sent as null, as the API sent them.
     public var additionalFields: [String: JSONValue] = [:]
 
-    public init(items: [AssetsCreateOptions.Context.Item]) {
+    public init(description: Nullable<String>? = nil, items: [AssetsCreateOptions.Context.Item]? = nil) {
+      self.description = description
       self.items = items
     }
 
-    public static let knownKeys: Set<String> = ["items"]
+    public static let knownKeys: Set<String> = ["description", "items"]
 
     public init(from decoder: any Decoder) throws {
       let container = try decoder.container(keyedBy: JSONKey.self)
-      self.items = try container.decode([AssetsCreateOptions.Context.Item].self, forKey: "items")
+      self.description = try container.decodeNullable(String.self, forKey: "description")
+      self.items = try container.decodeIfPresent([AssetsCreateOptions.Context.Item].self, forKey: "items")
       self.additionalFields = try container.unknownFields(known: Self.knownKeys)
     }
 
     public func encode(to encoder: any Encoder) throws {
       var container = encoder.container(keyedBy: JSONKey.self)
-      try container.encode(self.items, forKey: "items")
+      try container.encodeNullable(self.description, forKey: "description")
+      try container.encodeIfPresent(self.items, forKey: "items")
       try container.encodeUnknownFields(additionalFields, known: Self.knownKeys)
     }
   }

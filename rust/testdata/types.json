@@ -579,6 +579,16 @@
                 {
                   "type": "object",
                   "properties": {
+                    "description": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
                     "items": {
                       "type": "array",
                       "items": {
@@ -595,9 +605,6 @@
                       }
                     }
                   },
-                  "required": [
-                    "items"
-                  ],
                   "additionalProperties": false
                 },
                 {
@@ -25016,6 +25023,9 @@
     "shared.2": {
       "type": "object",
       "properties": {
+        "description": {
+          "type": "string"
+        },
         "items": {
           "type": "array",
           "items": {

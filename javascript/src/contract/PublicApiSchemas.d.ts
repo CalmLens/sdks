@@ -1,6 +1,6 @@
 import { n as HashListEntry, t as HashList } from "./HashList-B-tYWgXP.js";
-import { o as PUBLIC_UPLOADER_SCHEMA } from "./ProjectConfiguration-ffgGbeh8.js";
-import { l as AssetMetadata } from "./Asset-C3O4Pg52.js";
+import { o as PUBLIC_UPLOADER_SCHEMA } from "./ProjectConfiguration-CL17HuoZ.js";
+import { l as AssetMetadata } from "./Asset-Bku6RDvT.js";
 import { t as Folder } from "./Folder-D1CVstEY.js";
 import { t as Author } from "./Author-BXvzMz-B.js";
 import { t as CursorPage } from "./Page-CZEyV_4-.js";

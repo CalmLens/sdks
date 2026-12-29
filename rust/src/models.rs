@@ -2396,8 +2396,8 @@ impl UploadFolder {
     }
 }
 
-/// Earlier posts in a conversation, oldest first, that CalmLens reads to understand the content
-/// it moderates.
+/// What surrounds the content CalmLens moderates: a description of it, the earlier posts in its
+/// conversation, or both.
 #[cfg_attr(
     feature = "strict-contract",
     macro_rules_attribute::macro_rules_derive(described)
@@ -2406,7 +2406,13 @@ impl UploadFolder {
 #[serde(rename_all = "camelCase")]
 #[non_exhaustive]
 pub struct ModerationContext {
+    /// What the content is, who made it and where it appears, in your own words, up to 1,000
+    /// characters. It isn't moderated and sets no rules. Write it on your server, without text
+    /// your users wrote.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub description: Option<String>,
     /// The posts, oldest first.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub items: Vec<ModerationContextItem>,
 }
 impl ModerationContext {
@@ -2414,6 +2420,7 @@ impl ModerationContext {
     #[allow(dead_code)]
     pub(crate) fn blank() -> Self {
         Self {
+            description: Default::default(),
             items: Default::default(),
         }
     }
@@ -2423,12 +2430,27 @@ impl ModerationContext {
     /// Context of `items`, oldest first.
     pub fn new(items: impl IntoIterator<Item = ModerationContextItem>) -> Self {
         Self {
+            description: None,
             items: items.into_iter().collect(),
         }
     }
+
+    /// Context of a `description` alone: what the content is, who made it and where it appears.
+    pub fn described(description: impl Into<String>) -> Self {
+        Self {
+            description: Some(description.into()),
+            items: Vec::new(),
+        }
+    }
+
+    /// Adds a `description` of what the content is, who made it and where it appears.
+    pub fn description(mut self, description: impl Into<String>) -> Self {
+        self.description = Some(description.into());
+        self
+    }
 }
 
-/// The earlier posts CalmLens used to read an asset's content, as
+/// Your description and the earlier posts CalmLens used to read an asset's content, as
 /// [`Asset::context`](crate::models::Asset::context) reports them: the most recent posts sent
 /// whose text fit CalmLens's limits, oldest first, and the posts sent that the project doesn't
 /// have.
@@ -2440,6 +2462,9 @@ impl ModerationContext {
 #[serde(rename_all = "camelCase")]
 #[non_exhaustive]
 pub struct UsedModerationContext {
+    /// Your description of what the content is and where it appears. `None` when none was sent.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub description: Option<String>,
     /// The posts CalmLens used, oldest first.
     pub items: Vec<ModerationContextItem>,
     /// The posts sent that the project doesn't have, such as posts deleted since, in the order

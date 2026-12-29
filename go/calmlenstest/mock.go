@@ -3338,6 +3338,8 @@ const (
 	contextUsedItems         = 10
 	contextUsedCharacters    = 8000
 	contextMaxItemCharacters = 2000
+	// contextMaxDescription is the longest description, in UTF-16 units as the API counts it.
+	contextMaxDescription = 1000
 )
 
 // usedContext is what the API keeps of a request's earlier posts: references to the project's own
@@ -3357,6 +3359,13 @@ func (m *MockServerClient) usedContext(value any) (any, error) {
 	var context calmlens.ModerationContext
 	if err = json.Unmarshal(data, &context); err != nil {
 		return nil, fail(calmlens.CodeUploadPayloadInvalid)
+	}
+	description := strings.TrimSpace(context.Description)
+	if description == "" && context.Description != "" {
+		return nil, validation("validation/too-small", "context.description", context.Description)
+	}
+	if len(utf16.Encode([]rune(description))) > contextMaxDescription {
+		return nil, validation("validation/too-big", "context.description", context.Description)
 	}
 	for i, item := range context.Items {
 		if !assetIDPattern.MatchString(item.AssetID) {
@@ -3389,7 +3398,7 @@ func (m *MockServerClient) usedContext(value any) (any, error) {
 		start--
 		characters += present[start].length
 	}
-	if start == len(present) && len(missing) == 0 {
+	if start == len(present) && len(missing) == 0 && description == "" {
 		return nil, nil
 	}
 	items := make([]any, 0, len(present)-start)
@@ -3397,6 +3406,9 @@ func (m *MockServerClient) usedContext(value any) (any, error) {
 		items = append(items, calmlens.JSON{"assetId": item.assetID})
 	}
 	used := calmlens.JSON{"items": items}
+	if description != "" {
+		used["description"] = description
+	}
 	if len(missing) > 0 {
 		used["missingItems"] = missing
 	}

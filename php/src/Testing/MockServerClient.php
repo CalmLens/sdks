@@ -139,6 +139,7 @@ final class MockServerClient
     private const CONTEXT_MAX_ITEMS = 20;
     /** The most recent earlier posts CalmLens uses. */
     private const CONTEXT_USED_ITEMS = 10;
+    private const CONTEXT_MAX_DESCRIPTION = 1_000;
     /** The most characters (Unicode code points) of earlier posts CalmLens uses. */
     private const CONTEXT_USED_CHARACTERS = 8000;
     /** The most characters of one earlier post's text CalmLens reads. */
@@ -2393,7 +2394,7 @@ final class MockServerClient
         $processing['retainContent'] = $processing['retainContent'] ?? $this->toProjectSettings()['settings']['retainContent'];
         $keep = is_array($processing) && ($processing['retainContent'] ?? false) === true;
         // Like the API, only the posts CalmLens uses are kept, and only while the content is held.
-        $context = $this->selectContext($options['context']['items'] ?? []);
+        $context = $this->selectContext($options['context']['items'] ?? [], $options['context']['description'] ?? null);
         // Fields the API returns as null when they are not set.
         $asset = [
             'id' => ($this->createId)('asset'), 'projectId' => $this->projectId, 'parentId' => $parentId, 'parentPages' => [],
@@ -2553,10 +2554,24 @@ final class MockServerClient
      * nothing and are listed in `missingItems`; a post whose content isn't retained is refused with
      * `context/content-not-retained`. Null when nothing sent counts.
      *
-     * @return array{items: list<array{assetId: string}>, missingItems?: list<array{assetId: string}>}|null
+     * @return array{description?: string, items: list<array{assetId: string}>, missingItems?: list<array{assetId: string}>}|null
      */
-    private function selectContext(mixed $items): ?array
+    private function selectContext(mixed $items, mixed $description = null): ?array
     {
+        $described = [];
+        if ($description !== null) {
+            if (!is_string($description)) {
+                self::invalid('validation/invalid-type', 'context.description', $description);
+            }
+            $described = ['description' => trim($description)];
+            if ($described['description'] === '') {
+                self::invalid('validation/too-small', 'context.description', $description);
+            }
+            // The API counts UTF-16 units.
+            if (strlen(mb_convert_encoding($described['description'], 'UTF-16LE', 'UTF-8')) / 2 > self::CONTEXT_MAX_DESCRIPTION) {
+                self::invalid('validation/too-big', 'context.description', $description);
+            }
+        }
         if (!is_array($items) || !array_is_list($items)) {
             self::invalid('validation/invalid-type', 'context.items', $items);
         }
@@ -2605,10 +2620,10 @@ final class MockServerClient
             array_unshift($selected, $item);
             $characters += $length;
         }
-        if ($selected === [] && $missing === []) {
+        if ($selected === [] && $missing === [] && $described === []) {
             return null;
         }
-        return ['items' => $selected] + ($missing === [] ? [] : ['missingItems' => $missing]);
+        return $described + ['items' => $selected] + ($missing === [] ? [] : ['missingItems' => $missing]);
     }
 
     /**

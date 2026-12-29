@@ -100,9 +100,10 @@ import { type IdPrefix, isId, newId } from "../contract/Ids.js";
 import { stringifyJsonCanonical } from "../contract/JsonUtils.js";
 import { VIEWER_CLAIMS_SCHEMA } from "../contract/Jurisdiction.js";
 import { CLASSIFICATION_CATEGORIES } from "../contract/ModerationCategories.js";
+import type { ModerationContext, UsedModerationContext } from "../contract/ModerationContext.js";
 import {
+  MODERATION_CONTEXT_DESCRIPTION_MAX_LENGTH,
   MODERATION_CONTEXT_MAX_ITEM_CHARACTERS,
-  type ModerationContextItem,
   selectModerationContextItems,
 } from "../contract/ModerationContextLimits.js";
 import { type PermissionAction, type PermissionGrant, permits } from "../contract/Permissions.js";
@@ -2215,7 +2216,7 @@ interface UploadFields {
   tags?: Asset["tags"];
   altText?: Asset["altText"];
   authorId?: string;
-  context?: { items: ModerationContextItem[] };
+  context?: ModerationContext;
   externalId?: string;
   /** Upload a new version of the asset holding `externalId` (`resolveOverwriteExternalId`). */
   overwrite?: unknown;
@@ -7512,7 +7513,7 @@ export class MockCalmLensApi {
     const keepContent = processingOptions.retainContent === true;
     this.processingOptions.set(id, processingOptions);
     const hasContent = !isBundle && (fields.url === undefined || fetched !== undefined);
-    const context = await this.selectContext(fields.context?.items ?? []);
+    const context = await this.selectContext(fields.context);
     // Fields the API returns as `null` when they are not set.
     const asset: Asset = {
       id,
@@ -7884,8 +7885,14 @@ export class MockCalmLensApi {
    * `missingItems`; a post whose content isn't retained is refused.
    */
   private async selectContext(
-    items: readonly ModerationContextItem[],
-  ): Promise<{ items: ModerationContextItem[]; missingItems?: ModerationContextItem[] } | null> {
+    sent: ModerationContext | null | undefined,
+  ): Promise<UsedModerationContext | null> {
+    const items = sent?.items ?? [];
+    const description = sent?.description?.trim();
+    if (description === "")
+      throw invalidField("validation/too-small", "context.description", sent?.description);
+    if (description && description.length > MODERATION_CONTEXT_DESCRIPTION_MAX_LENGTH)
+      throw invalidField("validation/too-big", "context.description", sent?.description);
     // Like the API's schema, a reference that isn't an asset ID is refused before any lookup.
     items.forEach((item, index) => {
       if (!isId(item.assetId, "asset"))
@@ -7917,8 +7924,12 @@ export class MockCalmLensApi {
       posts.filter((post) => !post.missing),
       (post) => post.text,
     ).map((post) => post.item);
-    if (!selected.length && !missingItems.length) return null;
-    return { items: selected, ...(missingItems.length && { missingItems }) };
+    if (!selected.length && !missingItems.length && !description) return null;
+    return {
+      ...(description && { description }),
+      items: selected,
+      ...(missingItems.length && { missingItems }),
+    };
   }
 
   /** An earlier post's text, to the most CalmLens reads of one post; empty once its content is gone. */

@@ -123,10 +123,11 @@ class ClientTest {
 
   @Test void malformedContextIsRefusedBeforeSending() {
     CalmLensServerClient client = client(request -> fail("Sent a malformed context"));
-    // A context without items, or a post without its asset ID, can't be built.
+    // A context with neither a description nor items, or a post without its asset ID, can't be built.
     assertEquals(ErrorCodes.SDK_INVALID_ARGUMENT, assertThrows(InvalidArgumentException.class, () -> ModerationContextParams.builder().build()).getCode());
     assertEquals(ErrorCodes.SDK_INVALID_ARGUMENT, assertThrows(InvalidArgumentException.class,
         () -> ModerationContextItemParams.builder().build()).getCode());
+    assertTrue(ModerationContextParams.ofDescription("A member's page").getItems().isEmpty());
   }
 
   /** The fields every SDK has are checked by errors.json and client-cases.json; these accessors are Java's own. */

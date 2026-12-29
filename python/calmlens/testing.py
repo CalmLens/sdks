@@ -368,6 +368,8 @@ _MAX_UPLOAD_PARTS = 10_000
 # Like the API, a reply's context uses the latest earlier posts within these limits, reading at most
 # _CONTEXT_MAX_ITEM_CHARACTERS (Unicode code points) of each.
 _CONTEXT_USED_ITEMS = 10
+#: The longest description of the content.
+_CONTEXT_MAX_DESCRIPTION = 1_000
 _CONTEXT_USED_CHARACTERS = 8_000
 _CONTEXT_MAX_ITEM_CHARACTERS = 2_000
 _INT_QUERY = {"pageSize", "partNumber", "sizeInBytes", "totalSizeInBytes", "revision", "since", "waitTimeout"}
@@ -3837,7 +3839,8 @@ class MockCalmLensServerClient(CalmLensServerClient):
         keep = processing_options.get("retainContent") is True
         context = options.get("context")
         context_items = self._select_context(
-            context["items"] if isinstance(context, dict) and isinstance(context.get("items"), list) else [])
+            context["items"] if isinstance(context, dict) and isinstance(context.get("items"), list) else [],
+            context.get("description") if isinstance(context, dict) else None)
         # Fields the API returns as null when they are not set.
         asset: dict[str, Any] = {
             "id": self.create_id("asset"), "projectId": self.project_id, "parentId": parent_id, "parentPages": [],
@@ -4178,7 +4181,7 @@ class MockCalmLensServerClient(CalmLensServerClient):
             classification["faceDetection"] = {"status": "evaluated", "faces": faces,
                                                **(_face_requirement_result(rule, faces) if rule else {})}
 
-    def _select_context(self, items: list[Any]) -> dict[str, Any] | None:
+    def _select_context(self, items: list[Any], description: Any = None) -> dict[str, Any] | None:
         """Like the API, a reply's context references the project's own assets, each read for its
         text: a text asset's own text or the text found in it. Only the references CalmLens uses are
         kept: the most recent ones, newest first, while at most 10 posts and 8,000 characters allow,
@@ -4186,6 +4189,16 @@ class MockCalmLensServerClient(CalmLensServerClient):
         doesn't have counts for nothing and is listed in ``missingItems``; one to an asset whose
         content isn't retained is refused with ``context/content-not-retained``. ``None`` when
         nothing was sent, or nothing sent counts."""
+        described = {}
+        if description is not None:
+            if not isinstance(description, str):
+                raise _invalid_field("validation/invalid-type", "context.description", description)
+            if not description.strip():
+                raise _invalid_field("validation/too-small", "context.description", description)
+            # The API counts UTF-16 units.
+            if len(description.strip().encode("utf-16-le")) // 2 > _CONTEXT_MAX_DESCRIPTION:
+                raise _invalid_field("validation/too-big", "context.description", description)
+            described = {"description": description.strip()}
         # Like the API's schema, a reference that isn't an asset ID is refused before any lookup.
         for index, item in enumerate(items):
             asset_id = item.get("assetId") if isinstance(item, Mapping) else None
@@ -4211,9 +4224,9 @@ class MockCalmLensServerClient(CalmLensServerClient):
                 break
             selected.insert(0, item)
             characters += len(text)
-        if not selected and not missing:
+        if not selected and not missing and not described:
             return None
-        return {"items": selected, **({"missingItems": missing} if missing else {})}
+        return {**described, "items": selected, **({"missingItems": missing} if missing else {})}
 
     def _context_text(self, asset: Mapping[str, Any]) -> str:
         """An earlier post's text, to the most CalmLens reads of one post; empty once its content is gone."""

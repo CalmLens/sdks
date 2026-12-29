@@ -61,8 +61,9 @@ module CalmLens
   type moderation_context_item = { "assetId" => String }
   # An earlier post to send: a reference to its asset in the same project.
   type moderation_context_item_input = { asset_id: String }
-  # Earlier posts to send, oldest first; CalmLens reads each from its asset and uses the latest it needs.
-  type moderation_context_input = { items: Array[moderation_context_item_input] }
+  # What surrounds the content: `description`, what it is, who made it and where it appears, up to 1,000 characters; and
+  # `items`, earlier posts, oldest first, which CalmLens reads from their assets, using the latest it needs.
+  type moderation_context_input = { ?description: String?, ?items: Array[moderation_context_item_input] }
 
   type stream_max_resolution = "1080p" | "1440p" | "2160p"
   type usage_period = "month" | "year"

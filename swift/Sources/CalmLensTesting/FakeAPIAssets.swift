@@ -788,7 +788,8 @@ extension FakeAPI {
     let keep = processing.isObject && processing["retainContent"].bool == true
     var context = J.null
     if options["context"].isObject {
-      context = try selectContext(options["context"].has("items") ? options["context"]["items"] : J.array()) ?? .null
+      let sent = options["context"]
+      context = try selectContext(sent.has("items") ? sent["items"] : J.array(), description: sent["description"]) ?? .null
     }
     // Fields the API returns as null when they are not set.
     let asset = J([
@@ -1414,7 +1415,16 @@ extension FakeAPI {
   /// reference to an asset the project doesn't have counts for nothing and is listed in
   /// `missingItems`; one to an asset whose content isn't retained is refused with
   /// `context/content-not-retained`. nil when nothing was sent, or nothing sent counts.
-  func selectContext(_ items: J) throws -> J? {
+  func selectContext(_ items: J, description: J = .null) throws -> J? {
+    var described: String?
+    if !description.isNull {
+      guard let text = description.string else { try invalid("validation/invalid-type", "context.description", description) }
+      let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+      if trimmed.isEmpty { try invalid("validation/too-small", "context.description", description) }
+      // The API counts UTF-16 units.
+      if trimmed.utf16.count > 1_000 { try invalid("validation/too-big", "context.description", description) }
+      described = trimmed
+    }
     let list = rubyArray(items)
     // Like the API's schema, a reference that isn't an asset ID is refused before any lookup.
     for (index, item) in list.enumerated() {
@@ -1455,9 +1465,11 @@ extension FakeAPI {
       selected.insert(item, at: 0)
       characters += length
     }
-    if selected.isEmpty && missing.isEmpty { return nil }
+    if selected.isEmpty && missing.isEmpty && described == nil { return nil }
 
-    return missing.isEmpty ? ["items": J(selected)] : ["items": J(selected), "missingItems": J(missing)]
+    let used: J = missing.isEmpty ? ["items": J(selected)] : ["items": J(selected), "missingItems": J(missing)]
+    if let described { used["description"] = J(described) }
+    return used
   }
 
   /// An earlier post's text, to the most CalmLens reads of one post; empty once its content is gone.

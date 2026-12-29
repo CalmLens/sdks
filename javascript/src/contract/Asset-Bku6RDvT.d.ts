@@ -13156,6 +13156,7 @@ declare const ASSET_SCHEMA: zod.ZodObject<{
   externalUrl: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
   authorId: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
   context: zod.ZodOptional<zod.ZodNullable<zod.ZodObject<{
+    description: zod.ZodOptional<zod.ZodString>;
     items: zod.ZodArray<zod.ZodObject<{
       assetId: zod.ZodString;
     }, zod.core.$strict>>;

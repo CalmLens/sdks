@@ -716,6 +716,7 @@ module CalmLens
   )
 
   Asset::Context.declare(
+    description: ["description", nil],
     items: ["items", [:array, [:model, "CalmLens::Asset::Context::Item"]]],
     missing_items: ["missingItems", [:array, [:model, "CalmLens::Asset::Context::Item"]]]
   )
