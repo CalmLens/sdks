@@ -79,6 +79,9 @@ export const themeSync = (element: HTMLElement): ThemeSync => {
  */
 export const uploaderColorScheme =
   (element: () => HTMLElement | null | undefined) => (): "light" | "dark" | undefined => {
-    const scheme = element()?.dataset.clScheme;
+    const shown = element();
+    // The theme is applied to the uploader, which has the dialog in it.
+    const themed = shown?.dataset.clPart === "modal-dialog" ? shown.parentElement : shown;
+    const scheme = themed?.dataset.clScheme;
     return scheme === "dark" || scheme === "light" ? scheme : undefined;
   };

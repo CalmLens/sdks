@@ -17,6 +17,7 @@
     captions,
     captionsLanguage,
     messages,
+    locale: ownLocale,
     icons,
     viewerClaims,
     controls = true,
@@ -40,6 +41,7 @@
   const effectiveMessages = $derived(
     provided?.messages || messages ? { ...provided?.messages, ...messages } : undefined,
   );
+  const locale = $derived(ownLocale ?? provided?.locale);
   const view = $derived(
     getAudioView({
       src,
@@ -49,6 +51,7 @@
       captions,
       captionsLanguage,
       messages: effectiveMessages,
+      locale,
       viewerClaims: effectiveClaims,
     }),
   );
@@ -71,6 +74,7 @@
       {peaks}
       viewerClaims={effectiveClaims}
       messages={effectiveMessages}
+      {locale}
       icons={mergeIcons(provided?.icons, icons)}
       label={attributes["aria-label"] as string | undefined}
       trackOnly={!controls}

@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount, untrack } from "svelte";
-  import { mergeIcons } from "../ui/Icons.js";
+  import { withProvidedLook } from "../ui/context.js";
   import { serverTheme, styleText } from "../ui/ServerTheme.js";
   import { timelineRoot } from "../ui/timeline/index.js";
   import {
@@ -30,7 +30,7 @@
       messages: provided?.messages,
       theme: provided?.theme,
       ...given,
-      icons: mergeIcons(provided?.icons, given.icons as WaveformOptions["icons"]),
+      ...withProvidedLook(provided, given),
     } as unknown as WaveformOptions;
     return { options, attributes };
   });

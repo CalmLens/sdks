@@ -10,10 +10,13 @@ import {
   type Ref,
   type SyntheticEvent,
   useEffect,
+  useImperativeHandle,
   useRef,
   useState,
   type VideoHTMLAttributes,
 } from "react";
+import { mergeClassNames } from "../ui/ClassNames";
+import { mergeIcons } from "../ui/Icons";
 import {
   getImageView,
   IMAGE_PLACEHOLDER_PROPERTY,
@@ -22,8 +25,10 @@ import {
 } from "../ui/Image";
 import { mediaSheets } from "../ui/MediaStyles";
 import { useCalmLensContext } from "../ui/ReactContext";
+import { lookAttributes } from "../ui/ReactLook";
 import { WidgetStyles } from "../ui/ReactStyles";
 import { getVideoView, type VideoOptions } from "../ui/Video";
+import { VideoChromeSync } from "../ui/VideoControls";
 import { ImageElement, PlayerElement } from "./ReactParts";
 
 const IMAGE_OPTION_NAMES = /* @__PURE__ */ new Set<string>([
@@ -151,6 +156,8 @@ export const CalmLensImage = /* @__PURE__ */ forwardRef<HTMLImageElement, CalmLe
   },
 );
 
+type VideoControlOption = "thumbnails" | "keyboardShortcuts" | "icons" | "classNames";
+
 const VIDEO_OPTION_NAMES = /* @__PURE__ */ new Set<string>([
   "src",
   "poster",
@@ -159,11 +166,17 @@ const VIDEO_OPTION_NAMES = /* @__PURE__ */ new Set<string>([
   "captions",
   "captionsLanguage",
   "messages",
+  "locale",
   "viewerClaims",
 ]);
 
 export type CalmLensVideoProps = VideoOptions &
-  Omit<VideoHTMLAttributes<HTMLVideoElement>, keyof VideoOptions> & {
+  Omit<VideoHTMLAttributes<HTMLVideoElement>, keyof VideoOptions | "controls"> & {
+    /**
+     * The browser's controls (`true`, the default), none (`false`) or CalmLens's (`"custom"`).
+     * With CalmLens's, `className` and `style` go to the element around the video.
+     */
+    controls?: boolean | "custom";
     unstyled?: boolean;
     /** CSP nonce for hoisted widget `<style>` tags when not using `CalmLensProvider.styleNonce`. */
     styleNonce?: string;
@@ -172,7 +185,7 @@ export type CalmLensVideoProps = VideoOptions &
 /**
  * Plays a video asset: its adaptive (HLS) stream where there is one (natively on Safari and iOS,
  * elsewhere through hls.js, which loads only then), otherwise its rendered file, with its preview
- * still as the poster. Every other prop goes to the `<video>`; `controls` defaults to `true`.
+ * still as the poster. Every other prop goes to the `<video>`.
  */
 export const CalmLensVideo = /* @__PURE__ */ forwardRef<HTMLVideoElement, CalmLensVideoProps>(
   function CalmLensVideo(props, ref) {
@@ -187,10 +200,15 @@ export const CalmLensVideo = /* @__PURE__ */ forwardRef<HTMLVideoElement, CalmLe
       styleNonce,
       className,
       controls = true,
+      thumbnails,
+      keyboardShortcuts,
+      icons,
+      classNames: ownClassNames,
+      style,
       onError,
       children,
       ...attributes
-    } = rest as Omit<CalmLensVideoProps, keyof VideoOptions>;
+    } = rest as Omit<CalmLensVideoProps, Exclude<keyof VideoOptions, VideoControlOption>>;
     const rawOptions = options as unknown as VideoOptions;
     const effectiveOptions: VideoOptions = {
       ...rawOptions,
@@ -202,22 +220,56 @@ export const CalmLensVideo = /* @__PURE__ */ forwardRef<HTMLVideoElement, CalmLe
         ctx?.messages || rawOptions.messages
           ? { ...ctx?.messages, ...rawOptions.messages }
           : undefined,
+      locale: rawOptions.locale ?? ctx?.locale,
     };
+    const { locale, messages } = effectiveOptions;
     const view = getVideoView(effectiveOptions);
+    const isCustom = controls === "custom";
+    const classNames = mergeClassNames(ctx?.classNames, ownClassNames);
+    const look = lookAttributes(className, classNames, isCustom ? locale : undefined);
+    const video = useRef<HTMLVideoElement>(null);
+    const frame = useRef<HTMLDivElement>(null);
+    const [chrome] = useState(() => new VideoChromeSync());
+    useImperativeHandle(ref, () => video.current!, [isCustom]);
+    useEffect(() =>
+      chrome.update(video.current, isCustom ? frame.current : null, {
+        thumbnailsUrl: thumbnails,
+        keyboardShortcuts,
+        icons: mergeIcons(ctx?.icons, icons),
+        classNames,
+        messages,
+        locale,
+      }),
+    );
+    useEffect(() => () => chrome.stop(), [chrome]);
+    const player = (
+      <PlayerElement
+        {...attributes}
+        ref={video as Ref<HTMLMediaElement>}
+        view={view}
+        controls={controls === true}
+        {...(isCustom ? {} : { ...look, style })}
+        data-cl-widget="video"
+        onError={onError as ReactEventHandler<HTMLMediaElement> | undefined}
+      >
+        {children}
+      </PlayerElement>
+    );
     return (
       <>
         <WidgetStyles sheets={mediaSheets} unstyled={unstyled} nonce={styleNonce} />
-        <PlayerElement
-          {...attributes}
-          ref={ref as Ref<HTMLMediaElement>}
-          view={view}
-          controls={controls}
-          className={className}
-          data-cl-widget="video"
-          onError={onError as ReactEventHandler<HTMLMediaElement> | undefined}
-        >
-          {children}
-        </PlayerElement>
+        {isCustom ? (
+          <div
+            {...look}
+            ref={frame}
+            data-cl-part="video-frame"
+            style={{ width: attributes.width, ...style }}
+          >
+            {player}
+          </div>
+        ) : (
+          player
+        )}
       </>
     );
   },

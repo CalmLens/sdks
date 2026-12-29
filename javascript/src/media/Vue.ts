@@ -14,6 +14,7 @@ import {
 } from "vue";
 import type { CdnTransform, ViewerClaims } from "../client/CalmLensTypes";
 import { getAudioView } from "../ui/Audio";
+import { mergeClassNames, type WidgetClassNames } from "../ui/ClassNames";
 import { mergeIcons, type WidgetIcons } from "../ui/Icons";
 import {
   getImageView,
@@ -21,6 +22,7 @@ import {
   type ImageOptions,
   placeholderCssValue,
 } from "../ui/Image";
+import type { LocaleInput } from "../ui/Locale";
 import type { CalmLensMessages } from "../ui/Messages";
 import type { PickedAsset, PickerFetch, PickerPage, PickerTokenSource } from "../ui/picker/Api";
 import { createMediaPicker, type MediaPicker, type MediaPickerOptions } from "../ui/picker/Widget";
@@ -29,6 +31,7 @@ import { serverTheme } from "../ui/ServerTheme";
 import type { SiteTheme } from "../ui/SiteTheme";
 import { toTrustedHtml } from "../ui/TrustedHtml";
 import { getVideoView } from "../ui/Video";
+import { VideoChromeSync } from "../ui/VideoControls";
 import { hasVueListener, useCalmLensProvided } from "../ui/VueContext";
 import { CalmLensWaveform } from "../waveform/Vue";
 import { type Exposed, ImageElement, PlayerElement } from "./VueParts";
@@ -87,10 +90,12 @@ export const CalmLensImage = /* @__PURE__ */ defineComponent({
 
 /**
  * Plays a video asset: its adaptive (HLS) stream where there is one, otherwise its rendered file,
- * with its preview still as the poster. Other attributes go to the `<video>`.
+ * with its preview still as the poster. `controls="custom"` shows CalmLens's controls, in an element
+ * around the video that `class` and `style` go to. Other attributes go to the `<video>`.
  */
 export const CalmLensVideo = /* @__PURE__ */ defineComponent({
   name: "CalmLensVideo",
+  inheritAttrs: false,
   props: {
     src: { type: String, required: true as const },
     poster: /* @__PURE__ */ optional([String, Boolean] as PropType<string | false>),
@@ -100,13 +105,30 @@ export const CalmLensVideo = /* @__PURE__ */ defineComponent({
     captionsLanguage: /* @__PURE__ */ optional(String),
     messages: /* @__PURE__ */ optional(Object as PropType<Partial<CalmLensMessages>>),
     viewerClaims: /* @__PURE__ */ optional(Object as PropType<ViewerClaims>),
-    controls: { type: Boolean, default: true },
+    /** The browser's controls (`true`), none (`false`) or CalmLens's (`"custom"`). */
+    controls: { type: [Boolean, String] as PropType<boolean | "custom">, default: true },
+    thumbnails: /* @__PURE__ */ optional(String),
+    keyboardShortcuts: { type: Boolean, default: true },
+    icons: /* @__PURE__ */ optional(Object as PropType<WidgetIcons>),
+    classNames: /* @__PURE__ */ optional(Object as PropType<WidgetClassNames>),
+    locale: /* @__PURE__ */ optional([String, Object] as PropType<LocaleInput>),
   },
   emits: ["error"],
-  setup(props, { emit, slots, expose }) {
+  setup(props, { attrs, emit, slots, expose }) {
     const provided = useCalmLensProvided();
     const player = ref<Exposed<HTMLMediaElement>>();
     const video = computed(() => player.value?.element as HTMLVideoElement | undefined);
+    const frame = ref<HTMLElement>();
+    const locale = computed(() => props.locale ?? provided?.value?.locale);
+    const classNames = computed(() =>
+      mergeClassNames(provided?.value?.classNames, props.classNames),
+    );
+    const messages = computed(() => {
+      const defaults = provided?.value;
+      return defaults?.messages || props.messages
+        ? { ...defaults?.messages, ...props.messages }
+        : undefined;
+    });
     const view = () => {
       const defaults = provided?.value;
       return getVideoView({
@@ -115,29 +137,72 @@ export const CalmLensVideo = /* @__PURE__ */ defineComponent({
           defaults?.viewerClaims || props.viewerClaims
             ? { ...defaults?.viewerClaims, ...props.viewerClaims }
             : undefined,
-        messages:
-          defaults?.messages || props.messages
-            ? { ...defaults?.messages, ...props.messages }
-            : undefined,
+        messages: messages.value,
+        locale: locale.value,
       });
     };
+    const chrome = new VideoChromeSync();
+    const syncChrome = () =>
+      chrome.update(video.value, props.controls === "custom" ? frame.value : undefined, {
+        thumbnailsUrl: props.thumbnails,
+        keyboardShortcuts: props.keyboardShortcuts,
+        icons: mergeIcons(provided?.value?.icons, props.icons),
+        classNames: classNames.value,
+        messages: messages.value,
+        locale: locale.value,
+      });
+    onMounted(syncChrome);
+    // After the render that a change to `controls` brings, and for options that nothing is drawn from
+    watch(
+      () => [
+        props.controls,
+        props.thumbnails,
+        props.keyboardShortcuts,
+        props.icons,
+        provided?.value?.icons,
+        classNames.value,
+        messages.value,
+        locale.value,
+      ],
+      syncChrome,
+      { flush: "post" },
+    );
+    onBeforeUnmount(() => chrome.stop());
     expose({
       element: video,
       play: () => video.value?.play(),
       pause: () => video.value?.pause(),
     });
-    return () =>
-      h(
+    return () => {
+      const isCustom = props.controls === "custom";
+      const { class: className, style, ...rest } = attrs;
+      const look = { class: [className, classNames.value?.root], style };
+      const element = h(
         PlayerElement,
         {
+          ...rest,
+          ...(isCustom ? {} : look),
           ref: player,
           view: view(),
           "data-cl-widget": "video",
-          controls: props.controls,
+          controls: props.controls === true,
           onError: (event: Event) => emit("error", event),
-        },
+        } as never,
         slots.default && { default: slots.default },
       );
+      if (!isCustom) return element;
+      const width = Number(rest.width);
+      return h(
+        "div",
+        {
+          ...look,
+          ref: frame,
+          "data-cl-part": "video-frame",
+          style: [width ? { width: `${width}px` } : undefined, style],
+        } as never,
+        [element],
+      );
+    };
   },
 });
 
@@ -158,6 +223,7 @@ export const CalmLensAudio = /* @__PURE__ */ defineComponent({
     captions: { type: Boolean, default: true },
     captionsLanguage: /* @__PURE__ */ optional(String),
     messages: /* @__PURE__ */ optional(Object as PropType<Partial<CalmLensMessages>>),
+    locale: /* @__PURE__ */ optional([String, Object] as PropType<LocaleInput>),
     icons: /* @__PURE__ */ optional(Object as PropType<WidgetIcons>),
     viewerClaims: /* @__PURE__ */ optional(Object as PropType<ViewerClaims>),
     controls: { type: Boolean, default: true },
@@ -170,6 +236,7 @@ export const CalmLensAudio = /* @__PURE__ */ defineComponent({
     const shared = computed(() => {
       const defaults = provided?.value;
       return {
+        locale: props.locale ?? defaults?.locale,
         viewerClaims:
           defaults?.viewerClaims || props.viewerClaims
             ? { ...defaults?.viewerClaims, ...props.viewerClaims }
@@ -246,6 +313,11 @@ export const CalmLensMediaPicker = /* @__PURE__ */ defineComponent({
     ),
     baseUrl: /* @__PURE__ */ optional(String),
     icons: /* @__PURE__ */ optional(Object as PropType<WidgetIcons>),
+    classNames: /* @__PURE__ */ optional(Object as PropType<WidgetClassNames>),
+    locale: /* @__PURE__ */ optional([String, Object] as PropType<LocaleInput>),
+    virtualize: /* @__PURE__ */ optional([Boolean, Object] as PropType<
+      MediaPickerOptions["virtualize"]
+    >),
     messages: /* @__PURE__ */ optional(Object as PropType<Partial<CalmLensMessages>>),
     theme: /* @__PURE__ */ optional(Object as PropType<SiteTheme | null>),
     fetch: /* @__PURE__ */ optional(Function as PropType<PickerFetch>),
@@ -267,6 +339,8 @@ export const CalmLensMediaPicker = /* @__PURE__ */ defineComponent({
         baseUrl: props.baseUrl ?? defaults?.baseUrl,
         theme: props.theme !== undefined ? props.theme : defaults?.theme,
         icons: mergeIcons(defaults?.icons, props.icons),
+        classNames: mergeClassNames(defaults?.classNames, props.classNames),
+        locale: props.locale ?? defaults?.locale,
         onSelect: (assets) => emit("select", assets),
         onSelectionChange: (assets) => emit("selection-change", assets),
         onCancel: hasVueListener(instance?.vnode.props, "onCancel")

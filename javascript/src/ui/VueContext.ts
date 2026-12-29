@@ -53,7 +53,7 @@ export const CALMLENS_PROVIDED_KEY: InjectionKey<ComputedRef<CalmLensVueProvided
 /**
  * Gives every CalmLens widget and `useCalmLensUpload` in this component's descendants reactive
  * defaults (`uploaderId`, `tokenUrl`, `baseUrl`, `cdnBaseUrl`, `viewerClaims`, `theme`, `messages`,
- * `icons`), so they needn't be passed to each one. Pass a plain object, ref, or getter.
+ * `icons`, `classNames`, `locale`), so they needn't be passed to each one. Pass a plain object, ref, or getter.
  */
 export const provideCalmLens = <F extends UploadFile = File>(
   options: MaybeRefOrGetter<CalmLensVueProvidedOptions<F>>,

@@ -18,6 +18,8 @@ const DEFAULT_NAMES = [
   "theme",
   "messages",
   "icons",
+  "classNames",
+  "locale",
 ];
 
 /**
@@ -30,8 +32,11 @@ export const CalmLensProvider = (props) => {
   return <ContextProvider value={defaults}>{props.children}</ContextProvider>;
 };
 
+/** What an upload has no use for. */
+const LOOK_NAMES = new Set(["viewerClaims", "theme", "icons", "classNames", "locale"]);
+
 const withDefaults = /* @__PURE__ */ takeDefaults(
-  ...DEFAULT_NAMES.filter((name) => name !== "viewerClaims" && name !== "theme"),
+  ...DEFAULT_NAMES.filter((name) => !LOOK_NAMES.has(name)),
 );
 
 /**

@@ -7,8 +7,8 @@
     type CommentsWidget,
     type CommentsWidgetOptions,
     createCommentsWidget,
-    mergeIcons,
   } from "../ui/comments/index.js";
+  import { withProvidedLook } from "../ui/context.js";
   import CalmLensCommentsPreview from "./CalmLensCommentsPreview.svelte";
   import { getCalmLensContext } from "./context.js";
 
@@ -39,7 +39,7 @@
       ...raw,
       baseUrl: raw.baseUrl ?? provided?.baseUrl,
       cdnBaseUrl: raw.cdnBaseUrl ?? provided?.cdnBaseUrl,
-      icons: mergeIcons(provided?.icons, raw.icons),
+      ...withProvidedLook(provided, raw),
     };
     return { widgetOptions, dom };
   });

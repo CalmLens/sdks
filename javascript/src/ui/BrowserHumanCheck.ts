@@ -110,7 +110,8 @@ export const floatHumanCheckFrame = (
     pointerEvents: "auto",
   });
   holder.append(...(caption ? [caption, frame] : [frame]));
-  document.body.append(holder);
+  // A modal dialog leaves the rest of the page unusable, so a check for an uploader in one goes there.
+  (options.anchor?.()?.closest("dialog[open]") ?? document.body).append(holder);
   let shown = false;
   let lastTransform = "";
   let stopAutoUpdate: (() => void) | undefined;

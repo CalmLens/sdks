@@ -1,7 +1,6 @@
 <script lang="ts">
   import { onMount, untrack } from "svelte";
-  import { withUploadDefaults } from "../ui/context.js";
-  import { mergeIcons } from "../ui/Icons.js";
+  import { withProvidedLook, withUploadDefaults } from "../ui/context.js";
   import {
     createPhotoEditor,
     PHOTO_EDITOR_OPTION_NAMES,
@@ -29,7 +28,7 @@
       ...(provided && withUploadDefaults(provided)),
       theme: provided?.theme,
       ...given,
-      icons: mergeIcons(provided?.icons, given.icons as PhotoEditorOptions["icons"]),
+      ...withProvidedLook(provided, given),
     } as unknown as PhotoEditorOptions;
     return { options, attributes };
   });

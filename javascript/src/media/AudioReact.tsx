@@ -36,6 +36,7 @@ export const CalmLensAudio = /* @__PURE__ */ forwardRef<HTMLAudioElement, CalmLe
       captions,
       captionsLanguage,
       messages,
+      locale: ownLocale,
       icons,
       viewerClaims,
       unstyled,
@@ -48,6 +49,7 @@ export const CalmLensAudio = /* @__PURE__ */ forwardRef<HTMLAudioElement, CalmLe
     const allMessages = ctx?.messages || messages ? { ...ctx?.messages, ...messages } : undefined;
     const claims =
       ctx?.viewerClaims || viewerClaims ? { ...ctx?.viewerClaims, ...viewerClaims } : undefined;
+    const locale = ownLocale ?? ctx?.locale;
     const view = getAudioView({
       src,
       waveform,
@@ -56,6 +58,7 @@ export const CalmLensAudio = /* @__PURE__ */ forwardRef<HTMLAudioElement, CalmLe
       captions,
       captionsLanguage,
       messages: allMessages,
+      locale,
       viewerClaims: claims,
     });
     const media = useRef<HTMLMediaElement>(null);
@@ -70,6 +73,7 @@ export const CalmLensAudio = /* @__PURE__ */ forwardRef<HTMLAudioElement, CalmLe
               peaks={peaks}
               viewerClaims={claims}
               messages={allMessages}
+              locale={locale}
               icons={mergeIcons(ctx?.icons, icons)}
               label={attributes["aria-label"]}
               trackOnly={!controls}

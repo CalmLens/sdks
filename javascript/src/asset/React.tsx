@@ -1,12 +1,6 @@
 "use client";
 
-import {
-  forwardRef,
-  type HTMLAttributes,
-  type ReactNode,
-  useImperativeHandle,
-  useRef,
-} from "react";
+import { forwardRef, type HTMLAttributes, type ReactNode, useImperativeHandle } from "react";
 import { drawPart } from "../ui/NativePieces";
 import type { AssetProps } from "../ui/Props";
 import type { StyleOptions } from "../ui/ReactProps";
@@ -38,12 +32,11 @@ export type CalmLensAssetProps = AssetProps &
 /** The asset with its own layout. */
 const StyledAsset = /* @__PURE__ */ forwardRef<CalmLensAssetHandle, CalmLensAssetProps>(
   function CalmLensAsset(
-    { renderUnavailable, renderAgeGate, unstyled, styleNonce, className, style, ...props },
+    { renderUnavailable, renderAgeGate, unstyled, styleNonce, style, ...props },
     ref,
   ) {
-    const { attributes, asset, actions } = useAsset(props);
+    const { root, attributes, asset, actions } = useAsset(props);
     const { view, confirm } = asset;
-    const root = useRef<HTMLElement>(null);
     useImperativeHandle(
       ref,
       () => ({
@@ -61,7 +54,6 @@ const StyledAsset = /* @__PURE__ */ forwardRef<CalmLensAssetHandle, CalmLensAsse
         <figure
           {...attributes}
           ref={root}
-          className={className}
           data-cl-widget="asset"
           {...shown}
           style={{ ...boxStyle, ...style }}

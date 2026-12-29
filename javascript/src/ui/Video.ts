@@ -8,7 +8,7 @@ import type { ViewerClaims } from "../client/CalmLensTypes";
 import type { AssetView } from "./Asset";
 import type { WidgetClassNames } from "./ClassNames";
 import type { WidgetIcons } from "./Icons";
-import type { LocaleInput } from "./Locale";
+import { type LocaleInput, resolveLocaleMessages } from "./Locale";
 import { type CalmLensMessages, resolveMessages } from "./Messages";
 
 /** The options every binding's `CalmLensVideo` reads. */
@@ -80,7 +80,9 @@ export const getVideoView = (options: VideoOptions): VideoView => {
         : {
             src: appendAssetLocation(base, { resource: "captions", viewerClaims: claims }),
             language: options.captionsLanguage,
-            label: resolveMessages(options.messages).captions,
+            label: resolveMessages(
+              resolveLocaleMessages("uploader", options.locale, options.messages),
+            ).captions,
           },
   };
 };

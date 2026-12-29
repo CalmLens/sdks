@@ -1,11 +1,10 @@
 import { renderUploaderPreview } from "../ElementPreviews";
 import type { UploaderProps } from "../ui/BrowserUpload";
-import type { WidgetLook } from "../ui/MountedWidget";
 import type { UploadController } from "../ui/UploadController";
 import { CalmLensUploaderElement, UPLOADER_PROPERTIES } from "../uploader/Elements";
 import { type HostedWidget, hostElement, takeDefaults } from "./Hosted";
 
-export type UploaderOptions = UploaderProps<File> & Pick<WidgetLook, "classNames" | "locale">;
+export type UploaderOptions = UploaderProps<File>;
 export interface UploaderHandle {
   /** The upload queue, for reading items or calling `start`, `retry`, `remove` and `clear`. */
   controller(): UploadController<File> | undefined;

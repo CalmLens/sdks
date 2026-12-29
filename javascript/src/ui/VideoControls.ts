@@ -554,3 +554,32 @@ export const mountVideoChrome = (
     },
   };
 };
+
+/** CalmLens's controls for a `<video>` that a framework draws, from what each render asks for. */
+export class VideoChromeSync {
+  #video?: HTMLVideoElement;
+  #chrome?: VideoChrome;
+
+  /** Shows the controls in `container`, or takes them away when there's none. */
+  update(
+    video: HTMLVideoElement | null | undefined,
+    container: HTMLElement | null | undefined,
+    options: Omit<VideoChromeOptions, "container">,
+  ): void {
+    if (!video || !container) {
+      this.stop();
+    } else if (this.#chrome && this.#video === video) {
+      this.#chrome.update(options);
+    } else {
+      this.stop();
+      this.#video = video;
+      this.#chrome = mountVideoChrome(video, { container, ...options });
+    }
+  }
+
+  stop(): void {
+    this.#chrome?.destroy();
+    this.#chrome = undefined;
+    this.#video = undefined;
+  }
+}

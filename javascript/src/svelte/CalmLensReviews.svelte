@@ -1,8 +1,8 @@
 <script lang="ts">
   import { onMount, untrack } from "svelte";
+  import { withProvidedLook } from "../ui/context.js";
   import {
     createReviewsWidget,
-    mergeIcons,
     REVIEWS_OPTION_NAMES,
     type ReviewsInitialPage,
     type ReviewsWidget,
@@ -38,7 +38,7 @@
       ...raw,
       baseUrl: raw.baseUrl ?? provided?.baseUrl,
       cdnBaseUrl: raw.cdnBaseUrl ?? provided?.cdnBaseUrl,
-      icons: mergeIcons(provided?.icons, raw.icons),
+      ...withProvidedLook(provided, raw),
     };
     return { widgetOptions, dom };
   });

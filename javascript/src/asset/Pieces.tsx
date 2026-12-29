@@ -11,7 +11,7 @@ import {
 } from "react";
 import { createNativePieces } from "../ui/NativePieces";
 import type { AssetProps } from "../ui/Props";
-import type { StyleOptions } from "../ui/ReactProps";
+import { assignRef, type StyleOptions } from "../ui/ReactProps";
 import { assetSheets } from "../ui/ReactStyleSheets";
 import { WidgetStyles } from "../ui/ReactStyles";
 import * as parts from "./Parts";
@@ -44,11 +44,18 @@ const created = /* @__PURE__ */ (() => {
     { unstyled, styleNonce, children, ...props },
     ref,
   ) {
-    const { attributes, asset, actions } = parts.useAsset(props);
+    const { root, attributes, asset, actions } = parts.useAsset(props);
+    const attach = useMemo(
+      () => (node: HTMLDivElement | null) => {
+        root.current = node;
+        assignRef(ref, node);
+      },
+      [root, ref],
+    );
     return (
       <Provider value={{ asset, actions }}>
         <WidgetStyles sheets={assetSheets} unstyled={unstyled} nonce={styleNonce} />
-        <div {...attributes} ref={ref} data-cl-widget="asset" data-cl-composed="">
+        <div {...attributes} ref={attach} data-cl-widget="asset" data-cl-composed="">
           {children}
         </div>
       </Provider>

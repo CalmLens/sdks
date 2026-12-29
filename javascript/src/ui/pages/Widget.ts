@@ -70,6 +70,7 @@ export const PAGE_STRIP_OPTION_NAMES = [
   "font",
   "icons",
   "classNames",
+  "locale",
   "onPagesChange",
   "onSelect",
   "onError",

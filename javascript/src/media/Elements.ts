@@ -80,6 +80,7 @@ const AUDIO_PROPERTIES = [
   "loop",
   "label",
   "viewerClaims",
+  "locale",
   "messages",
   "icons",
 ] as const;
@@ -618,6 +619,7 @@ export class CalmLensVideoElement extends PlayerElement<HTMLVideoElement> {
       captions: this.captions,
       captionsLanguage: this.captionsLanguage,
       messages: this.messages,
+      locale: this.locale,
       viewerClaims: this.viewerClaims,
     });
   }
@@ -680,9 +682,10 @@ export class CalmLensVideoElement extends PlayerElement<HTMLVideoElement> {
  * `calmlens-timeupdate`.
  */
 export class CalmLensAudioElement extends PlayerElement<HTMLAudioElement> {
-  static observedAttributes = [...PLAYER_ATTRIBUTES, "no-waveform"];
+  static observedAttributes = [...PLAYER_ATTRIBUTES, "no-waveform", "locale"];
 
   #peaks?: readonly number[];
+  #locale?: LocaleInput;
   #icons?: WidgetIcons;
   #box?: HTMLElement;
   #waveform?: { root: HTMLElement; widget: WaveformWidget };
@@ -715,6 +718,16 @@ export class CalmLensAudioElement extends PlayerElement<HTMLAudioElement> {
     this.render();
   }
 
+  get locale(): LocaleInput | undefined {
+    return this.#locale ?? (this.getAttribute("locale") || undefined);
+  }
+  set locale(value: LocaleInput | undefined) {
+    this.#locale = value;
+    if (typeof value === "string") setStringAttr(this, "locale", value);
+    else if (value === undefined) this.removeAttribute("locale");
+    this.render();
+  }
+
   /** The `<audio>` the element plays in, for its media API. */
   get audio(): HTMLAudioElement | undefined {
     return this.media;
@@ -735,6 +748,7 @@ export class CalmLensAudioElement extends PlayerElement<HTMLAudioElement> {
       captions: this.captions,
       captionsLanguage: this.captionsLanguage,
       messages: this.messages,
+      locale: this.locale,
       viewerClaims: this.viewerClaims,
     });
   }
@@ -768,6 +782,7 @@ export class CalmLensAudioElement extends PlayerElement<HTMLAudioElement> {
       peaks: this.#peaks,
       viewerClaims: this.viewerClaims,
       messages: this.messages,
+      locale: this.locale,
       icons: this.#icons,
       label: this.label,
       trackOnly: !this.controls,

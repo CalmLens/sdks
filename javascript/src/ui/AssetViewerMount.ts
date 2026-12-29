@@ -1,6 +1,7 @@
 // Mounts the document, text and spreadsheet viewers for `CalmLensAsset` in every web binding.
 
 import { type AssetOptions, type AssetSession, type AssetView, getAssetView } from "./Asset";
+import type { LocaleInput } from "./Locale";
 import { ASSET_VIEWERS, type AssetViewer } from "./viewers";
 import { assetAlt, type ViewerOptions } from "./viewers/ViewerAsset";
 import type { ViewerState } from "./viewers/ViewerBase";
@@ -16,7 +17,7 @@ export const isMountedViewerKind = (kind: AssetView["kind"]): kind is MountedVie
  * session's refresh and unavailable notice, so the viewer follows the same asset URL.
  */
 export const getMountedViewerOptions = (
-  options: AssetOptions & { alt?: string },
+  options: AssetOptions & { alt?: string; locale?: LocaleInput },
   session: AssetSession,
   kind?: MountedViewerKind,
 ): ViewerOptions & Record<string, unknown> => {
@@ -27,6 +28,7 @@ export const getMountedViewerOptions = (
     asset: info!,
     viewerClaims: options.viewerClaims,
     icons: options.icons,
+    locale: options.locale,
     label: assetAlt(options.alt, info),
     onExpired: options.onExpired ? () => session.refresh() : undefined,
     onUnavailable: () => session.unavailable(),

@@ -10,6 +10,7 @@ import {
   ref,
   watch,
 } from "vue";
+import { mergeClassNames, type WidgetClassNames } from "../ui/ClassNames";
 import type { ComposerMessages } from "../ui/composer/Messages";
 import { renderComposerPreview } from "../ui/composer/Preview";
 import {
@@ -21,6 +22,7 @@ import {
   createComposer,
 } from "../ui/composer/Widget";
 import { mergeIcons, type WidgetIcons } from "../ui/Icons";
+import type { LocaleInput } from "../ui/Locale";
 import { serverTheme } from "../ui/ServerTheme";
 import type { SiteTheme, SiteThemeFont } from "../ui/SiteTheme";
 import { toTrustedHtml } from "../ui/TrustedHtml";
@@ -82,6 +84,8 @@ export const CalmLensComposer = /* @__PURE__ */ defineComponent({
     font: /* @__PURE__ */ optional(Object as PropType<SiteThemeFont>),
     messages: /* @__PURE__ */ optional(Object as PropType<Partial<ComposerMessages>>),
     icons: /* @__PURE__ */ optional(Object as PropType<WidgetIcons>),
+    classNames: /* @__PURE__ */ optional(Object as PropType<WidgetClassNames>),
+    locale: /* @__PURE__ */ optional([String, Object] as PropType<LocaleInput>),
     onSubmit: /* @__PURE__ */ optional(
       Function as PropType<(submission: ComposerSubmission) => void | Promise<void>>,
     ),
@@ -116,6 +120,8 @@ export const CalmLensComposer = /* @__PURE__ */ defineComponent({
         upload: props.upload ?? defaults?.upload,
         theme: props.theme !== undefined ? props.theme : defaults?.theme,
         icons: mergeIcons(defaults?.icons, props.icons),
+        classNames: mergeClassNames(defaults?.classNames, props.classNames),
+        locale: props.locale ?? defaults?.locale,
         onChange: (text) => {
           emit("update:modelValue", text);
           emit("change", text);

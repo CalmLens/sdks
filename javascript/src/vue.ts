@@ -11,7 +11,9 @@ import {
   type MaybeRefOrGetter,
   onMounted,
   onScopeDispose,
+  onUpdated,
   type PropType,
+  type Ref,
   ref,
   type ShallowRef,
   type SlotsType,
@@ -54,6 +56,7 @@ import {
   type UploadSnapshot,
 } from "./ui/BrowserUpload";
 import { widgetButtons } from "./ui/Button";
+import { mergeClassNames, syncClassNames, type WidgetClassNames } from "./ui/ClassNames";
 import { toInputAccept } from "./ui/FileAccept";
 import { renderFileIconSvg } from "./ui/FileIcons";
 import {
@@ -64,6 +67,7 @@ import {
   OUTCOME_ICONS,
   type WidgetIcons,
 } from "./ui/Icons";
+import { type LocaleInput, localeCode, localeDirection, resolveLocaleMessages } from "./ui/Locale";
 import {
   type CalmLensMessages,
   describeUploader,
@@ -76,6 +80,13 @@ import { ASSET_FILE_ICON_SIZE } from "./ui/Props";
 import { renderViewerPreview } from "./ui/ServerPreview";
 import type { SiteTheme, SiteThemeFont } from "./ui/SiteTheme";
 import { type UploadController, type UploadFile, withProvidedOptions } from "./ui/UploadController";
+import {
+  closeUploaderDialog,
+  focusUploader,
+  openUploaderDialog,
+  uploaderModalParts,
+  uploaderSurface,
+} from "./ui/UploaderModal";
 import { syncUploaderTheme, uploaderThemeKey } from "./ui/UploaderTheme";
 import { hasVueListener, useCalmLensProvided } from "./ui/VueContext";
 import type { ViewerAsset } from "./ui/viewers";
@@ -202,6 +213,24 @@ export const useCalmLensUpload = <F extends UploadFile = File>(
 
 const optional = <T>(type: PropType<T>) => ({ type, default: undefined });
 const messagesProp = /* @__PURE__ */ optional(Object as PropType<Partial<CalmLensMessages>>);
+const localeProp = /* @__PURE__ */ optional([String, Object] as PropType<LocaleInput>);
+const classNamesProp = /* @__PURE__ */ optional(Object as PropType<WidgetClassNames>);
+
+/** Vue draws the parts, so their classes go on again after each render. */
+const syncPartClasses = (
+  root: Ref<HTMLElement | undefined>,
+  classNames: () => WidgetClassNames | undefined,
+) => {
+  let had = false;
+  const sync = () => {
+    const next = classNames();
+    if (next || had) syncClassNames(root.value, next);
+    had = Boolean(next);
+  };
+  onMounted(sync);
+  onUpdated(sync);
+  return classNames;
+};
 
 /**
  * A drop zone and file list that uploads through an uploader, shows each file's progress
@@ -233,6 +262,10 @@ export const CalmLensUploader = /* @__PURE__ */ defineComponent({
     maxFileSize: /* @__PURE__ */ optional(Number),
     byType: /* @__PURE__ */ optional(Object as PropType<UploadControllerOptions["byType"]>),
     crop: /* @__PURE__ */ optional([Boolean, Object] as PropType<UploadControllerOptions["crop"]>),
+    resize: /* @__PURE__ */ optional(Object as PropType<UploadControllerOptions["resize"]>),
+    resumable: /* @__PURE__ */ optional([Boolean, Object] as PropType<
+      UploadControllerOptions["resumable"]
+    >),
     autoUpload: { type: Boolean, default: true },
     multiple: { type: Boolean, default: false },
     maxFiles: /* @__PURE__ */ optional(Number),
@@ -244,6 +277,10 @@ export const CalmLensUploader = /* @__PURE__ */ defineComponent({
     disabled: { type: Boolean, default: false },
     capture: /* @__PURE__ */ optional(String as PropType<"user" | "environment">),
     camera: { type: Boolean, default: false },
+    modal: { type: Boolean, default: false },
+    triggerLabel: /* @__PURE__ */ optional(String),
+    locale: localeProp,
+    classNames: classNamesProp,
     theme: /* @__PURE__ */ optional(Object as PropType<SiteTheme | null>),
     font: /* @__PURE__ */ optional(Object as PropType<SiteThemeFont>),
     messages: messagesProp,
@@ -259,12 +296,19 @@ export const CalmLensUploader = /* @__PURE__ */ defineComponent({
   setup(props, { emit, expose }) {
     const provided = useCalmLensProvided();
     const root = ref<HTMLElement>();
-    const ownOptions = (): UploadControllerOptions<File> => {
+    const locale = computed(() => props.locale ?? provided?.value?.locale);
+    const mergedMessages = computed(() => {
       const defaults = provided?.value;
-      const mergedMessages =
+      return resolveLocaleMessages(
+        "uploader",
+        locale.value,
         defaults?.messages || props.messages
           ? { ...defaults?.messages, ...props.messages }
-          : undefined;
+          : undefined,
+      );
+    });
+    const ownOptions = (): UploadControllerOptions<File> => {
+      const defaults = provided?.value;
       return withProvidedOptions(defaults, {
         projectId: props.projectId,
         uploaderId: props.uploaderId,
@@ -280,6 +324,8 @@ export const CalmLensUploader = /* @__PURE__ */ defineComponent({
         maxFileSize: props.maxFileSize,
         byType: props.byType,
         crop: props.crop,
+        resize: props.resize,
+        resumable: props.resumable,
         autoUpload: props.autoUpload,
         multiple: props.multiple,
         maxFiles: props.maxFiles,
@@ -289,8 +335,8 @@ export const CalmLensUploader = /* @__PURE__ */ defineComponent({
         fetch: props.fetch,
         cdnBaseUrl: props.cdnBaseUrl,
         // The site's human check shows below the uploader, in the colour scheme the theme applied.
-        element: () => root.value,
-        messages: mergedMessages,
+        element: () => uploaderSurface(root.value),
+        messages: mergedMessages.value,
         icons: mergeIcons(defaults?.icons, props.icons),
         onUploaded: (value) => emit("uploaded", value),
         onRejected: (item) => emit("rejected", item),
@@ -307,14 +353,13 @@ export const CalmLensUploader = /* @__PURE__ */ defineComponent({
     onScopeDispose(() => ownController?.clear());
     const controller = computed(() => props.controller ?? ensureOwn());
     const snapshot = subscribeSnapshot(controller);
-    const messages = computed(() => {
-      const defaults = provided?.value;
-      const merged =
-        defaults?.messages || props.messages
-          ? { ...defaults?.messages, ...props.messages }
-          : undefined;
-      return resolveMessages(merged);
-    });
+    const messages = computed(() => resolveMessages(mergedMessages.value));
+    const classNames = syncPartClasses(root, () =>
+      mergeClassNames(provided?.value?.classNames, props.classNames),
+    );
+    const dialog = ref<HTMLDialogElement>();
+    const openModal = () => openUploaderDialog(dialog.value);
+    const closeModal = () => closeUploaderDialog(dialog.value);
     const effectiveTheme = computed(() =>
       props.theme !== undefined ? props.theme : provided?.value?.theme,
     );
@@ -357,13 +402,9 @@ export const CalmLensUploader = /* @__PURE__ */ defineComponent({
       openCamera,
       start: () => controller.value.start(),
       clear: () => controller.value.clear(),
-      focus: () => {
-        const button = root.value?.querySelector<HTMLElement>(
-          '[data-cl-part="dropzone-actions"] button, button',
-        );
-        if (button) button.focus();
-        else root.value?.focus();
-      },
+      focus: () => focusUploader(root.value),
+      openModal,
+      closeModal,
     });
     const addFrom = (event: Event) => {
       const target = event.target as HTMLInputElement;
@@ -382,7 +423,7 @@ export const CalmLensUploader = /* @__PURE__ */ defineComponent({
       const accept = toInputAccept(queue.options.accept);
       const items = snapshot.value.items;
       const view = describeUploader(snapshot.value, queue.options, text);
-      return h("div", { ref: root, "data-cl-widget": "uploader" }, [
+      const layout = [
         view.showDropzone &&
           h(
             "div",
@@ -559,7 +600,53 @@ export const CalmLensUploader = /* @__PURE__ */ defineComponent({
               );
             }),
           ),
-      ]);
+      ];
+      const label = props.triggerLabel ?? view.chooseLabel;
+      return h(
+        "div",
+        {
+          ref: root,
+          "data-cl-widget": "uploader",
+          class: classNames()?.root,
+          lang: localeCode(locale.value),
+          dir: localeDirection(locale.value),
+        },
+        props.modal
+          ? [
+              h(
+                "button",
+                { ...uploaderModalParts.trigger, disabled: props.disabled, onClick: openModal },
+                label,
+              ),
+              h(
+                "dialog",
+                {
+                  ...uploaderModalParts.dialog,
+                  ref: dialog,
+                  "aria-label": label,
+                  onClick: (event: MouseEvent) => {
+                    if (event.target === event.currentTarget) closeModal();
+                  },
+                },
+                [
+                  h("div", uploaderModalParts.header, [
+                    h("h2", uploaderModalParts.title, label),
+                    h(
+                      "button",
+                      {
+                        ...uploaderModalParts.close,
+                        "aria-label": text.cropCancel,
+                        onClick: closeModal,
+                      },
+                      [icon("remove", effectiveIcons.value)],
+                    ),
+                  ]),
+                  ...layout,
+                ],
+              ),
+            ]
+          : layout,
+      );
     };
   },
 });
@@ -598,6 +685,8 @@ export const CalmLensAsset = /* @__PURE__ */ defineComponent({
     /** Returns a fresh asset URL from your server once a signed one expires. */
     onExpired: /* @__PURE__ */ optional(Function as PropType<() => string | Promise<string>>),
     messages: messagesProp,
+    locale: localeProp,
+    classNames: classNamesProp,
     icons: Object as PropType<WidgetIcons>,
   },
   slots: Object as SlotsType<{
@@ -618,14 +707,18 @@ export const CalmLensAsset = /* @__PURE__ */ defineComponent({
     const instance = getCurrentInstance();
     const rootRef = ref<HTMLElement>();
     const mergedIcons = computed(() => mergeIcons(provided?.value?.icons, props.icons));
+    const locale = computed(() => props.locale ?? provided?.value?.locale);
     const messages = computed(() => {
       const defaults = provided?.value;
       const merged =
         defaults?.messages || props.messages
           ? { ...defaults?.messages, ...props.messages }
           : undefined;
-      return resolveMessages(merged);
+      return resolveMessages(resolveLocaleMessages("uploader", locale.value, merged));
     });
+    const classNames = syncPartClasses(rootRef, () =>
+      mergeClassNames(provided?.value?.classNames, props.classNames),
+    );
     const version = ref(0);
     const session = new AssetSession(() => {
       version.value++;
@@ -647,6 +740,7 @@ export const CalmLensAsset = /* @__PURE__ */ defineComponent({
         spreadsheet: props.spreadsheet,
         onExpired: props.onExpired,
         alt: props.alt,
+        locale: locale.value,
       };
     });
     expose({
@@ -836,6 +930,9 @@ export const CalmLensAsset = /* @__PURE__ */ defineComponent({
         {
           ref: rootRef,
           "data-cl-widget": "asset",
+          class: classNames()?.root,
+          lang: localeCode(locale.value),
+          dir: localeDirection(locale.value),
           "data-cl-kind": current.kind,
           "data-cl-state": load.value,
           "data-cl-instant": instant.value ? "" : undefined,
@@ -897,6 +994,7 @@ export const CalmLensAsset = /* @__PURE__ */ defineComponent({
               duration: state.value.info?.content?.durationSeconds ?? undefined,
               viewerClaims: options.value.viewerClaims,
               messages: text,
+              locale: locale.value,
               icons: options.value.icons,
               label: alt.value || undefined,
               trackOnly: video.controls === false,

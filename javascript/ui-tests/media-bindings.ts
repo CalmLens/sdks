@@ -18,7 +18,7 @@ export type Mounted = { container: HTMLElement; unmount: () => void };
 type Component = "image" | "video" | "audio" | "picker";
 type PropsOf = {
   image: ImageOptions;
-  video: VideoOptions;
+  video: Omit<VideoOptions, "controls"> & { controls?: boolean | "custom" };
   audio: AudioOptions & { controls?: boolean };
   picker: MediaPickerOptions;
 };
@@ -166,6 +166,8 @@ export const MEDIA_BINDINGS: MediaBinding[] = [
         else if (name === "stream") element.toggleAttribute("no-stream", value === false);
         else if (name === "captions") element.toggleAttribute("no-captions", value === false);
         else if (name === "waveform") element.toggleAttribute("no-waveform", value === false);
+        else if (name === "controls" && value === "custom")
+          element.setAttribute("controls", "custom");
         else if (name === "poster")
           element.setAttribute("poster", value === false ? "none" : String(value));
         else (element as unknown as Record<string, unknown>)[name] = value;

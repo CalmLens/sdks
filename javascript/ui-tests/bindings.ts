@@ -6,9 +6,10 @@ import { createRoot } from "react-dom/client";
 import { flushSync as flushSvelte, mount as mountSvelte, unmount as unmountSvelte } from "svelte";
 import { createApp, defineComponent, h } from "vue";
 import "../src/elements";
+import type { HostedDefaults } from "../src/hosted/Hosted";
 import * as react from "../src/react";
 import * as svelte from "../src/svelte/index.js";
-import type { AssetProps, CalmLensProvidedOptions } from "../src/ui";
+import type { AssetProps } from "../src/ui";
 import type { UploaderProps } from "../src/ui/BrowserUpload";
 import * as vue from "../src/vue";
 import { mountAngular } from "./angular-mount";
@@ -21,10 +22,7 @@ export type Binding = {
   name: string;
   mountUploader: (props: UploaderProps) => Mounted;
   /** Mounts the uploader beneath the binding's provider, which gives it `provided`. */
-  mountProvidedUploader?: (
-    provided: CalmLensProvidedOptions<File>,
-    props: UploaderProps,
-  ) => Mounted;
+  mountProvidedUploader?: (provided: HostedDefaults, props: UploaderProps) => Mounted;
   mountAsset: (props: AssetProps) => Mounted;
   /** Picks files through the binding’s file input. */
   pick: (mounted: Mounted, files: File[]) => void;
@@ -69,6 +67,10 @@ const PROPERTIES = new Set([
   "checkStatus",
   "createClient",
   "crop",
+  "resize",
+  "resumable",
+  "locale",
+  "classNames",
   "messages",
   "icons",
   "controller",
@@ -93,7 +95,8 @@ const assignAsset = (element: HTMLElement, props: AssetProps) => {
       element.addEventListener(events[name] as string, (event) =>
         (value as (detail: unknown) => void)((event as CustomEvent).detail),
       );
-    } else if (["info", "onExpired", "messages", "icons"].includes(name)) record[name] = value;
+    } else if (["info", "onExpired", "messages", "icons", "locale", "classNames"].includes(name))
+      record[name] = value;
     else if (name === "viewerClaims") element.setAttribute("viewer-claims", JSON.stringify(value));
     else if (name === "lazy") element.toggleAttribute("eager", value === false);
     else element.setAttribute(kebab(name), String(value));

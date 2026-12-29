@@ -27,7 +27,9 @@ interface PlayerOptions {
   /** It played on, with its position in seconds. */
   onTimeUpdate?: (currentTime: number) => void;
 }
-export interface VideoHostOptions extends VideoOptions, PlayerOptions {
+export interface VideoHostOptions extends VideoOptions, Omit<PlayerOptions, "controls"> {
+  /** The browser's controls (`true`, the default), none (`false`) or CalmLens's (`"custom"`). */
+  controls?: boolean | "custom";
   width?: number;
   height?: number;
 }
@@ -98,6 +100,7 @@ const PLAYER_PROPERTIES = [
   "label",
   "viewerClaims",
   "messages",
+  "locale",
 ] as const satisfies readonly (keyof VideoHostOptions & keyof AudioHostOptions)[];
 const VIDEO_PROPERTIES = [
   ...PLAYER_PROPERTIES,
@@ -105,6 +108,10 @@ const VIDEO_PROPERTIES = [
   "lens",
   "width",
   "height",
+  "thumbnails",
+  "keyboardShortcuts",
+  "icons",
+  "classNames",
 ] as const satisfies readonly (keyof VideoHostOptions)[];
 const AUDIO_PROPERTIES = [
   ...PLAYER_PROPERTIES,
@@ -131,8 +138,14 @@ export const hostedVideo: HostedWidget<VideoHostOptions, PlayerHandle> =
     name: "video",
     element: () => CalmLensVideoElement,
     optionNames: VIDEO_PROPERTIES,
-    properties: VIDEO_PROPERTIES,
-    defaults: DEFAULTS,
+    properties: [...VIDEO_PROPERTIES, "controlsMode"],
+    defaults: { ...DEFAULTS, keyboardShortcuts: true },
+    // The element takes whose controls they are apart from whether there are any
+    toProperties: ({ controls, ...options }) => ({
+      ...options,
+      controls: controls === "custom" ? true : controls,
+      controlsMode: controls === "custom" ? "custom" : undefined,
+    }),
     events: EVENTS,
     methods: METHODS,
     withDefaults: /* @__PURE__ */ takeDefaults("viewerClaims", "messages"),

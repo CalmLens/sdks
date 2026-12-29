@@ -2,7 +2,7 @@
   // Lists a site's folders and assets to choose from: mounts the shared media picker into its
   // element.
   import { onMount, untrack } from "svelte";
-  import { mergeIcons } from "../ui/Icons.js";
+  import { withProvidedLook } from "../ui/context.js";
   import {
     createMediaPicker,
     MEDIA_PICKER_OPTION_NAMES,
@@ -38,7 +38,7 @@
       ...raw,
       baseUrl: raw.baseUrl ?? provided?.baseUrl,
       theme: raw.theme !== undefined ? raw.theme : provided?.theme,
-      icons: mergeIcons(provided?.icons, raw.icons),
+      ...withProvidedLook(provided, raw),
     };
     return { pickerOptions, dom };
   });

@@ -1,6 +1,8 @@
 import type { AssetAvailability } from "../client/CalmLensTypes";
 import type { AssetOptions } from "./Asset";
+import type { WidgetClassNames } from "./ClassNames";
 import type { WidgetIcons } from "./Icons";
+import type { LocaleInput } from "./Locale";
 import type { CalmLensMessages } from "./Messages";
 import type { SiteTheme, SiteThemeFont } from "./SiteTheme";
 import type { UploadController, UploadControllerOptions, UploadFile } from "./UploadController";
@@ -35,7 +37,11 @@ export interface UploaderDisplayOptions<F extends UploadFile = UploadFile> {
   font?: SiteThemeFont;
   /** Replaces some or all of the text the uploader shows. */
   messages?: Partial<CalmLensMessages>;
+  /** The language of the uploader's text: a registered tag, such as `"es"`, or a `CalmLensLocale`. */
+  locale?: LocaleInput;
   icons?: WidgetIcons;
+  /** Your own CSS classes by part name, with `root` for the uploader's element. */
+  classNames?: WidgetClassNames;
   /**
    * Shows this upload queue instead of creating one, such as `useCalmLensUpload`'s `controller`,
    * so your app can read the picked files and call `start()`. The upload options then come from
@@ -64,6 +70,10 @@ export interface AssetDisplayOptions {
   fetchPriority?: "high" | "low" | "auto";
   /** Replaces some or all of the text the component shows. */
   messages?: Partial<CalmLensMessages>;
+  /** The language of the component's text: a registered tag, such as `"es"`, or a `CalmLensLocale`. */
+  locale?: LocaleInput;
+  /** Your own CSS classes by part name, with `root` for the component's element. */
+  classNames?: WidgetClassNames;
 }
 
 /** What `CalmLensAsset` reports, in every binding (as callbacks, events or `on*` props). */

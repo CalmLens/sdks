@@ -8,6 +8,7 @@ import { escapeHtml } from "./ui/EscapeHtml";
 import { toInputAccept } from "./ui/FileAccept";
 import { fileIconMarkup } from "./ui/FileIcons";
 import { getImageView, type ImageOptions } from "./ui/Image";
+import { resolveLocaleMessages } from "./ui/Locale";
 import { describeUploader, resolveMessages } from "./ui/Messages";
 import { drawPlayer } from "./ui/Player";
 import { ASSET_FILE_ICON_SIZE, type AssetProps, type UploaderProps } from "./ui/Props";
@@ -26,6 +27,7 @@ import {
 } from "./ui/ServerPreview";
 import { styleText } from "./ui/ServerTheme";
 import { drawUploader } from "./ui/UploaderContent";
+import { uploaderModalParts } from "./ui/UploaderModal";
 import { getVideoView, type VideoOptions, type VideoView } from "./ui/Video";
 import { viewerServerRoot } from "./ui/viewers/Preview";
 import { drawWaveformWidget } from "./ui/waveform/Widget";
@@ -58,8 +60,8 @@ const image = (options: ImageOptions) => {
 
 /** The player's own options, beyond what it plays. */
 export interface VideoPreviewOptions {
-  /** Defaults to `true`. */
-  controls?: boolean;
+  /** Defaults to `true`. CalmLens's own (`"custom"`) are drawn once script runs. */
+  controls?: boolean | "custom";
   autoPlay?: boolean;
   muted?: boolean;
   loop?: boolean;
@@ -85,7 +87,13 @@ const player = (
   view: VideoView | AudioView,
   options: VideoPreviewOptions,
   attributes?: Record<string, string | number | undefined>,
-) => drawPlayer(serverDraw, view, { ...options, controls: options.controls ?? true }, attributes);
+) =>
+  drawPlayer(
+    serverDraw,
+    view,
+    { ...options, controls: (options.controls ?? true) === true },
+    attributes,
+  );
 
 const video = (options: VideoOptions & VideoPreviewOptions) =>
   String(
@@ -107,6 +115,7 @@ const audio = (options: AudioOptions & AudioPreviewOptions) => {
           label: options.label,
           trackOnly: options.controls === false,
           messages: options.messages,
+          locale: options.locale,
           icons: options.icons,
         }),
       player(view, { ...options, controls: !waveform && options.controls !== false }),
@@ -132,15 +141,28 @@ export const renderUploaderPreview = (
     | "icons"
     | "maxFileSize"
     | "maxFileSizeInBytes"
+    | "locale"
     | "messages"
+    | "modal"
     | "multiple"
+    | "triggerLabel"
   >,
 ): string => {
-  const messages = resolveMessages(options.messages);
+  const messages = resolveMessages(
+    resolveLocaleMessages("uploader", options.locale, options.messages),
+  );
+  const view = describeUploader({ items: [], busy: false }, options, messages);
+  if (options.modal) {
+    return String(
+      serverDraw.el("button", { ...uploaderModalParts.trigger, disabled: options.disabled }, [
+        options.triggerLabel ?? view.chooseLabel,
+      ]),
+    );
+  }
   return drawUploader(serverDraw, {
     ...options,
     accept: toInputAccept(options.accept),
-    view: describeUploader({ items: [], busy: false }, options, messages),
+    view,
     messages,
   }).join("");
 };
@@ -159,7 +181,7 @@ export function renderAssetPreview(options: AssetProps): string {
   if (["image", "website", "video", "audio"].includes(view.kind)) state = "loaded";
   const content = drawAssetContent(serverDraw, view, {
     alt,
-    messages: resolveMessages(options.messages),
+    messages: resolveMessages(resolveLocaleMessages("uploader", options.locale, options.messages)),
     icons,
     name: info?.name ?? undefined,
     sizes: images?.sizes,

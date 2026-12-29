@@ -7,6 +7,7 @@ import type { ViewerClaims } from "../client/CalmLensTypes";
 import type { AssetView } from "./Asset";
 import type { WidgetIcons } from "./Icons";
 import { effectiveClaims } from "./Image";
+import { type LocaleInput, resolveLocaleMessages } from "./Locale";
 import { type CalmLensMessages, resolveMessages } from "./Messages";
 
 /** The options every binding's `CalmLensAudio` reads. */
@@ -35,6 +36,8 @@ export interface AudioOptions {
   captionsLanguage?: string;
   /** Replaces the component's text, such as the captions track's label (`captions`). */
   messages?: Partial<CalmLensMessages>;
+  /** The language of its text: a registered tag, such as `"es"`, or a `CalmLensLocale`. */
+  locale?: LocaleInput;
   /** Your own icons for the waveform's button: `play`, `pause`, `muted`, `spinner` and `error`. */
   icons?: WidgetIcons;
   /** The viewer's region and age confirmation, added to every request. */
@@ -65,7 +68,9 @@ export const getAudioView = (options: AudioOptions): AudioView => {
         : {
             src: appendAssetLocation(base, { resource: "captions", viewerClaims }),
             language: options.captionsLanguage,
-            label: resolveMessages(options.messages).captions,
+            label: resolveMessages(
+              resolveLocaleMessages("uploader", options.locale, options.messages),
+            ).captions,
           },
   };
 };

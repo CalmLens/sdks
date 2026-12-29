@@ -66,8 +66,13 @@ const created = /* @__PURE__ */ (() => {
       <Provider value={uploader}>
         <WidgetStyles sheets={uploaderSheets} unstyled={unstyled} nonce={styleNonce} />
         <div {...domProps} ref={attach} data-cl-widget="uploader" data-cl-composed="">
-          {children}
-          {inputs(true)}
+          {parts.inDialog(
+            uploader,
+            <>
+              {children}
+              {inputs(true)}
+            </>,
+          )}
         </div>
       </Provider>
     );

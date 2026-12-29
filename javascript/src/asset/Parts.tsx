@@ -31,13 +31,16 @@ import {
   isMountedViewerKind,
 } from "../ui/AssetViewerMount";
 import { widgetButtons } from "../ui/Button";
+import { mergeClassNames } from "../ui/ClassNames";
 import { renderFileIconSvg } from "../ui/FileIcons";
 import { mergeIcons } from "../ui/Icons";
+import { resolveLocaleMessages } from "../ui/Locale";
 import { formatMessage, resolveMessages } from "../ui/Messages";
 import { drawPart, type Part } from "../ui/NativePieces";
 import { ASSET_FILE_ICON_SIZE, type AssetProps } from "../ui/Props";
 import { useCalmLensContext } from "../ui/ReactContext";
 import { Icon } from "../ui/ReactIcon";
+import { lookAttributes, usePartClasses } from "../ui/ReactLook";
 import { renderViewerPreview } from "../ui/ServerPreview";
 import { StyledWaveform } from "../waveform/Styled";
 
@@ -70,6 +73,9 @@ export const useAsset = ({
   lazy = true,
   fetchPriority,
   messages: overridesProp,
+  locale: localeProp,
+  classNames: classNamesProp,
+  className,
   icons: iconsProp,
   onLoad,
   onError,
@@ -88,6 +94,10 @@ export const useAsset = ({
   const overrides =
     ctx?.messages || overridesProp ? { ...ctx?.messages, ...overridesProp } : undefined;
   const icons = mergeIcons(ctx?.icons, iconsProp);
+  const locale = localeProp ?? ctx?.locale;
+  const classNames = mergeClassNames(ctx?.classNames, classNamesProp);
+  const root = useRef<HTMLElement>(null);
+  usePartClasses(root, classNames);
   const options = {
     src,
     display,
@@ -100,8 +110,12 @@ export const useAsset = ({
     onExpired,
     alt: altProp,
     icons,
+    locale,
   };
-  const messages = useMemo(() => resolveMessages(overrides), [overrides]);
+  const messages = useMemo(
+    () => resolveMessages(resolveLocaleMessages("uploader", locale, overrides)),
+    [overrides, locale],
+  );
   const [, setVersion] = useState(0);
   const [session] = useState(() => new AssetSession(() => setVersion((count) => count + 1)));
   const callbacks = useRef({ onLoad, onError, onAvailabilityChange, onExpired });
@@ -151,7 +165,8 @@ export const useAsset = ({
     [session],
   );
   return {
-    attributes,
+    root,
+    attributes: { ...attributes, ...lookAttributes(className, classNames, locale) },
     actions,
     asset: {
       src,
@@ -361,6 +376,7 @@ const AssetContent = ({
           duration={state.info?.content?.durationSeconds ?? undefined}
           viewerClaims={viewerClaims}
           messages={overrides}
+          locale={options.locale}
           icons={icons}
           label={alt || undefined}
           trackOnly={video?.controls === false}

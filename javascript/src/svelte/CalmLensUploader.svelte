@@ -1,17 +1,27 @@
 <script lang="ts">
   import { onMount, untrack } from "svelte";
   import {
+    closeUploaderDialog,
     createUploadController,
     describeUploader,
     describeUploadItem,
+    focusUploader,
     isUploadItemBusy,
+    localeCode,
+    localeDirection,
+    mergeClassNames,
     mergeIcons,
     OUTCOME_ICONS,
+    openUploaderDialog,
+    resolveLocaleMessages,
     resolveMessages,
+    syncClassNames,
     syncUploaderTheme,
     toInputAccept,
     type UploadController,
     type UploaderProps,
+    uploaderModalParts,
+    uploaderSurface,
     uploaderThemeKey,
     widgetButtons,
     withProvidedOptions,
@@ -32,6 +42,8 @@
     "maxFileSize",
     "byType",
     "crop",
+    "resize",
+    "resumable",
     "autoUpload",
     "multiple",
     "maxFiles",
@@ -55,6 +67,10 @@
     disabled = false,
     capture,
     camera = false,
+    modal = false,
+    triggerLabel,
+    locale: ownLocale,
+    classNames: ownClassNames,
     theme,
     font,
     messages: overrides,
@@ -73,7 +89,9 @@
   // What a setCalmLensContext above gives, under the uploader's own options. The site's human
   // check shows below the uploader, in the colour scheme the theme applied.
   const provided = getCalmLensContext();
-  const element = () => root;
+  const element = () => uploaderSurface(root);
+  const locale = $derived(ownLocale ?? provided?.locale);
+  const classNames = $derived(mergeClassNames(provided?.classNames, ownClassNames));
 
   const partitioned = $derived.by(() => {
     const options: Record<string, unknown> = {};
@@ -81,8 +99,11 @@
     for (const [key, entry] of Object.entries(rest)) {
       (UPLOADER_OPTION_NAMES.has(key) ? options : dom)[key] = entry;
     }
-    const mergedMessages =
-      provided?.messages || overrides ? { ...provided?.messages, ...overrides } : undefined;
+    const mergedMessages = resolveLocaleMessages(
+      "uploader",
+      locale,
+      provided?.messages || overrides ? { ...provided?.messages, ...overrides } : undefined,
+    );
     const controllerOptions = withProvidedOptions(provided, {
       element,
       messages: mergedMessages,
@@ -114,6 +135,14 @@
   let dragging = $state(false);
   let input: HTMLInputElement | undefined = $state();
   let cameraInput: HTMLInputElement | undefined = $state();
+  let dialog: HTMLDialogElement | undefined = $state();
+  const label = $derived(triggerLabel ?? view.chooseLabel);
+
+  // Svelte draws the parts, so their classes go on again as those change.
+  $effect(() => {
+    void [$queue, view, modal, camera];
+    syncClassNames(root, classNames);
+  });
   // The theme applies again only when its values, or the uploader whose own it reads, change.
   const themeKey = $derived(
     `${uploaderThemeKey({ theme: effectiveTheme, font })} ${queue.options.projectId} ${queue.options.uploaderId} ${queue.options.baseUrl} ${typeof queue.options.token === "string" ? queue.options.token : ""}`,
@@ -141,11 +170,13 @@
     queue.clear();
   }
   export function focus() {
-    const button = root?.querySelector<HTMLElement>(
-      '[data-cl-part="dropzone-actions"] button, button',
-    );
-    if (button) button.focus();
-    else root?.focus();
+    focusUploader(root);
+  }
+  export function openModal() {
+    openUploaderDialog(dialog);
+  }
+  export function closeModal() {
+    closeUploaderDialog(dialog);
   }
   export function getController() {
     return queue;
@@ -157,7 +188,7 @@
   };
 </script>
 
-<div {...partitioned.dom} bind:this={root} class={className} style={styleAttr} data-cl-widget="uploader">
+{#snippet layout()}
   {#if view.showDropzone}
     <!-- Keyboard users open the picker with the button; the zone adds drop and click targets. -->
     <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
@@ -320,5 +351,44 @@
         </li>
       {/each}
     </ul>
+  {/if}
+{/snippet}
+
+<div
+  {...partitioned.dom}
+  bind:this={root}
+  class={[className, classNames?.root].filter(Boolean).join(" ") || undefined}
+  style={styleAttr}
+  lang={localeCode(locale) ?? (partitioned.dom.lang as string | undefined)}
+  dir={localeDirection(locale) ?? (partitioned.dom.dir as "ltr" | "rtl" | "auto" | undefined)}
+  data-cl-widget="uploader"
+>
+  {#if modal}
+    <button {...uploaderModalParts.trigger} type="button" {disabled} onclick={openModal}>{label}</button>
+    <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
+    <!-- biome-ignore lint/a11y/noNoninteractiveElementInteractions: a press beside the dialog closes it, as Escape does -->
+    <dialog
+      {...uploaderModalParts.dialog}
+      bind:this={dialog}
+      aria-label={label}
+      onclick={(event) => {
+        if (event.target === event.currentTarget) closeModal();
+      }}
+    >
+      <div {...uploaderModalParts.header}>
+        <h2 {...uploaderModalParts.title}>{label}</h2>
+        <button
+          {...uploaderModalParts.close}
+          type="button"
+          aria-label={messages.cropCancel}
+          onclick={closeModal}
+        >
+          <Icon icons={effectiveIcons} name="remove" />
+        </button>
+      </div>
+      {@render layout()}
+    </dialog>
+  {:else}
+    {@render layout()}
   {/if}
 </div>

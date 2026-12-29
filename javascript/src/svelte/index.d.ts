@@ -21,6 +21,7 @@ import type {
   FilmstripOptions,
   ImageCrop,
   ImageOptions,
+  LocaleInput,
   MediaPickerOptions,
   PageStripOptions,
   PhotoEditorOptions,
@@ -38,6 +39,7 @@ import type {
   UploadFile,
   VideoOptions,
   WaveformOptions,
+  WidgetClassNames,
   WidgetIcons,
 } from "../ui.js";
 
@@ -54,13 +56,17 @@ export interface CalmLensContextOptions<F extends UploadFile = File>
   theme?: SiteTheme | null;
   messages?: Partial<CalmLensMessages>;
   icons?: WidgetIcons;
+  /** Your own CSS classes by part name, with `root` for each component's element. */
+  classNames?: WidgetClassNames;
+  /** The language of every component: a registered tag, such as `"es"`, or a `CalmLensLocale`. */
+  locale?: LocaleInput;
 }
 
 /**
  * Gives every CalmLens component in this component's descendants shared defaults (`uploaderId`,
- * `tokenUrl`, `baseUrl`, `cdnBaseUrl`, `viewerClaims`, `theme`, `messages`, `icons`). Call it
- * while the component initialises. An option a component sets itself wins, and a nested call merges
- * with the outer one's options.
+ * `tokenUrl`, `baseUrl`, `cdnBaseUrl`, `viewerClaims`, `theme`, `messages`, `icons`,
+ * `classNames`, `locale`). Call it while the component initialises. An option a component sets itself
+ * wins, and a nested call merges with the outer one's options.
  */
 export declare const setCalmLensContext: <F extends UploadFile = File>(
   options: CalmLensContextOptions<F>,
@@ -99,6 +105,10 @@ export declare const CalmLensUploader: Component<
     clear(): void;
     focus(): void;
     getController(): UploadController<File>;
+    /** Opens the dialog of an uploader with `modal`. */
+    openModal(): void;
+    /** Closes the dialog of an uploader with `modal`. */
+    closeModal(): void;
   }
 >;
 
@@ -188,7 +198,11 @@ export declare const CalmLensImage: Component<
 export declare const CalmLensVideo: Component<
   VideoOptions &
     CalmLensHtmlProps & {
-      controls?: boolean;
+      /**
+       * The browser's controls (`true`, the default), none (`false`) or CalmLens's (`"custom"`).
+       * With CalmLens's, `class` and `style` go to the element around the video.
+       */
+      controls?: boolean | "custom";
       width?: number | string;
       height?: number | string;
       autoplay?: boolean;

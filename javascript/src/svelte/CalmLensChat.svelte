@@ -7,7 +7,7 @@
     createChat,
     renderChatPreview,
   } from "../ui/chat/index.js";
-  import { mergeIcons } from "../ui/Icons.js";
+  import { withProvidedLook } from "../ui/context.js";
   import { serverTheme, styleText } from "../ui/ServerTheme.js";
   import { getCalmLensContext } from "./context.js";
 
@@ -27,7 +27,7 @@
     const options = {
       theme: provided?.theme,
       ...given,
-      icons: mergeIcons(provided?.icons, given.icons as ChatOptions["icons"]),
+      ...withProvidedLook(provided, given),
     } as unknown as ChatOptions;
     return { options, attributes };
   });

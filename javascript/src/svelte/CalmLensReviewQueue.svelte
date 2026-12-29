@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount, untrack } from "svelte";
-  import { mergeIcons } from "../ui/Icons.js";
+  import { withProvidedLook } from "../ui/context.js";
   import {
     createReviewQueue,
     REVIEW_QUEUE_OPTION_NAMES,
@@ -27,7 +27,7 @@
     const options = {
       theme: provided?.theme,
       ...given,
-      icons: mergeIcons(provided?.icons, given.icons as ReviewQueueOptions["icons"]),
+      ...withProvidedLook(provided, given),
     } as unknown as ReviewQueueOptions;
     return { options, attributes };
   });

@@ -8,7 +8,8 @@ import { uploaderSheets } from "../ui/ReactStyleSheets";
 import { WidgetStyles } from "../ui/ReactStyles";
 import { WidgetErrorBoundary } from "../ui/ReactWidget";
 import type { UploadController, UploadFile } from "../ui/UploadController";
-import { dropzone, files, useUploader } from "./Parts";
+import { closeUploaderDialog, focusUploader, openUploaderDialog } from "../ui/UploaderModal";
+import { dropzone, files, inDialog, useUploader } from "./Parts";
 import { uploaderPieces } from "./Pieces";
 
 export interface CalmLensUploaderHandle<F extends UploadFile = UploadFile> {
@@ -19,6 +20,10 @@ export interface CalmLensUploaderHandle<F extends UploadFile = UploadFile> {
   start(): void;
   clear(): void;
   focus(): void;
+  /** Opens the dialog of an uploader with `modal`. */
+  openModal(): void;
+  /** Closes the dialog of an uploader with `modal`. */
+  closeModal(): void;
 }
 
 export type CalmLensUploaderProps<F extends UploadFile = File> = UploaderProps<F> &
@@ -32,9 +37,9 @@ export type CalmLensUploaderProps<F extends UploadFile = File> = UploaderProps<F
 const StyledUploader = /* @__PURE__ */ forwardRef<
   CalmLensUploaderHandle<File>,
   CalmLensUploaderProps<File>
->(function CalmLensUploader({ unstyled, styleNonce, className, style, ...props }, ref) {
+>(function CalmLensUploader({ unstyled, styleNonce, style, ...props }, ref) {
   const { root, domProps, uploader, inputs } = useUploader(props);
-  const { upload, disabled, openPicker, openCamera } = uploader;
+  const { upload, disabled, openPicker, openCamera, dialog } = uploader;
   const { controller } = upload;
 
   useImperativeHandle(
@@ -53,11 +58,13 @@ const StyledUploader = /* @__PURE__ */ forwardRef<
         controller.clear();
       },
       focus() {
-        const button = root.current?.querySelector<HTMLElement>(
-          '[data-cl-part="dropzone-actions"] button, button',
-        );
-        if (button) button.focus();
-        else root.current?.focus();
+        focusUploader(root.current);
+      },
+      openModal() {
+        openUploaderDialog(dialog.current);
+      },
+      closeModal() {
+        closeUploaderDialog(dialog.current);
       },
     }),
     [controller, disabled],
@@ -65,11 +72,16 @@ const StyledUploader = /* @__PURE__ */ forwardRef<
 
   return (
     <WidgetErrorBoundary name="uploader">
-      <div {...domProps} ref={root} className={className} data-cl-widget="uploader" style={style}>
+      <div {...domProps} ref={root} data-cl-widget="uploader" style={style}>
         <WidgetStyles sheets={uploaderSheets} unstyled={unstyled} nonce={styleNonce} />
-        {drawPart("div", dropzone(uploader))}
-        {inputs()}
-        {drawPart("ul", files(uploader))}
+        {inDialog(
+          uploader,
+          <>
+            {drawPart("div", dropzone(uploader))}
+            {inputs()}
+            {drawPart("ul", files(uploader))}
+          </>,
+        )}
       </div>
     </WidgetErrorBoundary>
   );

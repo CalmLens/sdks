@@ -2,8 +2,10 @@
 // whatever each of them draws. It's drawn with `Draw` rather than lit-html, as it changes on every
 // frame.
 
+import { clearClassNames, syncClassNames } from "../ClassNames";
 import { type Child, type Draw, pageDraw } from "../Dom";
 import { type IconName, iconAttributes, iconPath } from "../Icons";
+import { clearLocaleAttributes, resolveLocaleMessages, syncLocaleAttributes } from "../Locale";
 import { type CalmLensMessages, formatMessage, resolveMessages } from "../Messages";
 import type { PiecesPreview, WidgetHandle, WidgetLook } from "../MountedWidget";
 import type { PieceLayout } from "../Pieces";
@@ -165,7 +167,9 @@ const timelineParts = (
   const { el } = draw;
   const { icons, range, disabled } = options;
   const { time, duration, playing, waiting, muted, failed } = state;
-  const messages = resolveMessages(options.messages);
+  const messages = resolveMessages(
+    resolveLocaleMessages("uploader", options.locale, options.messages),
+  );
   const trims = Boolean(range && options.onRangeChange);
   const tenths = Boolean(range);
   const on = (part: string, edge?: Edge) => eventAttributes(events?.(part, edge));
@@ -461,6 +465,8 @@ export abstract class Timeline<
     this.#listening?.abort();
     cancelAnimationFrame(this.#frame);
     this.#theme.stop();
+    clearClassNames(this.root);
+    clearLocaleAttributes(this.root);
     if (this.layout) this.layout.use(undefined);
     else this.root.replaceChildren();
   }
@@ -499,6 +505,7 @@ export abstract class Timeline<
   #applyOptions(): void {
     const { root } = this;
     this.#theme.update(this.options);
+    syncLocaleAttributes(this.root, this.options.locale);
     for (const [name, value] of Object.entries(timelineRoot(this.options))) {
       if (value !== undefined) setAttribute(root, name, value);
       // One the app put on its own `Root` stays
@@ -531,10 +538,11 @@ export abstract class Timeline<
     this.#readState();
     if (this.layout) {
       this.#showPieces(true);
-      return;
+    } else {
+      this.#draw();
+      this.#show();
     }
-    this.#draw();
-    this.#show();
+    syncClassNames(this.root, this.options.classNames);
   }
 
   #part<E extends HTMLElement = HTMLElement>(name: string): E | null {
@@ -773,7 +781,9 @@ export abstract class Timeline<
     }
     const { duration, playing } = this.#state;
     const { disabled } = this.options;
-    const messages = resolveMessages(this.options.messages);
+    const messages = resolveMessages(
+      resolveLocaleMessages("uploader", this.options.locale, this.options.messages),
+    );
     const range = this.#range;
     const tenths = Boolean(range);
     const time = this.#preview ?? this.#state.time;

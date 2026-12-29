@@ -39,6 +39,12 @@ import { serverRoot } from "../ui/ServerTheme";
 import type { SiteTheme, SiteThemeFont } from "../ui/SiteTheme";
 import type { UploadController } from "../ui/UploadController";
 import { drawUploader } from "../ui/UploaderContent";
+import {
+  closeUploaderDialog,
+  openUploaderDialog,
+  uploaderModalParts,
+  uploaderSurface,
+} from "../ui/UploaderModal";
 import { syncUploaderTheme, uploaderThemeKey } from "../ui/UploaderTheme";
 
 /** A row's file-type icon, built with DOM nodes (Trusted-Types-safe, no `innerHTML`). */
@@ -276,18 +282,16 @@ export class CalmLensUploaderElement extends BaseElement {
 
   /** Opens the uploader dialog when `modal` mode is enabled. */
   openModal(): void {
-    const dialog = this.querySelector<HTMLDialogElement>(':scope > [data-cl-part="modal-dialog"]');
-    if (!dialog || dialog.open) return;
-    if (typeof dialog.showModal === "function") dialog.showModal();
-    else dialog.setAttribute("open", "");
+    openUploaderDialog(this.#dialog);
   }
 
   /** Closes the uploader dialog when `modal` mode is enabled. */
   closeModal(): void {
-    const dialog = this.querySelector<HTMLDialogElement>(':scope > [data-cl-part="modal-dialog"]');
-    if (!dialog?.open) return;
-    if (typeof dialog.close === "function") dialog.close();
-    else dialog.removeAttribute("open");
+    closeUploaderDialog(this.#dialog);
+  }
+
+  get #dialog(): HTMLDialogElement | null {
+    return this.querySelector<HTMLDialogElement>(':scope > [data-cl-part="modal-dialog"]');
   }
 
   get autoUpload(): boolean {
@@ -632,7 +636,7 @@ export class CalmLensUploaderElement extends BaseElement {
       baseUrl: this.getAttribute("base-url") ?? undefined,
       cdnBaseUrl: this.getAttribute("cdn-base-url") ?? undefined,
       // The site's human check shows below the uploader, in the colour scheme the theme applied.
-      element: () => this,
+      element: () => uploaderSurface(this),
       messages: resolveLocaleMessages("uploader", this.locale, this.#messages),
       icons: this.#icons,
       onUploaded: (upload) => emit("calmlens-uploaded", upload),
@@ -750,54 +754,39 @@ export class CalmLensUploaderElement extends BaseElement {
     });
     this.#rows.clear();
     // An image being cropped stays open.
-    const surface =
-      this.querySelector<HTMLElement>(':scope > [data-cl-part="modal-dialog"]') ?? this;
-    const cropStep = surface.querySelector<HTMLElement>(':scope > [data-cl-part="crop"]');
+    const cropStep = this.querySelector<HTMLElement>('[data-cl-part="crop"]');
     if (cropStep) nodes.push(cropStep);
     if (this.modal) {
-      const existingDialog = this.querySelector<HTMLDialogElement>(
-        ':scope > [data-cl-part="modal-dialog"]',
-      );
-      const wasOpen = Boolean(existingDialog?.open);
-      const trigger = el(
+      const label = this.triggerLabel ?? view.chooseLabel;
+      const trigger = el("button", { ...uploaderModalParts.trigger, disabled }, [label]);
+      trigger.addEventListener("click", () => this.openModal());
+      const close = el(
         "button",
-        {
-          type: "button",
-          "data-cl-part": "modal-trigger",
-          "data-cl-button": "primary",
-          disabled,
-        },
-        [this.triggerLabel ?? view.chooseLabel],
-      );
-      const closeBtn = el(
-        "button",
-        {
-          type: "button",
-          "data-cl-part": "modal-close",
-          "data-cl-button": "icon",
-          "aria-label": messages.cropCancel,
-        },
+        { ...uploaderModalParts.close, "aria-label": messages.cropCancel },
         [createIcon("remove", this.#icons)],
       );
-      const header = el("div", { "data-cl-part": "modal-header" }, [
-        el("h2", { "data-cl-part": "modal-title" }, [this.triggerLabel ?? view.chooseLabel]),
-        closeBtn,
+      close.addEventListener("click", () => this.closeModal());
+      const header = el("div", uploaderModalParts.header, [
+        el("h2", uploaderModalParts.title, [label]),
+        close,
       ]);
-      const dialog = el(
-        "dialog",
-        {
-          "data-cl-part": "modal-dialog",
-          "aria-label": this.triggerLabel ?? view.chooseLabel,
-        },
-        [header, ...nodes],
-      ) as HTMLDialogElement;
-      trigger.addEventListener("click", () => this.openModal());
-      closeBtn.addEventListener("click", () => this.closeModal());
-      dialog.addEventListener("click", (event) => {
-        if (event.target === dialog) this.closeModal();
-      });
-      this.replaceChildren(trigger, dialog);
-      if (wasOpen && typeof dialog.showModal === "function") dialog.showModal();
+      // An open dialog stays in the page, as taking it out would close it, and so does a human check
+      // in it, whose frame would load again.
+      const shown = this.#dialog;
+      const dialog = shown ?? el("dialog", uploaderModalParts.dialog);
+      dialog.setAttribute("aria-label", label);
+      for (const child of [...dialog.children])
+        if (child.getAttribute("data-cl-widget") !== "human-check") child.remove();
+      dialog.prepend(header, ...nodes);
+      if (shown) {
+        for (const child of [...this.children]) if (child !== shown) child.remove();
+        this.prepend(trigger);
+      } else {
+        dialog.addEventListener("click", (event) => {
+          if (event.target === dialog) this.closeModal();
+        });
+        this.replaceChildren(trigger, dialog);
+      }
     } else {
       this.replaceChildren(...nodes);
     }

@@ -8,7 +8,7 @@
     createComposer,
     renderComposerPreview,
   } from "../ui/composer/index.js";
-  import { mergeIcons } from "../ui/Icons.js";
+  import { withProvidedLook } from "../ui/context.js";
   import { serverTheme, styleText } from "../ui/ServerTheme.js";
   import { getCalmLensContext } from "./context.js";
 
@@ -48,7 +48,7 @@
       createUploadClient: raw.createUploadClient ?? provided?.createClient,
       upload: raw.upload ?? provided?.upload,
       theme: raw.theme !== undefined ? raw.theme : provided?.theme,
-      icons: mergeIcons(provided?.icons, raw.icons),
+      ...withProvidedLook(provided, raw),
       onChange: (next) => {
         value = next;
         onChange?.(next);

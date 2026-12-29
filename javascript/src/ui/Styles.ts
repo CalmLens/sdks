@@ -131,7 +131,7 @@ ${uploadPart("upload")}[data-cl-outcome="rejected"] ${uploadPart("upload-thumb")
   from, to { inline-size: 35%; margin-inline: auto; }
 }
 /* The crop step takes the place of the drop zone and list. */
-[data-cl-widget="uploader"][data-cl-cropping] > :not([data-cl-part="crop"]) { display: none; }
+:is([data-cl-widget="uploader"], [data-cl-part="modal-dialog"])[data-cl-cropping] > :not([data-cl-part="crop"]) { display: none; }
 [data-cl-part="modal-dialog"] {
   width: min(560px, calc(100vw - 32px)); max-height: calc(100vh - 32px); padding: 20px;
   border: 1px solid var(--calmlens-border); border-radius: var(--calmlens-radius);

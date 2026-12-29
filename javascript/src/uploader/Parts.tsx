@@ -6,6 +6,8 @@ import {
   type HTMLAttributes,
   type InputHTMLAttributes,
   type MouseEvent,
+  type ReactNode,
+  type RefObject,
   useEffect,
   useMemo,
   useRef,
@@ -13,8 +15,10 @@ import {
 } from "react";
 import type { UploaderProps, UploadItem, UseCalmLensUploadResult } from "../ui/BrowserUpload";
 import { widgetButtons } from "../ui/Button";
+import { mergeClassNames } from "../ui/ClassNames";
 import { toInputAccept } from "../ui/FileAccept";
 import { mergeIcons, OUTCOME_ICONS, type WidgetIcons } from "../ui/Icons";
+import { resolveLocaleMessages } from "../ui/Locale";
 import {
   type CalmLensMessages,
   describeUploader,
@@ -26,7 +30,14 @@ import {
 import { drawPart, type Part } from "../ui/NativePieces";
 import { useCalmLensContext } from "../ui/ReactContext";
 import { Icon } from "../ui/ReactIcon";
+import { lookAttributes, usePartClasses } from "../ui/ReactLook";
 import { useOwnController, useUploadSnapshot } from "../ui/ReactUpload";
+import {
+  closeUploaderDialog,
+  openUploaderDialog,
+  uploaderModalParts,
+  uploaderSurface,
+} from "../ui/UploaderModal";
 import { syncUploaderTheme, uploaderThemeKey } from "../ui/UploaderTheme";
 
 export interface Uploader {
@@ -40,6 +51,9 @@ export interface Uploader {
   setDragging(dragging: boolean): void;
   openPicker(): void;
   openCamera(): void;
+  modal?: boolean;
+  triggerLabel?: string;
+  dialog: RefObject<HTMLDialogElement | null>;
 }
 
 const UPLOADER_CONTROLLER_OPTION_NAMES = /* @__PURE__ */ new Set<string>([
@@ -55,6 +69,8 @@ const UPLOADER_CONTROLLER_OPTION_NAMES = /* @__PURE__ */ new Set<string>([
   "maxFileSize",
   "byType",
   "crop",
+  "resize",
+  "resumable",
   "autoUpload",
   "multiple",
   "maxFiles",
@@ -84,6 +100,11 @@ export const useUploader = ({
   messages: overrides,
   icons: iconsProp,
   controller: external,
+  modal,
+  triggerLabel,
+  locale: localeProp,
+  classNames: classNamesProp,
+  className,
   ...rest
 }: UploaderProps<File> & Omit<HTMLAttributes<HTMLDivElement>, keyof UploaderProps<File>>) => {
   const ctx = useCalmLensContext<File>();
@@ -94,12 +115,18 @@ export const useUploader = ({
   }
   const theme = themeProp !== undefined ? themeProp : ctx?.theme;
   const icons = mergeIcons(ctx?.icons, iconsProp);
-  const mergedOverrides =
-    ctx?.messages || overrides ? { ...ctx?.messages, ...overrides } : undefined;
+  const locale = localeProp ?? ctx?.locale;
+  const mergedOverrides = resolveLocaleMessages(
+    "uploader",
+    locale,
+    ctx?.messages || overrides ? { ...ctx?.messages, ...overrides } : undefined,
+  );
+  const classNames = mergeClassNames(ctx?.classNames, classNamesProp);
+  Object.assign(domProps, lookAttributes(className, classNames, locale));
   const root = useRef<HTMLDivElement>(null);
   const own = useOwnController<File>(
     // The site's human check shows below the uploader, in the colour scheme the theme applied.
-    { element: () => root.current, messages: mergedOverrides, icons, ...options },
+    { element: () => uploaderSurface(root.current), messages: mergedOverrides, icons, ...options },
     !external,
   );
   const upload = useUploadSnapshot(external ?? own);
@@ -120,6 +147,8 @@ export const useUploader = ({
     return syncUploaderTheme(element, { theme, font }, () => controller.loadTheme());
   }, [uploaderThemeKey({ theme, font }), projectId, uploaderId, baseUrl, tokenKey, controller]);
 
+  usePartClasses(root, classNames);
+  const dialog = useRef<HTMLDialogElement>(null);
   const { openPicker, openCamera } = useMemo(
     () => ({
       openPicker() {
@@ -142,6 +171,9 @@ export const useUploader = ({
     setDragging,
     openPicker,
     openCamera,
+    modal,
+    triggerLabel,
+    dialog,
   };
   const inputProps: InputHTMLAttributes<HTMLInputElement> = {
     type: "file",
@@ -178,6 +210,41 @@ export const useUploader = ({
       </>
     ),
   };
+};
+
+/** The uploader's layout, which `modal` puts in a dialog with a button that opens it. */
+export const inDialog = (uploader: Uploader, layout: ReactNode): ReactNode => {
+  const { modal, triggerLabel, view, messages, icons, disabled, dialog } = uploader;
+  if (!modal) return layout;
+  const label = triggerLabel ?? view.chooseLabel;
+  const close = () => closeUploaderDialog(dialog.current);
+  return (
+    <>
+      <button
+        {...uploaderModalParts.trigger}
+        disabled={disabled}
+        onClick={() => openUploaderDialog(dialog.current)}
+      >
+        {label}
+      </button>
+      <dialog
+        {...uploaderModalParts.dialog}
+        ref={dialog}
+        aria-label={label}
+        onClick={(event) => {
+          if (event.target === event.currentTarget) close();
+        }}
+      >
+        <div {...uploaderModalParts.header}>
+          <h2 {...uploaderModalParts.title}>{label}</h2>
+          <button {...uploaderModalParts.close} aria-label={messages.cropCancel} onClick={close}>
+            <Icon icons={icons} name="remove" />
+          </button>
+        </div>
+        {layout}
+      </dialog>
+    </>
+  );
 };
 
 /** Takes the click itself, so the drop zone around it doesn't open the picker too. */

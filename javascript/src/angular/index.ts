@@ -111,6 +111,8 @@ export class CalmLensAsset extends CalmLensWidget<AssetHostOptions, AssetHandle>
   readonly spreadsheet = input<AssetHostOptions["spreadsheet"]>();
   readonly onExpired = input<AssetHostOptions["onExpired"]>();
   readonly messages = input<AssetHostOptions["messages"]>();
+  readonly locale = input<AssetHostOptions["locale"]>();
+  readonly classNames = input<AssetHostOptions["classNames"]>();
   readonly icons = input<AssetHostOptions["icons"]>();
   readonly renderUnavailable = input<AssetHostOptions["renderUnavailable"]>();
   readonly renderAgeGate = input<AssetHostOptions["renderAgeGate"]>();
@@ -150,6 +152,7 @@ export class CalmLensAudio extends CalmLensWidget<AudioHostOptions, PlayerHandle
   readonly label = input<AudioHostOptions["label"]>();
   readonly viewerClaims = input<AudioHostOptions["viewerClaims"]>();
   readonly messages = input<AudioHostOptions["messages"]>();
+  readonly locale = input<AudioHostOptions["locale"]>();
   readonly waveform = input<AudioHostOptions["waveform"]>();
   readonly peaks = input<AudioHostOptions["peaks"]>();
   readonly icons = input<AudioHostOptions["icons"]>();
@@ -509,6 +512,7 @@ export class CalmLensPageStrip extends CalmLensWidget<PageStripOptions, object> 
   readonly font = input<PageStripOptions["font"]>();
   readonly icons = input<PageStripOptions["icons"]>();
   readonly classNames = input<PageStripOptions["classNames"]>();
+  readonly locale = input<PageStripOptions["locale"]>();
   @Output() readonly onPagesChange = new EventEmitter<EventOf<PageStripOptions["onPagesChange"]>>();
   @Output() readonly onSelect = new EventEmitter<EventOf<PageStripOptions["onSelect"]>>();
   @Output() readonly onError = new EventEmitter<EventOf<PageStripOptions["onError"]>>();
@@ -555,6 +559,7 @@ export class CalmLensPhotoEditor extends CalmLensWidget<PhotoEditorOptions, Phot
   readonly onRemove = input<PhotoEditorOptions["onRemove"]>();
   readonly onReorder = input<PhotoEditorOptions["onReorder"]>();
   readonly classNames = input<PhotoEditorOptions["classNames"]>();
+  readonly locale = input<PhotoEditorOptions["locale"]>();
   @Output() readonly onError = new EventEmitter<EventOf<PhotoEditorOptions["onError"]>>();
 
   constructor() {
@@ -581,6 +586,7 @@ export class CalmLensReportDialog extends CalmLensWidget<ReportDialogOptions, Re
   readonly icons = input<ReportDialogOptions["icons"]>();
   readonly onReport = input<ReportDialogOptions["onReport"]>();
   readonly classNames = input<ReportDialogOptions["classNames"]>();
+  readonly locale = input<ReportDialogOptions["locale"]>();
   @Output() readonly onClose = new EventEmitter<void>();
   @Output() readonly onError = new EventEmitter<EventOf<ReportDialogOptions["onError"]>>();
 
@@ -610,6 +616,7 @@ export class CalmLensReviewQueue extends CalmLensWidget<ReviewQueueOptions, Revi
   readonly font = input<ReviewQueueOptions["font"]>();
   readonly icons = input<ReviewQueueOptions["icons"]>();
   readonly classNames = input<ReviewQueueOptions["classNames"]>();
+  readonly locale = input<ReviewQueueOptions["locale"]>();
   @Output() readonly onError = new EventEmitter<EventOf<ReviewQueueOptions["onError"]>>();
 
   constructor() {
@@ -796,6 +803,11 @@ export class CalmLensVideo extends CalmLensWidget<VideoHostOptions, PlayerHandle
   readonly label = input<VideoHostOptions["label"]>();
   readonly viewerClaims = input<VideoHostOptions["viewerClaims"]>();
   readonly messages = input<VideoHostOptions["messages"]>();
+  readonly locale = input<VideoHostOptions["locale"]>();
+  readonly thumbnails = input<VideoHostOptions["thumbnails"]>();
+  readonly keyboardShortcuts = input<VideoHostOptions["keyboardShortcuts"]>();
+  readonly icons = input<VideoHostOptions["icons"]>();
+  readonly classNames = input<VideoHostOptions["classNames"]>();
   readonly poster = input<VideoHostOptions["poster"]>();
   readonly lens = input<VideoHostOptions["lens"]>();
   readonly width = input<VideoHostOptions["width"]>();

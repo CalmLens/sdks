@@ -36,6 +36,7 @@ const input = {
   "ui/Image": "src/ui/Image.ts",
   "ui/PendingImage": "src/ui/PendingImage.ts",
   "ui/Video": "src/ui/Video.ts",
+  "ui/VideoControls": "src/ui/VideoControls.ts",
   "ui/MediaStream": "src/ui/MediaStream.ts",
   "ui/media": "src/ui/media.ts",
   "ui/chat/index": "src/ui/chat/index.ts",

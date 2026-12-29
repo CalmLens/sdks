@@ -19,6 +19,8 @@ export {
   isMountedViewerKind,
 } from "./AssetViewerMount";
 export { widgetButtons } from "./Button";
+export { mergeClassNames, syncClassNames } from "./ClassNames";
 export { mergeIcons } from "./Icons";
+export { localeCode, localeDirection, resolveLocaleMessages } from "./Locale";
 export { formatMessage, resolveMessages } from "./Messages";
 export { ASSET_FILE_ICON_SIZE, type AssetProps } from "./Props";

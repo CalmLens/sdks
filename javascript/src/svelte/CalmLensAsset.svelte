@@ -18,8 +18,13 @@
     INSTANT_LOAD_MS,
     isImageReady,
     isMountedViewerKind,
+    localeCode,
+    localeDirection,
+    mergeClassNames,
     mergeIcons,
+    resolveLocaleMessages,
     resolveMessages,
+    syncClassNames,
     widgetButtons,
   } from "../ui/media.js";
   import { renderViewerPreview } from "../ui/viewers/index.js";
@@ -45,6 +50,8 @@
     lazy = true,
     fetchPriority,
     messages: overrides,
+    locale: ownLocale,
+    classNames: ownClassNames,
     icons,
     onLoad,
     onError,
@@ -77,7 +84,11 @@
   );
   const effectiveIcons = $derived(mergeIcons(provided?.icons, icons));
 
-  const messages = $derived(resolveMessages(effectiveMessages));
+  const locale = $derived(ownLocale ?? provided?.locale);
+  const classNames = $derived(mergeClassNames(provided?.classNames, ownClassNames));
+  const messages = $derived(
+    resolveMessages(resolveLocaleMessages("uploader", locale, effectiveMessages)),
+  );
   const options = $derived({
     src,
     display,
@@ -89,6 +100,7 @@
     spreadsheet,
     onExpired,
     alt: altProp,
+    locale,
     icons: effectiveIcons,
   });
   let version = $state(0);
@@ -244,6 +256,12 @@
   );
   const viewerShown = $derived(isMountedViewerKind(view.kind) && mounted);
   const controls = $derived(videoOptions?.controls ?? true);
+  let figure: HTMLElement | undefined = $state();
+  // Svelte draws the parts, so their classes go on again as those change.
+  $effect(() => {
+    void [view, load, placeholderUrl, viewerShown];
+    syncClassNames(figure, classNames);
+  });
 </script>
 
 {#snippet still(shown: Extract<AssetView, { kind: "image" | "website" }>)}
@@ -266,8 +284,11 @@
 
 <figure
   {...rest}
-  class={className}
+  bind:this={figure}
+  class={[className, classNames?.root].filter(Boolean).join(" ") || undefined}
   style={styleAttr}
+  lang={localeCode(locale) ?? (rest.lang as string | undefined)}
+  dir={localeDirection(locale) ?? (rest.dir as "ltr" | "rtl" | "auto" | undefined)}
   data-cl-widget="asset"
   data-cl-kind={view.kind}
   data-cl-state={load}
@@ -303,6 +324,7 @@
         duration={sessionState.info?.content?.durationSeconds ?? undefined}
         viewerClaims={options.viewerClaims}
         {messages}
+        {locale}
         icons={options.icons}
         label={alt || undefined}
         trackOnly={!controls}

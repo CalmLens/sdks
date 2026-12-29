@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount, untrack } from "svelte";
+  import { withProvidedLook } from "../ui/context.js";
   import {
     createFilmstrip,
     FILMSTRIP_OPTION_NAMES,
@@ -7,7 +8,6 @@
     type FilmstripWidget,
     renderFilmstripPreview,
   } from "../ui/filmstrip/index.js";
-  import { mergeIcons } from "../ui/Icons.js";
   import { serverTheme, styleText } from "../ui/ServerTheme.js";
   import { timelineRoot } from "../ui/timeline/index.js";
   import { getCalmLensContext } from "./context.js";
@@ -29,7 +29,7 @@
       messages: provided?.messages,
       theme: provided?.theme,
       ...given,
-      icons: mergeIcons(provided?.icons, given.icons as FilmstripOptions["icons"]),
+      ...withProvidedLook(provided, given),
     } as unknown as FilmstripOptions;
     return { options, attributes };
   });

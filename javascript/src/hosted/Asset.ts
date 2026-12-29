@@ -1,6 +1,7 @@
 import { ASSET_PROPERTIES, CalmLensAssetElement } from "../asset/Elements";
 import { renderAssetPreview } from "../ElementPreviews";
 import { el } from "../ui/Dom";
+import { resolveLocaleMessages } from "../ui/Locale";
 import { resolveMessages } from "../ui/Messages";
 import type { AssetProps } from "../ui/Props";
 import { type HostedWidget, hostElement, takeDefaults } from "./Hosted";
@@ -31,8 +32,10 @@ const noticeOnly = (title: string, body: string) => () =>
 
 /** One for each text, so the asset isn't drawn again for an equal notice. */
 const notices = /* @__PURE__ */ new Map<string, () => Node>();
-const noticeFor = (messages: AssetProps["messages"]) => {
-  const { sensitiveTitle, sensitiveBody } = resolveMessages(messages);
+const noticeFor = ({ messages, locale }: Pick<AssetProps, "messages" | "locale">) => {
+  const { sensitiveTitle, sensitiveBody } = resolveMessages(
+    resolveLocaleMessages("uploader", locale, messages),
+  );
   const key = JSON.stringify([sensitiveTitle, sensitiveBody]);
   const notice = notices.get(key) ?? noticeOnly(sensitiveTitle, sensitiveBody);
   notices.set(key, notice);
@@ -61,6 +64,8 @@ export const hostedAsset: HostedWidget<AssetHostOptions, AssetHandle> = /* @__PU
     "spreadsheet",
     "onExpired",
     "messages",
+    "locale",
+    "classNames",
     "icons",
     "renderUnavailable",
     "renderAgeGate",
@@ -88,8 +93,7 @@ export const hostedAsset: HostedWidget<AssetHostOptions, AssetHandle> = /* @__PU
     ...document,
     ...spreadsheet,
     renderAgeGate:
-      options.renderAgeGate ??
-      (options.onAgeConfirmRequest ? undefined : noticeFor(options.messages)),
+      options.renderAgeGate ?? (options.onAgeConfirmRequest ? undefined : noticeFor(options)),
   }),
   preview: renderAssetPreview,
 });

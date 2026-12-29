@@ -494,10 +494,11 @@ export class CalmLensAssetElement extends BaseElement {
         stream: !this.hasAttribute("no-stream"),
       },
       icons: this.#icons,
+      locale: this.locale,
       document: { initialPage: numberAttribute(this, "initial-page"), pdf: this.#pdf },
       spreadsheet: { pageSize: numberAttribute(this, "page-size"), getText: this.#getText },
       onExpired: this.#onExpired,
-    } satisfies AssetOptions & { alt?: string };
+    } satisfies AssetOptions & { alt?: string; locale?: LocaleInput };
   }
 
   #render() {

@@ -104,8 +104,8 @@ export interface CalmLensProviderProps extends HostedDefaults {
 
 /**
  * Gives every CalmLens widget inside it defaults (`uploaderId`, `tokenUrl`, `baseUrl`,
- * `cdnBaseUrl`, `viewerClaims`, `theme`, `messages`, `icons`). An option a widget sets itself wins,
- * and one provider inside another adds to it.
+ * `cdnBaseUrl`, `viewerClaims`, `theme`, `messages`, `icons`, `classNames`, `locale`). An option
+ * a widget sets itself wins, and one provider inside another adds to it.
  */
 export declare const CalmLensProvider: (props: CalmLensProviderProps) => HTMLElement;
 
