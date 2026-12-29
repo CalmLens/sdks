@@ -1,12 +1,12 @@
 {
-  "version": "0.79.1",
+  "version": "0.79.2",
   "description": "CalmLens CLI for local webhook development",
   "homepage": "https://calmlens.com/docs/guides/local-development",
   "license": "MIT",
   "architecture": {
     "64bit": {
-      "url": "https://github.com/CalmLens/sdks/releases/download/cli-v0.79.1/calmlens-0.79.1-windows-x64.zip",
-      "hash": "f84e8e9d4c52c2a496916e9910a5a2c67b47300b067f908087f11aaa5c67a804"
+      "url": "https://github.com/CalmLens/sdks/releases/download/cli-v0.79.2/calmlens-0.79.2-windows-x64.zip",
+      "hash": "25882cf89beb5f39c1a67cc26d96418412a6ea6c6982ce20f141a59f96fd8ed3"
     }
   },
   "bin": "calmlens.exe",
