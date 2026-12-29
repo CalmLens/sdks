@@ -23,6 +23,12 @@ import { toInputAccept } from "../ui/FileAccept";
 import { createFileIconSvg, getFileIcon } from "../ui/FileIcons";
 import { createIcon, OUTCOME_ICONS, type WidgetIcons } from "../ui/Icons";
 import {
+  clearLocaleAttributes,
+  type LocaleInput,
+  resolveLocaleMessages,
+  syncLocaleAttributes,
+} from "../ui/Locale";
+import {
   type CalmLensMessages,
   describeUploader,
   describeUploadItem,
@@ -84,6 +90,7 @@ export const UPLOADER_PROPERTIES = [
   "fetch",
   "icons",
   "classNames",
+  "locale",
   "messages",
   "theme",
   "font",
@@ -123,6 +130,7 @@ export class CalmLensUploaderElement extends BaseElement {
     "base-url",
     "cdn-base-url",
     "name",
+    "locale",
   ];
 
   #internals = typeof this.attachInternals === "function" ? this.attachInternals() : undefined;
@@ -140,6 +148,7 @@ export class CalmLensUploaderElement extends BaseElement {
   #fetch?: UploadControllerOptions["fetch"];
   #icons?: WidgetIcons;
   #classNames?: WidgetClassNames;
+  #locale?: LocaleInput;
   #messages?: Partial<CalmLensMessages>;
   #theme?: SiteTheme | null;
   #font?: SiteThemeFont;
@@ -413,6 +422,21 @@ export class CalmLensUploaderElement extends BaseElement {
     this.#classNames = value;
     if (!this.#upgrading) syncClassNames(this, value);
   }
+  get locale(): LocaleInput | undefined {
+    return this.#locale ?? (this.getAttribute("locale") || undefined);
+  }
+  set locale(value: LocaleInput | undefined) {
+    this.#locale = value;
+    if (typeof value === "string") setStringAttr(this, "locale", value);
+    else if (value === undefined) this.removeAttribute("locale");
+    if (!this.#upgrading) {
+      syncLocaleAttributes(this, value);
+      this.#render();
+    }
+  }
+  #resolvedMessages(): CalmLensMessages {
+    return resolveMessages(resolveLocaleMessages("uploader", this.locale, this.#messages));
+  }
 
   /**
    * The site's theme, as the comments widget draws it: its colours are worked out for contrast,
@@ -486,7 +510,7 @@ export class CalmLensUploaderElement extends BaseElement {
           undefined;
         this.#internals.setValidity(
           { valueMissing: true },
-          resolveMessages(this.#messages).chooseFile,
+          this.#resolvedMessages().chooseFile,
           anchor,
         );
       } else {
@@ -551,7 +575,7 @@ export class CalmLensUploaderElement extends BaseElement {
       cdnBaseUrl: this.getAttribute("cdn-base-url") ?? undefined,
       // The site's human check shows below the uploader, in the colour scheme the theme applied.
       element: () => this,
-      messages: this.#messages,
+      messages: resolveLocaleMessages("uploader", this.locale, this.#messages),
       icons: this.#icons,
       onUploaded: (upload) => emit("calmlens-uploaded", upload),
       onRejected: (item) => emit("calmlens-rejected", item),
@@ -575,6 +599,7 @@ export class CalmLensUploaderElement extends BaseElement {
 
   disconnectedCallback() {
     clearClassNames(this);
+    clearLocaleAttributes(this);
     this.#themeApplied?.remove();
     this.#themeApplied = undefined;
     this.#unsubscribe?.();
@@ -604,7 +629,7 @@ export class CalmLensUploaderElement extends BaseElement {
     this.#syncTheme();
     const { multiple } = this.controller.options;
     const accept = toInputAccept(this.controller.options.accept);
-    const messages = resolveMessages(this.#messages);
+    const messages = this.#resolvedMessages();
     const disabled = this.disabled;
     const view = describeUploader(this.controller.getSnapshot(), this.controller.options, messages);
     const nodes = drawUploader(pageDraw, {
@@ -671,6 +696,7 @@ export class CalmLensUploaderElement extends BaseElement {
     if (cropStep) nodes.push(cropStep);
     this.replaceChildren(...nodes);
     this.#renderItems();
+    syncLocaleAttributes(this, this.locale);
     syncClassNames(this, this.#classNames);
   }
 
@@ -715,7 +741,7 @@ export class CalmLensUploaderElement extends BaseElement {
     const zone = this.querySelector<HTMLElement>(':scope > [data-cl-part="dropzone"]');
     if (!list || !zone) return;
 
-    const messages = resolveMessages(this.#messages);
+    const messages = this.#resolvedMessages();
     const snapshot = this.controller.getSnapshot();
     const view = describeUploader(snapshot, this.controller.options, messages);
     const disabled = this.disabled;

@@ -67,6 +67,7 @@ const StyledReviews = /* @__PURE__ */ forwardRef<CalmLensReviewsHandle, CalmLens
       cdnBaseUrl: rawOptions.cdnBaseUrl ?? ctx?.cdnBaseUrl,
       icons: mergeIcons(ctx?.icons, rawOptions.icons),
       classNames: mergeClassNames(ctx?.classNames, rawOptions.classNames),
+      locale: rawOptions.locale ?? ctx?.locale,
     };
 
     // Without a page, it says it's loading

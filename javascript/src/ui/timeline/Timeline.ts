@@ -70,6 +70,7 @@ export const TIMELINE_OPTION_NAMES = [
   "font",
   "icons",
   "classNames",
+  "locale",
   "onSeek",
   "onPlayingChange",
   "onRangeChange",

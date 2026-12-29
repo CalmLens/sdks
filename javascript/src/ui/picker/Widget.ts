@@ -16,6 +16,12 @@ import { toInputAccept } from "../FileAccept";
 import { createFileIconSvg, fileIconMarkup, getFileIcon } from "../FileIcons";
 import type { WidgetIcons } from "../Icons";
 import {
+  clearLocaleAttributes,
+  type LocaleInput,
+  resolveLocaleMessages,
+  syncLocaleAttributes,
+} from "../Locale";
+import {
   type CalmLensMessages,
   describeUploadItem,
   formatMessage,
@@ -80,6 +86,7 @@ export interface MediaPickerOptions {
   messages?: Partial<CalmLensMessages>;
   icons?: WidgetIcons;
   classNames?: WidgetClassNames;
+  locale?: LocaleInput;
   /** Called if rendering throws an unexpected error (crash isolation). */
   onError?: (error: unknown) => void;
   /**
@@ -115,6 +122,7 @@ export const MEDIA_PICKER_OPTION_NAMES = [
   "messages",
   "icons",
   "classNames",
+  "locale",
   "onError",
   "theme",
   "onSelect",
@@ -257,7 +265,9 @@ class Picker implements MediaPicker {
     this.#root = root;
     this.#options = options;
     this.#layout = layout;
-    this.#messages = resolveMessages(options.messages);
+    this.#messages = resolveMessages(
+      resolveLocaleMessages("uploader", options.locale, options.messages),
+    );
     this.#themeKey = JSON.stringify(options.theme ?? null);
     this.#iconsSig = JSON.stringify(options.icons ?? null);
     const { initialPage } = options;
@@ -400,7 +410,9 @@ class Picker implements MediaPicker {
     const previous = this.#options;
     const prevMessages = this.#messages;
     this.#options = options;
-    this.#messages = resolveMessages(options.messages);
+    this.#messages = resolveMessages(
+      resolveLocaleMessages("uploader", options.locale, options.messages),
+    );
     const messagesChanged = !sameRecord(prevMessages, this.#messages);
     const reload: SourceList[] = [];
     let selectionCleared = false;
@@ -510,6 +522,7 @@ class Picker implements MediaPicker {
   destroy() {
     this.#destroyed = true;
     clearClassNames(this.#root);
+    clearLocaleAttributes(this.#root);
     clearTimeout(this.#searchTimer);
     this.#closePanel(false);
     for (const list of this.#lists) list.stop();
@@ -824,6 +837,7 @@ class Picker implements MediaPicker {
     try {
       if (this.#layout) this.#layout.render();
       else render(this.#template(), this.#root, { renderBefore: this.#renderBefore });
+      syncLocaleAttributes(this.#root, this.#options.locale);
       syncClassNames(this.#root, this.#options.classNames);
       if (focused) this.#focusActive(focused);
     } catch (error) {

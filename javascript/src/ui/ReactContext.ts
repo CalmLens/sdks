@@ -4,6 +4,7 @@ import { createContext, useContext } from "react";
 import type { ViewerClaims } from "../client/CalmLensTypes";
 import type { WidgetClassNames } from "./ClassNames";
 import type { WidgetIcons } from "./Icons";
+import type { LocaleInput } from "./Locale";
 import type { CalmLensMessages } from "./Messages";
 import type { SiteTheme } from "./SiteTheme";
 import type { CalmLensProvidedOptions, UploadFile } from "./UploadController";
@@ -20,6 +21,8 @@ export interface CalmLensContextValue<F extends UploadFile = File>
   icons?: WidgetIcons;
   /** Extra CSS classes merged across widgets by part name (`root` for the widget container). */
   classNames?: WidgetClassNames;
+  /** Default locale tag or `CalmLensLocale` pack shared across widgets. */
+  locale?: LocaleInput;
   /** CSP nonce applied to hoisted `<style>` tags injected by widgets. */
   styleNonce?: string;
 }

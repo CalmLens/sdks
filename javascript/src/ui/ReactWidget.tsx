@@ -15,6 +15,7 @@ import {
 } from "react";
 import { mergeClassNames } from "./ClassNames";
 import { mergeIcons } from "./Icons";
+import { localeCode, localeDirection } from "./Locale";
 import type { WidgetHandle, WidgetLook } from "./MountedWidget";
 import { type CalmLensContextValue, useCalmLensContext } from "./ReactContext";
 import { WidgetStyles } from "./ReactStyles";
@@ -125,6 +126,7 @@ export const createWidgetComponent = <
     const options = {
       ...(context && provide?.(context)),
       theme: context?.theme,
+      locale: context?.locale,
       ...given,
       icons: mergeIcons(context?.icons, look.icons),
       classNames: mergeClassNames(context?.classNames, look.classNames),
@@ -132,6 +134,8 @@ export const createWidgetComponent = <
     const mergedClassName = [className, (options as WidgetLook).classNames?.root]
       .filter(Boolean)
       .join(" ");
+    const resolvedLang = localeCode((options as WidgetLook).locale);
+    const resolvedDir = localeDirection((options as WidgetLook).locale);
 
     const root = useRef<HTMLDivElement>(null);
     const widget = useRef<W>(undefined);
@@ -181,6 +185,8 @@ export const createWidgetComponent = <
           {...scheme}
           {...ownAttributes?.(options)}
           {...attributes}
+          lang={resolvedLang ?? (attributes as { lang?: string }).lang}
+          dir={resolvedDir ?? (attributes as { dir?: string }).dir}
           className={mergedClassName || undefined}
           ref={root}
           style={themeStyle ? { ...themeStyle, ...style } : style}

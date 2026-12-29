@@ -1,6 +1,7 @@
 import { html, nothing, type TemplateResult } from "lit-html";
 import { live } from "lit-html/directives/live.js";
 import { formatDateTime } from "../DateTime";
+import { resolveLocaleMessages } from "../Locale";
 import { formatMessage } from "../Messages";
 import {
   MountedWidget,
@@ -172,7 +173,10 @@ class ReviewQueue
   }
 
   get #text(): ReviewQueueMessages {
-    return mergeText(DEFAULT_REVIEW_QUEUE_MESSAGES, this.options.messages);
+    return mergeText(
+      DEFAULT_REVIEW_QUEUE_MESSAGES,
+      resolveLocaleMessages("queue", this.options.locale, this.options.messages),
+    );
   }
 
   #startItem(): void {

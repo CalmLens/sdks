@@ -1,5 +1,6 @@
 import { html, nothing, type TemplateResult } from "lit-html";
 import { live } from "lit-html/directives/live.js";
+import { resolveLocaleMessages } from "../Locale";
 import {
   MountedWidget,
   type PiecesPreview,
@@ -190,7 +191,10 @@ class ReportDialog<S>
   }
 
   get #text(): ReportMessages {
-    return mergeText(DEFAULT_REPORT_MESSAGES, this.options.messages);
+    return mergeText(
+      DEFAULT_REPORT_MESSAGES,
+      resolveLocaleMessages("report", this.options.locale, this.options.messages),
+    );
   }
 
   get #reasons(): readonly ReportReason[] {

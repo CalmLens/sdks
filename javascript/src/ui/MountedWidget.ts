@@ -2,6 +2,12 @@ import { nothing, render, type TemplateResult } from "lit-html";
 import { clearClassNames, syncClassNames, type WidgetClassNames } from "./ClassNames";
 import { renderWidgetCrashFallback } from "./ErrorFallback";
 import type { WidgetIcons } from "./Icons";
+import {
+  clearLocaleAttributes,
+  type LocaleInput,
+  localeCode,
+  syncLocaleAttributes,
+} from "./Locale";
 import { type PieceLayout, type PieceTemplates, partSelector } from "./Pieces";
 import { templateHtml } from "./ServerHtml";
 import type { SiteTheme, SiteThemeFont } from "./SiteTheme";
@@ -15,6 +21,8 @@ export interface WidgetLook {
   icons?: WidgetIcons;
   /** Extra CSS classes for the root element (`root`) or any `data-cl-part` / `data-cl-piece`. */
   classNames?: WidgetClassNames;
+  /** BCP 47 tag (e.g. `"es"`, `"ar"`) or registered `CalmLensLocale` pack. Sets `lang` and `dir`. */
+  locale?: LocaleInput;
   /** Called if rendering throws an unexpected error (crash isolation). */
   onError?: (error: unknown) => void;
 }
@@ -95,6 +103,7 @@ export abstract class MountedWidget<O extends WidgetLook, S extends object = obj
     if (this.server) return this;
     try {
       this.#theme.update(this.options);
+      syncLocaleAttributes(this.root, this.options.locale);
       if (this.layout) {
         this.#state = undefined;
         this.layout.use((name, key) => this.piece(name, key));
@@ -113,6 +122,7 @@ export abstract class MountedWidget<O extends WidgetLook, S extends object = obj
     if (this.server) return;
     try {
       this.#theme.update(this.options);
+      syncLocaleAttributes(this.root, this.options.locale);
       this.optionsChanged(previous);
       this.render();
     } catch (error) {
@@ -124,6 +134,7 @@ export abstract class MountedWidget<O extends WidgetLook, S extends object = obj
     if (this.destroyed) return;
     this.destroyed = true;
     clearClassNames(this.root);
+    clearLocaleAttributes(this.root);
     this.#theme.stop();
     if (this.layout) {
       this.layout.use(undefined);
@@ -174,17 +185,21 @@ export abstract class MountedWidget<O extends WidgetLook, S extends object = obj
     try {
       if (this.layout) this.layout.render();
       else render(this.template(), this.root, { renderBefore: this.#before });
+      syncLocaleAttributes(this.root, this.options.locale);
       syncClassNames(this.root, this.options.classNames);
     } catch (error) {
       renderWidgetCrashFallback(this.root, error, this.options.onError);
     }
   }
 
-  /** The language of the page around the widget, for dates. */
+  /** The language of the widget or page around it, for dates. */
   protected get locale(): string | undefined {
-    const lang = ServerRoot.is(this.root)
-      ? (this.root.lang ?? SERVER_LOCALE)
-      : this.root.closest("[lang]")?.getAttribute("lang");
+    const explicit = localeCode(this.options.locale);
+    const lang =
+      explicit ??
+      (ServerRoot.is(this.root)
+        ? (this.root.lang ?? SERVER_LOCALE)
+        : this.root.closest("[lang]")?.getAttribute("lang"));
     if (!lang) return undefined;
     try {
       return Intl.getCanonicalLocales(lang)[0];

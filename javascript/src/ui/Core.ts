@@ -45,6 +45,22 @@ export type { ImageOptions, ImageView } from "./Image";
 export { getImageView, IMAGE_PLACEHOLDER_PROPERTY, placeholderCssValue } from "./Image";
 export type { WidgetLoading } from "./LazyMount";
 export { whenNearViewport } from "./LazyMount";
+export type {
+  CalmLensLocale,
+  CalmLensLocaleMessages,
+  LocaleDirection,
+  LocaleInput,
+} from "./Locale";
+export {
+  clearLocaleAttributes,
+  getRegisteredLocale,
+  isRtlLocale,
+  localeCode,
+  localeDirection,
+  registerLocale,
+  resolveLocaleMessages,
+  syncLocaleAttributes,
+} from "./Locale";
 export { AUDIO_STYLES, MEDIA_STYLES } from "./MediaStyles";
 export type { CalmLensMessages, UploaderView, UploadItemView } from "./Messages";
 export {

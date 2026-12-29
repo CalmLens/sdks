@@ -1,3 +1,4 @@
+import { localeCode, localeDirection } from "./Locale";
 import type { WidgetLook } from "./MountedWidget";
 import type { SiteTheme } from "./SiteTheme";
 import { themeProperties } from "./ThemeColors";
@@ -36,14 +37,18 @@ export const styleText = (style: Record<string, string> | undefined): string | u
 /** The attributes a widget sets on its own element, for `renderWidget` to put on the server's. */
 export const serverRoot = (
   kind: string,
-  look: Pick<WidgetLook, "theme" | "font" | "classNames"> = {},
+  look: Pick<WidgetLook, "theme" | "font" | "classNames" | "locale"> = {},
 ): Record<string, string | undefined> => {
   const { style, ...scheme } = serverTheme(look);
   const rootClass = look.classNames?.root?.trim();
+  const lang = localeCode(look.locale);
+  const dir = localeDirection(look.locale);
   return {
     "data-cl-widget": kind,
     ...scheme,
     style: styleText(style),
     ...(rootClass ? { class: rootClass } : {}),
+    ...(lang ? { lang } : {}),
+    ...(dir ? { dir } : {}),
   };
 };

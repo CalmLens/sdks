@@ -45,6 +45,12 @@ import {
 import { renderWidgetCrashFallback } from "../ErrorFallback";
 import type { WidgetIcons } from "../Icons";
 import { type WidgetLoading, whenNearViewport } from "../LazyMount";
+import {
+  clearLocaleAttributes,
+  type LocaleInput,
+  resolveLocaleMessages,
+  syncLocaleAttributes,
+} from "../Locale";
 import { type PiecesPreview, SERVER_LOCALE, SERVER_TIME_ZONE, ServerRoot } from "../MountedWidget";
 import type { PieceLayout, PieceTemplates } from "../Pieces";
 import { isSafeHttpUrl, isSafeMediaUrl } from "../SafeUrl";
@@ -110,6 +116,7 @@ export interface ReviewsWidgetOptions {
   messages?: Partial<ReviewsMessages>;
   icons?: WidgetIcons;
   classNames?: WidgetClassNames;
+  locale?: LocaleInput;
   /** Defers loading reviews and live updates until near the viewport when `"lazy"`. Defaults to `"eager"`. */
   loading?: WidgetLoading;
   /** Called if rendering throws an unexpected error (crash isolation). */
@@ -325,7 +332,9 @@ const makeReviews = (
   const server = ServerRoot.is(container);
   let snapshot: ReviewsWidgetState | undefined;
   let options: ReviewsWidgetOptions = initialOptions;
-  let messages = resolveReviewsMessages(options.messages);
+  let messages = resolveReviewsMessages(
+    resolveLocaleMessages("reviews", options.locale, options.messages),
+  );
   let destroyed = false;
   let readyFired = false;
   let api = makeApi(options);
@@ -1456,10 +1465,10 @@ const makeReviews = (
       : html`<span data-cl-part="review-date">${formatDate(post.createdAt, server)}</span>`;
 
   const headlineTemplate = (post: WidgetPost) =>
-    post.title ? html`<h3 data-cl-part="review-title">${post.title}</h3>` : nothing;
+    post.title ? html`<h3 data-cl-part="review-title" dir="auto">${post.title}</h3>` : nothing;
 
   const bodyTemplate = (post: WidgetPost) =>
-    post.body ? html`<p data-cl-part="review-body">${post.body}</p>` : nothing;
+    post.body ? html`<p data-cl-part="review-body" dir="auto">${post.body}</p>` : nothing;
 
   const noteText = (text: string): TemplateResult =>
     html`<p data-cl-part="review-note">${text}</p>`;
@@ -1929,6 +1938,7 @@ const makeReviews = (
       container.setAttribute("aria-busy", String(loading));
       if (layout) layout.render();
       else render(template(), container);
+      syncLocaleAttributes(container, options.locale);
       syncClassNames(container, options.classNames);
     } catch (error) {
       renderWidgetCrashFallback(container, error, options.onError);
@@ -1984,7 +1994,9 @@ const makeReviews = (
     update(next: ReviewsWidgetOptions) {
       const prevKey = activeKey;
       options = next;
-      messages = resolveReviewsMessages(next.messages);
+      messages = resolveReviewsMessages(
+        resolveLocaleMessages("reviews", next.locale, next.messages),
+      );
       const nextKey = loadKey(next);
       if (nextKey !== prevKey) {
         activeKey = nextKey;
@@ -2037,6 +2049,7 @@ const makeReviews = (
     destroy() {
       destroyed = true;
       clearClassNames(container);
+      clearLocaleAttributes(container);
       stopLazy?.();
       stopLazy = undefined;
       abortController?.abort();

@@ -20,6 +20,7 @@ import {
 import type { WidgetIcons } from "../ui/Icons";
 import { mergeIcons } from "../ui/Icons";
 import type { WidgetLoading } from "../ui/LazyMount";
+import type { LocaleInput } from "../ui/Locale";
 import {
   type CommentsInitialPage,
   type CommentsPreviewOptions,
@@ -79,6 +80,7 @@ export const CalmLensComments = /* @__PURE__ */ defineComponent({
     cdnBaseUrl: /* @__PURE__ */ optional(String),
     icons: /* @__PURE__ */ optional(Object as PropType<WidgetIcons>),
     classNames: /* @__PURE__ */ optional(Object as PropType<WidgetClassNames>),
+    locale: { type: null as unknown as PropType<LocaleInput>, default: undefined },
     loading: /* @__PURE__ */ optional(String as PropType<WidgetLoading>),
     messages: /* @__PURE__ */ optional(Object as PropType<Partial<CommentsMessages>>),
     live: { type: Boolean, default: true },
@@ -115,6 +117,7 @@ export const CalmLensComments = /* @__PURE__ */ defineComponent({
         cdnBaseUrl: props.cdnBaseUrl ?? defaults?.cdnBaseUrl,
         icons: mergeIcons(defaults?.icons, props.icons),
         classNames: mergeClassNames(defaults?.classNames, props.classNames),
+        locale: props.locale ?? defaults?.locale,
         onCommentPosted: (comment) => emit("comment-posted", comment),
         onSessionChange: (author) => emit("session-change", author),
         onCountChange: (count) => emit("count-change", count),

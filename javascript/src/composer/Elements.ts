@@ -22,6 +22,7 @@ import {
   upgradeProperties,
 } from "../ui/ElementUtils";
 import type { WidgetIcons } from "../ui/Icons";
+import type { LocaleInput } from "../ui/Locale";
 import { serverRoot } from "../ui/ServerTheme";
 import type { SiteTheme, SiteThemeFont } from "../ui/SiteTheme";
 import type { UploadControllerOptions } from "../ui/UploadController";
@@ -64,6 +65,7 @@ const COMPOSER_PROPERTIES = [
   "messages",
   "icons",
   "classNames",
+  "locale",
   "onSubmit",
 ] as const;
 
@@ -113,6 +115,7 @@ export class CalmLensComposerElement extends BaseElement {
     "cdn-base-url",
     "cancelable",
     "name",
+    "locale",
   ];
 
   #internals = typeof this.attachInternals === "function" ? this.attachInternals() : undefined;
@@ -130,6 +133,7 @@ export class CalmLensComposerElement extends BaseElement {
   #messages?: Partial<ComposerMessages>;
   #icons?: WidgetIcons;
   #classNames?: WidgetClassNames;
+  #locale?: LocaleInput;
   #onSubmit?: (submission: ComposerSubmission) => void | Promise<void>;
 
   get form(): HTMLFormElement | null {
@@ -428,6 +432,16 @@ export class CalmLensComposerElement extends BaseElement {
     if (!this.#upgrading) this.#render();
   }
 
+  get locale(): LocaleInput | undefined {
+    return this.#locale ?? (this.getAttribute("locale") || undefined);
+  }
+  set locale(value: LocaleInput | undefined) {
+    this.#locale = value;
+    if (typeof value === "string") setStringAttr(this, "locale", value);
+    else if (value === undefined) this.removeAttribute("locale");
+    if (!this.#upgrading) this.#render();
+  }
+
   get onSubmit(): ((submission: ComposerSubmission) => void | Promise<void>) | undefined {
     return this.#onSubmit;
   }
@@ -550,6 +564,7 @@ export class CalmLensComposerElement extends BaseElement {
       messages: this.#messages,
       icons: this.#icons,
       classNames: this.#classNames,
+      locale: this.locale,
       onChange: (text) => {
         this.#syncFormValue(text);
         this.#emit("calmlens-text-change", text);

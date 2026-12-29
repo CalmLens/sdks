@@ -39,6 +39,12 @@ import { createFileIconSvg } from "../ui/FileIcons";
 import type { WidgetIcons } from "../ui/Icons";
 import type { ImageView } from "../ui/Image";
 import { type WidgetLoading, whenNearViewport } from "../ui/LazyMount";
+import {
+  clearLocaleAttributes,
+  type LocaleInput,
+  resolveLocaleMessages,
+  syncLocaleAttributes,
+} from "../ui/Locale";
 import { MediaStreamPlayer } from "../ui/MediaStream";
 import { type CalmLensMessages, resolveMessages } from "../ui/Messages";
 import { hasFailed, PendingImage } from "../ui/PendingImage";
@@ -69,6 +75,7 @@ export const ASSET_PROPERTIES = [
   "pageSize",
   "icons",
   "classNames",
+  "locale",
   "loading",
   "messages",
   "info",
@@ -102,6 +109,7 @@ export class CalmLensAssetElement extends BaseElement {
     "aspect-ratio",
     "eager",
     "loading",
+    "locale",
     "fetch-priority",
     "lens",
     "transform",
@@ -119,6 +127,7 @@ export class CalmLensAssetElement extends BaseElement {
   #upgrading = false;
   #icons?: WidgetIcons;
   #classNames?: WidgetClassNames;
+  #locale?: LocaleInput;
   #messages?: Partial<CalmLensMessages>;
   #stopLazy?: () => void;
   #nearViewport = false;
@@ -265,6 +274,19 @@ export class CalmLensAssetElement extends BaseElement {
     if (!this.#upgrading) syncClassNames(this, value);
   }
 
+  get locale(): LocaleInput | undefined {
+    return this.#locale ?? (this.getAttribute("locale") || undefined);
+  }
+  set locale(value: LocaleInput | undefined) {
+    this.#locale = value;
+    if (typeof value === "string") setStringAttr(this, "locale", value);
+    else if (value === undefined) this.removeAttribute("locale");
+    if (!this.#upgrading) {
+      syncLocaleAttributes(this, value);
+      this.#rerender();
+    }
+  }
+
   get controls(): boolean {
     return !this.hasAttribute("no-controls");
   }
@@ -405,6 +427,7 @@ export class CalmLensAssetElement extends BaseElement {
 
   disconnectedCallback() {
     clearClassNames(this);
+    clearLocaleAttributes(this);
     this.#stopLazy?.();
     this.#stopLazy = undefined;
     this.#nearViewport = false;
@@ -481,6 +504,7 @@ export class CalmLensAssetElement extends BaseElement {
     if (!this.isConnected) return;
     try {
       this.#renderBody();
+      syncLocaleAttributes(this, this.locale);
       syncClassNames(this, this.#classNames);
     } catch (error) {
       renderWidgetCrashFallback(this, error);
@@ -521,7 +545,9 @@ export class CalmLensAssetElement extends BaseElement {
       this.#emit("calmlens-availability-change", availability);
     }
     const viewerOptions = getMountedViewerOptions(options, this.#session);
-    const messages = resolveMessages(this.#messages);
+    const messages = resolveMessages(
+      resolveLocaleMessages("uploader", this.locale, this.#messages),
+    );
     const loadKey = getAssetViewKey(view);
     const lazy = !this.hasAttribute("eager");
     const syncImage = (image: HTMLImageElement) => {

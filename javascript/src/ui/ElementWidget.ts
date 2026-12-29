@@ -29,7 +29,9 @@ export const createWidgetElement = <
 }): (new () => WidgetElement<O, W, M>) => {
   const read = (element: Element, option: string): unknown => {
     const attribute = kebab(option);
-    switch (attributes[option as keyof O & string]) {
+    const kind =
+      attributes[option as keyof O & string] ?? (option === "locale" ? "text" : undefined);
+    switch (kind) {
       case "text":
         return element.getAttribute(attribute) ?? undefined;
       case "number":
@@ -41,8 +43,15 @@ export const createWidgetElement = <
     }
   };
 
+  const observed = [
+    ...Object.keys(attributes).map(kebab),
+    ...(optionNames.includes("locale" as keyof O & string) && !("locale" in attributes)
+      ? ["locale"]
+      : []),
+  ];
+
   class Widget extends BaseElement {
-    static observedAttributes = Object.keys(attributes).map(kebab);
+    static observedAttributes = observed;
     #values: Record<string, unknown> = {};
     #widget: W | undefined;
     #scheduled = false;

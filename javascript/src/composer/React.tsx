@@ -78,6 +78,7 @@ const StyledComposer = /* @__PURE__ */ forwardRef<CalmLensComposerHandle, CalmLe
       theme: rawOptions.theme !== undefined ? rawOptions.theme : ctx?.theme,
       icons: mergeIcons(ctx?.icons, rawOptions.icons),
       classNames: mergeClassNames(ctx?.classNames, rawOptions.classNames),
+      locale: rawOptions.locale ?? ctx?.locale,
     };
 
     const root = useRef<HTMLDivElement>(null);

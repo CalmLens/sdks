@@ -3,6 +3,7 @@
 import { html, nothing, type TemplateResult } from "lit-html";
 import { repeat } from "lit-html/directives/repeat.js";
 import type { IconName } from "../Icons";
+import { resolveLocaleMessages } from "../Locale";
 import { formatMessage } from "../Messages";
 import {
   MountedWidget,
@@ -164,7 +165,10 @@ class PageStrip extends MountedWidget<PageStripOptions, PageStripState> implemen
   }
 
   get #text(): PageStripMessages {
-    return mergeText<PageStripMessages>(DEFAULT_PAGE_STRIP_MESSAGES, this.options.messages);
+    return mergeText<PageStripMessages>(
+      DEFAULT_PAGE_STRIP_MESSAGES,
+      resolveLocaleMessages("pages", this.options.locale, this.options.messages),
+    );
   }
 
   /** The pages it keeps, each with an ID of its own. */

@@ -13,6 +13,7 @@ import type {
 import type { WidgetIcons } from "../ui/Icons";
 import { mergeIcons } from "../ui/Icons";
 import type { WidgetLoading } from "../ui/LazyMount";
+import type { LocaleInput } from "../ui/Locale";
 import type { ReviewsMessages } from "../ui/reviews/Messages";
 import {
   type ReviewsInitialPage,
@@ -75,6 +76,7 @@ export const CalmLensReviews = /* @__PURE__ */ defineComponent({
     cdnBaseUrl: /* @__PURE__ */ optional(String),
     icons: /* @__PURE__ */ optional(Object as PropType<WidgetIcons>),
     classNames: /* @__PURE__ */ optional(Object as PropType<WidgetClassNames>),
+    locale: { type: null as unknown as PropType<LocaleInput>, default: undefined },
     loading: /* @__PURE__ */ optional(String as PropType<WidgetLoading>),
     messages: /* @__PURE__ */ optional(Object as PropType<Partial<ReviewsMessages>>),
     live: { type: Boolean, default: true },
@@ -112,6 +114,7 @@ export const CalmLensReviews = /* @__PURE__ */ defineComponent({
         cdnBaseUrl: props.cdnBaseUrl ?? defaults?.cdnBaseUrl,
         icons: mergeIcons(defaults?.icons, props.icons),
         classNames: mergeClassNames(defaults?.classNames, props.classNames),
+        locale: props.locale ?? defaults?.locale,
         onReviewPosted: (review) => emit("review-posted", review),
         onSummaryChange: (summary) => emit("summary-change", summary),
         onSessionChange: (author) => emit("session-change", author),

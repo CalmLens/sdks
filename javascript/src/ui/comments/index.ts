@@ -69,6 +69,7 @@ export const COMMENTS_OPTION_NAMES = [
   "messages",
   "icons",
   "classNames",
+  "locale",
   "loading",
   "live",
   "headingLevel",

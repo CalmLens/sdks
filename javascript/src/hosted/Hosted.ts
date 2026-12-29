@@ -5,6 +5,7 @@
 import type { ViewerClaims } from "../client/CalmLensTypes";
 import { mergeClassNames, type WidgetClassNames } from "../ui/ClassNames";
 import { mergeIcons, type WidgetIcons } from "../ui/Icons";
+import type { LocaleInput } from "../ui/Locale";
 import type { CalmLensMessages } from "../ui/Messages";
 import type { WidgetHandle, WidgetLook } from "../ui/MountedWidget";
 import { attributesHtml } from "../ui/ServerHtml";
@@ -19,6 +20,7 @@ export interface HostedDefaults extends CalmLensProvidedOptions<File> {
   messages?: Partial<CalmLensMessages>;
   icons?: WidgetIcons;
   classNames?: WidgetClassNames;
+  locale?: LocaleInput;
 }
 
 export type ServerAttributes = Record<string, string | number | undefined>;
@@ -72,6 +74,7 @@ export const takeDefaults =
     if (icons) merged.icons = icons;
     const classNames = mergeClassNames(defaults.classNames, own.classNames);
     if (classNames) merged.classNames = classNames;
+    if (defaults.locale !== undefined && own.locale === undefined) merged.locale = defaults.locale;
     return merged as O;
   };
 

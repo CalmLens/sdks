@@ -10,6 +10,7 @@ import {
 } from "vue";
 import { mergeClassNames } from "./ClassNames";
 import { mergeIcons } from "./Icons";
+import { localeCode, localeDirection } from "./Locale";
 import type { WidgetHandle, WidgetLook } from "./MountedWidget";
 import { serverTheme } from "./ServerTheme";
 import { toTrustedHtml } from "./TrustedHtml";
@@ -72,6 +73,7 @@ export const createWidgetComponent = <
         return {
           ...(context && provide?.(context)),
           theme: context?.theme,
+          locale: context?.locale,
           ...given,
           icons: mergeIcons(context?.icons, (given as WidgetLook).icons),
           classNames: mergeClassNames(context?.classNames, (given as WidgetLook).classNames),
@@ -114,6 +116,8 @@ export const createWidgetComponent = <
           ref: root,
           "data-cl-widget": name,
           class: first.classNames?.root || undefined,
+          lang: localeCode(first.locale),
+          dir: localeDirection(first.locale),
           ...theme,
           ...attributes?.(options()),
           innerHTML,

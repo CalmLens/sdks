@@ -3,6 +3,7 @@ import { repeat } from "lit-html/directives/repeat.js";
 import { composerPreviewHtml } from "../composer/View";
 import type { ComposerOptions, ComposerSubmission, ComposerWidget } from "../composer/Widget";
 import { createComposer } from "../composer/Widget";
+import { resolveLocaleMessages } from "../Locale";
 import { formatMessage } from "../Messages";
 import {
   MountedWidget,
@@ -142,6 +143,7 @@ export const CHAT_OPTION_NAMES = [
   "font",
   "icons",
   "classNames",
+  "locale",
   "onSend",
   "onRetry",
   "onReveal",
@@ -264,7 +266,10 @@ class Chat extends MountedWidget<ChatOptions, ChatWidgetState> implements ChatWi
   }
 
   get #text(): ChatMessages {
-    return mergeText(DEFAULT_CHAT_MESSAGES, this.options.messages);
+    return mergeText(
+      DEFAULT_CHAT_MESSAGES,
+      resolveLocaleMessages("chat", this.options.locale, this.options.messages),
+    );
   }
 
   protected override optionsChanged(): void {

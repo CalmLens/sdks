@@ -2,6 +2,7 @@
 
 import { html, nothing, type TemplateResult } from "lit-html";
 import { pageDraw } from "../Dom";
+import { resolveLocaleMessages } from "../Locale";
 import { type CalmLensMessages, resolveMessages } from "../Messages";
 import {
   MountedWidget,
@@ -53,6 +54,7 @@ export const CROPPER_OPTION_NAMES = [
   "font",
   "icons",
   "classNames",
+  "locale",
   "onChange",
   "onError",
 ] as const satisfies readonly (keyof CropperOptions)[];
@@ -219,7 +221,9 @@ class Cropper extends MountedWidget<CropperOptions, CropperWidgetState> implemen
   }
 
   get #text(): CalmLensMessages {
-    return resolveMessages(this.options.messages);
+    return resolveMessages(
+      resolveLocaleMessages("uploader", this.options.locale, this.options.messages),
+    );
   }
 
   get #choices() {

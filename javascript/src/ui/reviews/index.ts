@@ -70,6 +70,7 @@ export const REVIEWS_OPTION_NAMES = [
   "messages",
   "icons",
   "classNames",
+  "locale",
   "loading",
   "live",
   "onSignInRequest",

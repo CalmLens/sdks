@@ -11,6 +11,7 @@ import {
 import type { ViewerClaims } from "../client/CalmLensTypes";
 import { mergeClassNames, type WidgetClassNames } from "./ClassNames";
 import type { WidgetIcons } from "./Icons";
+import type { LocaleInput } from "./Locale";
 import type { CalmLensMessages } from "./Messages";
 import type { SiteTheme } from "./SiteTheme";
 import {
@@ -26,6 +27,7 @@ export interface CalmLensVueProvidedOptions<F extends UploadFile = File>
   messages?: Partial<CalmLensMessages>;
   icons?: WidgetIcons;
   classNames?: WidgetClassNames;
+  locale?: LocaleInput;
 }
 
 const mergeVueProvided = <F extends UploadFile>(
@@ -42,6 +44,7 @@ const mergeVueProvided = <F extends UploadFile>(
     outer?.messages || inner.messages ? { ...outer?.messages, ...inner.messages } : undefined,
   icons: outer?.icons || inner.icons ? { ...outer?.icons, ...inner.icons } : undefined,
   classNames: mergeClassNames(outer?.classNames, inner.classNames),
+  locale: inner.locale !== undefined ? inner.locale : outer?.locale,
 });
 
 export const CALMLENS_PROVIDED_KEY: InjectionKey<ComputedRef<CalmLensVueProvidedOptions<any>>> =

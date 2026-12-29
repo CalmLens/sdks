@@ -25,6 +25,13 @@ import { renderWidgetCrashFallback } from "../ErrorFallback";
 import { isUploadItemBusy } from "../FileAccept";
 import { createIcon, type WidgetIcons } from "../Icons";
 import { type WidgetLoading, whenNearViewport } from "../LazyMount";
+import {
+  clearLocaleAttributes,
+  type LocaleInput,
+  localeCode,
+  resolveLocaleMessages,
+  syncLocaleAttributes,
+} from "../Locale";
 import { type PiecesPreview, SERVER_LOCALE, SERVER_TIME_ZONE, ServerRoot } from "../MountedWidget";
 import { onceDrawn, type PieceLayout, partSelector } from "../Pieces";
 import { isSafeHttpUrl, isSafeMediaUrl } from "../SafeUrl";
@@ -121,6 +128,7 @@ export interface CommentsWidgetOptions {
   messages?: Partial<CommentsMessages>;
   icons?: WidgetIcons;
   classNames?: WidgetClassNames;
+  locale?: LocaleInput;
   /** Defers loading the thread and live updates until near the viewport when `"lazy"`. Defaults to `"eager"`. */
   loading?: WidgetLoading;
   /** Called if rendering throws an unexpected error (crash isolation). */
@@ -480,7 +488,9 @@ class CommentsWidgetView implements CommentsWidget {
       this.#ids = { heading: id, live: `${id}-live`, accountMenu: `${id}-account` };
       this.#brandLogo = brandLogoMarkup("brand-logo");
       this.#options = options;
-      this.#messages = resolveCommentsMessages(options.messages);
+      this.#messages = resolveCommentsMessages(
+        resolveLocaleMessages("comments", options.locale, options.messages),
+      );
       if (!page) return;
       this.#showPage(page, options);
       this.#state = "loaded";
@@ -731,6 +741,8 @@ class CommentsWidgetView implements CommentsWidget {
   }
 
   #lang(): string | undefined {
+    const explicit = localeCode(this.#options.locale);
+    if (explicit) return explicit;
     if (ServerRoot.is(this.#root)) return this.#root.lang ?? SERVER_LOCALE;
     return (
       this.#root.closest("[lang]")?.getAttribute("lang") ||
@@ -787,8 +799,14 @@ class CommentsWidgetView implements CommentsWidget {
     const prevMessages = this.#messages;
     let messagesChanged = false;
     this.#options = options;
-    if (!previous || !sameRecord(previous.messages, options.messages)) {
-      this.#messages = resolveCommentsMessages(options.messages);
+    if (
+      !previous ||
+      !sameRecord(previous.messages, options.messages) ||
+      previous.locale !== options.locale
+    ) {
+      this.#messages = resolveCommentsMessages(
+        resolveLocaleMessages("comments", options.locale, options.messages),
+      );
       messagesChanged = !previous || !sameRecord(prevMessages, this.#messages);
     }
     const iconsChanged = !previous || !sameRecord(previous.icons, options.icons);
@@ -906,6 +924,7 @@ class CommentsWidgetView implements CommentsWidget {
   destroy(): void {
     this.#destroyed = true;
     clearClassNames(this.#root);
+    clearLocaleAttributes(this.#root);
     this.#stopLazy?.();
     this.#stopLazy = undefined;
     this.#sizes?.disconnect();
@@ -2640,6 +2659,7 @@ class CommentsWidgetView implements CommentsWidget {
     if (this.#destroyed) return;
     try {
       this.#renderBody();
+      syncLocaleAttributes(this.#root, this.#options.locale);
       syncClassNames(this.#root, this.#options.classNames);
     } catch (error) {
       renderWidgetCrashFallback(this.#root, error, this.#options.onError);

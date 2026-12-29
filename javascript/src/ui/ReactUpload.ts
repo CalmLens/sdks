@@ -61,6 +61,7 @@ export function CalmLensProvider<F extends UploadFile = File>({
     messages,
     icons,
     classNames,
+    locale,
     styleNonce,
   } = options;
   const value = useMemo(
@@ -84,6 +85,7 @@ export function CalmLensProvider<F extends UploadFile = File>({
         messages: outer?.messages || messages ? { ...outer?.messages, ...messages } : undefined,
         icons: mergeIcons(outer?.icons, icons),
         classNames: mergeClassNames(outer?.classNames, classNames),
+        locale: locale !== undefined ? locale : outer?.locale,
         styleNonce,
       }) as CalmLensContextValue<F>,
     [
@@ -103,6 +105,7 @@ export function CalmLensProvider<F extends UploadFile = File>({
       messages,
       icons,
       classNames,
+      locale,
       styleNonce,
     ],
   );

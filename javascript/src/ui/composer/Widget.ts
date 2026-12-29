@@ -7,6 +7,12 @@ import { browserDefaultHumanCheck, createUploadController } from "../BrowserUplo
 import { clearClassNames, syncClassNames, type WidgetClassNames } from "../ClassNames";
 import { renderWidgetCrashFallback } from "../ErrorFallback";
 import type { WidgetIcons } from "../Icons";
+import {
+  clearLocaleAttributes,
+  type LocaleInput,
+  resolveLocaleMessages,
+  syncLocaleAttributes,
+} from "../Locale";
 import { isUploadItemBusy } from "../Messages";
 import { type PiecesPreview, ServerRoot } from "../MountedWidget";
 import { type PieceLayout, partSelector } from "../Pieces";
@@ -96,6 +102,7 @@ export interface ComposerOptions {
   messages?: Partial<ComposerMessages>;
   icons?: WidgetIcons;
   classNames?: WidgetClassNames;
+  locale?: LocaleInput;
   onChange?: (text: string) => void;
   onAttachmentsChange?: (files: readonly File[]) => void;
   onSubmit?: (submission: ComposerSubmission) => void | Promise<void>;
@@ -139,6 +146,7 @@ export const COMPOSER_OPTION_NAMES = [
   "messages",
   "icons",
   "classNames",
+  "locale",
   "onChange",
   "onAttachmentsChange",
   "onSubmit",
@@ -255,7 +263,9 @@ class ComposerWidgetView implements ComposerWidget {
     this.#root = root;
     this.#options = options;
     this.#layout = layout;
-    this.#messages = resolveComposerMessages(options.messages);
+    this.#messages = resolveComposerMessages(
+      resolveLocaleMessages("composer", options.locale, options.messages),
+    );
     this.#value = options.value ?? options.defaultValue ?? "";
     const server = ServerRoot.is(root);
     this.#errorId = `calmlens-composer-error-${server ? "server" : ++nextComposerId}`;
@@ -308,7 +318,9 @@ class ComposerWidgetView implements ComposerWidget {
   update(options: ComposerOptions): void {
     const prev = this.#options;
     const prevMessages = this.#messages;
-    const nextMessages = resolveComposerMessages(options.messages);
+    const nextMessages = resolveComposerMessages(
+      resolveLocaleMessages("composer", options.locale, options.messages),
+    );
     this.#options = options;
     this.#messages = nextMessages;
     let valueChanged = false;
@@ -383,6 +395,7 @@ class ComposerWidgetView implements ComposerWidget {
   destroy(): void {
     this.#destroyed = true;
     clearClassNames(this.#root);
+    clearLocaleAttributes(this.#root);
     this.#submitAbort?.abort();
     this.#submitAbort = undefined;
     this.#stopTheme?.();
@@ -846,6 +859,7 @@ class ComposerWidgetView implements ComposerWidget {
     try {
       if (this.#layout) this.#layout.render();
       else render(composerTemplate(this.#props), this.#root, { renderBefore: this.#renderBefore });
+      syncLocaleAttributes(this.#root, this.#options.locale);
       syncClassNames(this.#root, this.#options.classNames);
     } catch (error) {
       renderWidgetCrashFallback(this.#root, error, this.#options.onError);

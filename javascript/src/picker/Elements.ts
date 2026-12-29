@@ -13,6 +13,7 @@ import {
   upgradeProperties,
 } from "../ui/ElementUtils";
 import type { WidgetIcons } from "../ui/Icons";
+import type { LocaleInput } from "../ui/Locale";
 import type { CalmLensMessages } from "../ui/Messages";
 import type { PickedAsset, PickerFetch, PickerPage, PickerTokenSource } from "../ui/picker/Api";
 import { renderPickerPreview } from "../ui/picker/Preview";
@@ -39,6 +40,7 @@ const PICKER_PROPERTIES = [
   "getToken",
   "icons",
   "classNames",
+  "locale",
   "messages",
   "theme",
   "fetch",
@@ -69,6 +71,7 @@ export class CalmLensMediaPickerElement extends BaseElement {
     "cancelable",
     "name",
     "disabled",
+    "locale",
   ];
 
   #internals = typeof this.attachInternals === "function" ? this.attachInternals() : undefined;
@@ -84,6 +87,7 @@ export class CalmLensMediaPickerElement extends BaseElement {
   #getToken?: PickerTokenSource;
   #icons?: WidgetIcons;
   #classNames?: WidgetClassNames;
+  #locale?: LocaleInput;
   #messages?: Partial<CalmLensMessages>;
   #theme?: SiteTheme | null;
   #fetch?: PickerFetch;
@@ -216,6 +220,15 @@ export class CalmLensMediaPickerElement extends BaseElement {
     this.#classNames = value;
     if (!this.#upgrading) this.#update();
   }
+  get locale(): LocaleInput | undefined {
+    return this.#locale ?? (this.getAttribute("locale") || undefined);
+  }
+  set locale(value: LocaleInput | undefined) {
+    this.#locale = value;
+    if (typeof value === "string") setStringAttr(this, "locale", value);
+    else if (value === undefined) this.removeAttribute("locale");
+    if (!this.#upgrading) this.#update();
+  }
 
   /** The project's theme, as the comments widget takes it. */
   get theme(): SiteTheme | null | undefined {
@@ -278,6 +291,7 @@ export class CalmLensMediaPickerElement extends BaseElement {
       baseUrl: this.baseUrl,
       icons: this.#icons,
       classNames: this.#classNames,
+      locale: this.locale,
       messages: this.#messages,
       theme: this.#theme,
       fetch: this.#fetch,

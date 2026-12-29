@@ -242,8 +242,37 @@ function writeStylesheet() {
   }
 }
 
+function writeLocaleDeclarations() {
+  const codes = ["en", "es", "fr", "de", "pt", "it", "nl", "ja", "ko", "zh", "ar", "he"];
+  const indexDts = [
+    'import type { CalmLensLocale } from "../ui.js";',
+    ...codes.map((code) => `export declare const ${code}: CalmLensLocale;`),
+    "export declare const locales: Record<string, CalmLensLocale>;",
+    "export declare function registerLocale(pack: CalmLensLocale): CalmLensLocale;",
+    "export type { CalmLensLocale };",
+    "",
+  ].join("\n");
+  for (const targetDir of ["esm", "cjs"]) {
+    const dir = path.join(__dirname, "..", targetDir, "locales");
+    fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(path.join(dir, "index.d.ts"), indexDts);
+    for (const code of codes) {
+      fs.writeFileSync(
+        path.join(dir, `${code}.d.ts`),
+        [
+          'import type { CalmLensLocale } from "../ui.js";',
+          `export declare const ${code}: CalmLensLocale;`,
+          `export { ${code} as default };`,
+          "",
+        ].join("\n"),
+      );
+    }
+  }
+}
+
 writeModuleTypeMarkers();
 copyDeclarationsToCjs();
+writeLocaleDeclarations();
 copyComponentSource("svelte");
 copyComponentSource("solid");
 writeStylesheet();

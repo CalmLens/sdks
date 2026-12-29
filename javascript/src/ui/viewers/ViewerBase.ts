@@ -2,6 +2,12 @@ import { widgetButton } from "../Button";
 import { clearClassNames, syncClassNames, type WidgetClassNames } from "../ClassNames";
 import { type Child, el, pageDraw } from "../Dom";
 import { renderWidgetCrashFallback } from "../ErrorFallback";
+import {
+  clearLocaleAttributes,
+  type LocaleInput,
+  resolveLocaleMessages,
+  syncLocaleAttributes,
+} from "../Locale";
 import type { ViewerOptions } from "./ViewerAsset";
 import { drawError, drawLoading } from "./ViewerContent";
 import { resolveViewerMessages, type ViewerMessages } from "./ViewerMessages";
@@ -75,6 +81,7 @@ export abstract class ViewerBase<O extends ViewerOptions> implements AssetViewer
     if (this.urls) this.urls.options = options;
     const { asset, viewerClaims, label, messages } = options;
     const classNames = (options as { classNames?: WidgetClassNames }).classNames;
+    const locale = (options as { locale?: LocaleInput }).locale;
     // The asset URL isn't part of the key: a fresh signed URL for the same asset loads nothing again.
     const key = JSON.stringify([
       asset.projectId,
@@ -82,6 +89,7 @@ export abstract class ViewerBase<O extends ViewerOptions> implements AssetViewer
       viewerClaims,
       label,
       messages,
+      typeof locale === "string" ? locale : locale?.code,
       options.icons,
       this.describe(options),
     ]);
@@ -91,6 +99,7 @@ export abstract class ViewerBase<O extends ViewerOptions> implements AssetViewer
       refs.length === this.#refs.length &&
       refs.every((value, index) => Object.is(value, this.#refs![index]));
     if (key === this.#key && sameRefs) {
+      syncLocaleAttributes(this.root, locale);
       syncClassNames(this.root, classNames);
       return;
     }
@@ -99,10 +108,11 @@ export abstract class ViewerBase<O extends ViewerOptions> implements AssetViewer
     this.#abort?.abort();
     const abort = new AbortController();
     this.#abort = abort;
-    this.messages = resolveViewerMessages(messages);
+    this.messages = resolveViewerMessages(resolveLocaleMessages("viewer", locale, messages));
     this.urls = new ViewerUrls(options);
     this.#error = undefined;
     this.state = "loading";
+    syncLocaleAttributes(this.root, locale);
     syncClassNames(this.root, classNames);
     void (async () => {
       try {
@@ -124,6 +134,7 @@ export abstract class ViewerBase<O extends ViewerOptions> implements AssetViewer
 
   destroy(): void {
     clearClassNames(this.root);
+    clearLocaleAttributes(this.root);
     this.#abort?.abort();
     this.#abort = undefined;
     this.#key = undefined;

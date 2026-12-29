@@ -4,6 +4,7 @@ import { createUploadController } from "../BrowserUpload";
 import { extractDroppedFiles, handleFileDragOver, hasDroppedFiles } from "../DragDrop";
 import { toInputAccept } from "../FileAccept";
 import type { IconName } from "../Icons";
+import { resolveLocaleMessages } from "../Locale";
 import {
   type CalmLensMessages,
   describeUploader,
@@ -234,11 +235,20 @@ class PhotoEditor
   }
 
   get #text(): PhotoEditorMessages {
-    return mergeText<PhotoEditorMessages>(DEFAULT_PHOTO_EDITOR_MESSAGES, this.options.messages);
+    return mergeText<PhotoEditorMessages>(
+      DEFAULT_PHOTO_EDITOR_MESSAGES,
+      resolveLocaleMessages("photos", this.options.locale, this.options.messages),
+    );
   }
 
   get #messages(): CalmLensMessages {
-    return resolveMessages(this.options.messages as Partial<CalmLensMessages>);
+    return resolveMessages(
+      resolveLocaleMessages(
+        "uploader",
+        this.options.locale,
+        this.options.messages as Partial<CalmLensMessages>,
+      ),
+    );
   }
 
   get #max(): number {

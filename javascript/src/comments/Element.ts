@@ -29,6 +29,7 @@ import {
 } from "../ui/ElementUtils";
 import type { WidgetIcons } from "../ui/Icons";
 import type { WidgetLoading } from "../ui/LazyMount";
+import type { LocaleInput } from "../ui/Locale";
 import { serverRoot } from "../ui/ServerTheme";
 
 const COMMENTS_PROPERTIES = [
@@ -47,6 +48,7 @@ const COMMENTS_PROPERTIES = [
   "getToken",
   "icons",
   "classNames",
+  "locale",
   "loading",
   "messages",
   "fetch",
@@ -91,6 +93,7 @@ export class CalmLensCommentsElement extends BaseElement {
     "cdn-base-url",
     "no-live",
     "loading",
+    "locale",
   ];
 
   #widget?: CommentsWidget;
@@ -99,6 +102,7 @@ export class CalmLensCommentsElement extends BaseElement {
   #getToken?: ClientTokenSource;
   #icons?: WidgetIcons;
   #classNames?: WidgetClassNames;
+  #locale?: LocaleInput;
   #messages?: Partial<CommentsMessages>;
   #fetch?: CommentsFetch;
   #WebSocket?: typeof WebSocket;
@@ -224,6 +228,15 @@ export class CalmLensCommentsElement extends BaseElement {
     this.#classNames = value;
     if (!this.#upgrading) this.#render();
   }
+  get locale(): LocaleInput | undefined {
+    return this.#locale ?? (this.getAttribute("locale") || undefined);
+  }
+  set locale(value: LocaleInput | undefined) {
+    this.#locale = value;
+    if (typeof value === "string") setStringAttr(this, "locale", value);
+    else if (value === undefined) this.removeAttribute("locale");
+    if (!this.#upgrading) this.#render();
+  }
   get loading(): WidgetLoading {
     return this.getAttribute("loading") === "lazy" ? "lazy" : "eager";
   }
@@ -311,6 +324,7 @@ export class CalmLensCommentsElement extends BaseElement {
       cdnBaseUrl: attribute("cdn-base-url"),
       icons: this.#icons,
       classNames: this.#classNames,
+      locale: this.locale,
       loading: this.loading,
       messages: this.#messages,
       live: !this.hasAttribute("no-live"),

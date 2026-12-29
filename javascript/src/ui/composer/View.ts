@@ -254,6 +254,7 @@ const inputTemplate = (props: ComposerViewProps): TemplateResult => {
   return html`
     <textarea
       data-cl-part="composer-input"
+      dir="auto"
       rows=${rows}
       style=${rows > 8 ? `--calmlens-composer-rows:${rows}` : nothing}
       maxlength=${props.maxLength ?? nothing}

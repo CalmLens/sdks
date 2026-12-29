@@ -22,6 +22,7 @@ import {
 } from "../ui/ElementUtils";
 import type { WidgetIcons } from "../ui/Icons";
 import type { WidgetLoading } from "../ui/LazyMount";
+import type { LocaleInput } from "../ui/Locale";
 import type { ReviewsMessages } from "../ui/reviews/Messages";
 import { type ReviewsInitialPage, renderReviewsPreview } from "../ui/reviews/Preview";
 import {
@@ -50,6 +51,7 @@ const REVIEWS_PROPERTIES = [
   "getToken",
   "icons",
   "classNames",
+  "locale",
   "loading",
   "messages",
   "fetch",
@@ -81,6 +83,7 @@ export class CalmLensReviewsElement extends BaseElement {
     "cdn-base-url",
     "no-live",
     "loading",
+    "locale",
     "no-title",
     "no-replies",
   ];
@@ -91,6 +94,7 @@ export class CalmLensReviewsElement extends BaseElement {
   #getToken?: ReviewsTokenSource;
   #icons?: WidgetIcons;
   #classNames?: WidgetClassNames;
+  #locale?: LocaleInput;
   #messages?: Partial<ReviewsMessages>;
   #fetch?: CommentsFetch;
   #WebSocket?: typeof WebSocket;
@@ -229,6 +233,15 @@ export class CalmLensReviewsElement extends BaseElement {
     this.#classNames = value;
     if (!this.#upgrading) this.#render();
   }
+  get locale(): LocaleInput | undefined {
+    return this.#locale ?? (this.getAttribute("locale") || undefined);
+  }
+  set locale(value: LocaleInput | undefined) {
+    this.#locale = value;
+    if (typeof value === "string") setStringAttr(this, "locale", value);
+    else if (value === undefined) this.removeAttribute("locale");
+    if (!this.#upgrading) this.#render();
+  }
   get loading(): WidgetLoading {
     return this.getAttribute("loading") === "lazy" ? "lazy" : "eager";
   }
@@ -311,6 +324,7 @@ export class CalmLensReviewsElement extends BaseElement {
       cdnBaseUrl: attribute("cdn-base-url"),
       icons: this.#icons,
       classNames: this.#classNames,
+      locale: this.locale,
       loading: this.loading,
       messages: this.#messages,
       live: !this.hasAttribute("no-live"),
