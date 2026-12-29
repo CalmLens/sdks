@@ -5,11 +5,17 @@
 // because moving a frame reloads it, which would start the check again. `UploadController` uses it
 // by default wherever there is a page; React Native apps pass their own `humanCheck`.
 
-import { autoUpdate, computePosition, flip, offset, shift } from "@floating-ui/dom";
+import { computePosition, flip, offset, shift } from "@floating-ui/dom";
 import type { CalmLensAppClientOptions } from "../client/CalmLensTypes";
 import type { HumanCheckAction } from "../contract/HumanCheck";
 import { humanCheckAppearance } from "../contract/HumanCheck";
 import { renderHumanCheck } from "./comments/HumanCheck";
+import {
+  hideTopLayer,
+  scheduleAutoUpdate,
+  showTopLayer,
+  supportsPopover as supportsPopoverApi,
+} from "./FloatingOverlay";
 import { pageColorScheme } from "./SiteTheme";
 
 const DEFAULT_HUMAN_CHECK_TITLE = "Human check";
@@ -69,8 +75,7 @@ export const floatHumanCheckFrame = (
   const holder = document.createElement("div");
   holder.setAttribute("data-cl-widget", "human-check");
   if (options.theme) holder.setAttribute("data-cl-scheme", options.theme);
-  const supportsPopover =
-    typeof holder.showPopover === "function" && typeof holder.hidePopover === "function";
+  const supportsPopover = supportsPopoverApi(holder);
   const caption = options.prompt ? document.createElement("p") : undefined;
   if (caption) {
     caption.setAttribute("data-cl-part", "human-check-prompt");
@@ -174,28 +179,7 @@ export const floatHumanCheckFrame = (
       stopAutoUpdate = undefined;
       placingAnchor = nextAnchor;
       if (nextAnchor) {
-        let raf = 0;
-        let positioned = false;
-        const schedule = () => {
-          if (!positioned || typeof requestAnimationFrame !== "function") {
-            positioned = true;
-            void placeAnchor(nextAnchor);
-            return;
-          }
-          if (raf) return;
-          raf = requestAnimationFrame(() => {
-            raf = 0;
-            void placeAnchor(nextAnchor);
-          });
-        };
-        const stopAuto = autoUpdate(nextAnchor, holder, schedule);
-        stopAutoUpdate = () => {
-          if (raf) {
-            cancelAnimationFrame(raf);
-            raf = 0;
-          }
-          stopAuto();
-        };
+        stopAutoUpdate = scheduleAutoUpdate(nextAnchor, holder, () => placeAnchor(nextAnchor));
       } else {
         const onViewport = () => placeFallback();
         window.addEventListener("resize", onViewport, { passive: true });
@@ -248,14 +232,7 @@ export const floatHumanCheckFrame = (
         });
       }
       frame.style.height = `${FRAME_HEIGHT}px`;
-      if (supportsPopover) {
-        holder.setAttribute("popover", "manual");
-        try {
-          holder.showPopover();
-        } catch {
-          // Ignore if detached or unsupported in simulated DOM.
-        }
-      }
+      if (supportsPopover) showTopLayer(holder);
       document.addEventListener("keydown", onKeyDown);
       syncPositioning();
       const anchor = options.anchor?.();
@@ -270,14 +247,7 @@ export const floatHumanCheckFrame = (
       stopAutoUpdate?.();
       stopAutoUpdate = undefined;
       placingAnchor = null;
-      if (supportsPopover) {
-        try {
-          holder.hidePopover();
-        } catch {
-          // Ignore if already closed.
-        }
-        holder.removeAttribute("popover");
-      }
+      if (supportsPopover) hideTopLayer(holder, { removeAttribute: true });
       holder.remove();
       if (wasShown && previousFocus?.isConnected) {
         previousFocus.focus?.({ preventScroll: true });

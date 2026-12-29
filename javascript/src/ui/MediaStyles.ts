@@ -21,9 +21,11 @@ export const MEDIA_STYLES = /* @__PURE__ */ inComponentLayer(`
   color: #fff; background: rgba(0, 0, 0, 0.78); font-size: 0.8125rem;
 }
 [data-cl-part="video-controls"] button {
-  appearance: none; border: 0; border-radius: 4px; padding: 4px 8px;
+  appearance: none; border: 0; border-radius: 4px; padding: 4px 6px;
+  display: inline-flex; align-items: center; justify-content: center; flex: none;
   background: transparent; color: inherit; font: inherit; cursor: pointer;
 }
+[data-cl-part="video-controls"] button svg { display: block; width: 18px; height: 18px; }
 [data-cl-part="video-controls"] button:hover,
 [data-cl-part="video-controls"] button:focus-visible { background: rgba(255, 255, 255, 0.16); outline: none; }
 [data-cl-part="video-controls"] button[aria-pressed="true"] { background: rgba(255, 255, 255, 0.22); }

@@ -139,6 +139,10 @@ ${uploadPart("upload")}[data-cl-outcome="rejected"] ${uploadPart("upload-thumb")
   display: flex; flex-direction: column; gap: 12px; overflow: auto;
 }
 [data-cl-part="modal-dialog"]:not([open]) { display: none; }
+[data-cl-part="modal-dialog"][open]:not(:modal) {
+  position: fixed; inset: 0; z-index: 2147483647; margin: auto;
+  box-shadow: 0 12px 32px rgb(0 0 0 / 0.25);
+}
 [data-cl-part="modal-dialog"]::backdrop { background: rgba(0, 0, 0, 0.45); }
 [data-cl-part="modal-header"] {
   display: flex; align-items: center; justify-content: space-between; gap: 12px;

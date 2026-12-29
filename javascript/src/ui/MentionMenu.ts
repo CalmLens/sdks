@@ -1,6 +1,7 @@
 // Pure query helpers and lightweight accessible autocomplete controller for `@mentions`
 // in comment textareas. Race-safe for async search callbacks.
 
+import { mountFloatingOverlay } from "./FloatingOverlay";
 import type { MentionCandidate, MentionOptions } from "./RichText";
 
 export interface MentionRange {
@@ -47,6 +48,7 @@ export const bindMentionMenu = (
   let candidates: MentionCandidate[] = [];
   let selectedIndex = 0;
   let requestId = 0;
+  let stopFloat: (() => void) | undefined;
   const doc = textarea.ownerDocument;
   const list = doc.createElement("ul");
   list.setAttribute("data-cl-part", "mention-menu");
@@ -55,6 +57,8 @@ export const bindMentionMenu = (
   textarea.insertAdjacentElement("afterend", list);
 
   const close = () => {
+    stopFloat?.();
+    stopFloat = undefined;
     activeRange = null;
     candidates = [];
     selectedIndex = 0;
@@ -75,6 +79,8 @@ export const bindMentionMenu = (
 
   const renderList = () => {
     if (!activeRange || candidates.length === 0) {
+      stopFloat?.();
+      stopFloat = undefined;
       list.hidden = true;
       list.replaceChildren();
       textarea.setAttribute("aria-expanded", "false");
@@ -98,6 +104,15 @@ export const bindMentionMenu = (
     list.replaceChildren(...items);
     list.hidden = false;
     textarea.setAttribute("aria-expanded", "true");
+    if (!stopFloat) {
+      stopFloat = mountFloatingOverlay(textarea, list, {
+        placement: "bottom-start",
+        offset: 4,
+        padding: 8,
+        matchWidth: true,
+        isActive: () => Boolean(activeRange) && candidates.length > 0,
+      });
+    }
   };
 
   const onInput = () => {
@@ -153,6 +168,8 @@ export const bindMentionMenu = (
   return {
     destroy() {
       ++requestId;
+      stopFloat?.();
+      stopFloat = undefined;
       textarea.removeEventListener("input", onInput);
       textarea.removeEventListener("keydown", onKeyDown);
       textarea.removeEventListener("blur", onBlur);

@@ -2,7 +2,6 @@
 // edits, live updates and the commenter's own account, rendered via `lit-html` into an element it
 // owns the children of. `<calmlens-comments>` and the React, Vue and Svelte components mount it.
 
-import { autoUpdate, computePosition, flip, offset, shift } from "@floating-ui/dom";
 import { html, nothing, render, type TemplateResult } from "lit-html";
 import { live } from "lit-html/directives/live.js";
 import { repeat } from "lit-html/directives/repeat.js";
@@ -23,6 +22,7 @@ import { formatDateTime } from "../DateTime";
 import { el } from "../Dom";
 import { renderWidgetCrashFallback } from "../ErrorFallback";
 import { isUploadItemBusy } from "../FileAccept";
+import { hideTopLayer, mountFloatingOverlay } from "../FloatingOverlay";
 import { createIcon, type WidgetIcons } from "../Icons";
 import { type WidgetLoading, whenNearViewport } from "../LazyMount";
 import {
@@ -2473,79 +2473,17 @@ class CommentsWidgetView implements CommentsWidget {
     const toggle = this.#content.querySelector<HTMLElement>('[data-cl-focus="account"]');
     if (!panel || !toggle) return;
 
-    const supportsPopover =
-      typeof panel.showPopover === "function" && typeof panel.hidePopover === "function";
-    if (supportsPopover && !panel.hasAttribute("popover")) {
-      panel.setAttribute("popover", "manual");
-    }
-
     if (!this.#accountOpen) {
-      if (supportsPopover) {
-        try {
-          panel.hidePopover();
-        } catch {
-          // Ignore if already closed or unsupported in simulated DOM.
-        }
-      }
-      panel.style.left = "";
-      panel.style.top = "";
+      hideTopLayer(panel);
       return;
     }
 
-    if (supportsPopover) {
-      try {
-        panel.showPopover();
-      } catch {
-        // Ignore if unsupported in simulated DOM.
-      }
-    }
-
-    const place = async () => {
-      if (!this.#accountOpen || this.#destroyed || !toggle.isConnected || !panel.isConnected)
-        return;
-      const rect = panel.getBoundingClientRect();
-      if (rect.width === 0 && rect.height === 0) return;
-      try {
-        const { x, y } = await computePosition(toggle, panel, {
-          strategy: "fixed",
-          placement: "bottom-end",
-          middleware: [offset(6), flip(), shift({ padding: 8 })],
-        });
-        if (!this.#accountOpen || this.#destroyed) return;
-        Object.assign(panel.style, {
-          left: `${Math.round(x)}px`,
-          top: `${Math.round(y)}px`,
-          right: "auto",
-          bottom: "auto",
-          margin: "0",
-        });
-      } catch {
-        // Fallback to CSS anchor / relative positioning.
-      }
-    };
-
-    let raf = 0;
-    let positioned = false;
-    const schedule = () => {
-      if (!positioned || typeof requestAnimationFrame !== "function") {
-        positioned = true;
-        void place();
-        return;
-      }
-      if (raf) return;
-      raf = requestAnimationFrame(() => {
-        raf = 0;
-        void place();
-      });
-    };
-    const stopAuto = autoUpdate(toggle, panel, schedule);
-    this.#stopAccountFloat = () => {
-      if (raf) {
-        cancelAnimationFrame(raf);
-        raf = 0;
-      }
-      stopAuto();
-    };
+    this.#stopAccountFloat = mountFloatingOverlay(toggle, panel, {
+      placement: "bottom-end",
+      offset: 6,
+      padding: 8,
+      isActive: () => this.#accountOpen && !this.#destroyed,
+    });
   }
 
   #syncCommentMenuFloat() {
@@ -2557,15 +2495,7 @@ class CommentsWidgetView implements CommentsWidget {
     )) {
       if (this.#commentMenuId && openPanel.id === this.#commentMenuDomId(this.#commentMenuId))
         continue;
-      if (typeof openPanel.hidePopover === "function") {
-        try {
-          openPanel.hidePopover();
-        } catch {
-          // Ignore if already closed or unsupported in simulated DOM.
-        }
-      }
-      openPanel.style.left = "";
-      openPanel.style.top = "";
+      hideTopLayer(openPanel);
     }
 
     if (!this.#commentMenuId) return;
@@ -2581,87 +2511,13 @@ class CommentsWidgetView implements CommentsWidget {
       return;
     }
 
-    const supportsPopover =
-      typeof panel.showPopover === "function" && typeof panel.hidePopover === "function";
-    if (supportsPopover && !panel.hasAttribute("popover")) {
-      panel.setAttribute("popover", "manual");
-    }
-
-    const supportsImplicitAnchor =
-      supportsPopover &&
-      typeof CSS !== "undefined" &&
-      typeof ToggleEvent !== "undefined" &&
-      "source" in ToggleEvent.prototype &&
-      CSS.supports("position-area: block-end") &&
-      CSS.supports("position-try-fallbacks: flip-block");
-
-    if (supportsPopover) {
-      try {
-        if (supportsImplicitAnchor) {
-          (panel.showPopover as (options?: { source?: HTMLElement }) => void)({ source: toggle });
-        } else {
-          panel.showPopover();
-        }
-      } catch {
-        // Ignore if unsupported in simulated DOM.
-      }
-    }
-
-    if (supportsImplicitAnchor) {
-      panel.style.left = "";
-      panel.style.top = "";
-      panel.style.right = "";
-      panel.style.bottom = "";
-      panel.style.margin = "";
-      return;
-    }
-
-    const place = async () => {
-      if (!this.#commentMenuId || this.#destroyed || !toggle.isConnected || !panel.isConnected)
-        return;
-      const rect = panel.getBoundingClientRect();
-      if (rect.width === 0 && rect.height === 0) return;
-      try {
-        const { x, y } = await computePosition(toggle, panel, {
-          strategy: "fixed",
-          placement: "bottom-start",
-          middleware: [offset(6), flip(), shift({ padding: 8 })],
-        });
-        if (!this.#commentMenuId || this.#destroyed) return;
-        Object.assign(panel.style, {
-          left: `${Math.round(x)}px`,
-          top: `${Math.round(y)}px`,
-          right: "auto",
-          bottom: "auto",
-          margin: "0",
-        });
-      } catch {
-        // Fallback to relative placement.
-      }
-    };
-
-    let raf = 0;
-    let positioned = false;
-    const schedule = () => {
-      if (!positioned || typeof requestAnimationFrame !== "function") {
-        positioned = true;
-        void place();
-        return;
-      }
-      if (raf) return;
-      raf = requestAnimationFrame(() => {
-        raf = 0;
-        void place();
-      });
-    };
-    const stopAuto = autoUpdate(toggle, panel, schedule);
-    this.#stopCommentMenuFloat = () => {
-      if (raf) {
-        cancelAnimationFrame(raf);
-        raf = 0;
-      }
-      stopAuto();
-    };
+    this.#stopCommentMenuFloat = mountFloatingOverlay(toggle, panel, {
+      placement: "bottom-start",
+      offset: 6,
+      padding: 8,
+      useImplicitAnchor: true,
+      isActive: () => Boolean(this.#commentMenuId) && !this.#destroyed,
+    });
   }
 
   #render() {

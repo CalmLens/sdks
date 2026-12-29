@@ -149,10 +149,13 @@ ${BUTTON_STYLES}
 }
 span[data-cl-part="mention"] { cursor: default; }
 [data-cl-part="mention-menu"] {
-  list-style: none; margin: 4px 0 0; padding: 4px;
+  list-style: none; margin: 0; padding: 4px; z-index: 2147483647;
+  max-inline-size: min(320px, calc(100vw - 16px));
   border: 1px solid var(--calmlens-border); border-radius: var(--calmlens-control-radius);
   background: var(--calmlens-surface); display: grid; gap: 2px; max-height: 220px; overflow: auto;
+  box-shadow: 0 6px 20px rgb(0 0 0 / 0.14);
 }
+[data-cl-part="mention-menu"][popover]:not(:popover-open),
 [data-cl-part="mention-menu"][hidden] { display: none; }
 [data-cl-part="mention-option"] {
   padding: 6px 10px; border-radius: calc(var(--calmlens-control-radius) * 0.75); cursor: pointer;

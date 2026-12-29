@@ -56,6 +56,12 @@ export const CHAT_RULES = /* @__PURE__ */ inComponentLayer(`
 }
 [data-cl-part="chat-bubble"] audio { max-inline-size: 100%; inline-size: 16rem; block-size: 40px; }
 [data-cl-part="chat-reaction-choices"], [data-cl-part="chat-reactions"] { display: flex; flex-wrap: wrap; gap: 4px; margin: 0; padding: 0; list-style: none; }
+[data-cl-part="chat-reaction-choices"][popover] {
+  margin: 0; padding: 4px; z-index: 2147483647;
+  border: 1px solid var(--calmlens-border); border-radius: var(--calmlens-radius);
+  background: var(--calmlens-surface); box-shadow: 0 6px 20px rgb(0 0 0 / 0.14);
+}
+[data-cl-part="chat-reaction-choices"][popover]:not(:popover-open) { display: none; }
 [data-cl-part="chat-reaction-choices"] [data-cl-button] { font-size: 1.25em; }
 [data-cl-part="chat-reaction-choices"] [aria-pressed="true"],
 [data-cl-part="chat-reactions"] > [data-cl-mine-reaction] { border-color: var(--calmlens-accent); }

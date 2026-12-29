@@ -95,6 +95,11 @@ const output = (dir, format) => ({
         priority: 15,
       },
       {
+        name: "floating-overlay",
+        test: codeChunk(/\/src\/ui\/FloatingOverlay\.ts$/),
+        priority: 15,
+      },
+      {
         name: "human-check",
         test: codeChunk(/\/src\/ui\/(?:BrowserHumanCheck|comments\/HumanCheck)\.ts$/),
         priority: 15,

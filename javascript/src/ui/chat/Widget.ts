@@ -3,6 +3,7 @@ import { repeat } from "lit-html/directives/repeat.js";
 import { composerPreviewHtml } from "../composer/View";
 import type { ComposerOptions, ComposerSubmission, ComposerWidget } from "../composer/Widget";
 import { createComposer } from "../composer/Widget";
+import { mountFloatingOverlay } from "../FloatingOverlay";
 import { resolveLocaleMessages } from "../Locale";
 import { formatMessage } from "../Messages";
 import {
@@ -203,6 +204,7 @@ class Chat extends MountedWidget<ChatOptions, ChatWidgetState> implements ChatWi
   #unseen = false;
   #typedAt = 0;
   #resize: ResizeObserver | undefined;
+  #stopReactionsFloat: (() => void) | undefined;
   #scrollOffset = 0;
   #viewportSize = 0;
   #lastRangeKey = "";
@@ -236,6 +238,7 @@ class Chat extends MountedWidget<ChatOptions, ChatWidgetState> implements ChatWi
     const added = last !== undefined && last.id !== before.at(-1)?.id;
     if (this.#atEnd || (added && last.mine)) {
       this.scrollToEnd();
+      this.#syncReactionsFloat();
       return;
     }
     // The list scrolls from its end, so earlier messages going in above keep the reader's place.
@@ -245,9 +248,12 @@ class Chat extends MountedWidget<ChatOptions, ChatWidgetState> implements ChatWi
       this.#unseen = true;
       this.render();
     }
+    this.#syncReactionsFloat();
   }
 
   override destroy(): void {
+    this.#stopReactionsFloat?.();
+    this.#stopReactionsFloat = undefined;
     this.#resize?.disconnect();
     this.#composer?.destroy();
     super.destroy();
@@ -392,9 +398,25 @@ class Chat extends MountedWidget<ChatOptions, ChatWidgetState> implements ChatWi
     return this.parts("chat-react").find((button) => button.dataset.clReact === id);
   }
 
+  #syncReactionsFloat(): void {
+    this.#stopReactionsFloat?.();
+    this.#stopReactionsFloat = undefined;
+    if (!this.#reacting || this.destroyed || this.server) return;
+    const panel = this.root.querySelector<HTMLElement>(partSelector("chat-reaction-choices"));
+    const button = this.#reactButton(this.#reacting);
+    if (!panel || !button) return;
+    this.#stopReactionsFloat = mountFloatingOverlay(button, panel, {
+      placement: "top-start",
+      offset: 6,
+      padding: 8,
+      isActive: () => Boolean(this.#reacting) && !this.destroyed,
+    });
+  }
+
   #toggleReactions(id: string): void {
     this.#reacting = this.#reacting === id ? undefined : id;
     this.render();
+    this.#syncReactionsFloat();
     if (this.#reacting)
       this.root
         .querySelector<HTMLElement>(`${partSelector("chat-reaction-choices")} button`)
@@ -404,6 +426,8 @@ class Chat extends MountedWidget<ChatOptions, ChatWidgetState> implements ChatWi
   #closeReactions(): void {
     const id = this.#reacting;
     if (id === undefined) return;
+    this.#stopReactionsFloat?.();
+    this.#stopReactionsFloat = undefined;
     this.#reacting = undefined;
     this.render();
     this.#reactButton(id)?.focus();

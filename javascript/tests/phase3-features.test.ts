@@ -1,10 +1,12 @@
 import { describe, expect, it } from "bun:test";
 import { CalmLensConnection, resolveConnectionOptions } from "../src/client/CalmLensConnection";
+import { es } from "../src/locales";
 import {
   canResizeImage,
   computeResizedDimensions,
   MAX_RESIZE_CANVAS_PIXELS,
 } from "../src/ui/BrowserResize";
+import { mountFloatingOverlay } from "../src/ui/FloatingOverlay";
 import { applyMentionReplacement, findMentionQuery } from "../src/ui/MentionMenu";
 import {
   clearResumableRecord,
@@ -14,7 +16,7 @@ import {
   uploadFingerprint,
 } from "../src/ui/ResumableUpload";
 import { isSafeLinkUrl, parseRichText } from "../src/ui/RichTextParse";
-import { handleVideoShortcut } from "../src/ui/VideoControls";
+import { clampThumbnailLeft, handleVideoShortcut, mountVideoChrome } from "../src/ui/VideoControls";
 import { computeVirtualGridRange, computeVirtualRange } from "../src/ui/VirtualWindow";
 import { findThumbnailCue, parseVttThumbnails } from "../src/ui/VttThumbnails";
 
@@ -499,5 +501,181 @@ describe("VirtualWindow", () => {
     expect(grid.end).toBe(14 * 4);
     expect(grid.paddingStart).toBe(900);
     expect(grid.paddingEnd).toBe((51 - 14) * 100);
+  });
+});
+
+const createTestElement = (tag: string) => {
+  const attrs = new Map<string, string>();
+  const children: any[] = [];
+  const listeners = new Map<string, Set<(event: any) => void>>();
+  let text = "";
+  const style: Record<string, string> = {};
+  const node: any = {
+    tagName: tag.toUpperCase(),
+    isConnected: true,
+    hidden: false,
+    tabIndex: -1,
+    style,
+    title: "",
+    value: "",
+    setAttribute: (name: string, value: string) => attrs.set(name, value),
+    getAttribute: (name: string) => attrs.get(name) ?? null,
+    hasAttribute: (name: string) => attrs.has(name),
+    removeAttribute: (name: string) => attrs.delete(name),
+    append: (...nodes: any[]) => children.push(...nodes),
+    replaceChildren: (...nodes: any[]) => {
+      children.length = 0;
+      children.push(...nodes);
+      text = "";
+    },
+    remove: () => {
+      node.isConnected = false;
+    },
+    addEventListener: (type: string, fn: (event: any) => void) => {
+      if (!listeners.has(type)) listeners.set(type, new Set());
+      listeners.get(type)!.add(fn);
+    },
+    removeEventListener: (type: string, fn: (event: any) => void) => {
+      listeners.get(type)?.delete(fn);
+    },
+    dispatch: (type: string, event: any = {}) => {
+      for (const fn of listeners.get(type) ?? []) fn(event);
+    },
+    getBoundingClientRect: () => ({
+      left: 0,
+      top: 0,
+      right: 120,
+      bottom: 40,
+      width: 120,
+      height: 40,
+    }),
+    get children() {
+      return children;
+    },
+    get textContent() {
+      return text;
+    },
+    set textContent(next: string) {
+      text = next;
+    },
+    get attributes() {
+      return attrs;
+    },
+  };
+  return node;
+};
+
+describe("FloatingOverlay and VideoControls polish", () => {
+  it("clamps VTT hover thumbnails inside container bounds", () => {
+    expect(clampThumbnailLeft(0, 400, 160)).toBe(80);
+    expect(clampThumbnailLeft(0.5, 400, 160)).toBe(200);
+    expect(clampThumbnailLeft(1, 400, 160)).toBe(320);
+    // Scrubber inset by 40px inside a 500px video frame.
+    expect(clampThumbnailLeft(0, 420, 160, 40, 500)).toBe(40);
+    expect(clampThumbnailLeft(1, 420, 160, 40, 500)).toBe(380);
+  });
+
+  it("mounts and tears down FloatingOverlay with popover=manual and degrades gracefully", () => {
+    const anchor = createTestElement("button");
+    const panel = createTestElement("div");
+    let showCalls = 0;
+    let hideCalls = 0;
+    panel.showPopover = () => {
+      showCalls += 1;
+    };
+    panel.hidePopover = () => {
+      hideCalls += 1;
+    };
+    panel.style.left = "42px";
+    panel.style.top = "24px";
+
+    const stop = mountFloatingOverlay(
+      anchor as unknown as Element,
+      panel as unknown as HTMLElement,
+    );
+    expect(panel.getAttribute("popover")).toBe("manual");
+    expect(showCalls).toBe(1);
+    stop();
+    expect(hideCalls).toBe(1);
+    expect(panel.style.left).toBe("");
+    expect(panel.style.top).toBe("");
+
+    // Without showPopover/hidePopover, still returns a working cleanup.
+    const plain = createTestElement("div");
+    plain.style.left = "10px";
+    const stopPlain = mountFloatingOverlay(
+      anchor as unknown as Element,
+      plain as unknown as HTMLElement,
+    );
+    expect(plain.hasAttribute("popover")).toBe(false);
+    stopPlain();
+    expect(plain.style.left).toBe("");
+  });
+
+  it("renders Icons.ts SVGs and localized labels in mountVideoChrome", () => {
+    const prevDoc = globalThis.document;
+    const fakeDoc = {
+      fullscreenElement: null,
+      createElement: (tag: string) => createTestElement(tag),
+      createElementNS: (_ns: string, tag: string) => createTestElement(tag),
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    };
+    (globalThis as any).document = fakeDoc;
+    try {
+      const container = createTestElement("div");
+      const video = createTestElement("video");
+      video.ownerDocument = fakeDoc;
+      video.paused = true;
+      video.muted = false;
+      video.volume = 1;
+      video.duration = 120;
+      video.currentTime = 30;
+      video.playbackRate = 1;
+      video.buffered = { length: 0, end: () => 0 };
+      video.textTracks = [{ mode: "hidden" }];
+
+      const chrome = mountVideoChrome(video as unknown as HTMLVideoElement, {
+        container: container as unknown as HTMLElement,
+        locale: es,
+      });
+
+      const bar = container.children.find(
+        (child: any) => child.getAttribute("data-cl-part") === "video-controls",
+      );
+      const byPart = (part: string) =>
+        bar.children.find((child: any) => child.getAttribute("data-cl-part") === part);
+
+      const playBtn = byPart("video-play");
+      const muteBtn = byPart("video-mute");
+      const captionsBtn = byPart("video-captions");
+      const fullscreenBtn = byPart("video-fullscreen");
+
+      // Icons render as SVG elements instead of raw English text.
+      expect(playBtn.children[0].tagName).toBe("SVG");
+      expect(muteBtn.children[0].tagName).toBe("SVG");
+      expect(captionsBtn.children[0].tagName).toBe("SVG");
+      expect(fullscreenBtn.children[0].tagName).toBe("SVG");
+
+      // Labels use the Spanish locale pack.
+      expect(playBtn.getAttribute("aria-label")).toBe(es.uploader!.play!);
+      const initialPlayPath = playBtn.children[0].children[0].getAttribute("d");
+      const initialMutePath = muteBtn.children[0].children[0].getAttribute("d");
+
+      // Playing & muting swap both SVG icons and localized aria-labels.
+      video.paused = false;
+      video.muted = true;
+      video.dispatch("play");
+      video.dispatch("volumechange");
+      expect(playBtn.getAttribute("aria-label")).toBe(es.uploader!.pause!);
+      expect(playBtn.children[0].children[0].getAttribute("d")).not.toBe(initialPlayPath);
+      expect(muteBtn.getAttribute("aria-label")).toBe(es.uploader!.unmute!);
+      expect(muteBtn.children[0].children[0].getAttribute("d")).not.toBe(initialMutePath);
+
+      chrome.destroy();
+      expect(container.getAttribute("data-cl-part")).toBe("video-frame");
+    } finally {
+      (globalThis as any).document = prevDoc;
+    }
   });
 });

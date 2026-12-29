@@ -1,11 +1,16 @@
 // Skinnable light-DOM video player chrome, keyboard shortcuts, and VTT hover thumbnail preview.
-// Built strictly with DOM creation (zero innerHTML / Trusted-Types-safe).
+// Built strictly with DOM creation and Icons.ts (zero innerHTML, zero @floating-ui/dom, zero lit-html).
 
 import { clearClassNames, syncClassNames, type WidgetClassNames } from "./ClassNames";
 import { el } from "./Dom";
-import type { WidgetIcons } from "./Icons";
-import { clearLocaleAttributes, type LocaleInput, syncLocaleAttributes } from "./Locale";
-import type { CalmLensMessages } from "./Messages";
+import { createIcon, type IconName, type WidgetIcons } from "./Icons";
+import {
+  clearLocaleAttributes,
+  type LocaleInput,
+  resolveLocaleMessages,
+  syncLocaleAttributes,
+} from "./Locale";
+import { type CalmLensMessages, formatMessage, resolveMessages } from "./Messages";
 import { findThumbnailCue, loadVttThumbnails, type VttThumbnailCue } from "./VttThumbnails";
 
 const SPEED_STEPS = [1, 1.25, 1.5, 2, 0.75] as const;
@@ -29,6 +34,27 @@ const formatTime = (seconds: number): string => {
   const secs = whole % 60;
   const pad = (n: number) => String(n).padStart(2, "0");
   return hours > 0 ? `${hours}:${pad(minutes)}:${pad(secs)}` : `${minutes}:${pad(secs)}`;
+};
+
+/**
+ * Computes the horizontal center (`left` in px relative to the scrubber) for the hover thumbnail
+ * preview so it stays clamped inside the player frame bounds.
+ */
+export const clampThumbnailLeft = (
+  ratio: number,
+  scrubberWidth: number,
+  thumbWidth: number,
+  scrubberOffsetLeft = 0,
+  containerWidth = scrubberWidth,
+): number => {
+  const safeRatio = clamp(ratio, 0, 1);
+  const rawLeft = safeRatio * scrubberWidth;
+  if (thumbWidth <= 0 || containerWidth <= 0) return rawLeft;
+  const halfThumb = thumbWidth / 2;
+  const minLeft = halfThumb - scrubberOffsetLeft;
+  const maxLeft = containerWidth - halfThumb - scrubberOffsetLeft;
+  if (minLeft > maxLeft) return containerWidth / 2 - scrubberOffsetLeft;
+  return clamp(rawLeft, minLeft, maxLeft);
 };
 
 /**
@@ -125,9 +151,14 @@ export interface VideoChrome {
   destroy(): void;
 }
 
+const resolveChromeMessages = (
+  locale: LocaleInput | undefined,
+  overrides: Partial<CalmLensMessages> | undefined,
+): CalmLensMessages => resolveMessages(resolveLocaleMessages("uploader", locale, overrides));
+
 /**
  * Mounts skinnable, accessible light-DOM video controls beneath `video` inside `options.container`,
- * optionally showing WebVTT hover preview thumbnails along the scrubber.
+ * optionally showing clamped WebVTT hover preview thumbnails along the scrubber.
  */
 export const mountVideoChrome = (
   video: HTMLVideoElement,
@@ -137,10 +168,18 @@ export const mountVideoChrome = (
   let cues: VttThumbnailCue[] = [];
   let thumbAbort: AbortController | undefined;
   let loadedThumbUrl: string | undefined;
+  const buttonIcons = new WeakMap<HTMLButtonElement, { name: IconName; ref?: WidgetIcons }>();
 
   const abort = new AbortController();
   const { signal } = abort;
   const { container } = initial;
+
+  const setButtonIcon = (button: HTMLButtonElement, name: IconName) => {
+    const current = buttonIcons.get(button);
+    if (current && current.name === name && current.ref === options.icons) return;
+    button.replaceChildren(createIcon(name, options.icons));
+    buttonIcons.set(button, { name, ref: options.icons });
+  };
 
   container.setAttribute("data-cl-part", "video-frame");
   if (!container.hasAttribute("tabindex")) container.tabIndex = 0;
@@ -148,8 +187,8 @@ export const mountVideoChrome = (
   const playBtn = el("button", {
     type: "button",
     "data-cl-part": "video-play",
-    "aria-label": "Play",
-  });
+    "data-cl-button": "icon",
+  }) as HTMLButtonElement;
   const bufferedBar = el("span", { "data-cl-part": "video-buffered", "aria-hidden": "true" });
   const playedBar = el("span", { "data-cl-part": "video-played", "aria-hidden": "true" });
   const thumbPreview = el("div", { "data-cl-part": "video-thumb", hidden: true });
@@ -163,7 +202,6 @@ export const mountVideoChrome = (
       role: "slider",
       tabindex: "0",
       "data-cl-part": "video-scrubber",
-      "aria-label": "Seek",
       "aria-valuemin": "0",
       "aria-valuemax": "0",
       "aria-valuenow": "0",
@@ -178,72 +216,54 @@ export const mountVideoChrome = (
   const muteBtn = el("button", {
     type: "button",
     "data-cl-part": "video-mute",
-    "aria-label": "Mute",
+    "data-cl-button": "icon",
     "aria-pressed": "false",
-  });
+  }) as HTMLButtonElement;
   const volumeInput = el("input", {
     type: "range",
     "data-cl-part": "video-volume",
     min: "0",
     max: "1",
     step: "0.05",
-    "aria-label": "Volume",
   }) as HTMLInputElement;
   const speedBtn = el(
     "button",
     {
       type: "button",
       "data-cl-part": "video-speed",
-      "aria-label": "Playback speed",
     },
     ["1x"],
-  );
-  const captionsBtn = el(
-    "button",
-    {
-      type: "button",
-      "data-cl-part": "video-captions",
-      "aria-label": "Captions",
-      "aria-pressed": "false",
-    },
-    ["CC"],
-  );
-  const pipBtn = el(
-    "button",
-    {
-      type: "button",
-      "data-cl-part": "video-pip",
-      "aria-label": "Picture in picture",
-    },
-    ["PiP"],
-  );
+  ) as HTMLButtonElement;
+  const captionsBtn = el("button", {
+    type: "button",
+    "data-cl-part": "video-captions",
+    "data-cl-button": "icon",
+    "aria-pressed": "false",
+  }) as HTMLButtonElement;
+  const pipBtn = el("button", {
+    type: "button",
+    "data-cl-part": "video-pip",
+    "data-cl-button": "icon",
+  }) as HTMLButtonElement;
   pipBtn.hidden = typeof video.requestPictureInPicture !== "function";
 
-  const fullscreenBtn = el(
-    "button",
-    {
-      type: "button",
-      "data-cl-part": "video-fullscreen",
-      "aria-label": "Fullscreen",
-    },
-    ["FS"],
-  );
+  const fullscreenBtn = el("button", {
+    type: "button",
+    "data-cl-part": "video-fullscreen",
+    "data-cl-button": "icon",
+  }) as HTMLButtonElement;
 
-  const controlsBar = el(
-    "div",
-    { "data-cl-part": "video-controls", role: "group", "aria-label": "Video controls" },
-    [
-      playBtn,
-      scrubber,
-      timeDisplay,
-      muteBtn,
-      volumeInput,
-      speedBtn,
-      captionsBtn,
-      pipBtn,
-      fullscreenBtn,
-    ],
-  );
+  const controlsBar = el("div", { "data-cl-part": "video-controls", role: "group" }, [
+    playBtn,
+    scrubber,
+    timeDisplay,
+    muteBtn,
+    volumeInput,
+    speedBtn,
+    captionsBtn,
+    pipBtn,
+    fullscreenBtn,
+  ]);
   container.append(controlsBar);
 
   const loadThumbnails = (url: string | undefined) => {
@@ -262,6 +282,7 @@ export const mountVideoChrome = (
   };
 
   const syncState = () => {
+    const m = resolveChromeMessages(options.locale, options.messages);
     const duration = Number.isFinite(video.duration) && video.duration > 0 ? video.duration : 0;
     const current = Number.isFinite(video.currentTime) ? video.currentTime : 0;
     const playedPct = duration > 0 ? clamp((current / duration) * 100, 0, 100) : 0;
@@ -270,23 +291,58 @@ export const mountVideoChrome = (
         ? video.buffered.end(video.buffered.length - 1)
         : 0;
     const bufferedPct = duration > 0 ? clamp((bufferedEnd / duration) * 100, 0, 100) : 0;
+    const isMuted = video.muted || video.volume === 0;
+    const isFullscreen = Boolean(video.ownerDocument?.fullscreenElement === container);
 
-    playBtn.textContent = video.paused ? "Play" : "Pause";
-    playBtn.setAttribute("aria-label", video.paused ? "Play" : "Pause");
+    const playLabel = video.paused ? m.play : m.pause;
+    setButtonIcon(playBtn, video.paused ? "play" : "pause");
+    playBtn.setAttribute("aria-label", playLabel);
+    playBtn.title = playLabel;
     playBtn.setAttribute("aria-pressed", String(!video.paused));
 
-    muteBtn.textContent = video.muted || video.volume === 0 ? "Unmute" : "Mute";
-    muteBtn.setAttribute("aria-label", video.muted || video.volume === 0 ? "Unmute" : "Mute");
-    muteBtn.setAttribute("aria-pressed", String(video.muted || video.volume === 0));
+    const muteLabel = isMuted ? m.unmute : (m.mute ?? "Mute");
+    setButtonIcon(muteBtn, isMuted ? "muted" : "volume");
+    muteBtn.setAttribute("aria-label", muteLabel);
+    muteBtn.title = muteLabel;
+    muteBtn.setAttribute("aria-pressed", String(isMuted));
 
+    const volumeLabel = m.volume ?? "Volume";
+    volumeInput.setAttribute("aria-label", volumeLabel);
     volumeInput.value = String(video.muted ? 0 : video.volume);
+
+    const speedLabel = m.playbackSpeed ?? "Playback speed";
+    speedBtn.setAttribute("aria-label", speedLabel);
+    speedBtn.title = speedLabel;
     speedBtn.textContent = `${video.playbackRate || 1}x`;
+
+    setButtonIcon(captionsBtn, "captions");
+    captionsBtn.setAttribute("aria-label", m.captions);
+    captionsBtn.title = m.captions;
+
+    const pipLabel = m.pip ?? "Picture in picture";
+    setButtonIcon(pipBtn, "pip");
+    pipBtn.setAttribute("aria-label", pipLabel);
+    pipBtn.title = pipLabel;
+
+    const fsLabel = isFullscreen
+      ? (m.exitFullscreen ?? "Exit fullscreen")
+      : (m.fullscreen ?? "Fullscreen");
+    setButtonIcon(fullscreenBtn, isFullscreen ? "exitFullscreen" : "fullscreen");
+    fullscreenBtn.setAttribute("aria-label", fsLabel);
+    fullscreenBtn.title = fsLabel;
+    fullscreenBtn.setAttribute("aria-pressed", String(isFullscreen));
+
+    controlsBar.setAttribute("aria-label", m.videoControls ?? "Video controls");
 
     playedBar.style.width = `${playedPct}%`;
     bufferedBar.style.width = `${bufferedPct}%`;
+    scrubber.setAttribute("aria-label", m.audioPosition);
     scrubber.setAttribute("aria-valuemax", String(Math.round(duration)));
     scrubber.setAttribute("aria-valuenow", String(Math.round(current)));
-    scrubber.setAttribute("aria-valuetext", `${formatTime(current)} of ${formatTime(duration)}`);
+    scrubber.setAttribute(
+      "aria-valuetext",
+      formatMessage(m.audioTime, { time: formatTime(current), duration: formatTime(duration) }),
+    );
     timeDisplay.textContent = `${formatTime(current)} / ${formatTime(duration)}`;
 
     const tracks = video.textTracks;
@@ -326,26 +382,49 @@ export const mountVideoChrome = (
       thumbPreview.hidden = true;
       return;
     }
+    const imageWidth =
+      cue.width !== undefined &&
+      cue.height !== undefined &&
+      cue.x !== undefined &&
+      cue.y !== undefined
+        ? cue.width
+        : 160;
+    const imageHeight =
+      cue.width !== undefined &&
+      cue.height !== undefined &&
+      cue.x !== undefined &&
+      cue.y !== undefined
+        ? cue.height
+        : 90;
     thumbPreview.hidden = false;
-    thumbPreview.style.left = `${ratio * 100}%`;
     thumbTime.textContent = formatTime(time);
     thumbImage.style.backgroundImage = `url("${cue.url.replaceAll('"', '\\"')}")`;
+    thumbImage.style.width = `${imageWidth}px`;
+    thumbImage.style.height = `${imageHeight}px`;
     if (
       cue.width !== undefined &&
       cue.height !== undefined &&
       cue.x !== undefined &&
       cue.y !== undefined
     ) {
-      thumbImage.style.width = `${cue.width}px`;
-      thumbImage.style.height = `${cue.height}px`;
       thumbImage.style.backgroundPosition = `-${cue.x}px -${cue.y}px`;
       thumbImage.style.backgroundSize = "auto";
     } else {
-      thumbImage.style.width = "160px";
-      thumbImage.style.height = "90px";
       thumbImage.style.backgroundPosition = "center";
       thumbImage.style.backgroundSize = "cover";
     }
+    const containerRect = container.getBoundingClientRect();
+    const scrubberOffsetLeft = containerRect.width > 0 ? rect.left - containerRect.left : 0;
+    const containerWidth = containerRect.width > 0 ? containerRect.width : rect.width;
+    const thumbWidth = thumbPreview.getBoundingClientRect().width || imageWidth + 8;
+    const leftPx = clampThumbnailLeft(
+      ratio,
+      rect.width,
+      thumbWidth,
+      scrubberOffsetLeft,
+      containerWidth,
+    );
+    thumbPreview.style.left = `${Math.round(leftPx)}px`;
   };
 
   playBtn.addEventListener(
@@ -408,6 +487,7 @@ export const mountVideoChrome = (
     },
     { signal },
   );
+  video.ownerDocument?.addEventListener("fullscreenchange", syncState, { signal });
   scrubber.addEventListener("pointerdown", (event) => seekToPointer(event.clientX), { signal });
   scrubber.addEventListener("pointermove", (event) => updateHoverPreview(event.clientX), {
     signal,
