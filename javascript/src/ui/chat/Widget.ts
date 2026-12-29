@@ -15,6 +15,7 @@ import {
 import { type PieceLayout, partSelector } from "../Pieces";
 import { isSafeMediaUrl } from "../SafeUrl";
 import { Markup } from "../ServerHtml";
+import { computeVirtualRange } from "../VirtualWindow";
 import { buttonTemplate, iconTemplate, noticeTemplate } from "../WidgetTemplates";
 import { errorText, mergeText } from "../WidgetText";
 import { type ChatMessages, DEFAULT_CHAT_MESSAGES } from "./Messages";
@@ -127,6 +128,8 @@ export interface ChatOptions extends WidgetLook {
   onLoadOlder?: () => void | Promise<void>;
   /** The reader is typing. Called at most every three seconds. */
   onTyping?: () => void;
+  /** Window large message lists to keep DOM size bounded. Defaults to `true` (`threshold: 60`). */
+  virtualize?: boolean | { threshold?: number; estimatedItemHeight?: number; overscan?: number };
   onError?: (error: unknown) => void;
 }
 
@@ -144,6 +147,7 @@ export const CHAT_OPTION_NAMES = [
   "icons",
   "classNames",
   "locale",
+  "virtualize",
   "onSend",
   "onRetry",
   "onReveal",
@@ -199,6 +203,9 @@ class Chat extends MountedWidget<ChatOptions, ChatWidgetState> implements ChatWi
   #unseen = false;
   #typedAt = 0;
   #resize: ResizeObserver | undefined;
+  #scrollOffset = 0;
+  #viewportSize = 0;
+  #lastRangeKey = "";
 
   constructor(root: HTMLElement, options: ChatOptions, layout?: PieceLayout) {
     super(root, "chat", options, layout);
@@ -704,12 +711,50 @@ class Chat extends MountedWidget<ChatOptions, ChatWidgetState> implements ChatWi
       : nothing;
   }
 
+  #virtualRange(total: number) {
+    const opt = this.options.virtualize;
+    if (opt === false || this.server) {
+      return { start: 0, end: total, paddingStart: 0, paddingEnd: 0, virtualized: false };
+    }
+    const cfg = typeof opt === "object" ? opt : {};
+    // In column-reverse chat logs, `scrollOffset = 0` is the newest end (bottom of `items`).
+    const fromBottom = computeVirtualRange({
+      totalCount: total,
+      itemSize: cfg.estimatedItemHeight ?? 72,
+      viewportSize: this.#viewportSize,
+      scrollOffset: this.#scrollOffset,
+      overscan: cfg.overscan ?? 8,
+      threshold: cfg.threshold ?? 60,
+    });
+    if (!fromBottom.virtualized) return fromBottom;
+    // Flip indices so `start..end` addresses oldest-first `this.#items`.
+    return {
+      start: Math.max(0, total - fromBottom.end),
+      end: Math.max(0, total - fromBottom.start),
+      paddingStart: fromBottom.paddingEnd,
+      paddingEnd: fromBottom.paddingStart,
+      virtualized: true,
+    };
+  }
+
   #listTemplate(): TemplateResult {
-    return html`<ol data-cl-part="chat-list">${repeat(
-      this.#items,
+    const items = this.#items;
+    const range = this.#virtualRange(items.length);
+    const slice = range.virtualized ? items.slice(range.start, range.end) : items;
+    this.#lastRangeKey = `${items.length}:${range.start}:${range.end}`;
+    return html`<ol data-cl-part="chat-list">${
+      range.paddingStart > 0
+        ? html`<li aria-hidden="true" data-cl-part="chat-spacer" style="height:${range.paddingStart}px"></li>`
+        : nothing
+    }${repeat(
+      slice,
       (item) => item.id,
       (item) => html`${this.#dayTemplate(item)}${this.#item(item)}`,
-    )}</ol>`;
+    )}${
+      range.paddingEnd > 0
+        ? html`<li aria-hidden="true" data-cl-part="chat-spacer" style="height:${range.paddingEnd}px"></li>`
+        : nothing
+    }</ol>`;
   }
 
   #emptyTemplate(): TemplateResult {
@@ -725,11 +770,18 @@ class Chat extends MountedWidget<ChatOptions, ChatWidgetState> implements ChatWi
         tabindex="0"
         @scroll=${(event: Event) => {
           const log = event.currentTarget as HTMLElement;
-          this.#atEnd = -log.scrollTop < END_MARGIN;
+          this.#scrollOffset = Math.abs(log.scrollTop);
+          this.#viewportSize = log.clientHeight;
+          this.#atEnd = this.#scrollOffset < END_MARGIN;
+          const total = this.#items.length;
+          const next = this.#virtualRange(total);
+          const nextKey = `${total}:${next.start}:${next.end}`;
+          let needsRender = nextKey !== this.#lastRangeKey;
           if (this.#atEnd && this.#unseen) {
             this.#unseen = false;
-            this.render();
+            needsRender = true;
           }
+          if (needsRender) this.render();
         }}
       >
         <div data-cl-part="chat-scroll">

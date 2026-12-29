@@ -23,6 +23,7 @@ import {
 import type { WidgetIcons } from "../ui/Icons";
 import type { WidgetLoading } from "../ui/LazyMount";
 import type { LocaleInput } from "../ui/Locale";
+import type { MentionOptions } from "../ui/RichText";
 import type { ReviewsMessages } from "../ui/reviews/Messages";
 import { type ReviewsInitialPage, renderReviewsPreview } from "../ui/reviews/Preview";
 import {
@@ -53,6 +54,8 @@ const REVIEWS_PROPERTIES = [
   "classNames",
   "locale",
   "loading",
+  "markdown",
+  "mentions",
   "messages",
   "fetch",
   "WebSocket",
@@ -83,6 +86,7 @@ export class CalmLensReviewsElement extends BaseElement {
     "cdn-base-url",
     "no-live",
     "loading",
+    "no-markdown",
     "locale",
     "no-title",
     "no-replies",
@@ -95,6 +99,7 @@ export class CalmLensReviewsElement extends BaseElement {
   #icons?: WidgetIcons;
   #classNames?: WidgetClassNames;
   #locale?: LocaleInput;
+  #mentions?: MentionOptions;
   #messages?: Partial<ReviewsMessages>;
   #fetch?: CommentsFetch;
   #WebSocket?: typeof WebSocket;
@@ -248,6 +253,19 @@ export class CalmLensReviewsElement extends BaseElement {
   set loading(value: WidgetLoading | undefined) {
     setStringAttr(this, "loading", value === "lazy" ? "lazy" : undefined);
   }
+  get markdown(): boolean {
+    return !this.hasAttribute("no-markdown");
+  }
+  set markdown(value: boolean) {
+    setBooleanAttr(this, "no-markdown", !value);
+  }
+  get mentions(): MentionOptions | undefined {
+    return this.#mentions;
+  }
+  set mentions(value: MentionOptions | undefined) {
+    this.#mentions = value;
+    if (!this.#upgrading) this.#render();
+  }
 
   get fetch(): CommentsFetch | undefined {
     return this.#fetch;
@@ -326,6 +344,8 @@ export class CalmLensReviewsElement extends BaseElement {
       classNames: this.#classNames,
       locale: this.locale,
       loading: this.loading,
+      markdown: this.markdown,
+      mentions: this.#mentions,
       messages: this.#messages,
       live: !this.hasAttribute("no-live"),
       fetch: this.#fetch,

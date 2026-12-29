@@ -30,6 +30,7 @@ import {
 import type { WidgetIcons } from "../ui/Icons";
 import type { WidgetLoading } from "../ui/LazyMount";
 import type { LocaleInput } from "../ui/Locale";
+import type { MentionOptions } from "../ui/RichText";
 import { serverRoot } from "../ui/ServerTheme";
 
 const COMMENTS_PROPERTIES = [
@@ -50,6 +51,8 @@ const COMMENTS_PROPERTIES = [
   "classNames",
   "locale",
   "loading",
+  "markdown",
+  "mentions",
   "messages",
   "fetch",
   "WebSocket",
@@ -93,6 +96,7 @@ export class CalmLensCommentsElement extends BaseElement {
     "cdn-base-url",
     "no-live",
     "loading",
+    "no-markdown",
     "locale",
   ];
 
@@ -103,6 +107,7 @@ export class CalmLensCommentsElement extends BaseElement {
   #icons?: WidgetIcons;
   #classNames?: WidgetClassNames;
   #locale?: LocaleInput;
+  #mentions?: MentionOptions;
   #messages?: Partial<CommentsMessages>;
   #fetch?: CommentsFetch;
   #WebSocket?: typeof WebSocket;
@@ -243,6 +248,19 @@ export class CalmLensCommentsElement extends BaseElement {
   set loading(value: WidgetLoading | undefined) {
     setStringAttr(this, "loading", value === "lazy" ? "lazy" : undefined);
   }
+  get markdown(): boolean {
+    return !this.hasAttribute("no-markdown");
+  }
+  set markdown(value: boolean) {
+    setBooleanAttr(this, "no-markdown", !value);
+  }
+  get mentions(): MentionOptions | undefined {
+    return this.#mentions;
+  }
+  set mentions(value: MentionOptions | undefined) {
+    this.#mentions = value;
+    if (!this.#upgrading) this.#render();
+  }
 
   /** The `fetch` the widget calls, such as a test's. */
   get fetch(): CommentsFetch | undefined {
@@ -326,6 +344,8 @@ export class CalmLensCommentsElement extends BaseElement {
       classNames: this.#classNames,
       locale: this.locale,
       loading: this.loading,
+      markdown: this.markdown,
+      mentions: this.#mentions,
       messages: this.#messages,
       live: !this.hasAttribute("no-live"),
       fetch: this.#fetch,

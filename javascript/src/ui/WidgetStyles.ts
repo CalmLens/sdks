@@ -124,4 +124,40 @@ ${BUTTON_STYLES}
 :is([data-cl-widget="uploader"], [data-cl-widget="picker"], [data-cl-widget="composer"], [data-cl-widget="chat"], [data-cl-widget="report"], [data-cl-widget="photos"], [data-cl-widget="queue"], [data-cl-widget="cropper"], [data-cl-widget="pages"])[data-cl-scheme] {
   color: var(--calmlens-site-text, var(--calmlens-default-text)); font-family: var(--calmlens-site-font, inherit);
 }
+[data-cl-part="rich-body"] { display: grid; gap: 0.5em; overflow-wrap: anywhere; }
+[data-cl-part="rich-body"] > p { margin: 0; }
+[data-cl-part="rich-inline-code"] {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.875em;
+  padding: 0.1em 0.35em; border-radius: 4px;
+  background: color-mix(in srgb, currentColor 8%, transparent);
+}
+[data-cl-part="rich-code"] {
+  margin: 0; padding: 10px 12px; overflow: auto; border-radius: var(--calmlens-control-radius);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.875em;
+  background: color-mix(in srgb, currentColor 6%, transparent);
+  border: 1px solid var(--calmlens-border);
+}
+[data-cl-part="rich-quote"] {
+  margin: 0; padding-inline-start: 12px; opacity: 0.85;
+  border-inline-start: 2px solid var(--calmlens-border);
+}
+[data-cl-part="rich-link"] { color: var(--calmlens-accent); text-decoration: underline; }
+[data-cl-part="mention"] {
+  color: var(--calmlens-accent); font-weight: 500; text-decoration: none;
+  background: color-mix(in srgb, var(--calmlens-accent) 10%, transparent);
+  padding: 0 0.25em; border-radius: 4px; border: 0; font: inherit; cursor: pointer;
+}
+span[data-cl-part="mention"] { cursor: default; }
+[data-cl-part="mention-menu"] {
+  list-style: none; margin: 4px 0 0; padding: 4px;
+  border: 1px solid var(--calmlens-border); border-radius: var(--calmlens-control-radius);
+  background: var(--calmlens-surface); display: grid; gap: 2px; max-height: 220px; overflow: auto;
+}
+[data-cl-part="mention-menu"][hidden] { display: none; }
+[data-cl-part="mention-option"] {
+  padding: 6px 10px; border-radius: calc(var(--calmlens-control-radius) * 0.75); cursor: pointer;
+}
+[data-cl-part="mention-option"][aria-selected="true"], [data-cl-part="mention-option"]:hover {
+  background: color-mix(in srgb, var(--calmlens-accent) 12%, transparent);
+}
 `);

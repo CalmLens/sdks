@@ -78,6 +78,8 @@ export const CalmLensReviews = /* @__PURE__ */ defineComponent({
     classNames: /* @__PURE__ */ optional(Object as PropType<WidgetClassNames>),
     locale: { type: null as unknown as PropType<LocaleInput>, default: undefined },
     loading: /* @__PURE__ */ optional(String as PropType<WidgetLoading>),
+    markdown: { type: Boolean, default: true },
+    mentions: /* @__PURE__ */ optional(Object as PropType<ReviewsWidgetOptions["mentions"]>),
     messages: /* @__PURE__ */ optional(Object as PropType<Partial<ReviewsMessages>>),
     live: { type: Boolean, default: true },
     fetch: /* @__PURE__ */ optional(Function as PropType<CommentsFetch>),

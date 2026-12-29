@@ -5,6 +5,13 @@ import {
   type HumanCheckMode,
 } from "../contract/HumanCheck";
 import type { SiteTheme, SiteThemeFont } from "../contract/SiteTheme";
+import {
+  clearResumableRecord,
+  loadResumableRecord,
+  type ResumableUploadOptions,
+  saveResumableRecord,
+  uploadFingerprint,
+} from "../ui/ResumableUpload";
 import { buildAssetUrl } from "./CalmLensCdn";
 import {
   CalmLensConnection,
@@ -76,11 +83,14 @@ export default class CalmLensAppClient {
   #projectId: string | undefined;
   readonly #cdnBaseUrl: string;
   readonly #humanCheck: CalmLensAppClientOptions["humanCheck"];
+  readonly #resumable: ResumableUploadOptions | undefined;
 
   constructor(options: CalmLensAppClientOptions) {
     validateAppClientOptions(options);
-    const { token, getToken, uploaderId, projectId, cdnBaseUrl, humanCheck, ...rest } = options;
+    const { token, getToken, uploaderId, projectId, cdnBaseUrl, humanCheck, resumable, ...rest } =
+      options;
     this.#humanCheck = humanCheck;
+    this.#resumable = resumable;
     this.#uploaderId = uploaderId;
     this.#token = token;
     this.#getToken = getToken;
@@ -288,20 +298,84 @@ export default class CalmLensAppClient {
     });
     const token = await this.newUploadToken();
     if ("content" in prepared && splitsIntoParts(prepared.content, connection.partSizeBytes)) {
+      const dataField =
+        "data" in prepared.content ? (prepared.content as { data?: unknown }).data : undefined;
+      const fileLike =
+        typeof dataField === "object" && dataField !== null
+          ? (dataField as { size?: unknown; name?: unknown; lastModified?: unknown })
+          : undefined;
+      const fileForFingerprint =
+        fileLike && typeof fileLike.size === "number"
+          ? {
+              name: typeof fileLike.name === "string" ? fileLike.name : (prepared.name ?? ""),
+              type: prepared.content.type || "",
+              size: fileLike.size,
+              lastModified: typeof fileLike.lastModified === "number" ? fileLike.lastModified : 0,
+            }
+          : undefined;
+      const fingerprint =
+        this.#resumable !== false && fileForFingerprint
+          ? uploadFingerprint(this.#uploaderId, fileForFingerprint)
+          : undefined;
+      const saved = fingerprint ? loadResumableRecord(this.#resumable, fingerprint) : undefined;
+      const matchingSaved =
+        saved &&
+        fileForFingerprint &&
+        saved.totalSize === fileForFingerprint.size &&
+        saved.partSizeBytes === connection.partSizeBytes
+          ? saved
+          : undefined;
       // The token that started the upload authorizes its later parts.
       const data = await this.withHumanPass(requestOptions, (passHeaders) =>
         connection.submitInParts(this.uploadsPath, prepared, wait, {
           authHeaders: { ...(token ? { Authorization: `Bearer ${token}` } : {}), ...passHeaders },
           partPath: (assetId) => `${this.uploadsPath}/${encodeURIComponent(assetId)}/parts`,
           onStarted: (assetId) => {
-            if (token) this.#uploadTokens.set(assetId, token);
+            const effectiveToken =
+              matchingSaved && assetId === matchingSaved.assetId
+                ? (matchingSaved.token ?? token)
+                : token;
+            if (effectiveToken) this.#uploadTokens.set(assetId, effectiveToken);
           },
-          retrieve: async (assetId, read) =>
+          ...(matchingSaved
+            ? {
+                resumeFrom: {
+                  assetId: matchingSaved.assetId,
+                  idempotencyKey: matchingSaved.idempotencyKey,
+                  authHeaders: {
+                    ...(matchingSaved.token
+                      ? { Authorization: `Bearer ${matchingSaved.token}` }
+                      : token
+                        ? { Authorization: `Bearer ${token}` }
+                        : {}),
+                    ...passHeaders,
+                  },
+                },
+              }
+            : {}),
+          ...(fingerprint && fileForFingerprint
+            ? {
+                onSessionCreated: (session) => {
+                  saveResumableRecord(this.#resumable, fingerprint, {
+                    ...session,
+                    ...(token ? { token } : {}),
+                    totalSize: fileForFingerprint.size,
+                  });
+                },
+                onResumeFailed: () => {
+                  clearResumableRecord(this.#resumable, fingerprint);
+                },
+                onCompleted: () => {
+                  clearResumableRecord(this.#resumable, fingerprint);
+                },
+              }
+            : {}),
+          retrieve: async (assetId, read, authHeadersOverride) =>
             expectUploadedAsset(
               await read.json<unknown>(
                 "GET",
                 `${this.uploadsPath}/${encodePathSegment(assetId, "Asset ID")}`,
-                { headers: this.authHeaders(assetId) },
+                { headers: authHeadersOverride ?? this.authHeaders(assetId) },
               ),
             ),
         }),

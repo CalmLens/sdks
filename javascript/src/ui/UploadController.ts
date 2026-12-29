@@ -7,10 +7,16 @@ import type {
 } from "../client/CalmLensTypes";
 import { decodeClientToken } from "../contract/ClientToken.js";
 import { HUMAN_CHECK_REQUIRED_ERROR_CODE } from "../contract/HumanCheck";
+import type { ImageResizeOptions } from "./BrowserResize";
 import { getMaxFileSize, isFileAccepted, type UploadOptionsByType } from "./FileAccept";
 import type { WidgetIcons } from "./Icons";
 import type { CalmLensMessages } from "./Messages";
 import { createProgressFetch } from "./ProgressFetch";
+import {
+  clearResumableRecord,
+  type ResumableUploadOptions,
+  uploadFingerprint,
+} from "./ResumableUpload";
 import { isSafePreviewUri } from "./SafeUrl";
 import { tokenRequestHeaders } from "./TokenRequest";
 
@@ -193,6 +199,16 @@ export interface UploadControllerOptions<F extends UploadFile = UploadFile> {
    * aren't cropped. File size limits apply to the cropped image.
    */
   crop?: boolean | CropOptions;
+  /**
+   * Resizes and/or re-encodes picked images in the browser before validation and upload.
+   * Skips animated GIFs and SVGs. Never upscales smaller images.
+   */
+  resize?: ImageResizeOptions;
+  /**
+   * Persists multipart upload sessions across page reloads (`localStorage` by default in
+   * browsers). Defaults to `true`; pass `false` to disable or an object with a custom `storage`.
+   */
+  resumable?: ResumableUploadOptions;
   /**
    * Upload files as soon as they're picked. Defaults to `true`. With `false`, picked files wait in
    * the `selected` stage until you call `start()`, for example when a form is submitted.
@@ -395,6 +411,13 @@ export type SendingStep<F extends UploadFile = UploadFile> = (
   file: F,
 ) => ((assetId: string) => void) | undefined;
 
+/** Optional client-side resize step run before file validation and upload. */
+export type ResizeStep<F extends UploadFile = UploadFile> = (
+  file: F,
+  options: ImageResizeOptions,
+  signal: AbortSignal,
+) => Promise<F>;
+
 /** Whether a client token was signed to skip the project's human check. */
 const skipsHumanCheck = (token: unknown): boolean =>
   typeof token === "string" && decodeClientToken(token)?.claims.h === true;
@@ -404,6 +427,7 @@ export class UploadController<F extends UploadFile = UploadFile> {
   readonly #defaultHumanCheck?: DefaultHumanCheckFactory<F>;
   readonly #cropStep?: CropStep<F>;
   readonly #sendingStep?: SendingStep<F>;
+  readonly #resizeStep?: ResizeStep<F>;
   #cropAbort?: AbortController;
   #snapshot: UploadSnapshot<F> = { items: [], busy: false };
   readonly #listeners = new Set<(snapshot: UploadSnapshot<F>) => void>();
@@ -428,9 +452,11 @@ export class UploadController<F extends UploadFile = UploadFile> {
     defaultHumanCheck?: DefaultHumanCheckFactory<F>,
     cropStep?: CropStep<F>,
     sendingStep?: SendingStep<F>,
+    resizeStep?: ResizeStep<F>,
   ) {
     this.#cropStep = cropStep;
     this.#sendingStep = sendingStep;
+    this.#resizeStep = resizeStep;
     this.#options = options;
     this.#defaultHumanCheck = defaultHumanCheck;
   }
@@ -533,18 +559,37 @@ export class UploadController<F extends UploadFile = UploadFile> {
    * cropped, and the file it replaces stays until then.
    */
   addFiles(files: Iterable<F> | ArrayLike<F>, noticeOverride?: UploadNotice): void {
-    const { multiple, crop, accept } = this.#options;
+    const { multiple, crop, accept, resize } = this.#options;
     const picked = Array.from(files as ArrayLike<F>);
     const [file] = picked;
     if (file) this.#cropAbort?.abort();
+    const runAdd = (ready: readonly F[], notice?: UploadNotice, failure?: string) => {
+      if (!failure && resize && this.#resizeStep && ready.length > 0) {
+        const abort = new AbortController();
+        Promise.all(
+          ready.map((entry) =>
+            isFileAccepted(entry, accept) ? this.#resizeStep!(entry, resize, abort.signal) : entry,
+          ),
+        ).then(
+          (resized) => {
+            if (!abort.signal.aborted) this.#add(resized, notice);
+          },
+          () => {
+            if (!abort.signal.aborted) this.#add(ready, notice);
+          },
+        );
+        return;
+      }
+      this.#add(ready, notice, failure);
+    };
     if (!file || multiple || !crop || !isFileAccepted(file, accept)) {
-      this.#add(picked, noticeOverride);
+      runAdd(picked, noticeOverride);
       return;
     }
     const abort = new AbortController();
     const cropping = this.#cropStep?.(file, this.#options, abort.signal);
     if (!cropping) {
-      this.#add(picked, noticeOverride);
+      runAdd(picked, noticeOverride);
       return;
     }
     this.#cropAbort = abort;
@@ -552,10 +597,10 @@ export class UploadController<F extends UploadFile = UploadFile> {
       picked.length > 1 ? { code: "file/too-many", limit: 1 } : noticeOverride;
     cropping.then(
       (cropped) => {
-        if (cropped && !abort.signal.aborted) this.#add([cropped], notice);
+        if (cropped && !abort.signal.aborted) runAdd([cropped], notice);
       },
       () => {
-        if (!abort.signal.aborted) this.#add([file], notice, "file/undecodable-content");
+        if (!abort.signal.aborted) runAdd([file], notice, "file/undecodable-content");
       },
     );
   }
@@ -751,6 +796,12 @@ export class UploadController<F extends UploadFile = UploadFile> {
     this.#aborts.get(key)?.abort();
     this.#aborts.delete(key);
     this.#checks.delete(key);
+    if (this.#options.uploaderId && this.#options.resumable !== false) {
+      clearResumableRecord(
+        this.#options.resumable,
+        uploadFingerprint(this.#options.uploaderId, item.file as F & { lastModified?: number }),
+      );
+    }
     revokePreviewUrl(item.previewUrl);
     this.#set(this.#snapshot.items.filter((other) => other.key !== key));
     this.#options.onRemoved?.(item);
@@ -1022,6 +1073,7 @@ export class UploadController<F extends UploadFile = UploadFile> {
       token,
       baseUrl,
       humanCheck,
+      resumable: this.#options.resumable,
       signal,
       ...(customFetch
         ? { fetch: customFetch }
@@ -1100,7 +1152,9 @@ export const createUploadController = <F extends UploadFile = UploadFile>(
   defaultHumanCheck?: DefaultHumanCheckFactory<F>,
   cropStep?: CropStep<F>,
   sendingStep?: SendingStep<F>,
-): UploadController<F> => new UploadController(options, defaultHumanCheck, cropStep, sendingStep);
+  resizeStep?: ResizeStep<F>,
+): UploadController<F> =>
+  new UploadController(options, defaultHumanCheck, cropStep, sendingStep, resizeStep);
 
 /**
  * The upload options a provider (`CalmLensProvider`, `provideCalmLens`, `setCalmLensContext`)

@@ -34,6 +34,7 @@ import { isSafeMediaUrl } from "../SafeUrl";
 import { type Markup, templateHtml } from "../ServerHtml";
 import { applySiteTheme, type SiteTheme } from "../SiteTheme";
 import type { CropOptions, UploadSnapshot } from "../UploadController";
+import { computeVirtualGridRange } from "../VirtualWindow";
 import { buttonTemplate, errorTemplate, iconTemplate, loadingTemplate } from "../WidgetTemplates";
 import {
   type PickedAsset,
@@ -102,6 +103,8 @@ export interface MediaPickerOptions {
   onSelectionChange?: (assets: PickedAsset[]) => void;
   /** The `fetch` to call, such as a test's. */
   fetch?: PickerFetch;
+  /** Window large asset grids to keep DOM size bounded. Defaults to `true` (`threshold: 80`). */
+  virtualize?: boolean | { threshold?: number; estimatedRowHeight?: number; overscan?: number };
 }
 
 /** Every option the picker reads; the bindings pass anything else to the element. */
@@ -123,6 +126,7 @@ export const MEDIA_PICKER_OPTION_NAMES = [
   "icons",
   "classNames",
   "locale",
+  "virtualize",
   "onError",
   "theme",
   "onSelect",
@@ -257,6 +261,10 @@ class Picker implements MediaPicker {
   #panel: PickerPanel | undefined;
   #dragging = false;
   #searchTimer: ReturnType<typeof setTimeout> | undefined;
+  #scrollOffset = 0;
+  #viewportSize = 0;
+  #measuredColumns = 4;
+  #lastRangeKey = new Map<string, string>();
   #destroyed = false;
   #state: MediaPickerState | undefined;
   readonly #fileIcons = new Map<string, { sig: string; node: SVGSVGElement }>();
@@ -1224,6 +1232,32 @@ class Picker implements MediaPicker {
         @dragover=${onDrag}
         @dragleave=${onDrag}
         @drop=${onDrag}
+        @scroll=${(event: Event) => {
+          const scroller = event.currentTarget as HTMLElement;
+          this.#scrollOffset = scroller.scrollTop;
+          this.#viewportSize = scroller.clientHeight;
+          const opt = this.#options.virtualize;
+          if (opt === false) return;
+          const cfg = typeof opt === "object" ? opt : {};
+          let changed = false;
+          for (const list of this.#lists) {
+            const range = computeVirtualGridRange({
+              totalCount: list.visible.length,
+              columns: this.#measuredColumns,
+              rowSize: cfg.estimatedRowHeight ?? 160,
+              viewportSize: this.#viewportSize,
+              scrollOffset: this.#scrollOffset,
+              overscan: cfg.overscan ?? 3,
+              threshold: cfg.threshold ?? 80,
+            });
+            const key = `${list.visible.length}:${range.start}:${range.end}`;
+            if (this.#lastRangeKey.get(list.id) !== key) {
+              changed = true;
+              break;
+            }
+          }
+          if (changed) this.#render();
+        }}
       >${content}</div>
     `;
   }
@@ -1315,6 +1349,32 @@ class Picker implements MediaPicker {
 
   #gridTemplate(list: SourceList): TemplateResult {
     const items = list.visible;
+    const opt = this.#options.virtualize;
+    const cfg = typeof opt === "object" ? opt : {};
+    const range =
+      opt === false
+        ? { start: 0, end: items.length, paddingStart: 0, paddingEnd: 0, virtualized: false }
+        : computeVirtualGridRange({
+            totalCount: items.length,
+            columns: this.#measuredColumns,
+            rowSize: cfg.estimatedRowHeight ?? 160,
+            viewportSize: this.#viewportSize,
+            scrollOffset: this.#scrollOffset,
+            overscan: cfg.overscan ?? 3,
+            threshold: cfg.threshold ?? 80,
+          });
+    // Keep the active keyboard-focused item mounted when virtualizing.
+    const activeIndex = list.active ? items.findIndex((item) => item.id === list.active) : -1;
+    let slice = range.virtualized ? items.slice(range.start, range.end) : items;
+    if (
+      range.virtualized &&
+      activeIndex >= 0 &&
+      (activeIndex < range.start || activeIndex >= range.end)
+    ) {
+      const activeItem = items[activeIndex]!;
+      slice = activeIndex < range.start ? [activeItem, ...slice] : [...slice, activeItem];
+    }
+    this.#lastRangeKey.set(list.id, `${items.length}:${range.start}:${range.end}`);
     return html`
       <div
         role="listbox"
@@ -1328,11 +1388,21 @@ class Picker implements MediaPicker {
         ?hidden=${items.length === 0}
         @keydown=${(event: KeyboardEvent) => this.#onGridKey(event, list)}
       >
+        ${
+          range.paddingStart > 0
+            ? html`<div aria-hidden="true" data-cl-part="picker-spacer" style="grid-column:1 / -1;height:${range.paddingStart}px"></div>`
+            : nothing
+        }
         ${repeat(
-          items,
+          slice,
           (asset) => asset.id,
           (asset) => this.#itemTemplate(list, asset),
         )}
+        ${
+          range.paddingEnd > 0
+            ? html`<div aria-hidden="true" data-cl-part="picker-spacer" style="grid-column:1 / -1;height:${range.paddingEnd}px"></div>`
+            : nothing
+        }
       </div>
     `;
   }
@@ -1481,7 +1551,9 @@ class Picker implements MediaPicker {
     const options = [...grid.querySelectorAll<HTMLElement>('[role="option"]')];
     const top = options[0]?.offsetTop;
     const columns = options.findIndex((option) => option.offsetTop !== top);
-    return columns > 0 ? columns : Math.max(1, options.length);
+    const result = columns > 0 ? columns : Math.max(1, options.length);
+    this.#measuredColumns = result;
+    return result;
   }
 
   #onGridKey(event: KeyboardEvent, list: SourceList) {

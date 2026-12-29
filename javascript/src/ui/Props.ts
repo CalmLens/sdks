@@ -19,6 +19,12 @@ export interface UploaderDisplayOptions<F extends UploadFile = UploadFile> {
    */
   camera?: boolean;
   /**
+   * Renders the uploader inside a modal `<dialog>` opened by a trigger button.
+   */
+  modal?: boolean;
+  /** Label for the trigger button when `modal` is enabled. */
+  triggerLabel?: string;
+  /**
    * The site's theme, as the comments widget draws it: light and dark palettes (`primary` and
    * `surface`), corner radius and colour scheme. Its colours are worked out for contrast, and the
    * uploader sits on your page's background. Leave it out for the theme of the uploader's site,

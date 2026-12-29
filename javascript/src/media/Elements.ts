@@ -6,6 +6,7 @@ import type { CdnTransform, ViewerClaims } from "../client/CalmLensTypes";
 import { renderAudioPreview, renderVideoPreview } from "../ElementPreviews";
 import { type AttachableWidget, createElementWidget, type ElementOptions } from "../ui/Attach";
 import { type AudioView, getAudioView } from "../ui/Audio";
+import type { WidgetClassNames } from "../ui/ClassNames";
 import {
   BaseElement,
   claimsAttribute,
@@ -19,10 +20,12 @@ import {
 import type { WidgetIcons } from "../ui/Icons";
 import type { ImageOptions } from "../ui/Image";
 import { type MountedImage, type MountImageOptions, mountImage } from "../ui/ImageWidget";
+import type { LocaleInput } from "../ui/Locale";
 import { MediaStreamPlayer } from "../ui/MediaStream";
 import type { CalmLensMessages } from "../ui/Messages";
 import { listenToPlayer } from "../ui/Player";
 import { getVideoView, type VideoView } from "../ui/Video";
+import { handleVideoShortcut, mountVideoChrome, type VideoChrome } from "../ui/VideoControls";
 import { createWaveform, type WaveformWidget } from "../ui/waveform/Widget";
 
 const IMAGE_PROPERTIES = [
@@ -44,10 +47,13 @@ const VIDEO_PROPERTIES = [
   "src",
   "poster",
   "lens",
+  "thumbnails",
+  "keyboardShortcuts",
   "stream",
   "captions",
   "captionsLanguage",
   "controls",
+  "controlsMode",
   "autoPlay",
   "muted",
   "loop",
@@ -55,6 +61,9 @@ const VIDEO_PROPERTIES = [
   "height",
   "label",
   "viewerClaims",
+  "icons",
+  "classNames",
+  "locale",
   "messages",
 ] as const;
 
@@ -476,10 +485,78 @@ abstract class PlayerElement<E extends HTMLMediaElement> extends BaseElement {
  * `calmlens-timeupdate`.
  */
 export class CalmLensVideoElement extends PlayerElement<HTMLVideoElement> {
-  static observedAttributes = [...PLAYER_ATTRIBUTES, "poster", "lens", "width", "height"];
+  static observedAttributes = [
+    ...PLAYER_ATTRIBUTES,
+    "poster",
+    "lens",
+    "width",
+    "height",
+    "controls",
+    "thumbnails",
+    "no-keyboard-shortcuts",
+    "locale",
+  ];
+
+  #chrome?: VideoChrome;
+  #icons?: WidgetIcons;
+  #classNames?: WidgetClassNames;
+  #locale?: LocaleInput;
+  #shortcutListener?: (event: KeyboardEvent) => void;
 
   /** @internal */
   protected readonly properties = VIDEO_PROPERTIES;
+
+  /** @internal */
+  protected override get hasOwnControls(): boolean {
+    return this.controlsMode === "custom";
+  }
+
+  get controlsMode(): "native" | "custom" {
+    return this.getAttribute("controls") === "custom" ? "custom" : "native";
+  }
+  set controlsMode(value: "native" | "custom") {
+    setStringAttr(this, "controls", value === "custom" ? "custom" : undefined);
+  }
+
+  get thumbnails(): string | undefined {
+    return this.getAttribute("thumbnails") ?? undefined;
+  }
+  set thumbnails(value: string | undefined) {
+    setStringAttr(this, "thumbnails", value);
+  }
+
+  get keyboardShortcuts(): boolean {
+    return !this.hasAttribute("no-keyboard-shortcuts");
+  }
+  set keyboardShortcuts(value: boolean) {
+    setBooleanAttr(this, "no-keyboard-shortcuts", !value);
+  }
+
+  get icons(): WidgetIcons | undefined {
+    return this.#icons;
+  }
+  set icons(value: WidgetIcons | undefined) {
+    this.#icons = value;
+    this.render();
+  }
+
+  get classNames(): WidgetClassNames | undefined {
+    return this.#classNames;
+  }
+  set classNames(value: WidgetClassNames | undefined) {
+    this.#classNames = value;
+    this.render();
+  }
+
+  get locale(): LocaleInput | undefined {
+    return this.#locale ?? (this.getAttribute("locale") || undefined);
+  }
+  set locale(value: LocaleInput | undefined) {
+    this.#locale = value;
+    if (typeof value === "string") setStringAttr(this, "locale", value);
+    else if (value === undefined) this.removeAttribute("locale");
+    this.render();
+  }
 
   get poster(): string | false | undefined {
     const value = this.getAttribute("poster");
@@ -521,6 +598,16 @@ export class CalmLensVideoElement extends PlayerElement<HTMLVideoElement> {
     super.connectedCallback();
   }
 
+  disconnectedCallback() {
+    this.#chrome?.destroy();
+    this.#chrome = undefined;
+    if (this.#shortcutListener) {
+      this.removeEventListener("keydown", this.#shortcutListener);
+      this.#shortcutListener = undefined;
+    }
+    super.disconnectedCallback();
+  }
+
   /** @internal */
   protected getView(src: string) {
     return getVideoView({
@@ -546,6 +633,39 @@ export class CalmLensVideoElement extends PlayerElement<HTMLVideoElement> {
     setNumberAttr(video, "width", this.width);
     setNumberAttr(video, "height", this.height);
     setStringAttr(video, "poster", view.poster);
+    const wantCustom = this.controls && this.controlsMode === "custom";
+    if (wantCustom) {
+      if (this.#shortcutListener) {
+        this.removeEventListener("keydown", this.#shortcutListener);
+        this.#shortcutListener = undefined;
+      }
+      const chromeOptions = {
+        thumbnailsUrl: this.thumbnails,
+        icons: this.#icons,
+        messages: this.messages,
+        keyboardShortcuts: this.keyboardShortcuts,
+        classNames: this.#classNames,
+        locale: this.locale,
+      };
+      if (this.#chrome) {
+        this.#chrome.update(chromeOptions);
+      } else {
+        this.#chrome = mountVideoChrome(video, { container: this, ...chromeOptions });
+      }
+    } else {
+      if (this.#chrome) {
+        this.#chrome.destroy();
+        this.#chrome = undefined;
+        this.removeAttribute("data-cl-part");
+      }
+      if (!this.#shortcutListener) {
+        this.#shortcutListener = (event) => {
+          if (!this.keyboardShortcuts) return;
+          handleVideoShortcut(event, video, this);
+        };
+        this.addEventListener("keydown", this.#shortcutListener);
+      }
+    }
   }
 }
 

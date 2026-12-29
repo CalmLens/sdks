@@ -32,8 +32,10 @@ import {
   resolveLocaleMessages,
   syncLocaleAttributes,
 } from "../Locale";
+import { bindMentionMenu } from "../MentionMenu";
 import { type PiecesPreview, SERVER_LOCALE, SERVER_TIME_ZONE, ServerRoot } from "../MountedWidget";
 import { onceDrawn, type PieceLayout, partSelector } from "../Pieces";
+import { type MentionOptions, renderRichText } from "../RichText";
 import { isSafeHttpUrl, isSafeMediaUrl } from "../SafeUrl";
 import { type Markup, templateHtml } from "../ServerHtml";
 import { applySiteTheme } from "../SiteTheme";
@@ -131,6 +133,10 @@ export interface CommentsWidgetOptions {
   locale?: LocaleInput;
   /** Defers loading the thread and live updates until near the viewport when `"lazy"`. Defaults to `"eager"`. */
   loading?: WidgetLoading;
+  /** Renders comment bodies as safe Markdown with autolinked URLs. Defaults to `true`. */
+  markdown?: boolean;
+  /** Enables `@mention` rendering and optional textarea autocomplete. */
+  mentions?: MentionOptions;
   /** Called if rendering throws an unexpected error (crash isolation). */
   onError?: (error: unknown) => void;
   /** Shows new comments as they arrive. Defaults to `true`. */
@@ -438,6 +444,7 @@ class CommentsWidgetView implements CommentsWidget {
   #stopCommentMenuFloat?: () => void;
   #load?: AbortController;
   #destroyed = false;
+  #mentionMenus = new Map<HTMLTextAreaElement, { destroy(): void }>();
   #tokenTried?: string;
   /** The reader signed out or deleted their account here: only Sign in (or another user's token) signs them in again. */
   #stayedOut = false;
@@ -923,6 +930,8 @@ class CommentsWidgetView implements CommentsWidget {
 
   destroy(): void {
     this.#destroyed = true;
+    for (const menu of this.#mentionMenus.values()) menu.destroy();
+    this.#mentionMenus.clear();
     clearClassNames(this.#root);
     clearLocaleAttributes(this.#root);
     this.#stopLazy?.();
@@ -2659,10 +2668,41 @@ class CommentsWidgetView implements CommentsWidget {
     if (this.#destroyed) return;
     try {
       this.#renderBody();
+      this.#syncMentionMenus();
       syncLocaleAttributes(this.#root, this.#options.locale);
       syncClassNames(this.#root, this.#options.classNames);
     } catch (error) {
       renderWidgetCrashFallback(this.#root, error, this.#options.onError);
+    }
+  }
+
+  #syncMentionMenus() {
+    const search = this.#options.mentions?.search;
+    const active = new Set<HTMLTextAreaElement>();
+    if (search && typeof this.#root.querySelectorAll === "function") {
+      const inputs = this.#root.querySelectorAll<HTMLTextAreaElement>(
+        'textarea[data-cl-part="comments-input"]',
+      );
+      for (const textarea of inputs) {
+        const focusKey = textarea.dataset.clFocus;
+        if (!focusKey || focusKey.startsWith("report:")) continue;
+        active.add(textarea);
+        if (!this.#mentionMenus.has(textarea)) {
+          const draftKey = (focusKey === "composer" ? "root" : focusKey) as DraftKey;
+          this.#mentionMenus.set(
+            textarea,
+            bindMentionMenu(textarea, search, (nextValue) => {
+              this.#drafts.set(draftKey, nextValue);
+            }),
+          );
+        }
+      }
+    }
+    for (const [textarea, menu] of this.#mentionMenus) {
+      if (!active.has(textarea)) {
+        menu.destroy();
+        this.#mentionMenus.delete(textarea);
+      }
     }
   }
 
@@ -3647,9 +3687,15 @@ class CommentsWidgetView implements CommentsWidget {
   }
 
   #bodyTextTemplate(comment: WidgetPost): TemplateResult | typeof nothing {
-    return comment.body === null || this.#isEditing(comment)
-      ? nothing
-      : html`<p data-cl-part="comment-body" dir="auto">${comment.body}</p>`;
+    if (comment.body === null || this.#isEditing(comment)) return nothing;
+    if (this.#options.markdown === false && !this.#options.mentions) {
+      return html`<p data-cl-part="comment-body" dir="auto">${comment.body}</p>`;
+    }
+    return renderRichText(comment.body, {
+      markdown: this.#options.markdown !== false,
+      mentions: this.#options.mentions,
+      part: "comment-body",
+    });
   }
 
   #pendingNoteTemplate(comment: WidgetPost): TemplateResult | typeof nothing {

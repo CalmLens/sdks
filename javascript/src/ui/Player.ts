@@ -10,7 +10,8 @@ export interface PlayerContentOptions {
   label?: string;
   /** The captions track's label, for a view without one. */
   captionsLabel?: string;
-  controls?: boolean;
+  /** Controls mode: `true`/`"native"` uses browser controls, `"custom"` uses CalmLens chrome, `false` hides both. */
+  controls?: boolean | "native" | "custom";
   autoPlay?: boolean;
   muted?: boolean;
   loop?: boolean;
@@ -30,7 +31,7 @@ export const drawPlayer = (
       // A stream sets the element's source itself.
       src: view.stream ? undefined : view.src,
       poster: view.kind === "video" ? view.poster : undefined,
-      controls,
+      controls: controls === true || controls === "native" || undefined,
       autoplay: autoPlay,
       muted,
       loop,

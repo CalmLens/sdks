@@ -68,6 +68,8 @@ export const UPLOADER_PROPERTIES = [
   "maxFileSize",
   "byType",
   "crop",
+  "resize",
+  "resumable",
   "autoUpload",
   "multiple",
   "maxFiles",
@@ -77,6 +79,8 @@ export const UPLOADER_PROPERTIES = [
   "required",
   "capture",
   "camera",
+  "modal",
+  "triggerLabel",
   "baseUrl",
   "cdnBaseUrl",
   "name",
@@ -127,6 +131,8 @@ export class CalmLensUploaderElement extends BaseElement {
     "required",
     "capture",
     "camera",
+    "modal",
+    "trigger-label",
     "base-url",
     "cdn-base-url",
     "name",
@@ -138,6 +144,8 @@ export class CalmLensUploaderElement extends BaseElement {
   #upgrading = false;
   #byType?: UploadControllerOptions["byType"];
   #crop?: UploadControllerOptions["crop"];
+  #resize?: UploadControllerOptions["resize"];
+  #resumable?: UploadControllerOptions["resumable"];
   #token?: UploadControllerOptions["token"];
   #getToken?: UploadControllerOptions["getToken"];
   #upload?: UploadControllerOptions["upload"];
@@ -232,6 +240,54 @@ export class CalmLensUploaderElement extends BaseElement {
   set crop(value: UploadControllerOptions["crop"]) {
     this.#crop = value;
     this.#updateOptions();
+  }
+
+  /** Optional client-side image resize settings run before validation and upload. */
+  get resize(): UploadControllerOptions["resize"] {
+    return this.#resize;
+  }
+  set resize(value: UploadControllerOptions["resize"]) {
+    this.#resize = value;
+    this.#updateOptions();
+  }
+
+  /** Cross-reload resumable multipart upload configuration. Defaults to `true`. */
+  get resumable(): UploadControllerOptions["resumable"] {
+    return this.#resumable;
+  }
+  set resumable(value: UploadControllerOptions["resumable"]) {
+    this.#resumable = value;
+    this.#updateOptions();
+  }
+
+  get modal(): boolean {
+    return this.hasAttribute("modal");
+  }
+  set modal(value: boolean) {
+    setBooleanAttr(this, "modal", value);
+  }
+
+  get triggerLabel(): string | undefined {
+    return this.getAttribute("trigger-label") ?? undefined;
+  }
+  set triggerLabel(value: string | undefined) {
+    setStringAttr(this, "trigger-label", value);
+  }
+
+  /** Opens the uploader dialog when `modal` mode is enabled. */
+  openModal(): void {
+    const dialog = this.querySelector<HTMLDialogElement>(':scope > [data-cl-part="modal-dialog"]');
+    if (!dialog || dialog.open) return;
+    if (typeof dialog.showModal === "function") dialog.showModal();
+    else dialog.setAttribute("open", "");
+  }
+
+  /** Closes the uploader dialog when `modal` mode is enabled. */
+  closeModal(): void {
+    const dialog = this.querySelector<HTMLDialogElement>(':scope > [data-cl-part="modal-dialog"]');
+    if (!dialog?.open) return;
+    if (typeof dialog.close === "function") dialog.close();
+    else dialog.removeAttribute("open");
   }
 
   get autoUpload(): boolean {
@@ -566,6 +622,8 @@ export class CalmLensUploaderElement extends BaseElement {
       maxFileSize: numberAttribute(this, "max-file-size"),
       byType: this.#byType,
       crop: this.crop,
+      resize: this.#resize,
+      resumable: this.#resumable,
       autoUpload: !this.hasAttribute("no-auto-upload"),
       multiple: this.hasAttribute("multiple"),
       maxFiles: numberAttribute(this, "max-files"),
@@ -692,9 +750,57 @@ export class CalmLensUploaderElement extends BaseElement {
     });
     this.#rows.clear();
     // An image being cropped stays open.
-    const cropStep = this.querySelector<HTMLElement>(':scope > [data-cl-part="crop"]');
+    const surface =
+      this.querySelector<HTMLElement>(':scope > [data-cl-part="modal-dialog"]') ?? this;
+    const cropStep = surface.querySelector<HTMLElement>(':scope > [data-cl-part="crop"]');
     if (cropStep) nodes.push(cropStep);
-    this.replaceChildren(...nodes);
+    if (this.modal) {
+      const existingDialog = this.querySelector<HTMLDialogElement>(
+        ':scope > [data-cl-part="modal-dialog"]',
+      );
+      const wasOpen = Boolean(existingDialog?.open);
+      const trigger = el(
+        "button",
+        {
+          type: "button",
+          "data-cl-part": "modal-trigger",
+          "data-cl-button": "primary",
+          disabled,
+        },
+        [this.triggerLabel ?? view.chooseLabel],
+      );
+      const closeBtn = el(
+        "button",
+        {
+          type: "button",
+          "data-cl-part": "modal-close",
+          "data-cl-button": "icon",
+          "aria-label": messages.cropCancel,
+        },
+        [createIcon("remove", this.#icons)],
+      );
+      const header = el("div", { "data-cl-part": "modal-header" }, [
+        el("h2", { "data-cl-part": "modal-title" }, [this.triggerLabel ?? view.chooseLabel]),
+        closeBtn,
+      ]);
+      const dialog = el(
+        "dialog",
+        {
+          "data-cl-part": "modal-dialog",
+          "aria-label": this.triggerLabel ?? view.chooseLabel,
+        },
+        [header, ...nodes],
+      ) as HTMLDialogElement;
+      trigger.addEventListener("click", () => this.openModal());
+      closeBtn.addEventListener("click", () => this.closeModal());
+      dialog.addEventListener("click", (event) => {
+        if (event.target === dialog) this.closeModal();
+      });
+      this.replaceChildren(trigger, dialog);
+      if (wasOpen && typeof dialog.showModal === "function") dialog.showModal();
+    } else {
+      this.replaceChildren(...nodes);
+    }
     this.#renderItems();
     syncLocaleAttributes(this, this.locale);
     syncClassNames(this, this.#classNames);
@@ -737,8 +843,10 @@ export class CalmLensUploaderElement extends BaseElement {
   }
 
   #renderItems() {
-    const list = this.querySelector<HTMLUListElement>(':scope > [data-cl-part="uploads"]');
-    const zone = this.querySelector<HTMLElement>(':scope > [data-cl-part="dropzone"]');
+    const surface =
+      this.querySelector<HTMLElement>(':scope > [data-cl-part="modal-dialog"]') ?? this;
+    const list = surface.querySelector<HTMLUListElement>(':scope > [data-cl-part="uploads"]');
+    const zone = surface.querySelector<HTMLElement>(':scope > [data-cl-part="dropzone"]');
     if (!list || !zone) return;
 
     const messages = this.#resolvedMessages();

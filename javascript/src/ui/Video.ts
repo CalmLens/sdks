@@ -6,6 +6,9 @@
 import { appendAssetLocation, assetUrlOf, toUrlViewerClaims } from "../client/CalmLensCdn";
 import type { ViewerClaims } from "../client/CalmLensTypes";
 import type { AssetView } from "./Asset";
+import type { WidgetClassNames } from "./ClassNames";
+import type { WidgetIcons } from "./Icons";
+import type { LocaleInput } from "./Locale";
 import { type CalmLensMessages, resolveMessages } from "./Messages";
 
 /** The options every binding's `CalmLensVideo` reads. */
@@ -36,6 +39,15 @@ export interface VideoOptions {
   captionsLanguage?: string;
   /** Replaces the component's text, such as the captions track's label (`captions`). */
   messages?: Partial<CalmLensMessages>;
+  /**
+   * Optional WebVTT storyboard URL for hover preview thumbnails on the custom scrubber.
+   */
+  thumbnails?: string;
+  /** Enables keyboard shortcuts (`Space`/`k`, `m`, `f`, `c`, arrows, `j`/`l`, `0`–`9`). Defaults to `true`. */
+  keyboardShortcuts?: boolean;
+  icons?: WidgetIcons;
+  classNames?: WidgetClassNames;
+  locale?: LocaleInput;
   /** The viewer's region and age confirmation, added to every request. */
   viewerClaims?: ViewerClaims;
 }

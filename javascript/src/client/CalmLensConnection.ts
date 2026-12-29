@@ -841,6 +841,10 @@ export class CalmLensConnection {
       onStarted,
       resumes = false,
       partsTogether = false,
+      resumeFrom,
+      onSessionCreated,
+      onResumeFailed,
+      onCompleted,
       retrieve,
     }: {
       authHeaders?: Record<string, string>;
@@ -853,8 +857,29 @@ export class CalmLensConnection {
       resumes?: boolean;
       /** Whether to send parts with their checksums and, when the API can, several at once. */
       partsTogether?: boolean;
+      /** Optional saved session to resume across page reloads before sending part 1. */
+      resumeFrom?: {
+        assetId: string;
+        idempotencyKey: string;
+        authHeaders?: Record<string, string>;
+      };
+      /** Called after part 1 creates a multipart upload session. */
+      onSessionCreated?: (session: {
+        assetId: string;
+        idempotencyKey: string;
+        partSizeBytes: number;
+        expiresAt?: number;
+      }) => void;
+      /** Called if attempting to resume from `resumeFrom` failed and we fall back to part 1. */
+      onResumeFailed?: () => void;
+      /** Called once the multipart upload completes. */
+      onCompleted?: () => void;
       /** Reads the asset back with `read`, this call's connection for a plain read. */
-      retrieve: (assetId: string, read: CalmLensConnection) => Promise<unknown>;
+      retrieve: (
+        assetId: string,
+        read: CalmLensConnection,
+        authHeadersOverride?: Record<string, string>,
+      ) => Promise<unknown>;
     },
   ): Promise<unknown> {
     const { content, idempotencyKey, ...fields } = options;
@@ -862,7 +887,8 @@ export class CalmLensConnection {
     const partSize = this.partSizeBytes;
     const count = Math.ceil(source.size / partSize);
     const explicitKey = idempotencyKey ?? this.call.idempotencyKey;
-    const key = explicitKey ?? newIdempotencyKey();
+    let key = explicitKey ?? newIdempotencyKey();
+    let effectiveAuthHeaders = authHeaders;
     const part = (partNumber: number) =>
       source.slice((partNumber - 1) * partSize, Math.min(partNumber * partSize, source.size));
     const { sha256: totalSha256 } = content as { sha256?: string };
@@ -892,19 +918,64 @@ export class CalmLensConnection {
     // fail or get cancelled, it first asks which parts the API has; a 204 means none.
     const tracked = resumes && explicitKey !== undefined;
     try {
-      const existing =
-        tracked && this.interruptedUploads.has(key)
-          ? await sendFirst(
-              { uint8Array: new Uint8Array(0) },
-              { ...authHeaders, "Idempotency-Replay-Only": "true" },
-            )
-          : undefined;
-      const first = existing ?? (await sendFirst(part(1), authHeaders));
+      let resumedFromRecord = false;
+      let existing: unknown;
+      if (resumeFrom) {
+        const savedHeaders = resumeFrom.authHeaders ?? authHeaders;
+        try {
+          const check = await retrieve(
+            resumeFrom.assetId,
+            this.withCall({
+              operation: "assets.retrieve",
+              idempotencyKey: undefined,
+              extraBody: undefined,
+            }),
+            savedHeaders,
+          );
+          const candidate = expectUploadedAsset(check);
+          if (candidate.upload.status === "completed") {
+            onStarted?.(candidate.id);
+            onCompleted?.();
+            return check;
+          }
+          if (
+            candidate.upload.status === "uploading" ||
+            (typeof candidate.upload.partsReceived === "number" &&
+              candidate.upload.partsReceived >= 1)
+          ) {
+            existing = check;
+            key = resumeFrom.idempotencyKey;
+            effectiveAuthHeaders = savedHeaders;
+            resumedFromRecord = true;
+          } else {
+            onResumeFailed?.();
+          }
+        } catch {
+          onResumeFailed?.();
+        }
+      }
+      if (!existing && tracked && this.interruptedUploads.has(key)) {
+        existing = await sendFirst(
+          { uint8Array: new Uint8Array(0) },
+          { ...authHeaders, "Idempotency-Replay-Only": "true" },
+        );
+      }
+      const first = existing ?? (await sendFirst(part(1), effectiveAuthHeaders));
       const uploaded = expectUploadedAsset(first);
       const assetId = uploaded.id;
       onStarted?.(assetId);
+      if (!resumedFromRecord && !existing) {
+        onSessionCreated?.({
+          assetId,
+          idempotencyKey: key,
+          partSizeBytes: partSize,
+          expiresAt:
+            typeof uploaded.upload.expiresAt === "number" ? uploaded.upload.expiresAt : undefined,
+        });
+      }
       if (existing && uploaded.upload.status === "completed") {
         if (tracked) this.interruptedUploads.delete(key);
+        onCompleted?.();
         return first;
       }
       // Later parts are uploadPart's requests, as the attempt hook, logs and mock name them. The
@@ -919,12 +990,13 @@ export class CalmLensConnection {
             idempotencyKey: undefined,
             extraBody: undefined,
           }),
+          effectiveAuthHeaders,
         );
       // An API that takes parts together says when the upload expires; others take them in order.
       if (partsTogether && typeof uploaded.upload.expiresAt === "number") {
         const completed = await this.sendPartsTogether(laterParts, {
           path: partPath(assetId),
-          authHeaders,
+          authHeaders: effectiveAuthHeaders,
           key,
           count,
           part,
@@ -932,6 +1004,7 @@ export class CalmLensConnection {
           readBack,
         });
         if (tracked) this.interruptedUploads.delete(key);
+        onCompleted?.();
         return completed;
       }
       let result: unknown = first;
@@ -948,7 +1021,7 @@ export class CalmLensConnection {
               part: { ...part(partNumber), partNumber, isFinal } as MultipartUploadPartOptions,
               idempotencyKey: `${key}:part-${partNumber}`,
             },
-            authHeaders,
+            effectiveAuthHeaders,
           );
           partNumber++;
         } catch (error) {
@@ -968,6 +1041,7 @@ export class CalmLensConnection {
           if (isFinal && error.code === API_ERROR_CODES.UPLOAD_NOT_OPEN) {
             const completed = await readBack();
             if (tracked) this.interruptedUploads.delete(key);
+            onCompleted?.();
             return completed;
           }
           // The whole upload resumes with its own key, not the part's.
@@ -976,6 +1050,7 @@ export class CalmLensConnection {
         }
       }
       if (tracked) this.interruptedUploads.delete(key);
+      onCompleted?.();
       return result;
     } catch (error) {
       if (tracked) this.interruptedUploads.add(key);

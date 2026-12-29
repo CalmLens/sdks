@@ -26,6 +26,7 @@ export {
 } from "./Asset";
 export type { AudioOptions, AudioView } from "./Audio";
 export { getAudioView } from "./Audio";
+export type { ImageResizeOptions } from "./BrowserResize";
 export { createUploadController } from "./BrowserUpload";
 export type { WidgetClassNames } from "./ClassNames";
 export { clearClassNames, mergeClassNames, syncClassNames } from "./ClassNames";
@@ -85,6 +86,18 @@ export type {
 } from "./Props";
 export { ASSET_FILE_ICON_SIZE } from "./Props";
 export { PICKER_STYLES } from "./picker/Styles";
+export type {
+  ResumableUploadOptions,
+  ResumableUploadRecord,
+  ResumableUploadStorage,
+} from "./ResumableUpload";
+export type {
+  MentionCandidate,
+  MentionOptions,
+  RichTextBlock,
+  RichTextInline,
+} from "./RichTextParse";
+export { parseRichText } from "./RichTextParse";
 export { ASSET_STYLES, CALMLENS_STYLES, UPLOADER_STYLES } from "./Styles";
 export type { CalmLensTheme } from "./Theme";
 export { CALMLENS_THEME, resolveTheme } from "./Theme";
@@ -111,5 +124,13 @@ export type { UploaderThemeOptions } from "./UploaderTheme";
 export { syncUploaderTheme, uploaderColorScheme, uploaderThemeKey } from "./UploaderTheme";
 export type { VideoOptions, VideoView } from "./Video";
 export { getVideoView } from "./Video";
+export type {
+  VirtualGridInput,
+  VirtualWindowInput,
+  VirtualWindowRange,
+} from "./VirtualWindow";
+export { computeVirtualGridRange, computeVirtualRange } from "./VirtualWindow";
+export type { VttThumbnailCue } from "./VttThumbnails";
+export { parseVttThumbnails } from "./VttThumbnails";
 export { VIEWER_RULES } from "./viewers/ViewerStyles";
 export { WIDGET_STYLES } from "./WidgetStyles";

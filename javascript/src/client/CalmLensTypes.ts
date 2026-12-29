@@ -795,6 +795,21 @@ export interface CalmLensAppClientOptions extends ConnectionOptions {
     action: string;
     projectId?: string;
   }) => Promise<string>;
+  /**
+   * Persists multipart upload session IDs across page reloads (`localStorage` by default in
+   * browsers). Defaults to `true`; pass `false` to disable or an object with a custom `storage`.
+   */
+  resumable?:
+    | boolean
+    | {
+        storage?: {
+          getItem(key: string): string | null;
+          setItem(key: string, value: string): void;
+          removeItem(key: string): void;
+        };
+        keyPrefix?: string;
+        ttlMs?: number;
+      };
 }
 
 export interface SignClientTokenReadOptions {

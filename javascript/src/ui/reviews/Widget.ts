@@ -53,6 +53,7 @@ import {
 } from "../Locale";
 import { type PiecesPreview, SERVER_LOCALE, SERVER_TIME_ZONE, ServerRoot } from "../MountedWidget";
 import type { PieceLayout, PieceTemplates } from "../Pieces";
+import { type MentionOptions, renderRichText } from "../RichText";
 import { isSafeHttpUrl, isSafeMediaUrl } from "../SafeUrl";
 import { templateHtml } from "../ServerHtml";
 import { applySiteTheme } from "../SiteTheme";
@@ -119,6 +120,10 @@ export interface ReviewsWidgetOptions {
   locale?: LocaleInput;
   /** Defers loading reviews and live updates until near the viewport when `"lazy"`. Defaults to `"eager"`. */
   loading?: WidgetLoading;
+  /** Renders review bodies as safe Markdown with autolinked URLs. Defaults to `true`. */
+  markdown?: boolean;
+  /** Enables `@mention` rendering inside review bodies. */
+  mentions?: MentionOptions;
   /** Called if rendering throws an unexpected error (crash isolation). */
   onError?: (error: unknown) => void;
   /** Shows live updates over WebSocket. Defaults to `true`. */
@@ -1467,8 +1472,17 @@ const makeReviews = (
   const headlineTemplate = (post: WidgetPost) =>
     post.title ? html`<h3 data-cl-part="review-title" dir="auto">${post.title}</h3>` : nothing;
 
-  const bodyTemplate = (post: WidgetPost) =>
-    post.body ? html`<p data-cl-part="review-body" dir="auto">${post.body}</p>` : nothing;
+  const bodyTemplate = (post: WidgetPost) => {
+    if (!post.body) return nothing;
+    if (options.markdown === false && !options.mentions) {
+      return html`<p data-cl-part="review-body" dir="auto">${post.body}</p>`;
+    }
+    return renderRichText(post.body, {
+      markdown: options.markdown !== false,
+      mentions: options.mentions,
+      part: "review-body",
+    });
+  };
 
   const noteText = (text: string): TemplateResult =>
     html`<p data-cl-part="review-note">${text}</p>`;

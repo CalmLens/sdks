@@ -72,6 +72,8 @@ export const REVIEWS_OPTION_NAMES = [
   "classNames",
   "locale",
   "loading",
+  "markdown",
+  "mentions",
   "live",
   "onSignInRequest",
   "onReviewPosted",

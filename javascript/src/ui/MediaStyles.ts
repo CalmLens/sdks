@@ -14,6 +14,39 @@ export const MEDIA_STYLES = /* @__PURE__ */ inComponentLayer(`
   background: var(--calmlens-placeholder) center / cover no-repeat;
 }
 [data-cl-widget="video"] { display: block; max-width: 100%; height: auto; background: #000; border-radius: var(--calmlens-media-radius, 0); }
+[data-cl-part="video-frame"] { position: relative; display: block; max-width: 100%; background: #000; border-radius: var(--calmlens-media-radius, 0); overflow: hidden; }
+[data-cl-part="video-frame"] > video { display: block; width: 100%; height: auto; }
+[data-cl-part="video-controls"] {
+  display: flex; align-items: center; gap: 8px; padding: 8px 12px;
+  color: #fff; background: rgba(0, 0, 0, 0.78); font-size: 0.8125rem;
+}
+[data-cl-part="video-controls"] button {
+  appearance: none; border: 0; border-radius: 4px; padding: 4px 8px;
+  background: transparent; color: inherit; font: inherit; cursor: pointer;
+}
+[data-cl-part="video-controls"] button:hover,
+[data-cl-part="video-controls"] button:focus-visible { background: rgba(255, 255, 255, 0.16); outline: none; }
+[data-cl-part="video-controls"] button[aria-pressed="true"] { background: rgba(255, 255, 255, 0.22); }
+[data-cl-part="video-controls"] [hidden] { display: none; }
+[data-cl-part="video-scrubber"] {
+  position: relative; flex: 1 1 auto; height: 6px; border-radius: 999px;
+  background: rgba(255, 255, 255, 0.28); cursor: pointer;
+}
+[data-cl-part="video-buffered"], [data-cl-part="video-played"] {
+  position: absolute; inset-block: 0; inset-inline-start: 0; border-radius: 999px; pointer-events: none;
+}
+[data-cl-part="video-buffered"] { background: rgba(255, 255, 255, 0.35); }
+[data-cl-part="video-played"] { background: var(--calmlens-video-accent, #2563eb); }
+[data-cl-part="video-thumb"] {
+  position: absolute; bottom: calc(100% + 10px); transform: translateX(-50%);
+  padding: 4px; border-radius: 6px; background: rgba(0, 0, 0, 0.9);
+  display: grid; justify-items: center; gap: 4px; pointer-events: none; z-index: 2;
+}
+[data-cl-part="video-thumb"][hidden] { display: none; }
+[data-cl-part="video-thumb-image"] { background-repeat: no-repeat; border-radius: 4px; }
+[data-cl-part="video-thumb-time"] { font-variant-numeric: tabular-nums; font-size: 0.75rem; color: #fff; }
+[data-cl-part="video-time"] { font-variant-numeric: tabular-nums; white-space: nowrap; }
+[data-cl-part="video-volume"] { width: 64px; accent-color: var(--calmlens-video-accent, #2563eb); }
 
 `);
 

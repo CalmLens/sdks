@@ -71,6 +71,8 @@ export const COMMENTS_OPTION_NAMES = [
   "classNames",
   "locale",
   "loading",
+  "markdown",
+  "mentions",
   "live",
   "headingLevel",
   "origin",

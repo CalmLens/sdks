@@ -132,6 +132,18 @@ ${uploadPart("upload")}[data-cl-outcome="rejected"] ${uploadPart("upload-thumb")
 }
 /* The crop step takes the place of the drop zone and list. */
 [data-cl-widget="uploader"][data-cl-cropping] > :not([data-cl-part="crop"]) { display: none; }
+[data-cl-part="modal-dialog"] {
+  width: min(560px, calc(100vw - 32px)); max-height: calc(100vh - 32px); padding: 20px;
+  border: 1px solid var(--calmlens-border); border-radius: var(--calmlens-radius);
+  background: var(--calmlens-bg, var(--calmlens-surface)); color: inherit;
+  display: flex; flex-direction: column; gap: 12px; overflow: auto;
+}
+[data-cl-part="modal-dialog"]:not([open]) { display: none; }
+[data-cl-part="modal-dialog"]::backdrop { background: rgba(0, 0, 0, 0.45); }
+[data-cl-part="modal-header"] {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+}
+[data-cl-part="modal-title"] { margin: 0; font-size: 1.0625em; font-weight: 600; }
 [data-cl-part="upload-actions"] { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-inline-start: auto; }
 @media (prefers-reduced-motion: reduce) {
   [data-cl-part="dropzone"], [data-cl-part="dropzone-icon"] { transition: none; }
