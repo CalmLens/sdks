@@ -239,6 +239,31 @@ describe("CalmLens Reviews widget", () => {
     root.remove();
   });
 
+  it("links to the reviews page under the reviews, and not once the thread says to hide it", async () => {
+    const api = createFakeApi(makePage());
+    const mountWidget = () =>
+      createReviewsWidget(root, {
+        projectId: PROJECT,
+        thread: THREAD,
+        fetch: api.fetchFn,
+        live: false,
+      });
+    const shown = mountWidget();
+    const link = await within(root).findByRole("link", { name: "Reviews by CalmLens" });
+    expect(link.getAttribute("href")).toBe(
+      "https://calmlens.com/reviews?utm_source=reviews-widget",
+    );
+    shown.destroy();
+
+    const hiddenPage = makePage();
+    hiddenPage.thread.settings.branding = false;
+    api.setPage(hiddenPage);
+    const hidden = mountWidget();
+    await within(root).findByText("Thanks for the review!");
+    expect(within(root).queryByRole("link", { name: "Reviews by CalmLens" })).toBeNull();
+    hidden.destroy();
+  });
+
   it("renders summary, histogram, verified badge, replies, filters and sorting", async () => {
     const api = createFakeApi(makePage());
     const summaries: RatingSummary[] = [];

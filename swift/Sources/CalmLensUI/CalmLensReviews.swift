@@ -112,7 +112,7 @@ struct ReviewsContent: View {
   var onReviewPosted: (Comment) -> Void = { _ in }
   @Environment(\.calmLensStyle) private var style
 
-  static let brandingURL = URL(string: "https://calmlens.com/comments")!
+  static let brandingURL = URL(string: "https://calmlens.com/reviews?utm_source=reviews-widget")!
 
   var body: some View {
     VStack(alignment: .leading, spacing: 14) {

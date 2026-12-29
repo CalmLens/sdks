@@ -252,7 +252,7 @@ private fun restrictionNotice(until: Long?, messages: CalmLensMessages) =
 internal fun formatTime(millis: Long): String = DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(millis))
 
 /** Where the "Comments by CalmLens" link goes. */
-private const val BRANDING_URL = "https://calmlens.com/comments"
+private const val BRANDING_URL = "https://calmlens.com/comments?utm_source=comments-widget"
 
 @Composable
 private fun Composer(state: CommentsState, messages: CalmLensMessages, scope: CoroutineScope,

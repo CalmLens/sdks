@@ -17,7 +17,6 @@ import { brandLogoMarkup, createBrandLogo } from "../BrandLogo";
 import { floatHumanCheckFrame } from "../BrowserHumanCheck";
 import { clearClassNames, syncClassNames, type WidgetClassNames } from "../ClassNames";
 import {
-  COMMENTS_BRANDING_URL,
   CommentsApi,
   CommentsApiError,
   type CommentsFetch,
@@ -26,6 +25,7 @@ import {
   humanCheckRequired,
   type PostRating,
   type RatingSummary,
+  REVIEWS_BRANDING_URL,
   reportWidgetLoadError,
   type WidgetAuthor,
   type WidgetPost,
@@ -1751,7 +1751,7 @@ const makeReviews = (
       ? html`
           <div data-cl-part="reviews-branding">
             <a
-              href=${COMMENTS_BRANDING_URL}
+              href=${REVIEWS_BRANDING_URL}
               target="_blank"
               rel="noopener noreferrer"
               aria-label=${messages.brandingLabel}

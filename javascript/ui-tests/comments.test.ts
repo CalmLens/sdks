@@ -358,7 +358,9 @@ describe("<calmlens-comments>", () => {
       serve({ "GET /posts": () => page([], null, [{}, { branding: true }]) }),
     );
     const link = await within(shown).findByRole("link", { name: "msg:powered-by" });
-    expect(link.getAttribute("href")).toBe("https://calmlens.com/comments");
+    expect(link.getAttribute("href")).toBe(
+      "https://calmlens.com/comments?utm_source=comments-widget",
+    );
     expect(link.querySelector("svg")).toBeNull();
     cleanup?.();
 
@@ -368,7 +370,9 @@ describe("<calmlens-comments>", () => {
       { messages: { ...messages, poweredBy: "msg:by CalmLens" } },
     );
     const logoLink = await within(logoShown).findByRole("link", { name: "msg:by CalmLens" });
-    expect(logoLink.getAttribute("href")).toBe("https://calmlens.com/comments");
+    expect(logoLink.getAttribute("href")).toBe(
+      "https://calmlens.com/comments?utm_source=comments-widget",
+    );
     expect(logoLink.querySelector("svg")?.tagName.toLowerCase()).toBe("svg");
     expect(logoLink.textContent).toBe("msg:by");
     expect(logoLink.textContent).not.toContain("CalmLens");

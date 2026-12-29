@@ -186,13 +186,16 @@ public fun CalmLensReviews(
             messages["branding"],
             color = style.mutedColor(),
             fontSize = 12.sp,
-            modifier = Modifier.testTag("reviews.branding").clickable { uriHandler.openUri("https://calmlens.com/comments") },
+            modifier = Modifier.testTag("reviews.branding").clickable { uriHandler.openUri(REVIEWS_BRANDING_URL) },
           )
         }
       }
     }
   }
 }
+
+/** Where the "Reviews by CalmLens" link goes. */
+private const val REVIEWS_BRANDING_URL = "https://calmlens.com/reviews?utm_source=reviews-widget"
 
 @Composable
 private fun ReviewsHeader(

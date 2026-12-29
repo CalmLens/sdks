@@ -124,7 +124,7 @@ struct CommentsContent: View {
   @FocusState private var composerFocused: Bool
 
   /// Where the "Comments by CalmLens" link goes.
-  static let brandingURL = URL(string: "https://calmlens.com/comments")!
+  static let brandingURL = URL(string: "https://calmlens.com/comments?utm_source=comments-widget")!
 
   var body: some View {
     VStack(alignment: .leading, spacing: 12) {

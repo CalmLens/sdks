@@ -44,8 +44,14 @@ const EMPTY_RATING_SUMMARY: RatingSummary = {
 /** The API's default base URL; the widget paths start with its `/v1`. */
 export const DEFAULT_COMMENTS_BASE_URL = "https://api.calmlens.com/v1";
 
-/** Where the "Comments by CalmLens" link under a thread goes, when the thread says to show it. */
-export const COMMENTS_BRANDING_URL = "https://calmlens.com/comments";
+/**
+ * Where the "Comments by CalmLens" link under a thread goes, when the thread says to show it. The tag
+ * names the widget, and nothing about the site it is on.
+ */
+export const COMMENTS_BRANDING_URL = "https://calmlens.com/comments?utm_source=comments-widget";
+
+/** Where the "Reviews by CalmLens" link under a reviews widget goes. */
+export const REVIEWS_BRANDING_URL = "https://calmlens.com/reviews?utm_source=reviews-widget";
 
 /** Counts asked for in one request, as the API allows. */
 export const COMMENT_COUNTS_MAX_THREADS = 50;
