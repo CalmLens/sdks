@@ -1,3 +1,12 @@
+## 0.78.0
+
+### Minor Changes
+
+- cf95a72: Uploads take `context.description`, which says what the content is, who made it and where it appears, with or without earlier posts in `context.items`.
+- 3e4aa93: Uploads take `processingOptions.detectRepeats`, which counts an upload towards the project's repeated content signal. Uploads no longer count unless they set it, so saving the same page again never marks its author. Posts in CalmLens Discussions still count.
+- 90b60d8: Sign client tokens with `update`, `delete` and `read.includeUnavailable`, and the web media picker lets their holder rename files, change alt text, delete files, and see ones still being checked. It also adds files when the token has `upload`, and crops images with its `crop` option.
+- 326230d: Preview: lay any React widget out yourself with its pieces, such as `CalmLensMediaPicker.Root`, `.Search` and `.Grid`, and read its state with its hook, such as `useCalmLensMediaPicker`. The finished widgets are unchanged. The media picker also takes `sources` in every library, to list several folders, or files your app lists itself, together.
+
 ## 0.77.0
 
 ### Minor Changes
