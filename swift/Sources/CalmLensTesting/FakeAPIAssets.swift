@@ -52,7 +52,7 @@ extension FakeAPI {
 
   func checkProcessingOptions(_ value: J, _ path: String) throws {
     guard !value.isNull else { return }
-    try rejectUnknownKeys(checkObject(value, path), path, ["retainContent", "storeSensitiveMetadata", "features"])
+    try rejectUnknownKeys(checkObject(value, path), path, ["retainContent", "storeSensitiveMetadata", "detectRepeats", "features"])
   }
 
   func parseUploaderDefinition(_ definition: J, _ path: String, allowRevision: Bool) throws -> J {

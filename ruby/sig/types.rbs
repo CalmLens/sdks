@@ -90,6 +90,10 @@ module CalmLens
     # Overrides the project's `storeSensitiveMetadata` setting: false removes embedded EXIF, XMP and
     # IPTC metadata before the image is stored; true stores it as uploaded.
     ?store_sensitive_metadata: bool?,
+    # Counts this upload towards the project's repeated content signal, which watches or gives a
+    # strike to an author who sends the same or near-identical content again and again. Off
+    # unless true; needs an author ID.
+    ?detect_repeats: bool?,
     ?features: processing_features_input?
   }
 

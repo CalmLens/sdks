@@ -172,6 +172,7 @@ type AssetMetadata = Record<string, AssetMetadataValue>;
 declare const PROCESSING_OPTIONS_SCHEMA: zod.ZodOptional<zod.ZodNullable<zod.ZodObject<{
   retainContent: zod.ZodOptional<zod.ZodNullable<zod.ZodBoolean>>;
   storeSensitiveMetadata: zod.ZodOptional<zod.ZodNullable<zod.ZodBoolean>>;
+  detectRepeats: zod.ZodOptional<zod.ZodNullable<zod.ZodBoolean>>;
   features: zod.ZodOptional<zod.ZodNullable<zod.ZodObject<{
     ocr: zod.ZodOptional<zod.ZodNullable<zod.ZodObject<{
       enabled: zod.ZodBoolean;

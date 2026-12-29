@@ -50,7 +50,7 @@
         "keepContentAfterProcessing": true
       },
       "key": "keepContentAfterProcessing",
-      "message": "Unrecognized processing option \"keepContentAfterProcessing\". Use processingOptions.retainContent to keep (true) or delete (false) the upload after processing. Other options are storeSensitiveMetadata and features."
+      "message": "Unrecognized processing option \"keepContentAfterProcessing\". Use processingOptions.retainContent to keep (true) or delete (false) the upload after processing. Other options are storeSensitiveMetadata, detectRepeats and features."
     },
     {
       "operation": "uploaders.create",
@@ -60,7 +60,7 @@
         "keepContentAfterProcessing": false
       },
       "key": "keepContentAfterProcessing",
-      "message": "Unrecognized processing option \"keepContentAfterProcessing\". Use processingOptions.retainContent to keep (true) or delete (false) the upload after processing. Other options are storeSensitiveMetadata and features."
+      "message": "Unrecognized processing option \"keepContentAfterProcessing\". Use processingOptions.retainContent to keep (true) or delete (false) the upload after processing. Other options are storeSensitiveMetadata, detectRepeats and features."
     },
     {
       "operation": "assets.decide",

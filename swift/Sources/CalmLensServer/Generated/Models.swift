@@ -6159,22 +6159,25 @@ extension AssetsCreateOptions {
   public struct ProcessingOptions: CalmLensModel {
     public var retainContent: Nullable<Bool>?
     public var storeSensitiveMetadata: Nullable<Bool>?
+    public var detectRepeats: Nullable<Bool>?
     public var features: Nullable<AssetsCreateOptions.ProcessingOptions.Features>?
     /// Fields this version of the SDK doesn't know, and fields the API sent as null, as the API sent them.
     public var additionalFields: [String: JSONValue] = [:]
 
-    public init(retainContent: Nullable<Bool>? = nil, storeSensitiveMetadata: Nullable<Bool>? = nil, features: Nullable<AssetsCreateOptions.ProcessingOptions.Features>? = nil) {
+    public init(retainContent: Nullable<Bool>? = nil, storeSensitiveMetadata: Nullable<Bool>? = nil, detectRepeats: Nullable<Bool>? = nil, features: Nullable<AssetsCreateOptions.ProcessingOptions.Features>? = nil) {
       self.retainContent = retainContent
       self.storeSensitiveMetadata = storeSensitiveMetadata
+      self.detectRepeats = detectRepeats
       self.features = features
     }
 
-    public static let knownKeys: Set<String> = ["retainContent", "storeSensitiveMetadata", "features"]
+    public static let knownKeys: Set<String> = ["retainContent", "storeSensitiveMetadata", "detectRepeats", "features"]
 
     public init(from decoder: any Decoder) throws {
       let container = try decoder.container(keyedBy: JSONKey.self)
       self.retainContent = try container.decodeNullable(Bool.self, forKey: "retainContent")
       self.storeSensitiveMetadata = try container.decodeNullable(Bool.self, forKey: "storeSensitiveMetadata")
+      self.detectRepeats = try container.decodeNullable(Bool.self, forKey: "detectRepeats")
       self.features = try container.decodeNullable(AssetsCreateOptions.ProcessingOptions.Features.self, forKey: "features")
       self.additionalFields = try container.unknownFields(known: Self.knownKeys)
     }
@@ -6183,6 +6186,7 @@ extension AssetsCreateOptions {
       var container = encoder.container(keyedBy: JSONKey.self)
       try container.encodeNullable(self.retainContent, forKey: "retainContent")
       try container.encodeNullable(self.storeSensitiveMetadata, forKey: "storeSensitiveMetadata")
+      try container.encodeNullable(self.detectRepeats, forKey: "detectRepeats")
       try container.encodeNullable(self.features, forKey: "features")
       try container.encodeUnknownFields(additionalFields, known: Self.knownKeys)
     }
@@ -8227,24 +8231,27 @@ extension Uploader {
   public struct ProcessingOptions: CalmLensResult {
     public var retainContent: Bool?
     public var storeSensitiveMetadata: Bool?
+    public var detectRepeats: Bool?
     public var features: CalmLensServer.Uploader.ProcessingOptions.Features?
     /// Fields this version of the SDK doesn't know, and fields the API sent as null, as the API sent them.
     public var additionalFields: [String: JSONValue] = [:]
     /// What the API answered to the request that returned this value; it takes no part in comparisons.
     @ResponseMetadata public var lastResponse: LastResponse?
 
-    public init(retainContent: Bool? = nil, storeSensitiveMetadata: Bool? = nil, features: CalmLensServer.Uploader.ProcessingOptions.Features? = nil) {
+    public init(retainContent: Bool? = nil, storeSensitiveMetadata: Bool? = nil, detectRepeats: Bool? = nil, features: CalmLensServer.Uploader.ProcessingOptions.Features? = nil) {
       self.retainContent = retainContent
       self.storeSensitiveMetadata = storeSensitiveMetadata
+      self.detectRepeats = detectRepeats
       self.features = features
     }
 
-    public static let knownKeys: Set<String> = ["retainContent", "storeSensitiveMetadata", "features"]
+    public static let knownKeys: Set<String> = ["retainContent", "storeSensitiveMetadata", "detectRepeats", "features"]
 
     public init(from decoder: any Decoder) throws {
       let container = try decoder.container(keyedBy: JSONKey.self)
       self.retainContent = try container.decodeIfPresent(Bool.self, forKey: "retainContent")
       self.storeSensitiveMetadata = try container.decodeIfPresent(Bool.self, forKey: "storeSensitiveMetadata")
+      self.detectRepeats = try container.decodeIfPresent(Bool.self, forKey: "detectRepeats")
       self.features = try container.decodeIfPresent(CalmLensServer.Uploader.ProcessingOptions.Features.self, forKey: "features")
       self.additionalFields = try container.unknownFields(known: Self.knownKeys)
     }
@@ -8253,6 +8260,7 @@ extension Uploader {
       var container = encoder.container(keyedBy: JSONKey.self)
       try container.encodeIfPresent(self.retainContent, forKey: "retainContent", sentNull: additionalFields["retainContent"] == .null)
       try container.encodeIfPresent(self.storeSensitiveMetadata, forKey: "storeSensitiveMetadata", sentNull: additionalFields["storeSensitiveMetadata"] == .null)
+      try container.encodeIfPresent(self.detectRepeats, forKey: "detectRepeats", sentNull: additionalFields["detectRepeats"] == .null)
       try container.encodeIfPresent(self.features, forKey: "features", sentNull: additionalFields["features"] == .null)
       try container.encodeUnknownFields(additionalFields, known: Self.knownKeys)
     }
@@ -8287,22 +8295,25 @@ extension UploadersCreateOptions {
   public struct ProcessingOptions: CalmLensModel {
     public var retainContent: Nullable<Bool>?
     public var storeSensitiveMetadata: Nullable<Bool>?
+    public var detectRepeats: Nullable<Bool>?
     public var features: Nullable<UploadersCreateOptions.ProcessingOptions.Features>?
     /// Fields this version of the SDK doesn't know, and fields the API sent as null, as the API sent them.
     public var additionalFields: [String: JSONValue] = [:]
 
-    public init(retainContent: Nullable<Bool>? = nil, storeSensitiveMetadata: Nullable<Bool>? = nil, features: Nullable<UploadersCreateOptions.ProcessingOptions.Features>? = nil) {
+    public init(retainContent: Nullable<Bool>? = nil, storeSensitiveMetadata: Nullable<Bool>? = nil, detectRepeats: Nullable<Bool>? = nil, features: Nullable<UploadersCreateOptions.ProcessingOptions.Features>? = nil) {
       self.retainContent = retainContent
       self.storeSensitiveMetadata = storeSensitiveMetadata
+      self.detectRepeats = detectRepeats
       self.features = features
     }
 
-    public static let knownKeys: Set<String> = ["retainContent", "storeSensitiveMetadata", "features"]
+    public static let knownKeys: Set<String> = ["retainContent", "storeSensitiveMetadata", "detectRepeats", "features"]
 
     public init(from decoder: any Decoder) throws {
       let container = try decoder.container(keyedBy: JSONKey.self)
       self.retainContent = try container.decodeNullable(Bool.self, forKey: "retainContent")
       self.storeSensitiveMetadata = try container.decodeNullable(Bool.self, forKey: "storeSensitiveMetadata")
+      self.detectRepeats = try container.decodeNullable(Bool.self, forKey: "detectRepeats")
       self.features = try container.decodeNullable(UploadersCreateOptions.ProcessingOptions.Features.self, forKey: "features")
       self.additionalFields = try container.unknownFields(known: Self.knownKeys)
     }
@@ -8311,6 +8322,7 @@ extension UploadersCreateOptions {
       var container = encoder.container(keyedBy: JSONKey.self)
       try container.encodeNullable(self.retainContent, forKey: "retainContent")
       try container.encodeNullable(self.storeSensitiveMetadata, forKey: "storeSensitiveMetadata")
+      try container.encodeNullable(self.detectRepeats, forKey: "detectRepeats")
       try container.encodeNullable(self.features, forKey: "features")
       try container.encodeUnknownFields(additionalFields, known: Self.knownKeys)
     }

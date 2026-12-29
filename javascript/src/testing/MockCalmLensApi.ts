@@ -1617,7 +1617,12 @@ const rejectUnknownKeys = (
 const checkProcessingOptions = (value: unknown, path: string) => {
   if (value == null) return;
   if (!isPlainObject(value)) throw invalidField("validation/invalid-type", path, value);
-  rejectUnknownKeys(value, path, ["retainContent", "storeSensitiveMetadata", "features"]);
+  rejectUnknownKeys(value, path, [
+    "retainContent",
+    "storeSensitiveMetadata",
+    "detectRepeats",
+    "features",
+  ]);
 };
 
 const checkObject = (value: unknown, path: string): Record<string, unknown> => {

@@ -5249,7 +5249,7 @@ final class MockApi {
 
   private static void checkProcessingOptions(JsonElement value, String path) throws Failure {
     if (value != null && !value.isJsonNull())
-      rejectUnknownKeys(checkObject(value, path), path, List.of("retainContent", "storeSensitiveMetadata", "features"));
+      rejectUnknownKeys(checkObject(value, path), path, List.of("retainContent", "storeSensitiveMetadata", "detectRepeats", "features"));
   }
 
   private static JsonObject checkObject(JsonElement value, String path) throws Failure {

@@ -29,6 +29,7 @@ use Psr\Http\Message\StreamInterface;
  *     uploaderId?: ?string, policyId?: ?string,
  *     processingOptions?: array{
  *         retainContent?: bool|string|null, storeSensitiveMetadata?: bool|string|null,
+ *         detectRepeats?: bool|string|null,
  *         features?: array{
  *             ocr?: array{enabled: bool|string}|null, personDetection?: array{enabled: bool|string}|null,
  *             faceDetection?: array{

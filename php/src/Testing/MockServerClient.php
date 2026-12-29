@@ -5079,7 +5079,7 @@ final class MockServerClient
     private static function checkProcessingOptions(mixed $value, string $path): void
     {
         if ($value !== null) {
-            self::rejectUnknownKeys(self::checkObject($value, $path), $path, ['retainContent', 'storeSensitiveMetadata', 'features']);
+            self::rejectUnknownKeys(self::checkObject($value, $path), $path, ['retainContent', 'storeSensitiveMetadata', 'detectRepeats', 'features']);
         }
     }
 

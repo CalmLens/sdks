@@ -693,6 +693,13 @@
                         "null"
                       ]
                     },
+                    "detectRepeats": {
+                      "type": [
+                        "boolean",
+                        "string",
+                        "null"
+                      ]
+                    },
                     "features": {
                       "anyOf": [
                         {
@@ -29983,6 +29990,12 @@
           ]
         },
         "storeSensitiveMetadata": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "detectRepeats": {
           "type": [
             "boolean",
             "null"

@@ -2005,7 +2005,7 @@ def _decision_event(asset: Mapping[str, Any], status: str) -> tuple[str, str, li
 
 def _check_processing_options(value: Any, path: str = "processingOptions") -> None:
     if value is not None:
-        _reject_unknown_keys(_check_object(value, path), path, ("retainContent", "storeSensitiveMetadata", "features"))
+        _reject_unknown_keys(_check_object(value, path), path, ("retainContent", "storeSensitiveMetadata", "detectRepeats", "features"))
 
 
 def _uploader_file_types(value: Any) -> list[str] | None:

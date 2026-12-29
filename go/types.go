@@ -842,6 +842,10 @@ type ProcessingOptions struct {
 	// before it is stored, and Content.Metadata leaves out the creator and location. When true, the
 	// image is stored as uploaded.
 	StoreSensitiveMetadata *bool `json:"storeSensitiveMetadata,omitempty"`
+	// DetectRepeats counts this upload towards the project's repeated content signal, which
+	// watches or gives a strike to an author who sends the same or near-identical content again
+	// and again. Off unless true; needs an author ID.
+	DetectRepeats *bool `json:"detectRepeats,omitempty"`
 	// Features chooses optional analyses. Link detection runs unless turned off here; every other
 	// feature is off unless enabled here.
 	Features *ProcessingFeatures `json:"features,omitempty"`
@@ -976,6 +980,7 @@ const (
 type ProcessingOptionsPatch struct {
 	RetainContent          Patch[bool]
 	StoreSensitiveMetadata Patch[bool]
+	DetectRepeats          Patch[bool]
 	Features               Patch[ProcessingFeaturesPatch]
 }
 
@@ -984,6 +989,7 @@ func (p ProcessingOptionsPatch) MarshalJSON() ([]byte, error) {
 	body := map[string]any{}
 	p.RetainContent.put(body, "retainContent")
 	p.StoreSensitiveMetadata.put(body, "storeSensitiveMetadata")
+	p.DetectRepeats.put(body, "detectRepeats")
 	p.Features.put(body, "features")
 	return json.Marshal(body)
 }

@@ -114,6 +114,7 @@ const TYPE_SETTINGS_KEYS = Object.keys({
 const PROCESSING_OPTIONS_KEYS = Object.keys({
   retainContent: true,
   storeSensitiveMetadata: true,
+  detectRepeats: true,
   features: true,
 } satisfies Record<keyof ProcessingOptions, true>);
 

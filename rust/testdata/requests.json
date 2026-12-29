@@ -178726,6 +178726,7 @@
           "processingOptions": {
             "retainContent": true,
             "storeSensitiveMetadata": true,
+            "detectRepeats": true,
             "features": {
               "ocr": {
                 "enabled": true
@@ -178801,6 +178802,7 @@
           "processingOptions": {
             "retainContent": true,
             "storeSensitiveMetadata": true,
+            "detectRepeats": true,
             "features": {
               "ocr": {
                 "enabled": true
@@ -178876,6 +178878,7 @@
           "processingOptions": {
             "retainContent": true,
             "storeSensitiveMetadata": true,
+            "detectRepeats": true,
             "features": {
               "ocr": {
                 "enabled": true
@@ -178951,6 +178954,7 @@
       "processingOptions": {
         "retainContent": true,
         "storeSensitiveMetadata": true,
+        "detectRepeats": true,
         "features": {
           "ocr": {
             "enabled": true
@@ -179022,6 +179026,7 @@
       "processingOptions": {
         "retainContent": true,
         "storeSensitiveMetadata": true,
+        "detectRepeats": true,
         "features": {
           "ocr": {
             "enabled": true
@@ -179093,6 +179098,7 @@
       "processingOptions": {
         "retainContent": true,
         "storeSensitiveMetadata": true,
+        "detectRepeats": true,
         "features": {
           "ocr": {
             "enabled": true
@@ -179188,6 +179194,7 @@
       "processingOptions": {
         "retainContent": true,
         "storeSensitiveMetadata": true,
+        "detectRepeats": true,
         "features": {
           "ocr": {
             "enabled": true
@@ -179283,6 +179290,7 @@
       "processingOptions": {
         "retainContent": true,
         "storeSensitiveMetadata": true,
+        "detectRepeats": true,
         "features": {
           "ocr": {
             "enabled": true
@@ -179378,6 +179386,7 @@
       "processingOptions": {
         "retainContent": true,
         "storeSensitiveMetadata": true,
+        "detectRepeats": true,
         "features": {
           "ocr": {
             "enabled": true
@@ -179458,6 +179467,7 @@
       "processingOptions": {
         "retainContent": true,
         "storeSensitiveMetadata": true,
+        "detectRepeats": true,
         "features": {
           "ocr": {
             "enabled": true
@@ -179538,6 +179548,7 @@
       "processingOptions": {
         "retainContent": true,
         "storeSensitiveMetadata": true,
+        "detectRepeats": true,
         "features": {
           "ocr": {
             "enabled": true
@@ -179618,6 +179629,7 @@
       "processingOptions": {
         "retainContent": true,
         "storeSensitiveMetadata": true,
+        "detectRepeats": true,
         "features": {
           "ocr": {
             "enabled": true
@@ -179727,6 +179739,7 @@
           "processingOptions": {
             "retainContent": true,
             "storeSensitiveMetadata": true,
+            "detectRepeats": true,
             "features": {
               "ocr": {
                 "enabled": true
@@ -179838,6 +179851,7 @@
           "processingOptions": {
             "retainContent": true,
             "storeSensitiveMetadata": true,
+            "detectRepeats": true,
             "features": {
               "ocr": {
                 "enabled": true
@@ -179949,6 +179963,7 @@
           "processingOptions": {
             "retainContent": true,
             "storeSensitiveMetadata": true,
+            "detectRepeats": true,
             "features": {
               "ocr": {
                 "enabled": true
@@ -188173,6 +188188,7 @@
       "processingOptions": {
         "retainContent": true,
         "storeSensitiveMetadata": true,
+        "detectRepeats": true,
         "features": {
           "ocr": {
             "enabled": true
@@ -188213,6 +188229,7 @@
         "processingOptions": {
           "retainContent": true,
           "storeSensitiveMetadata": true,
+          "detectRepeats": true,
           "features": {
             "ocr": {
               "enabled": true
@@ -188335,6 +188352,7 @@
       "processingOptions": {
         "retainContent": true,
         "storeSensitiveMetadata": true,
+        "detectRepeats": true,
         "features": {
           "ocr": {
             "enabled": true
@@ -188375,6 +188393,7 @@
         "processingOptions": {
           "retainContent": true,
           "storeSensitiveMetadata": true,
+          "detectRepeats": true,
           "features": {
             "ocr": {
               "enabled": true
@@ -188497,6 +188516,7 @@
       "processingOptions": {
         "retainContent": true,
         "storeSensitiveMetadata": true,
+        "detectRepeats": true,
         "features": {
           "ocr": {
             "enabled": true
@@ -188537,6 +188557,7 @@
         "processingOptions": {
           "retainContent": true,
           "storeSensitiveMetadata": true,
+          "detectRepeats": true,
           "features": {
             "ocr": {
               "enabled": true
@@ -190787,6 +190808,7 @@
       "processingOptions": {
         "retainContent": true,
         "storeSensitiveMetadata": true,
+        "detectRepeats": true,
         "features": {
           "ocr": {
             "enabled": true
@@ -190827,6 +190849,7 @@
         "processingOptions": {
           "retainContent": true,
           "storeSensitiveMetadata": true,
+          "detectRepeats": true,
           "features": {
             "ocr": {
               "enabled": true
@@ -190965,6 +190988,7 @@
       "processingOptions": {
         "retainContent": true,
         "storeSensitiveMetadata": true,
+        "detectRepeats": true,
         "features": {
           "ocr": {
             "enabled": true
@@ -191005,6 +191029,7 @@
         "processingOptions": {
           "retainContent": true,
           "storeSensitiveMetadata": true,
+          "detectRepeats": true,
           "features": {
             "ocr": {
               "enabled": true
@@ -191143,6 +191168,7 @@
       "processingOptions": {
         "retainContent": true,
         "storeSensitiveMetadata": true,
+        "detectRepeats": true,
         "features": {
           "ocr": {
             "enabled": true
@@ -191183,6 +191209,7 @@
         "processingOptions": {
           "retainContent": true,
           "storeSensitiveMetadata": true,
+          "detectRepeats": true,
           "features": {
             "ocr": {
               "enabled": true
@@ -193922,6 +193949,7 @@
       "processingOptions": {
         "retainContent": true,
         "storeSensitiveMetadata": true,
+        "detectRepeats": true,
         "features": {
           "ocr": {
             "enabled": true
@@ -193990,6 +194018,7 @@
         "processingOptions": {
           "retainContent": true,
           "storeSensitiveMetadata": true,
+          "detectRepeats": true,
           "features": {
             "ocr": {
               "enabled": true
@@ -194130,6 +194159,7 @@
       "processingOptions": {
         "retainContent": true,
         "storeSensitiveMetadata": true,
+        "detectRepeats": true,
         "features": {
           "ocr": {
             "enabled": true
@@ -194198,6 +194228,7 @@
         "processingOptions": {
           "retainContent": true,
           "storeSensitiveMetadata": true,
+          "detectRepeats": true,
           "features": {
             "ocr": {
               "enabled": true
@@ -194338,6 +194369,7 @@
       "processingOptions": {
         "retainContent": true,
         "storeSensitiveMetadata": true,
+        "detectRepeats": true,
         "features": {
           "ocr": {
             "enabled": true
@@ -194406,6 +194438,7 @@
         "processingOptions": {
           "retainContent": true,
           "storeSensitiveMetadata": true,
+          "detectRepeats": true,
           "features": {
             "ocr": {
               "enabled": true
@@ -221066,6 +221099,7 @@
       "processingOptions": {
         "retainContent": true,
         "storeSensitiveMetadata": true,
+        "detectRepeats": true,
         "features": {
           "ocr": {
             "enabled": true
@@ -221115,6 +221149,7 @@
         "processingOptions": {
           "retainContent": true,
           "storeSensitiveMetadata": true,
+          "detectRepeats": true,
           "features": {
             "ocr": {
               "enabled": true
@@ -221192,6 +221227,7 @@
       "processingOptions": {
         "retainContent": true,
         "storeSensitiveMetadata": true,
+        "detectRepeats": true,
         "features": {
           "ocr": {
             "enabled": true
@@ -221241,6 +221277,7 @@
         "processingOptions": {
           "retainContent": true,
           "storeSensitiveMetadata": true,
+          "detectRepeats": true,
           "features": {
             "ocr": {
               "enabled": true
@@ -221318,6 +221355,7 @@
       "processingOptions": {
         "retainContent": true,
         "storeSensitiveMetadata": true,
+        "detectRepeats": true,
         "features": {
           "ocr": {
             "enabled": true
@@ -221367,6 +221405,7 @@
         "processingOptions": {
           "retainContent": true,
           "storeSensitiveMetadata": true,
+          "detectRepeats": true,
           "features": {
             "ocr": {
               "enabled": true
@@ -222342,6 +222381,7 @@
       "processingOptions": {
         "retainContent": true,
         "storeSensitiveMetadata": true,
+        "detectRepeats": true,
         "features": {
           "ocr": {
             "enabled": true
@@ -222383,6 +222423,7 @@
         "processingOptions": {
           "retainContent": true,
           "storeSensitiveMetadata": true,
+          "detectRepeats": true,
           "features": {
             "ocr": {
               "enabled": true
@@ -222453,6 +222494,7 @@
       "processingOptions": {
         "retainContent": true,
         "storeSensitiveMetadata": true,
+        "detectRepeats": true,
         "features": {
           "ocr": {
             "enabled": true
@@ -222494,6 +222536,7 @@
         "processingOptions": {
           "retainContent": true,
           "storeSensitiveMetadata": true,
+          "detectRepeats": true,
           "features": {
             "ocr": {
               "enabled": true
@@ -222564,6 +222607,7 @@
       "processingOptions": {
         "retainContent": true,
         "storeSensitiveMetadata": true,
+        "detectRepeats": true,
         "features": {
           "ocr": {
             "enabled": true
@@ -222605,6 +222649,7 @@
         "processingOptions": {
           "retainContent": true,
           "storeSensitiveMetadata": true,
+          "detectRepeats": true,
           "features": {
             "ocr": {
               "enabled": true
@@ -222948,6 +222993,7 @@
           "processingOptions": {
             "retainContent": true,
             "storeSensitiveMetadata": true,
+            "detectRepeats": true,
             "features": {
               "ocr": {
                 "enabled": true
@@ -223009,6 +223055,7 @@
             "processingOptions": {
               "retainContent": true,
               "storeSensitiveMetadata": true,
+              "detectRepeats": true,
               "features": {
                 "ocr": {
                   "enabled": true
@@ -223126,6 +223173,7 @@
           "processingOptions": {
             "retainContent": true,
             "storeSensitiveMetadata": true,
+            "detectRepeats": true,
             "features": {
               "ocr": {
                 "enabled": true
@@ -223187,6 +223235,7 @@
             "processingOptions": {
               "retainContent": true,
               "storeSensitiveMetadata": true,
+              "detectRepeats": true,
               "features": {
                 "ocr": {
                   "enabled": true
@@ -223304,6 +223353,7 @@
           "processingOptions": {
             "retainContent": true,
             "storeSensitiveMetadata": true,
+            "detectRepeats": true,
             "features": {
               "ocr": {
                 "enabled": true
@@ -223365,6 +223415,7 @@
             "processingOptions": {
               "retainContent": true,
               "storeSensitiveMetadata": true,
+              "detectRepeats": true,
               "features": {
                 "ocr": {
                   "enabled": true

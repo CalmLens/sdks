@@ -9,6 +9,7 @@ import java.util.Optional;
 public final class ProcessingOptions extends CalmLensObject {
   private Boolean retainContent;
   private Boolean storeSensitiveMetadata;
+  private Boolean detectRepeats;
   private ProcessingFeatures features;
 
   private ProcessingOptions() {}
@@ -20,6 +21,8 @@ public final class ProcessingOptions extends CalmLensObject {
   public Optional<Boolean> getStoreSensitiveMetadata() { return Optional.ofNullable(storeSensitiveMetadata); }
 
   /** @return optional analyses to run, such as OCR; empty when the API sends none */
+  public Optional<Boolean> getDetectRepeats() { return Optional.ofNullable(detectRepeats); }
+
   public Optional<ProcessingFeatures> getFeatures() { return Optional.ofNullable(features); }
 
 }

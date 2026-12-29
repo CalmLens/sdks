@@ -510,6 +510,10 @@ class ProcessingOptions(CalmLensObject):
     #: and ``content.metadata`` leaves out the creator and location. When true, the image is stored as
     #: uploaded.
     store_sensitive_metadata: Optional[bool]
+    #: Counts this upload towards the project's repeated content signal, which watches or gives
+    #: a strike to an author who sends the same or near-identical content again and again. Off
+    #: unless true; needs an author ID.
+    detect_repeats: Optional[bool]
     features: Optional[ProcessingFeatures]
 
 
@@ -521,6 +525,10 @@ class ProcessingParams(TypedDict, total=False):
     #: and ``content.metadata`` leaves out the creator and location. When true, the image is stored as
     #: uploaded.
     store_sensitive_metadata: Optional[bool]
+    #: Counts this upload towards the project's repeated content signal, which watches or gives
+    #: a strike to an author who sends the same or near-identical content again and again. Off
+    #: unless true; needs an author ID.
+    detect_repeats: Optional[bool]
     features: Optional[ProcessingFeaturesParams]
 
 

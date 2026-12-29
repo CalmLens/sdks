@@ -45,7 +45,8 @@ namespace CalmLens;
  *     allowances: list<PolicyRuleParams>, restrictions: list<PolicyRuleParams>, action: PolicyAction, mask?: bool,
  * }
  * @phpstan-type ProcessingOptionsParams array{
- *     retainContent?: ?bool, storeSensitiveMetadata?: ?bool, features?: ?ProcessingFeaturesParams,
+ *     retainContent?: ?bool, storeSensitiveMetadata?: ?bool, detectRepeats?: ?bool,
+ *     features?: ?ProcessingFeaturesParams,
  * }
  * @phpstan-type UploaderTypeSettingsParams array{maxSizeInBytes?: int}
  * @phpstan-type UploaderByTypeParams array<string, UploaderTypeSettingsParams>

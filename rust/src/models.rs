@@ -885,6 +885,11 @@ pub struct ProcessingOptions {
     /// uploaded.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub store_sensitive_metadata: Option<bool>,
+    /// Counts this upload towards the project's repeated content signal, which watches or gives
+    /// a strike to an author who sends the same or near-identical content again and again. Off
+    /// unless true; needs an author ID.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub detect_repeats: Option<bool>,
     /// Optional analyses to run, keyed by feature. Link detection runs unless turned off; every
     /// other feature is off unless enabled.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -909,6 +914,13 @@ impl ProcessingOptions {
     /// uploaded.
     pub fn store_sensitive_metadata(mut self, value: bool) -> Self {
         self.store_sensitive_metadata = Some(value);
+        self
+    }
+    /// Counts this upload towards the project's repeated content signal, which watches or gives
+    /// a strike to an author who sends the same or near-identical content again and again. Off
+    /// unless true; needs an author ID.
+    pub fn detect_repeats(mut self, value: bool) -> Self {
+        self.detect_repeats = Some(value);
         self
     }
     /// Optional analyses to run, keyed by feature. Link detection runs unless turned off; every
@@ -1037,6 +1049,11 @@ pub struct ProcessingOptionsPatch {
     /// clears it.
     #[serde(default, skip_serializing_if = "Patch::is_missing")]
     pub store_sensitive_metadata: Patch<bool>,
+    /// Counts this upload towards the project's repeated content signal, which watches or gives
+    /// a strike to an author who sends the same or near-identical content again and again. Off
+    /// unless true; needs an author ID.
+    #[serde(default, skip_serializing_if = "Patch::is_missing")]
+    pub detect_repeats: Patch<bool>,
     /// Optional analyses to run, keyed by feature; [`Patch::Null`] clears them.
     #[serde(default, skip_serializing_if = "Patch::is_missing")]
     pub features: Patch<ProcessingFeaturesPatch>,
@@ -1066,6 +1083,18 @@ impl ProcessingOptionsPatch {
         self.store_sensitive_metadata = Patch::Null;
         self
     }
+    /// Counts this upload towards the project's repeated content signal, which watches or gives
+    /// a strike to an author who sends the same or near-identical content again and again. Off
+    /// unless true; needs an author ID.
+    pub fn detect_repeats(mut self, value: bool) -> Self {
+        self.detect_repeats = Patch::Value(value);
+        self
+    }
+    /// Clears `detect_repeats` (sends `null`).
+    pub fn clear_detect_repeats(mut self) -> Self {
+        self.detect_repeats = Patch::Null;
+        self
+    }
     /// Optional analyses to run, keyed by feature.
     pub fn features(mut self, value: impl Into<ProcessingFeaturesPatch>) -> Self {
         self.features = Patch::Value(value.into());
@@ -1084,6 +1113,7 @@ impl From<ProcessingOptions> for ProcessingOptionsPatch {
             store_sensitive_metadata: options
                 .store_sensitive_metadata
                 .map_or(Patch::Missing, Patch::Value),
+            detect_repeats: options.detect_repeats.map_or(Patch::Missing, Patch::Value),
             features: options
                 .features
                 .map_or(Patch::Missing, |features| Patch::Value(features.into())),

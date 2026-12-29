@@ -153,7 +153,7 @@ final class MockValidationMessages {
       "Too small: expected string to have >=1 characters",
       "Unknown transform option.",
       "Unrecognized key: \"{key}\"",
-      "Unrecognized processing option \"{key}\". Use processingOptions.retainContent to keep (true) or delete (false) the upload after processing. Other options are storeSensitiveMetadata and features.",
+      "Unrecognized processing option \"{key}\". Use processingOptions.retainContent to keep (true) or delete (false) the upload after processing. Other options are storeSensitiveMetadata, detectRepeats and features.",
       "Up to 100 tags",
       "Use 3 to 60 lowercase letters and numbers, with hyphens between words",
       "Use a PDQ hash of 64 hexadecimal characters",
@@ -302,6 +302,7 @@ final class MockValidationMessages {
       index.put("assets.create policyId validation/invalid-type", 24);
       index.put("assets.create processingOptions validation/invalid-type", 22);
       index.put("assets.create processingOptions validation/unknown-field", 132);
+      index.put("assets.create processingOptions.detectRepeats validation/invalid-value", 16);
       index.put("assets.create processingOptions.features validation/invalid-type", 22);
       index.put("assets.create processingOptions.features validation/unknown-field", 131);
       index.put("assets.create processingOptions.features.autoTagging validation/invalid-type", 22);
@@ -596,12 +597,12 @@ final class MockValidationMessages {
       index.put("domains.create hostname validation/invalid-type", 24);
       index.put("domains.create hostname validation/too-big", 112);
       index.put("domains.create sharedPages validation/invalid-type", 20);
-      index.put("domains.list  validation/unknown-field", 131);
     }
   }
 
   private static final class Keys1 {
     static void add(Map<String, Integer> index) {
+      index.put("domains.list  validation/unknown-field", 131);
       index.put("domains.list cursor validation/invalid-type", 24);
       index.put("domains.list cursor validation/too-big", 121);
       index.put("domains.list cursor validation/too-small", 129);
@@ -1001,12 +1002,12 @@ final class MockValidationMessages {
       index.put("policies.create settings.categorySettings.personal-information.allowances.*.name validation/too-big", 120);
       index.put("policies.create settings.categorySettings.personal-information.allowances.*.name validation/too-small", 129);
       index.put("policies.create settings.categorySettings.personal-information.allowances.*.unless validation/invalid-type", 19);
-      index.put("policies.create settings.categorySettings.personal-information.allowances.*.unless validation/too-big", 84);
     }
   }
 
   private static final class Keys2 {
     static void add(Map<String, Integer> index) {
+      index.put("policies.create settings.categorySettings.personal-information.allowances.*.unless validation/too-big", 84);
       index.put("policies.create settings.categorySettings.personal-information.allowances.*.unless validation/too-small", 123);
       index.put("policies.create settings.categorySettings.personal-information.allowances.*.unless.* validation/invalid-value", 51);
       index.put("policies.create settings.categorySettings.personal-information.allowances.*.when validation/invalid-type", 19);
@@ -1406,12 +1407,12 @@ final class MockValidationMessages {
       index.put("posts.update featured validation/invalid-type", 20);
       index.put("posts.update revision validation/invalid-type", 26);
       index.put("posts.update revision validation/too-small", 126);
-      index.put("projects.replaceSettings  validation/invalid-type", 22);
     }
   }
 
   private static final class Keys3 {
     static void add(Map<String, Integer> index) {
+      index.put("projects.replaceSettings  validation/invalid-type", 22);
       index.put("projects.replaceSettings  validation/unknown-field", 131);
       index.put("projects.replaceSettings revision validation/invalid-type", 26);
       index.put("projects.replaceSettings revision validation/too-small", 124);
@@ -1811,12 +1812,12 @@ final class MockValidationMessages {
       index.put("threads.list keys.* validation/invalid-type", 24);
       index.put("threads.list keys.* validation/too-big", 113);
       index.put("threads.list keys.* validation/too-small", 129);
-      index.put("threads.list memberId validation/invalid-type", 24);
     }
   }
 
   private static final class Keys4 {
     static void add(Map<String, Integer> index) {
+      index.put("threads.list memberId validation/invalid-type", 24);
       index.put("threads.list memberId validation/too-big", 113);
       index.put("threads.list memberId validation/too-small", 129);
       index.put("threads.list namespace validation/invalid-type", 24);
@@ -1893,6 +1894,7 @@ final class MockValidationMessages {
       index.put("uploaders.create policyId validation/invalid-type", 24);
       index.put("uploaders.create processingOptions validation/invalid-type", 22);
       index.put("uploaders.create processingOptions validation/unknown-field", 132);
+      index.put("uploaders.create processingOptions.detectRepeats validation/invalid-type", 20);
       index.put("uploaders.create processingOptions.features validation/invalid-type", 22);
       index.put("uploaders.create processingOptions.features validation/unknown-field", 131);
       index.put("uploaders.create processingOptions.features.autoTagging validation/invalid-type", 22);
@@ -1976,6 +1978,7 @@ final class MockValidationMessages {
       index.put("uploaders.ensure uploaders.*.policyId validation/invalid-type", 24);
       index.put("uploaders.ensure uploaders.*.processingOptions validation/invalid-type", 22);
       index.put("uploaders.ensure uploaders.*.processingOptions validation/unknown-field", 132);
+      index.put("uploaders.ensure uploaders.*.processingOptions.detectRepeats validation/invalid-type", 20);
       index.put("uploaders.ensure uploaders.*.processingOptions.features validation/invalid-type", 22);
       index.put("uploaders.ensure uploaders.*.processingOptions.features validation/unknown-field", 131);
       index.put("uploaders.ensure uploaders.*.processingOptions.features.autoTagging validation/invalid-type", 22);
@@ -2058,6 +2061,7 @@ final class MockValidationMessages {
       index.put("uploaders.update policyId validation/invalid-type", 24);
       index.put("uploaders.update processingOptions validation/invalid-type", 22);
       index.put("uploaders.update processingOptions validation/unknown-field", 132);
+      index.put("uploaders.update processingOptions.detectRepeats validation/invalid-type", 20);
       index.put("uploaders.update processingOptions.features validation/invalid-type", 22);
       index.put("uploaders.update processingOptions.features validation/unknown-field", 131);
       index.put("uploaders.update processingOptions.features.autoTagging validation/invalid-type", 22);

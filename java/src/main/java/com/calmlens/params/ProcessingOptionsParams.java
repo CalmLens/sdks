@@ -8,12 +8,14 @@ import org.jspecify.annotations.Nullable;
 public final class ProcessingOptionsParams extends ApiParams {
   private final @Nullable Patch<Boolean> retainContent;
   private final @Nullable Patch<Boolean> storeSensitiveMetadata;
+  private final @Nullable Patch<Boolean> detectRepeats;
   private final @Nullable Patch<ProcessingFeaturesParams> features;
 
   private ProcessingOptionsParams(Builder builder) {
     super(builder);
     this.retainContent = builder.retainContent;
     this.storeSensitiveMetadata = builder.storeSensitiveMetadata;
+    this.detectRepeats = builder.detectRepeats;
     this.features = builder.features;
   }
 
@@ -26,6 +28,8 @@ public final class ProcessingOptionsParams extends ApiParams {
   /** @return whether to keep sensitive file metadata, such as location: empty when unset; a cleared option is sent as null (see {@link #isCleared(String)}) */
   public java.util.Optional<Boolean> getStoreSensitiveMetadata() { return java.util.Optional.ofNullable(storeSensitiveMetadata == null ? null : storeSensitiveMetadata.get()); }
 
+  public java.util.Optional<Boolean> getDetectRepeats() { return java.util.Optional.ofNullable(detectRepeats == null ? null : detectRepeats.get()); }
+
   /** @return which processing features run: empty when unset; a cleared option is sent as null (see {@link #isCleared(String)}) */
   public java.util.Optional<ProcessingFeaturesParams> getFeatures() { return java.util.Optional.ofNullable(features == null ? null : features.get()); }
 
@@ -33,12 +37,13 @@ public final class ProcessingOptionsParams extends ApiParams {
    * @param name an option's API name
    * @return whether the option is cleared: sent as null
    */
-  public boolean isCleared(String name) { return (name.equals("retainContent") && retainContent != null && retainContent.isClear()) || (name.equals("storeSensitiveMetadata") && storeSensitiveMetadata != null && storeSensitiveMetadata.isClear()) || (name.equals("features") && features != null && features.isClear()); }
+  public boolean isCleared(String name) { return (name.equals("retainContent") && retainContent != null && retainContent.isClear()) || (name.equals("storeSensitiveMetadata") && storeSensitiveMetadata != null && storeSensitiveMetadata.isClear()) || (name.equals("detectRepeats") && detectRepeats != null && detectRepeats.isClear()) || (name.equals("features") && features != null && features.isClear()); }
 
   /** Builds {@link ProcessingOptionsParams}. */
   public static final class Builder extends ApiParams.Builder<Builder> {
     private @Nullable Patch<Boolean> retainContent;
     private @Nullable Patch<Boolean> storeSensitiveMetadata;
+    private @Nullable Patch<Boolean> detectRepeats;
     private @Nullable Patch<ProcessingFeaturesParams> features;
 
     private Builder() {}
@@ -63,11 +68,24 @@ public final class ProcessingOptionsParams extends ApiParams {
     public Builder setStoreSensitiveMetadata(@Nullable Boolean value) { this.storeSensitiveMetadata = value == null ? null : Patch.value(value); return this; }
 
     /**
+     * @param value whether this upload counts towards the project's repeated content signal; null unsets it
+     * @return this builder
+     */
+    public Builder setDetectRepeats(@Nullable Boolean value) { this.detectRepeats = value == null ? null : Patch.value(value); return this; }
+
+    /**
      * Sends null for storeSensitiveMetadata, clearing it.
      *
      * @return this builder
      */
     public Builder clearStoreSensitiveMetadata() { this.storeSensitiveMetadata = Patch.clear(); return this; }
+
+    /**
+     * Sends null for detectRepeats, clearing it.
+     *
+     * @return this builder
+     */
+    public Builder clearDetectRepeats() { this.detectRepeats = Patch.clear(); return this; }
 
     /**
      * @param value which processing features run; null unsets it

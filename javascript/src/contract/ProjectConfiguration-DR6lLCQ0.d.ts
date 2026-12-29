@@ -1,4 +1,4 @@
-import { u as AssetMetadataValue } from "./Asset-Bku6RDvT.js";
+import { u as AssetMetadataValue } from "./Asset-CdcAfftz.js";
 import * as zod from "zod";
 declare const METADATA_FIELD_DEFINITION_SCHEMA: zod.ZodObject<{
   id: zod.ZodString;
@@ -51,6 +51,7 @@ declare const PUBLIC_UPLOADER_SCHEMA: zod.ZodObject<{
   processingOptions: zod.ZodOptional<zod.ZodNullable<zod.ZodObject<{
     retainContent: zod.ZodOptional<zod.ZodNullable<zod.ZodBoolean>>;
     storeSensitiveMetadata: zod.ZodOptional<zod.ZodNullable<zod.ZodBoolean>>;
+    detectRepeats: zod.ZodOptional<zod.ZodNullable<zod.ZodBoolean>>;
     features: zod.ZodOptional<zod.ZodNullable<zod.ZodObject<{
       ocr: zod.ZodOptional<zod.ZodNullable<zod.ZodObject<{
         enabled: zod.ZodBoolean;
@@ -122,6 +123,7 @@ declare const ENSURE_UPLOADER_SCHEMA: zod.ZodObject<{
   processingOptions: zod.ZodOptional<zod.ZodNullable<zod.ZodObject<{
     retainContent: zod.ZodOptional<zod.ZodNullable<zod.ZodBoolean>>;
     storeSensitiveMetadata: zod.ZodOptional<zod.ZodNullable<zod.ZodBoolean>>;
+    detectRepeats: zod.ZodOptional<zod.ZodNullable<zod.ZodBoolean>>;
     features: zod.ZodOptional<zod.ZodNullable<zod.ZodObject<{
       ocr: zod.ZodOptional<zod.ZodNullable<zod.ZodObject<{
         enabled: zod.ZodBoolean;
@@ -187,6 +189,7 @@ declare const CREATE_UPLOADER_BODY_SCHEMA: zod.ZodObject<{
   processingOptions: zod.ZodOptional<zod.ZodNullable<zod.ZodObject<{
     retainContent: zod.ZodOptional<zod.ZodNullable<zod.ZodBoolean>>;
     storeSensitiveMetadata: zod.ZodOptional<zod.ZodNullable<zod.ZodBoolean>>;
+    detectRepeats: zod.ZodOptional<zod.ZodNullable<zod.ZodBoolean>>;
     features: zod.ZodOptional<zod.ZodNullable<zod.ZodObject<{
       ocr: zod.ZodOptional<zod.ZodNullable<zod.ZodObject<{
         enabled: zod.ZodBoolean;
@@ -252,6 +255,7 @@ declare const UPDATE_UPLOADER_BODY_SCHEMA: zod.ZodObject<{
   processingOptions: zod.ZodOptional<zod.ZodNullable<zod.ZodOptional<zod.ZodNullable<zod.ZodObject<{
     retainContent: zod.ZodOptional<zod.ZodNullable<zod.ZodBoolean>>;
     storeSensitiveMetadata: zod.ZodOptional<zod.ZodNullable<zod.ZodBoolean>>;
+    detectRepeats: zod.ZodOptional<zod.ZodNullable<zod.ZodBoolean>>;
     features: zod.ZodOptional<zod.ZodNullable<zod.ZodObject<{
       ocr: zod.ZodOptional<zod.ZodNullable<zod.ZodObject<{
         enabled: zod.ZodBoolean;

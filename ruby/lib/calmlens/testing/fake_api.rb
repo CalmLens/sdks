@@ -4166,7 +4166,7 @@ module CalmLens
         return if value.nil?
 
         check_object(value, path)
-        reject_unknown_keys(value, path, %w[retainContent storeSensitiveMetadata features])
+        reject_unknown_keys(value, path, %w[retainContent storeSensitiveMetadata detectRepeats features])
       end
 
       def check_object(value, path)

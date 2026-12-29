@@ -1441,6 +1441,7 @@ type T_shared_88 = {
 type T_shared_87 = {
   retainContent?: boolean | null;
   storeSensitiveMetadata?: boolean | null;
+  detectRepeats?: boolean | null;
   features?: T_shared_88 | null;
 };
 type T_shared_86 = {
@@ -1695,6 +1696,7 @@ export function checkTypes(): void {
         processingOptions?: {
           retainContent?: boolean | string | null;
           storeSensitiveMetadata?: boolean | string | null;
+          detectRepeats?: boolean | string | null;
           features?: {
             ocr?: { enabled: boolean | string } | null;
             personDetection?: { enabled: boolean | string } | null;

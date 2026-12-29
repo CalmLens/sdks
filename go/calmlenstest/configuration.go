@@ -986,5 +986,5 @@ func checkProcessingOptions(value any, path string) error {
 	if err != nil {
 		return err
 	}
-	return rejectUnknownKeys(options, path, []string{"retainContent", "storeSensitiveMetadata", "features"})
+	return rejectUnknownKeys(options, path, []string{"retainContent", "storeSensitiveMetadata", "detectRepeats", "features"})
 }

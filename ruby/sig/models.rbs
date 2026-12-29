@@ -750,6 +750,7 @@ module CalmLens
   class Uploader::ProcessingOptions < Model
     def retain_content: () -> bool?
     def store_sensitive_metadata: () -> bool?
+    def detect_repeats: () -> bool?
     def features: () -> Uploader::ProcessingOptions::Features?
   end
   class Uploader::TypeSettings < Model

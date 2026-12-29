@@ -977,6 +977,7 @@ module CalmLens
   Uploader::ProcessingOptions.declare(
     retain_content: ["retainContent", nil],
     store_sensitive_metadata: ["storeSensitiveMetadata", nil],
+    detect_repeats: ["detectRepeats", nil],
     features: ["features", [:model, "CalmLens::Uploader::ProcessingOptions::Features"]]
   )
 
