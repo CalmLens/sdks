@@ -222,7 +222,7 @@ export const resolveThemeColors = (theme: ThemeInput, scheme: ColorScheme): Them
 };
 
 /**
- * The `--calmlens-site-*` custom properties the widgets set for `theme` in `scheme`, which their
+ * The `--calmlens-theme-*` custom properties the widgets set for `theme` in `scheme`, which their
  * stylesheets read; the portal's preview sets the same ones.
  */
 export const themeProperties = (
@@ -233,35 +233,35 @@ export const themeProperties = (
 ): Record<string, string> => {
   const colors = resolveThemeColors(theme, scheme);
   return {
-    "--calmlens-site-background": colors.background,
-    "--calmlens-site-surface": colors.surface,
-    "--calmlens-site-text": colors.text,
-    "--calmlens-site-muted": colors.muted,
-    "--calmlens-site-border": colors.border,
-    "--calmlens-site-control-border": colors.controlBorder,
-    "--calmlens-site-primary": colors.primary,
-    "--calmlens-site-primary-text": colors.primaryText,
-    "--calmlens-site-link": colors.link,
-    "--calmlens-site-focus-ring": colors.focusRing,
-    "--calmlens-site-danger": colors.danger,
-    "--calmlens-site-radius": `${theme.radius ?? DEFAULT_RADIUS}px`,
-    ...(font ? { "--calmlens-site-font": font.stack } : {}),
+    "--calmlens-theme-background": colors.background,
+    "--calmlens-theme-surface": colors.surface,
+    "--calmlens-theme-text": colors.text,
+    "--calmlens-theme-muted": colors.muted,
+    "--calmlens-theme-border": colors.border,
+    "--calmlens-theme-control-border": colors.controlBorder,
+    "--calmlens-theme-primary": colors.primary,
+    "--calmlens-theme-primary-text": colors.primaryText,
+    "--calmlens-theme-link": colors.link,
+    "--calmlens-theme-focus-ring": colors.focusRing,
+    "--calmlens-theme-danger": colors.danger,
+    "--calmlens-theme-radius": `${theme.radius ?? DEFAULT_RADIUS}px`,
+    ...(font ? { "--calmlens-theme-font": font.stack } : {}),
   };
 };
 
 /** Every property `themeProperties` can set, to clear a theme. */
 export const THEME_PROPERTY_NAMES = [
-  "--calmlens-site-background",
-  "--calmlens-site-surface",
-  "--calmlens-site-text",
-  "--calmlens-site-muted",
-  "--calmlens-site-border",
-  "--calmlens-site-control-border",
-  "--calmlens-site-primary",
-  "--calmlens-site-primary-text",
-  "--calmlens-site-link",
-  "--calmlens-site-focus-ring",
-  "--calmlens-site-danger",
-  "--calmlens-site-radius",
-  "--calmlens-site-font",
+  "--calmlens-theme-background",
+  "--calmlens-theme-surface",
+  "--calmlens-theme-text",
+  "--calmlens-theme-muted",
+  "--calmlens-theme-border",
+  "--calmlens-theme-control-border",
+  "--calmlens-theme-primary",
+  "--calmlens-theme-primary-text",
+  "--calmlens-theme-link",
+  "--calmlens-theme-focus-ring",
+  "--calmlens-theme-danger",
+  "--calmlens-theme-radius",
+  "--calmlens-theme-font",
 ] as const;

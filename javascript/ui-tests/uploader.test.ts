@@ -638,8 +638,8 @@ for (const binding of BINDINGS) {
       });
       const uploader = mounted.container.querySelector<HTMLElement>('[data-cl-widget="uploader"]')!;
       await waitFor(() => expect(uploader.dataset.clScheme).toBe("dark"));
-      expect(uploader.style.getPropertyValue("--calmlens-site-primary")).toBe("#ff6600");
-      expect(uploader.style.getPropertyValue("--calmlens-site-radius")).toBe("4px");
+      expect(uploader.style.getPropertyValue("--calmlens-theme-primary")).toBe("#ff6600");
+      expect(uploader.style.getPropertyValue("--calmlens-theme-radius")).toBe("4px");
     });
 
     /** An uploader on a mock site drawn in a dark theme, and the props that upload through it. */
@@ -676,8 +676,8 @@ for (const binding of BINDINGS) {
       const uploader = mounted.container.querySelector<HTMLElement>('[data-cl-widget="uploader"]')!;
 
       await waitFor(() => expect(uploader.dataset.clScheme).toBe("dark"));
-      expect(uploader.style.getPropertyValue("--calmlens-site-primary")).toBe("#ff6600");
-      expect(uploader.style.getPropertyValue("--calmlens-site-radius")).toBe("4px");
+      expect(uploader.style.getPropertyValue("--calmlens-theme-primary")).toBe("#ff6600");
+      expect(uploader.style.getPropertyValue("--calmlens-theme-radius")).toBe("4px");
     });
 
     it("keeps its own look with theme null", async () => {
@@ -686,7 +686,7 @@ for (const binding of BINDINGS) {
       await new Promise((resolve) => setTimeout(resolve, 50));
 
       expect(uploader.dataset.clScheme).toBeUndefined();
-      expect(uploader.style.getPropertyValue("--calmlens-site-primary")).toBe("");
+      expect(uploader.style.getPropertyValue("--calmlens-theme-primary")).toBe("");
     });
 
     it("draws its site's theme in the font it's given", async () => {
@@ -699,7 +699,7 @@ for (const binding of BINDINGS) {
       const uploader = mounted.container.querySelector<HTMLElement>('[data-cl-widget="uploader"]')!;
 
       await waitFor(() => expect(uploader.dataset.clScheme).toBe("dark"));
-      expect(uploader.style.getPropertyValue("--calmlens-site-font")).toBe('"Lora", serif');
+      expect(uploader.style.getPropertyValue("--calmlens-theme-font")).toBe('"Lora", serif');
       await waitFor(() =>
         expect(document.head.querySelector(`link[href="${stylesheet}"]`)).not.toBeNull(),
       );

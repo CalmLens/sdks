@@ -105,7 +105,7 @@ String _property(String widget, String option) => switch (option) {
 const _variables = {
   'accent': '--calmlens-primary',
   'accentText': '--calmlens-primary-text',
-  'text': '--calmlens-site-text',
+  'text': '--calmlens-theme-text',
   'muted': '--calmlens-muted',
   'border': '--calmlens-border',
   'surface': '--calmlens-surface',

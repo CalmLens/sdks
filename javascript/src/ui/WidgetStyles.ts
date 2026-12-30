@@ -10,27 +10,27 @@ export const WIDGET_STYLES = /* @__PURE__ */ inBaseLayer(`
   display: block;
 }
 /* Zero specificity, so a page's own --calmlens-* values win even on the same element. A site's
-   theme sets the --calmlens-site-* values, worked out for contrast, which come first. A widget
+   theme sets the --calmlens-theme-* values, worked out for contrast, which come first. A widget
    inside another inherits its values, unless it has a theme of its own (data-cl-scheme). */
 :where([data-cl-widget]:not([data-cl-widget] [data-cl-widget]), [data-cl-widget][data-cl-scheme]) {
-  --calmlens-primary: var(--calmlens-site-primary, ${CALMLENS_THEME.accent});
-  --calmlens-primary-text: var(--calmlens-site-primary-text, ${CALMLENS_THEME.accentText});
-  --calmlens-radius: var(--calmlens-site-radius, ${CALMLENS_THEME.radius}px);
+  --calmlens-primary: var(--calmlens-theme-primary, ${CALMLENS_THEME.accent});
+  --calmlens-primary-text: var(--calmlens-theme-primary-text, ${CALMLENS_THEME.accentText});
+  --calmlens-radius: var(--calmlens-theme-radius, ${CALMLENS_THEME.radius}px);
   /* Buttons and fields: two thirds of the radius, 8px with the default 12px. */
   --calmlens-control-radius: calc(var(--calmlens-radius) * 2 / 3);
-  --calmlens-border: var(--calmlens-site-border, color-mix(in srgb, currentColor 16%, transparent));
-  --calmlens-control-border: var(--calmlens-site-control-border, var(--calmlens-border));
-  --calmlens-surface: var(--calmlens-site-surface, Canvas);
-  --calmlens-muted: var(--calmlens-site-muted, color-mix(in srgb, currentColor 72%, transparent));
+  --calmlens-border: var(--calmlens-theme-border, color-mix(in srgb, currentColor 16%, transparent));
+  --calmlens-control-border: var(--calmlens-theme-control-border, var(--calmlens-border));
+  --calmlens-surface: var(--calmlens-theme-surface, Canvas);
+  --calmlens-muted: var(--calmlens-theme-muted, color-mix(in srgb, currentColor 72%, transparent));
   --calmlens-success: ${CALMLENS_THEME.success};
   --calmlens-success: light-dark(${CALMLENS_THEME.success}, #3fb950);
   --calmlens-warning: ${CALMLENS_THEME.warning};
   --calmlens-warning: light-dark(${CALMLENS_THEME.warning}, #f0b429);
-  --calmlens-danger: var(--calmlens-site-danger, ${CALMLENS_THEME.danger});
-  --calmlens-danger: var(--calmlens-site-danger, light-dark(${CALMLENS_THEME.danger}, #ff6369));
+  --calmlens-danger: var(--calmlens-theme-danger, ${CALMLENS_THEME.danger});
+  --calmlens-danger: var(--calmlens-theme-danger, light-dark(${CALMLENS_THEME.danger}, #ff6369));
   --calmlens-danger-border: color-mix(in srgb, var(--calmlens-danger) 55%, var(--calmlens-border));
   --calmlens-hover-border: color-mix(in srgb, var(--calmlens-primary) 50%, var(--calmlens-border));
-  --calmlens-focus-ring: var(--calmlens-site-focus-ring, var(--calmlens-primary));
+  --calmlens-focus-ring: var(--calmlens-theme-focus-ring, var(--calmlens-primary));
   --calmlens-focus-width: 2px;
   --calmlens-focus-offset: 2px;
 }
@@ -43,7 +43,7 @@ export const WIDGET_STYLES = /* @__PURE__ */ inBaseLayer(`
   display: block;
 }
 :where([data-cl-widget="uploader"], [data-cl-widget="asset"], [data-cl-widget="picker"], [data-cl-widget="image"], [data-cl-widget="video"]) {
-  --calmlens-background: var(--calmlens-site-background, ${CALMLENS_THEME.background});
+  --calmlens-background: var(--calmlens-theme-background, ${CALMLENS_THEME.background});
 }
 [data-cl-widget] * { box-sizing: border-box; }
 /* A part on an element of the app's own, which is otherwise the app's to style. */
@@ -123,7 +123,7 @@ ${BUTTON_STYLES}
 /* With a site's theme, the uploader takes its text and font, as the comments widget does, and sits
    on the page's background. */
 :is([data-cl-widget="uploader"], [data-cl-widget="picker"], [data-cl-widget="composer"], [data-cl-widget="chat"], [data-cl-widget="report"], [data-cl-widget="photos"], [data-cl-widget="queue"], [data-cl-widget="cropper"], [data-cl-widget="pages"])[data-cl-scheme] {
-  color: var(--calmlens-site-text, var(--calmlens-default-text)); font-family: var(--calmlens-site-font, inherit);
+  color: var(--calmlens-theme-text, var(--calmlens-default-text)); font-family: var(--calmlens-theme-font, inherit);
 }
 [data-cl-part="rich-body"] { display: grid; gap: 0.5em; overflow-wrap: anywhere; }
 [data-cl-part="rich-body"] > p { margin: 0; }

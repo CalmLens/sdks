@@ -4,16 +4,16 @@ import { WIDGET_STYLES } from "../WidgetStyles";
 
 /**
  * The comments widget's styles, part of the components' stylesheet (`calmlens/styles.css`). The
- * site's saved theme arrives as `--calmlens-site-*` properties on the widget, worked out for
+ * site's saved theme arrives as `--calmlens-theme-*` properties on the widget, worked out for
  * contrast (`ThemeColors.ts`); each `--calmlens-*` default below reads it, at zero specificity,
  * so a page's own `--calmlens-*` values on `calmlens-comments` (or `[data-cl-widget="comments"]`) still win.
  */
 export const COMMENT_RULES = /* @__PURE__ */ inComponentLayer(`
 :where([data-cl-widget="comments"]) {
   --calmlens-comments-background: transparent;
-  --calmlens-comments-text: var(--calmlens-site-text, var(--calmlens-default-text, inherit));
-  --calmlens-comments-font: var(--calmlens-site-font, inherit);
-  --calmlens-link: var(--calmlens-site-link, var(--calmlens-primary));
+  --calmlens-comments-text: var(--calmlens-theme-text, var(--calmlens-default-text, inherit));
+  --calmlens-comments-font: var(--calmlens-theme-font, inherit);
+  --calmlens-link: var(--calmlens-theme-link, var(--calmlens-primary));
   --calmlens-comments-branding-color: var(--calmlens-muted);
   display: block;
   font-family: var(--calmlens-comments-font); color: var(--calmlens-comments-text);
@@ -58,7 +58,7 @@ export const COMMENT_RULES = /* @__PURE__ */ inComponentLayer(`
   [data-cl-part="comments-select"]::picker(select) {
     position-area: block-end span-inline-start;
     min-inline-size: 10em; margin-block: 6px; padding: 4px;
-    font: inherit; color: inherit; background: linear-gradient(var(--calmlens-surface), var(--calmlens-surface)), var(--calmlens-site-background, Canvas);
+    font: inherit; color: inherit; background: linear-gradient(var(--calmlens-surface), var(--calmlens-surface)), var(--calmlens-theme-background, Canvas);
     border: 1px solid var(--calmlens-border); border-radius: var(--calmlens-radius);
     box-shadow: 0 4px 12px light-dark(rgb(0 0 0 / 0.08), rgb(0 0 0 / 0.32));
   }
@@ -116,7 +116,7 @@ export const COMMENT_RULES = /* @__PURE__ */ inComponentLayer(`
   position: fixed; inset-block-start: 0; inset-inline-start: 0; margin: 0; z-index: 2147483646;
   display: grid; gap: 4px; justify-items: stretch; min-inline-size: 240px; max-inline-size: min(320px, 90vw); padding: 8px;
   border: 1px solid var(--calmlens-border); border-radius: var(--calmlens-radius);
-  background: linear-gradient(var(--calmlens-surface), var(--calmlens-surface)), var(--calmlens-site-background, Canvas);
+  background: linear-gradient(var(--calmlens-surface), var(--calmlens-surface)), var(--calmlens-theme-background, Canvas);
   color: inherit;
   /* Always a dark shadow, never a light glow: barely there on light pages, a little deeper on dark ones. */
   box-shadow: 0 4px 12px rgb(0 0 0 / 0.08);
@@ -216,7 +216,7 @@ export const COMMENT_RULES = /* @__PURE__ */ inComponentLayer(`
   position: fixed; z-index: 2147483646;
   display: grid; gap: 2px; justify-items: stretch; min-inline-size: 140px; max-inline-size: min(240px, 90vw); padding: 4px;
   border: 1px solid var(--calmlens-border); border-radius: var(--calmlens-radius);
-  background: linear-gradient(var(--calmlens-surface), var(--calmlens-surface)), var(--calmlens-site-background, Canvas);
+  background: linear-gradient(var(--calmlens-surface), var(--calmlens-surface)), var(--calmlens-theme-background, Canvas);
   color: inherit;
   box-shadow: 0 4px 12px rgb(0 0 0 / 0.08);
   box-shadow: 0 4px 12px light-dark(rgb(0 0 0 / 0.08), rgb(0 0 0 / 0.32));

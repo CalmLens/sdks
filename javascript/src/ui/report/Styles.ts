@@ -6,7 +6,7 @@ export const REPORT_RULES = /* @__PURE__ */ inComponentLayer(`
 :where([data-cl-piece="report-dialog"][open]:not(:modal)) { position: fixed; inset: 0; z-index: 2147483647; margin: auto; }
 [data-cl-part="report-dialog"] {
   inline-size: min(30rem, calc(100vw - 32px)); max-block-size: calc(100dvh - 32px); margin: auto; padding: 24px;
-  overflow-y: auto; overscroll-behavior: contain; color: var(--calmlens-site-text, var(--calmlens-default-text, CanvasText));
+  overflow-y: auto; overscroll-behavior: contain; color: var(--calmlens-theme-text, var(--calmlens-default-text, CanvasText));
   background: var(--calmlens-surface); border: 1px solid var(--calmlens-border); border-radius: var(--calmlens-radius);
 }
 /* A backdrop only contains scrolling as a scroll container. */

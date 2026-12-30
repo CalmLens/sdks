@@ -2357,7 +2357,7 @@ describe("<calmlens-comments>", () => {
       const api = serve({ "GET /posts": () => page([comment("cmt_1")], null, [{}, { theme }]) });
       const element = mountElement(api);
       await waitFor(() => expect(element.dataset.clScheme).toBe("light"));
-      const property = (name: string) => element.style.getPropertyValue(`--calmlens-site-${name}`);
+      const property = (name: string) => element.style.getPropertyValue(`--calmlens-theme-${name}`);
       const readable = () => {
         for (const name of ["text", "muted", "link"]) {
           expect(contrastRatio(property(name), property("background"))!).toBeGreaterThanOrEqual(
@@ -2400,7 +2400,7 @@ describe("<calmlens-comments>", () => {
     const plain = mountElement(serve({ "GET /posts": () => page([comment("cmt_1")]) }));
     await waitFor(() => expect(articles(plain)).toEqual(["cmt_1"]));
     expect(fontLinks()).toEqual([]);
-    expect(plain.style.getPropertyValue("--calmlens-site-font")).toBe("");
+    expect(plain.style.getPropertyValue("--calmlens-theme-font")).toBe("");
     plain.remove();
 
     const font = {
@@ -2414,7 +2414,7 @@ describe("<calmlens-comments>", () => {
     const first = mountElement(themed());
     await waitFor(() => expect(articles(first)).toEqual(["cmt_1"]));
     await waitFor(() => expect(fontLinks()).toEqual([font.stylesheet]));
-    expect(first.style.getPropertyValue("--calmlens-site-font")).toBe(font.stack);
+    expect(first.style.getPropertyValue("--calmlens-theme-font")).toBe(font.stack);
     // A second widget on the page reuses the stylesheet.
     const second = mountElement(themed());
     await waitFor(() => expect(articles(second)).toEqual(["cmt_1"]));
@@ -3104,7 +3104,7 @@ describe("<calmlens-comments> upgrade, cross-tab sync, and error serialization",
     expect(raceErrors[0]).toMatchObject({ code: "project/origin-not-allowed", status: 403 });
   });
 
-  it("keeps --calmlens-site-* inline CSS variables on Svelte CalmLensComments after initialPage hydration", async () => {
+  it("keeps --calmlens-theme-* inline CSS variables on Svelte CalmLensComments after initialPage hydration", async () => {
     const initialPage = {
       thread: { postCount: 1 },
       posts: [{ id: "cmt_1", author: { name: "Ada" }, status: "published", body: "Hello" }],
@@ -3175,7 +3175,7 @@ describe("<calmlens-comments> upgrade, cross-tab sync, and error serialization",
     ) as HTMLElement;
     await waitFor(() => expect(widgetRoot.style.display).toBe(""));
     expect(widgetRoot.style.marginTop).toBe("12px");
-    expect(widgetRoot.style.getPropertyValue("--calmlens-site-primary")).toBe("#0369a1");
-    expect(widgetRoot.style.getPropertyValue("--calmlens-site-surface")).toBe("#f1f5f9");
+    expect(widgetRoot.style.getPropertyValue("--calmlens-theme-primary")).toBe("#0369a1");
+    expect(widgetRoot.style.getPropertyValue("--calmlens-theme-surface")).toBe("#f1f5f9");
   });
 });

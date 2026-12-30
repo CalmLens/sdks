@@ -9,6 +9,9 @@
 | `--calmlens-accent` | `--calmlens-primary` |
 | `--calmlens-accent-text` | `--calmlens-primary-text` |
 | `--calmlens-video-accent` | `--calmlens-video-primary` |
-| `--calmlens-site-focus` | `--calmlens-site-focus-ring` |
+| `--calmlens-site-focus` | `--calmlens-theme-focus-ring` |
+| `--calmlens-site-*`, such as `--calmlens-site-text` | `--calmlens-theme-*`, such as `--calmlens-theme-text` |
+
+A widget sets the `--calmlens-theme-*` values from its `theme`. Set the ones without `theme`, such as `--calmlens-primary`, to override them.
 
 A widget inside another widget now uses its own `theme`. An uploader inside a media picker with `theme={null}` was drawn in CalmLens's default purple.

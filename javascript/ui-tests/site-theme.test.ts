@@ -92,14 +92,14 @@ describe("an auto site theme", () => {
         dark: { primary: "#38bdf8", surface: "#12263d" },
       }),
     );
-    expect(element.style.getPropertyValue("--calmlens-site-surface")).toBe("#f1f5f9");
-    expect(element.style.getPropertyValue("--calmlens-site-background")).toBe(
+    expect(element.style.getPropertyValue("--calmlens-theme-surface")).toBe("#f1f5f9");
+    expect(element.style.getPropertyValue("--calmlens-theme-background")).toBe(
       SCHEME_COLORS.light.background,
     );
     change("dark");
     expect(element.dataset.clScheme).toBe("dark");
-    expect(element.style.getPropertyValue("--calmlens-site-surface")).toBe("#12263d");
-    expect(element.style.getPropertyValue("--calmlens-site-primary")).toBe("#38bdf8");
+    expect(element.style.getPropertyValue("--calmlens-theme-surface")).toBe("#12263d");
+    expect(element.style.getPropertyValue("--calmlens-theme-primary")).toBe("#38bdf8");
   });
 
   it("updates after background-color transitions finish or cancel, and cleans up on unsubscribe", async () => {

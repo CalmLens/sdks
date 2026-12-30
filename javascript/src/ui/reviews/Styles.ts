@@ -9,9 +9,9 @@ import { WIDGET_STYLES } from "../WidgetStyles";
 export const REVIEW_RULES = /* @__PURE__ */ inComponentLayer(`
 :where([data-cl-widget="reviews"]) {
   --calmlens-reviews-background: transparent;
-  --calmlens-reviews-text: var(--calmlens-site-text, var(--calmlens-default-text, inherit));
-  --calmlens-reviews-font: var(--calmlens-site-font, inherit);
-  --calmlens-link: var(--calmlens-site-link, var(--calmlens-primary));
+  --calmlens-reviews-text: var(--calmlens-theme-text, var(--calmlens-default-text, inherit));
+  --calmlens-reviews-font: var(--calmlens-theme-font, inherit);
+  --calmlens-link: var(--calmlens-theme-link, var(--calmlens-primary));
   --calmlens-star: #e59819;
   --calmlens-reviews-branding-color: var(--calmlens-muted);
   display: block;

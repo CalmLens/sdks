@@ -187,19 +187,19 @@ describe("themeProperties", () => {
     });
     const stack = '"Lora", ui-serif, Georgia, serif';
     const properties = themeProperties(input, "light", { stack });
-    const background = properties["--calmlens-site-surface"]!;
+    const background = properties["--calmlens-theme-surface"]!;
     expect(background).toBe("#eef2ff");
-    expect(ratio(properties["--calmlens-site-text"]!, background)).toBeGreaterThanOrEqual(
+    expect(ratio(properties["--calmlens-theme-text"]!, background)).toBeGreaterThanOrEqual(
       WCAG_TEXT_CONTRAST,
     );
-    expect(ratio(properties["--calmlens-site-muted"]!, background)).toBeGreaterThanOrEqual(
+    expect(ratio(properties["--calmlens-theme-muted"]!, background)).toBeGreaterThanOrEqual(
       WCAG_TEXT_CONTRAST,
     );
     expect(
-      ratio(properties["--calmlens-site-primary-text"]!, properties["--calmlens-site-primary"]!),
+      ratio(properties["--calmlens-theme-primary-text"]!, properties["--calmlens-theme-primary"]!),
     ).toBeGreaterThanOrEqual(WCAG_TEXT_CONTRAST);
-    expect(properties["--calmlens-site-radius"]).toBe("4px");
-    expect(properties["--calmlens-site-font"]).toBe(stack);
-    expect(themeProperties(theme(), "light")).not.toHaveProperty("--calmlens-site-font");
+    expect(properties["--calmlens-theme-radius"]).toBe("4px");
+    expect(properties["--calmlens-theme-font"]).toBe(stack);
+    expect(themeProperties(theme(), "light")).not.toHaveProperty("--calmlens-theme-font");
   });
 });
