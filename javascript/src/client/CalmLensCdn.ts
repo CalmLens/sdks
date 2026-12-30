@@ -8,7 +8,7 @@ import {
 } from "../contract/AssetUrlSigning.js";
 import type { ASSET_RESOURCE_PATHS as SHARED_ASSET_RESOURCE_PATHS } from "../contract/CdnUtils.js";
 import { CalmLensError, invalidArgument, SDK_ERROR_CODES } from "./CalmLensError";
-import { toHttpError } from "./CalmLensTransport";
+import { readBody, toHttpError } from "./CalmLensTransport";
 import type {
   CdnAssetLocation,
   CdnAssetUrlOptions,
@@ -288,7 +288,7 @@ export const getAssetInfo = async (
       cause,
     });
   }
-  const bytes = new Uint8Array(await response.arrayBuffer());
+  const bytes = await readBody(response, 32 * 1024 * 1024);
   if (!response.ok) throw toHttpError(response, bytes);
   let data: unknown;
   try {

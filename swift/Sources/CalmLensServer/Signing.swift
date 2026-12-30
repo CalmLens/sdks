@@ -269,6 +269,19 @@ extension CalmLensServerClient.Cdn {
     }
   }
 
+  /// Downloads to a new local file on success. The default transport writes to disk.
+  /// Check the status before opening the file. The response body is empty.
+  public func download(_ location: CdnAssetLocation, to destination: URL, headers: [String: String] = [:],
+    requestOptions: RequestOptions = .init()) async throws -> CdnResponse
+  {
+    guard destination.isFileURL else { throw CalmLensError.argument("Expected a file URL") }
+    return try await client.call("cdn.serve", requestOptions) { requestOptions in
+      let response = try await client.execute("GET", try assetURL(location), headers: try ClientCore.checkHeaders(headers),
+        body: .download(destination), requestOptions: requestOptions, allowHTTPErrors: true)
+      return CdnResponse(status: response.status, headers: response.headers, body: Data())
+    }
+  }
+
   /// Fetches CDN content with the API key, so it serves any asset of the project whatever its
   /// decision. Returns the last response whatever its status; 429 and 5xx are retried first.
   /// - Parameters:

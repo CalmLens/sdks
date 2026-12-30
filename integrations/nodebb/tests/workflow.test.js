@@ -1,4 +1,8 @@
 import assert from "node:assert/strict";
+import { openAsBlob } from "node:fs";
+import { mkdtemp, rm, truncate, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { test } from "node:test";
 import { CalmLensServerClient } from "calmlens/server";
 import { externalIdOf, textKey } from "../lib/parts.js";
@@ -193,4 +197,39 @@ test("doesn't record reviews of posts CalmLens didn't hold", async () => {
   await flow.saved(postItem(10), await flow.check({ uid: 5, text: "fine words" }));
   await flow.reviewed(postItem(10), false, "Rejected");
   assert.deepEqual(mock.callsTo("assets.decide"), []);
+});
+
+test("checks a file-backed attachment once and holds over-limit posts", async () => {
+  const folder = await mkdtemp(join(tmpdir(), "nodebb-"));
+  try {
+    const path = join(folder, "photo.png");
+    await writeFile(path, "blocked");
+    const image = {
+      name: "photo.png",
+      type: "image/png",
+      file: await openAsBlob(path, { type: "image/png" }),
+    };
+    const { flow, mock } = setup();
+    const result = await flow.check({ uid: 5, text: "", images: [image, image] });
+    assert.equal(result.held, true);
+    assert.equal(Object.keys(result.parts).length, 1);
+    assert.equal(mock.callsTo("assets.classify").length, 1);
+    await writeFile(path, "changed file");
+    assert.deepEqual(await flow.check({ uid: 5, text: "", images: [image] }), {
+      held: true,
+      parts: {},
+    });
+    await truncate(path, 33 * 1024 * 1024);
+    const large = { ...image, file: await openAsBlob(path) };
+    assert.deepEqual(await flow.check({ uid: 5, text: "", images: [large, large] }), {
+      held: true,
+      parts: {},
+    });
+    assert.deepEqual(await flow.check({ uid: 5, text: "", images: Array(21).fill(image) }), {
+      held: true,
+      parts: {},
+    });
+  } finally {
+    await rm(folder, { recursive: true, force: true });
+  }
 });

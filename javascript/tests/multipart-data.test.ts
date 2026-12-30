@@ -31,6 +31,7 @@ describe("multipart binary field names", () => {
           projectId,
           maxRetries: 1,
           fetch: async (input, init) => {
+            expect(init?.body).toBeInstanceOf(ReadableStream);
             const request = new Request(input, init);
             const form = readUploadForm(await request.bytes(), request.headers.get("content-type"));
             received.push(form.file.bytes);

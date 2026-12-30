@@ -108,7 +108,7 @@ class forum implements Board, PartsStore
             }
             $path = $this->root_path . $this->config['upload_path'] . '/' . utf8_basename((string) $row['physical_filename']);
             $images[] = new Image(hash_file('sha256', $path) ?: (string) $row['physical_filename'], (string) $row['real_filename'], $type,
-                static fn () => (string) file_get_contents($path));
+                static fn () => fopen($path, 'rb'));
         }
         $this->db->sql_freeresult($result);
         return $images;

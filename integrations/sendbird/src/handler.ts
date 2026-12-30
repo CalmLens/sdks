@@ -5,6 +5,7 @@ import {
   hmacSha256Hex,
   type Moderator,
   penaltyUntil,
+  webhookBody,
 } from "@calmlens/chat-kit";
 import type { SendbirdConfig } from "./config.ts";
 import type { ChannelType, SendbirdApi } from "./SendbirdApi.ts";
@@ -111,7 +112,8 @@ export const createHandler = ({
   };
 
   const webhook = async (request: Request): Promise<Response> => {
-    const raw = new Uint8Array(await request.arrayBuffer());
+    const raw = await webhookBody(request);
+    if (raw instanceof Response) return raw;
     const signature = request.headers.get("x-sendbird-signature") ?? "";
     if (!constantTimeEqual(signature, hmacSha256Hex(config.apiToken, raw))) {
       return json({ error: "invalid signature" }, 401);

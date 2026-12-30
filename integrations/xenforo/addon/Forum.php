@@ -89,7 +89,7 @@ class Forum implements Board, PartsStore
                 continue;
             }
             $images[] = new Image((string) $data->file_hash, (string) $data->filename, $type,
-                static fn () => \XF::fs()->read($data->getAbstractedDataPath()));
+                static fn () => \XF::fs()->readStream($data->getAbstractedDataPath()));
         }
         return $images;
     }

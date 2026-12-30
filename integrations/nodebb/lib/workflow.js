@@ -5,6 +5,7 @@
 // `store` keeps each item's parts and whether CalmLens holds it: get(item), set(item, record),
 // move(from, to), itemOf(assetId). `board` holds and releases items in NodeBB.
 
+import { createHash } from "node:crypto";
 import { CalmLensError } from "calmlens";
 import {
   authorIdOf,
@@ -29,6 +30,9 @@ export const IMAGE_TYPES = new Set([
   "image/bmp",
   "image/tiff",
 ]);
+
+export const MAX_IMAGES = 20;
+const MAX_IMAGE_BYTES = 64 * 1024 * 1024;
 
 export const STATUS_EVENTS = [
   "asset.allowed",
@@ -80,13 +84,22 @@ export class Workflow {
    * Null when the plugin isn't configured. When CalmLens can't be reached, the post keeps its
    * previous parts, held if they were or if undecided posts are held.
    *
-   * @param {{ pid?: number, uid: number, text: string, images?: { name: string, type: string, bytes: Uint8Array }[], context?: string[], before?: object }} post
+   * @param {{ pid?: number, uid: number, text: string, images?: { name: string, type: string, bytes?: Uint8Array, file?: Blob }[], context?: string[], before?: object }} post
    * @returns {Promise<{ parts: object, held: boolean } | null>}
    */
   async check({ pid, uid, text, images = [], context = [], before = {} }) {
     if (!this.isConfigured) return null;
     const holdPending = Boolean(this.settings.holdUndecided);
     try {
+      if (
+        this.settings.checkImages !== false &&
+        (images.length > MAX_IMAGES ||
+          images.reduce((total, image) => total + (image.file?.size ?? image.bytes.byteLength), 0) >
+            MAX_IMAGE_BYTES)
+      ) {
+        // Hold the entire post. Never approve a subset of its attachments.
+        return { parts: {}, held: true };
+      }
       const parts = {};
       if (text.trim() !== "") {
         const key = textKey(text);
@@ -104,13 +117,26 @@ export class Workflow {
       }
       for (const image of this.settings.checkImages === false ? [] : images) {
         if (!IMAGE_TYPES.has(image.type)) continue;
-        const key = uploadKey(image.bytes);
+        // openAsBlob checks the file for changes on each read. Hash and upload
+        // the same snapshot, one file at a time.
+        let key;
+        if (image.file) {
+          const hash = createHash("sha256");
+          try {
+            for await (const chunk of image.file.stream()) hash.update(chunk);
+          } catch {
+            // A changed or unreadable local file cannot inherit an earlier decision.
+            return { parts: {}, held: true };
+          }
+          key = `upload:${hash.digest("hex").slice(0, 16)}`;
+        } else key = uploadKey(image.bytes);
+        if (parts[key]) continue;
         parts[key] =
           before[key] ??
           (await this.#upload(pid, key, uid, (params) =>
             this.#client.assets.classify({
               name: image.name,
-              content: new Blob([image.bytes], { type: image.type }),
+              content: image.file ?? new Blob([image.bytes], { type: image.type }),
               ...params,
             }),
           ));

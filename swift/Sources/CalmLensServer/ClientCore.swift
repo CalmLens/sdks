@@ -8,7 +8,9 @@ import Foundation
 enum RequestBody: Sendable {
   case json(JSONValue)
   case bytes(Data)
-  case stream(@Sendable () async throws -> Data)
+  case stream(Data, StreamBox, Data)
+  case file(Data, URL, Data)
+  case download(URL)
 
   var replayable: Bool {
     if case .stream = self { return false }
@@ -422,14 +424,45 @@ package final class ClientCore: @unchecked Sendable {
     let response: HTTPResponse
     do {
       response = try await within(limit) {
-        let data: Data?
+        var request = HTTPRequest(method: method, url: url, headers: headers, body: nil, timeout: limit)
+        var stream: UploadStream?
+        var destination: URL?
         switch body {
-        case .json(let json)?: data = json.jsonData
-        case .bytes(let bytes)?: data = bytes
-        case .stream(let read)?: data = try await read()
-        case nil: data = nil
+        case .json(let json)?: request.body = json.jsonData
+        case .bytes(let bytes)?: request.body = bytes
+        case .stream(let head, let box, let tail)?:
+          if self.transport is URLSessionTransport {
+            stream = try UploadStream(head: head, file: box.take(), tail: tail)
+          } else {
+            request.body = head + (try box.readAll()) + tail
+          }
+        case .file(let head, let url, let tail)?:
+          guard let source = InputStream(url: url) else { throw URLError(.cannotOpenFile) }
+          if self.transport is URLSessionTransport {
+            stream = UploadStream(head: head, file: source, tail: tail)
+          } else {
+            request.body = head + (try StreamBox(source).readAll()) + tail
+          }
+        case .download(let url)?: destination = url
+        case nil: break
         }
-        let sent = try await self.transport.send(HTTPRequest(method: method, url: url, headers: headers, body: data, timeout: limit))
+        let sent: HTTPResponse
+        if let transport = self.transport as? URLSessionTransport {
+          #if canImport(Darwin)
+            let pipe = try stream.map(UploadPipe.init)
+            defer { pipe?.stop() }
+            sent = try await transport.send(request, stream: pipe?.input, destination: destination)
+            if (200...299).contains(sent.status) { try pipe?.check() }
+          #else
+            defer { stream?.close() }
+            sent = try await transport.send(request, stream: stream, destination: destination)
+          #endif
+        } else {
+          sent = try await self.transport.send(request)
+          if let destination, (200...299).contains(sent.status) {
+            try sent.body.write(to: destination, options: .withoutOverwriting)
+          }
+        }
         return HTTPResponse(
           status: sent.status, headers: Dictionary(sent.headers.map { ($0.key.lowercased(), $0.value) }, uniquingKeysWith: { "\($0), \($1)" }),
           body: sent.body)

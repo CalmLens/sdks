@@ -28,9 +28,9 @@ pub const WEB_LENS: &str = "calmlibrary-web";
 pub const SIGNED_URL_SECONDS: u64 = 60;
 
 /// A validated upload, ready to send.
-pub struct NewUpload {
+pub struct NewUpload<T> {
     pub name: String,
-    pub bytes: Bytes,
+    pub file: T,
     pub mime: &'static str,
     pub folder: Option<String>,
     /// The catalogue ID with the app's prefix; see [`crate::app::catalogue_id`].
@@ -247,22 +247,47 @@ impl Library {
 
     /// Uploads one image privately, keeping its content after processing so the library can
     /// deliver it. Images are classified in the background: the asset returns pending.
-    pub async fn upload(&self, upload: NewUpload) -> Result<Asset, Failure> {
+    pub async fn upload(&self, upload: NewUpload<tempfile::TempPath>) -> Result<Asset, Failure> {
+        let read_error = |_| {
+            Failure::Rejected(
+                axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+                "Cannot read image".into(),
+            )
+        };
         match self {
             Library::Live(client) => {
                 let options = {
-                    let mut options =
-                        SubmitAsset::new(upload.name, Content::bytes(upload.bytes, upload.mime))
-                            .visibility(Visibility::Private)
-                            .external_id(upload.external_id)
-                            .metadata(upload.metadata)
-                            .processing_options(ProcessingOptions::new().retain_content(true));
+                    let mut options = SubmitAsset::new(
+                        upload.name,
+                        Content::file(&upload.file, upload.mime).map_err(read_error)?,
+                    )
+                    .visibility(Visibility::Private)
+                    .external_id(upload.external_id)
+                    .metadata(upload.metadata)
+                    .processing_options(ProcessingOptions::new().retain_content(true));
                     options.folder_id = upload.folder.map_or(Patch::Missing, Patch::Value);
                     options
                 };
                 Ok(client.assets().create(options).await?)
             }
-            Library::Demo(store) => Self::with_store(store, |store| store.upload(upload)),
+            Library::Demo(store) => {
+                // Only the offline demo keeps file contents in its in-memory store.
+                let file = tokio::fs::read(&upload.file)
+                    .await
+                    .map_err(read_error)?
+                    .into();
+                Self::with_store(store, |store| {
+                    store.upload(NewUpload {
+                        file,
+                        name: upload.name,
+                        mime: upload.mime,
+                        folder: upload.folder,
+                        external_id: upload.external_id,
+                        metadata: upload.metadata,
+                        demo_outcome: upload.demo_outcome,
+                    })
+                })
+            }
         }
     }
 

@@ -1,5 +1,9 @@
 package calmmarket;
 
+import java.io.ByteArrayInputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.file.Files;
 import com.calmlens.CalmLensServerClient;
 import com.calmlens.CdnResponse;
 import com.calmlens.ErrorCodes;
@@ -256,10 +260,13 @@ public final class Calmmarket {
     }
   }
 
-  record Upload(String fileName, byte[] data, String demoResult) {}
+  record Upload(Multipart.Part part, String demoResult) {}
   record FactRow(String label, String value, String url) {}
   record Activity(String kind, String text, List<FactRow> facts, Instant at) {}
-  record Request(String method, String path, String query, Map<String, String> headers, byte[] body) {
+  record Request(String method, String path, String query, Map<String, String> headers, byte[] body, InputStream listing) {
+    Request(String method, String path, String query, Map<String, String> headers, byte[] body) {
+      this(method, path, query, headers, body, null);
+    }
     String header(String name) { return headers.get(name.toLowerCase(Locale.ROOT)); }
   }
   record Response(int status, Map<String, String> headers, byte[] body) {}
@@ -507,20 +514,27 @@ public final class Calmmarket {
     String boundary = Multipart.boundary(request.header("content-type"));
     if (boundary == null) return text(415, "Use a multipart form submission");
     if (request.body().length > MAX_FORM_BYTES) return text(413, "The listing is too large");
-    Map<String, Multipart.Part> parts = new HashMap<>();
-    try {
-      for (Multipart.Part part : Multipart.parse(request.body(), boundary, 16)) parts.putIfAbsent(part.name(), part);
+    try (Multipart form = new Multipart()) {
+      InputStream input = request.listing() == null ? new ByteArrayInputStream(request.body()) : request.listing();
+      return submit(form.parse(input, boundary, 16));
     } catch (Multipart.Invalid invalid) {
       return text(400, invalid.getMessage());
+    } catch (IOException error) {
+      return text(500, "Could not read upload");
     }
+  }
+
+  private Response submit(List<Multipart.Part> fields) throws Rejected, IOException {
+    Map<String, Multipart.Part> parts = new HashMap<>();
+    for (Multipart.Part part : fields) parts.putIfAbsent(part.name(), part);
     if (!tokenMatches(parts.containsKey("csrf") ? parts.get("csrf").text() : null)) return text(403, "Invalid form token. Reload the page.");
     List<Upload> uploads = new ArrayList<>();
     for (int number = 1; number <= MAX_PHOTOS; number++) {
       Multipart.Part photo = parts.get("photo" + number);
       // Browsers send an empty part for a file input left blank.
-      if (photo == null || photo.data().length == 0 && (photo.fileName() == null || photo.fileName().isEmpty())) continue;
+      if (photo == null || photo.size() == 0 && (photo.fileName() == null || photo.fileName().isEmpty())) continue;
       String choice = demo() && parts.containsKey("demo_photo" + number) ? parts.get("demo_photo" + number).text() : "no-text";
-      uploads.add(new Upload(photo.fileName(), photo.data(), choice));
+      uploads.add(new Upload(photo, choice));
     }
     String textChoice = demo() && parts.containsKey("demo_text") ? parts.get("demo_text").text() : "allowed";
     try {
@@ -537,7 +551,7 @@ public final class Calmmarket {
   }
 
   /** Moderates title, then description, then uploads every photo with OCR. Returns where to go next. */
-  Redirect submit(String title, String description, String price, List<Upload> uploads, String textChoice) throws Rejected {
+  Redirect submit(String title, String description, String price, List<Upload> uploads, String textChoice) throws Rejected, IOException {
     if (title.isEmpty() || title.length() > MAX_TITLE || title.chars().anyMatch(Character::isISOControl))
       throw new Rejected(400, "Write a title of 1 to " + MAX_TITLE + " characters on one line.");
     if (description.isEmpty() || description.length() > MAX_DESCRIPTION)
@@ -547,9 +561,12 @@ public final class Calmmarket {
     if (uploads.size() > MAX_PHOTOS) throw new Rejected(400, "Add at most " + MAX_PHOTOS + " photos.");
     List<String> mimes = new ArrayList<>();
     for (Upload upload : uploads) {
-      if (upload.data().length == 0) throw new Rejected(400, "A selected photo is empty.");
-      if (upload.data().length > MAX_PHOTO_BYTES) throw new Rejected(400, "Each photo must be at most 4MiB.");
-      String mime = imageType(upload.data());
+      if (upload.part().size() == 0) throw new Rejected(400, "A selected photo is empty.");
+      if (upload.part().size() > MAX_PHOTO_BYTES) throw new Rejected(400, "Each photo must be at most 4MiB.");
+      String mime;
+      try (InputStream input = Files.newInputStream(upload.part().file())) {
+        mime = imageType(input.readNBytes(12));
+      }
       if (mime == null) throw new Rejected(400, "Use JPEG, PNG, GIF, or WebP photos.");
       if (!DEMO_PHOTO_RESULTS.containsKey(upload.demoResult())) throw new Rejected(400, "Unknown demo result.");
       mimes.add(mime);
@@ -593,20 +610,20 @@ public final class Calmmarket {
       for (int i = 0; i < uploads.size(); i++) {
         Upload upload = uploads.get(i);
         int number = i + 1;
-        String name = photoName(upload.fileName(), number), externalId = id + ":photo-" + number;
+        String name = photoName(upload.part().fileName(), number), externalId = id + ":photo-" + number;
         Asset asset = uploadClient.assets().create(AssetCreateParams.builder()
             .setName(name)
-            .setContent(Content.bytes(upload.data(), mimes.get(i)))
+            .setContent(Content.file(upload.part().file(), mimes.get(i)))
             .setVisibility(Visibility.PRIVATE)
             .setExternalId(externalId)
             .setProcessingOptions(photoProcessing())
             .build(), RequestOptions.builder().setIdempotencyKey(externalId).build());
         Photo photo = new Photo(number, name, mimes.get(i), asset.getId(), externalId, upload.demoResult());
         applyPhoto(photo, asset);
-        if (demo()) photo.demoBytes = upload.data().clone();
+        if (demo()) photo.demoBytes = Files.readAllBytes(upload.part().file());
         photos.add(photo);
       }
-    } catch (CalmLensException error) {
+    } catch (CalmLensException | IOException error) {
       // The listing is not stored, so photos already uploaded for it are deleted again.
       for (Photo photo : photos) {
         try {

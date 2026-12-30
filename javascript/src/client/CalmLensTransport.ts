@@ -46,6 +46,7 @@ export interface TransportRequest {
   url: string;
   headers?: Record<string, string>;
   body?: BodyInit | null;
+  openBody?: () => BodyInit;
   /** Sent as `Idempotency-Key`; it also makes a write safe to retry. */
   idempotencyKey?: string;
   /** Deadline per attempt in milliseconds, or undefined for none. */
@@ -206,7 +207,7 @@ const isApiErrorPayload = (
 } => !!value && typeof value === "object" && typeof (value as { code?: unknown }).code === "string";
 
 /** Reads at most `limit` bytes of a body, failing with `sdk/response-too-large` beyond that. */
-const readBody = async (response: Response, limit: number): Promise<Uint8Array> => {
+export const readBody = async (response: Response, limit: number): Promise<Uint8Array> => {
   const declared = Number(response.headers.get("content-length"));
   const tooLarge = () =>
     new CalmLensError(SDK_ERROR_CODES.RESPONSE_TOO_LARGE, {
@@ -441,7 +442,7 @@ export class CalmLensTransport {
           ...request.init,
           method: request.method,
           headers,
-          body: request.body,
+          body: request.openBody?.() ?? request.body,
           // Cloudflare Workers reject `redirect: "error"`, so redirects are refused below instead.
           redirect: "manual",
           signal: attempt.signal,

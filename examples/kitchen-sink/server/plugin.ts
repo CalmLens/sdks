@@ -2,14 +2,26 @@
 // serves the app. The API key is read here, on the server, and never reaches the page's bundle.
 
 import type { IncomingMessage, ServerResponse } from "node:http";
+import { pipeline } from "node:stream/promises";
 import type { Connect, Plugin } from "vite";
 import { createKitchenSinkApi } from "./api";
 
 export const PORT = 6416;
 
+class BodyTooLarge extends Error {}
+
 const toRequest = async (request: IncomingMessage): Promise<Request> => {
   const chunks: Buffer[] = [];
-  for await (const chunk of request) chunks.push(chunk as Buffer);
+  // Only small API messages belong on this route.
+  let size = 0;
+  for await (const chunk of request.iterator({ destroyOnReturn: false })) {
+    size += chunk.length;
+    if (size > 1024 * 1024) {
+      request.resume();
+      throw new BodyTooLarge();
+    }
+    chunks.push(chunk);
+  }
   const body = chunks.length ? Buffer.concat(chunks) : undefined;
   const headers = new Headers();
   for (const [name, value] of Object.entries(request.headers)) {
@@ -29,7 +41,8 @@ const send = async (response: Response, to: ServerResponse) => {
   });
   const cookies = response.headers.getSetCookie();
   if (cookies.length) to.setHeader("set-cookie", cookies);
-  to.end(Buffer.from(await response.arrayBuffer()));
+  if (response.body) await pipeline(response.body, to);
+  else to.end();
 };
 
 export const kitchenSinkServer = (): Plugin => {
@@ -48,6 +61,11 @@ export const kitchenSinkServer = (): Plugin => {
       .then(handle)
       .then((result) => (result ? send(result, response) : next()))
       .catch((error: unknown) => {
+        if (response.headersSent || response.destroyed) return response.destroy();
+        if (error instanceof BodyTooLarge) {
+          response.writeHead(413).end();
+          return;
+        }
         console.error(error);
         response.statusCode = 500;
         response.setHeader("content-type", "application/json");

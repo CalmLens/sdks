@@ -1,4 +1,3 @@
-import { gunzipSync } from "node:zlib";
 import {
   Background,
   type ChatImage,
@@ -7,6 +6,7 @@ import {
   hmacSha256Hex,
   type Moderator,
   type Verdict,
+  webhookBody,
 } from "@calmlens/chat-kit";
 import type { StreamConfig } from "./config.ts";
 import type { StreamApi } from "./StreamApi.ts";
@@ -100,10 +100,11 @@ export const createHandler = ({
 
   /** Reads and verifies a signed Stream request, or answers why not. */
   const readSigned = async <T>(request: Request): Promise<T | Response> => {
-    let body = new Uint8Array(await request.arrayBuffer());
-    if (request.headers.get("content-encoding")?.toLowerCase() === "gzip") {
-      body = new Uint8Array(gunzipSync(body));
-    }
+    const body = await webhookBody(
+      request,
+      request.headers.get("content-encoding")?.toLowerCase() === "gzip",
+    );
+    if (body instanceof Response) return body;
     // Stream signs the uncompressed body.
     const signature = request.headers.get("x-signature") ?? "";
     if (!constantTimeEqual(signature, hmacSha256Hex(config.apiSecret, body))) {

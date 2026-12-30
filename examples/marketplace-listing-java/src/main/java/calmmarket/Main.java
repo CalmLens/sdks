@@ -73,6 +73,7 @@ public final class Main {
 
   private static Calmmarket.Response handle(Calmmarket app, HttpExchange exchange) throws IOException {
     String method = exchange.getRequestMethod();
+    InputStream listing = null;
     byte[] body = new byte[0];
     if (method.equals("POST")) {
       int limit = exchange.getRequestURI().getPath().equals("/listings") ? Calmmarket.MAX_FORM_BYTES : Calmmarket.MAX_WEBHOOK_BYTES;
@@ -82,14 +83,20 @@ public final class Main {
       if (declared < 0) return refuse(411, "Content-Length is required");
       // Bodies are read only after their declared size has been checked.
       if (declared > limit) return refuse(413, "Request body is too large");
-      try (InputStream in = exchange.getRequestBody()) { body = in.readNBytes((int) declared); }
-      if (body.length != declared) return Calmmarket.text(400, "Incomplete request body");
+      if (exchange.getRequestURI().getPath().equals("/listings")) {
+        // HttpExchange bounds the request stream to Content-Length. Reject ambiguous framing.
+        if (exchange.getRequestHeaders().containsKey("Transfer-Encoding")) return refuse(400, "Invalid length");
+        listing = exchange.getRequestBody();
+      } else {
+        try (InputStream in = exchange.getRequestBody()) { body = in.readNBytes((int) declared); }
+        if (body.length != declared) return Calmmarket.text(400, "Incomplete request body");
+      }
     }
     Map<String, String> headers = new HashMap<>();
     for (Map.Entry<String, List<String>> header : exchange.getRequestHeaders().entrySet())
       if (!header.getValue().isEmpty()) headers.put(header.getKey().toLowerCase(Locale.ROOT), header.getValue().get(0));
     return app.handle(new Calmmarket.Request(method, exchange.getRequestURI().getPath(),
-        exchange.getRequestURI().getRawQuery(), headers, body));
+        exchange.getRequestURI().getRawQuery(), headers, body, listing));
   }
 
   public static void main(String[] args) throws IOException {

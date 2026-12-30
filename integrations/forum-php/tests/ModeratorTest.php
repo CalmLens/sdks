@@ -49,7 +49,13 @@ final class ModeratorTest extends TestCase
 
     public function testHoldsAPostWhoseImageIsBlocked(): void
     {
-        $parts = $this->check('a fine caption', images: [self::image('png bytes, blocked')]);
+        $file = fopen('php://temp', 'w+b');
+        self::assertIsResource($file);
+        fwrite($file, 'png bytes, blocked');
+        rewind($file);
+        $image = new Image('cccccccccccccccccccc', 'photo.png', 'image/png', static fn () => $file);
+        $parts = $this->check('a fine caption', images: [$image]);
+        self::assertFalse(is_resource($file));
 
         self::assertSame(Outcome::Hold, $parts->outcome());
         self::assertSame('blocked', $parts->get(Parts::uploadKey('cccccccccccccccccccc'))?->decision);

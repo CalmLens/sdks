@@ -166,36 +166,44 @@ const textEncoder = new TextEncoder();
 /**
  * An upload form: `multipart/form-data` with the asset's fields as the JSON `options` part, then
  * the bytes as the `file` part. Asset fields never go in the URL, which proxies and servers log.
- * Bytes stay bytes (React Native can't build a Blob from them). Read Blob bytes before composing
- * the form: Bun's Blob constructor drops disk-backed BunFile parts. Automatic multipart uploads
- * read only the current part. Streams remain streamed, and buffered bodies remain retryable.
+ * Native Blob composition preserves browser progress reporting. Bun drops disk-backed
+ * parts from composite Blobs, so open a fresh framed stream on each attempt there.
  */
-const toUploadForm = async (
+const toUploadForm = (
   options: Record<string, unknown>,
   payload: AssetBinaryPayloadInput & { type: string },
-): Promise<{ body: BodyInit; contentType: string }> => {
+): { body: BodyInit | (() => BodyInit); contentType: string } => {
   const boundary = `calmlens-${randomUuid()}`;
   const head = `--${boundary}\r\nContent-Disposition: form-data; name="options"\r\nContent-Type: application/json\r\n\r\n${JSON.stringify(options)}\r\n--${boundary}\r\nContent-Disposition: form-data; name="file"\r\nContent-Type: ${payload.type.replace(/[\r\n]/g, "")}\r\n\r\n`;
   const tail = `\r\n--${boundary}--\r\n`;
   const contentType = `multipart/form-data; boundary=${boundary}`;
   const input = toUploadData(payload);
-  const data = input instanceof Blob ? new Uint8Array(await input.arrayBuffer()) : input;
-  const headBytes = textEncoder.encode(head);
-  const tailBytes = textEncoder.encode(tail);
+  if (isBlob(input)) {
+    if ("Bun" in globalThis)
+      return { body: () => frameStream(input.stream(), head, tail), contentType };
+    return { body: new Blob([head, input, tail], { type: contentType }), contentType };
+  }
+  const data = input;
   if (data instanceof Uint8Array) {
+    const headBytes = textEncoder.encode(head);
+    const tailBytes = textEncoder.encode(tail);
     const body = new Uint8Array(headBytes.length + data.length + tailBytes.length);
     body.set(headBytes);
     body.set(data, headBytes.length);
     body.set(tailBytes, headBytes.length + data.length);
     return { body, contentType };
   }
+  return { body: frameStream(data, head, tail), contentType };
+};
+
+function frameStream(data: ReadableStream<Uint8Array>, head: string, tail: string) {
   const reader = data.getReader();
   let stage: "head" | "file" | "done" = "head";
-  const body = new ReadableStream<Uint8Array>({
+  return new ReadableStream<Uint8Array>({
     async pull(controller) {
       if (stage === "head") {
         stage = "file";
-        controller.enqueue(headBytes);
+        controller.enqueue(textEncoder.encode(head));
         return;
       }
       if (stage === "done") return;
@@ -205,13 +213,12 @@ const toUploadForm = async (
         return;
       }
       stage = "done";
-      controller.enqueue(tailBytes);
+      controller.enqueue(textEncoder.encode(tail));
       controller.close();
     },
     cancel: (reason) => reader.cancel(reason),
   });
-  return { body, contentType };
-};
+}
 
 /** The options an upload sends, without the transport ones and without empty values. */
 const uploadFields = (options: Record<string, unknown>) =>
@@ -713,7 +720,7 @@ export class CalmLensConnection {
 
   private upload(
     url: string,
-    body: BodyInit,
+    body: BodyInit | (() => BodyInit),
     headers: Record<string, string>,
     idempotencyKey: string,
     text: boolean,
@@ -723,7 +730,7 @@ export class CalmLensConnection {
       method: "POST",
       url,
       headers: this.callHeaders(headers),
-      body,
+      ...(typeof body === "function" ? { openBody: body } : { body }),
       idempotencyKey,
       timeoutMs: text ? this.timeoutMs : (this.call.timeoutMs ?? this.options.uploadTimeoutMs),
       deadline: "body",
@@ -800,7 +807,7 @@ export class CalmLensConnection {
       setOptionalQueryValue(query, "totalSha256", multipartOptions.totalSha256);
       setOptionalQueryValue(query, "parallelParts", multipartOptions.parallelParts);
     }
-    const form = await toUploadForm(fields, payload);
+    const form = toUploadForm(fields, payload);
     return this.upload(
       this.url(`${uploadsPath}?${query}`),
       form.body,

@@ -1,5 +1,6 @@
-import { CALMLENS_ERROR_CODES, CalmLensError } from "calmlens/app";
+import { backgroundUploads, uploadFromUri } from "@calmlens/react-native";
 import type { UploadControllerOptions } from "@calmlens/react-native/hooks";
+import { CALMLENS_ERROR_CODES, CalmLensAppClient, CalmLensError } from "calmlens/app";
 import { File } from "expo-file-system";
 import * as ImagePicker from "expo-image-picker";
 import type { PickedPhoto } from "./uploads";
@@ -14,10 +15,10 @@ const TOKEN_SERVER_UNREACHABLE = "calmsnap/token-server-unreachable";
 const TOKEN_SERVER_REFUSED = "calmsnap/token-server-refused";
 
 /** Asks your server for a single-use upload token. The API key stays on the server. */
-const fetchUploadToken = async (): Promise<string> => {
+const fetchUploadToken = async (signal?: AbortSignal): Promise<string> => {
   let response: Response;
   try {
-    response = await fetch(tokenServerUrl, { method: "POST" });
+    response = await fetch(tokenServerUrl, { method: "POST", signal });
   } catch {
     throw new CalmLensError(TOKEN_SERVER_UNREACHABLE);
   }
@@ -35,7 +36,7 @@ const fetchUploadToken = async (): Promise<string> => {
  */
 export const uploadOptions: UploadControllerOptions<PickedPhoto> = {
   uploaderId,
-  token: fetchUploadToken,
+  token: () => fetchUploadToken(),
   // Only set for a local backend. Leave it unset to use https://api.calmlens.com/v1.
   baseUrl: process.env.EXPO_PUBLIC_CALMLENS_BASE_URL || undefined,
   accept: "image/*",
@@ -45,9 +46,35 @@ export const uploadOptions: UploadControllerOptions<PickedPhoto> = {
   decisionTimeoutMs: 60_000,
 };
 
+// Native builds send the file URI directly. Expo Go needs a bounded JS fallback.
+const fallbackBytes = 10 * 1024 * 1024;
+if (uploaderId && backgroundUploads.isSupported) {
+  const clients = new Map<string, CalmLensAppClient>();
+  uploadOptions.upload = async (file, context) => {
+    const token = await fetchUploadToken(context.signal);
+    const options = { uploaderId, token, baseUrl: uploadOptions.baseUrl };
+    const { assetId } = await uploadFromUri(options)(file, context);
+    if (clients.size >= 50) clients.delete(clients.keys().next().value!);
+    clients.set(assetId, new CalmLensAppClient(options));
+    return { assetId, status: "pending" };
+  };
+  uploadOptions.checkStatus = async (assetId, { signal }) => {
+    const client = clients.get(assetId);
+    if (!client) throw new CalmLensError("calmsnap/session-expired");
+    const { classification } = await client.assets.retrieve({ assetId }, { signal });
+    if (classification.status === "failed")
+      throw new CalmLensError("calmsnap/classification-failed");
+    if (classification.status !== "completed") return "pending";
+    const decision = classification.moderation?.decision;
+    if (!classification.moderation || (decision && decision !== "pending")) clients.delete(assetId);
+    return classification.moderation ? (decision ?? "pending") : undefined;
+  };
+} else {
+  uploadOptions.maxFileSizeInBytes = fallbackBytes;
+}
+
 /**
- * Picks a photo from the library as a file the queue can upload. `expo-file-system` reads its
- * bytes when its upload starts.
+ * Keep the URI for native uploads. Only the Expo Go fallback reads photo bytes into JS.
  */
 export const pickPhoto = async (): Promise<PickedPhoto | undefined> => {
   const result = await ImagePicker.launchImageLibraryAsync({
@@ -65,11 +92,15 @@ export const pickPhoto = async (): Promise<PickedPhoto | undefined> => {
     uri: picked.uri,
     type,
     name: picked.fileName ?? `photo.${type.split("/")[1] ?? "jpg"}`,
-    size: picked.fileSize ?? file.size,
+    size: file.size || picked.fileSize || 0,
     width: picked.width,
     height: picked.height,
     pickedAt: Date.now(),
-    arrayBuffer: () => file.arrayBuffer(),
+    arrayBuffer: async () => {
+      if (!file.size || file.size > fallbackBytes)
+        throw new CalmLensError(CALMLENS_ERROR_CODES.UPLOAD_TOO_LARGE);
+      return file.arrayBuffer();
+    },
   };
 };
 
@@ -79,8 +110,7 @@ const MESSAGES: Record<string, string> = {
   [CALMLENS_ERROR_CODES.UPLOADER_NOT_FOUND]:
     "This app's uploader doesn't exist. Check EXPO_PUBLIC_CALMLENS_UPLOADER_ID.",
   [CALMLENS_ERROR_CODES.UPLOADER_DISABLED]: "Uploads are paused right now. Try again later.",
-  [CALMLENS_ERROR_CODES.CLIENT_TOKEN_REQUIRED]:
-    "The uploader requires a token, and none was sent.",
+  [CALMLENS_ERROR_CODES.CLIENT_TOKEN_REQUIRED]: "The uploader requires a token, and none was sent.",
   [CALMLENS_ERROR_CODES.UPLOAD_UNSUPPORTED_TYPE]:
     "This type of file can't be uploaded here. Choose a photo.",
   [CALMLENS_ERROR_CODES.UPLOAD_TOO_LARGE]: "This photo is too large. Choose a smaller one.",

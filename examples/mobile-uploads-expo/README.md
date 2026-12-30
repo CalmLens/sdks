@@ -31,9 +31,9 @@ never holds an API key: a tiny token server signs a single-use upload token for 
   again**. You can keep sharing while a photo is checked, and **Recent** lists every upload this
   session with its state. Tap one to show it again.
 - [`src/calmlens.ts`](src/calmlens.ts) holds the queue's settings (the uploader, the token
-  function and how long to check) and picks photos with `expo-image-picker`. Each picked photo is
-  a file the queue can upload: its name, type and size, plus `arrayBuffer()`, which reads the
-  bytes with `expo-file-system` when the upload starts.
+  function and how long to check) and picks photos with `expo-image-picker`. Native builds pass the file
+  URI to the background uploader. Expo Go uses `expo-file-system` to read a photo into memory
+  when its upload starts, so the app limits this fallback to 10 MiB per photo.
 - How each decision is shown is in [`src/uploads.ts`](src/uploads.ts): `allowed` and `limited`
   photos are **Shared** (`limited` ones are only marked so your app can reduce their reach, such
   as keeping them out of recommendations), `age-restricted` photos are **Adults only** and stay

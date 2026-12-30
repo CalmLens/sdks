@@ -2,10 +2,10 @@
 // NodeBB's own modules come from `nodebb.require`, which NodeBB provides to plugins, and NodeBB
 // finds each hook's method among the module's exports.
 
-import { readFile } from "node:fs/promises";
+import { openAsBlob } from "node:fs";
 import { extname, join, relative, resolve, sep } from "node:path";
 import { CalmLensServerClient, isTestWebhookEvent, parseWebhookEvent } from "calmlens/server";
-import { postItem, queueItem, STATUS_EVENTS, Workflow } from "./lib/workflow.js";
+import { MAX_IMAGES, postItem, queueItem, STATUS_EVENTS, Workflow } from "./lib/workflow.js";
 
 const core = (path) => globalThis.nodebb.require(path);
 
@@ -134,7 +134,8 @@ async function imagesOf(content) {
     const file = resolve(join(root, path));
     if (!type || relative(root, file).startsWith(`..${sep}`)) continue;
     try {
-      images.push({ name: path.split("/").pop(), type, bytes: await readFile(file) });
+      images.push({ name: path.split("/").pop(), type, file: await openAsBlob(file, { type }) });
+      if (images.length > MAX_IMAGES) break; // One extra signals an over-limit post to the workflow.
     } catch {
       // A link to a file that isn't there is left to NodeBB.
     }

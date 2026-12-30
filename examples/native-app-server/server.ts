@@ -337,6 +337,10 @@ const searchProjectAssets = (request: Request, project: string) => {
 
 // ---- Uploads ----------------------------------------------------------------------------
 
+// This offline demo retains uploads for playback. Keep the seed library intact
+// and bound completed and unfinished user uploads together.
+const seedCount = assets.length;
+const maxStoredBytes = 128 * 1024 * 1024;
 const uploading = new Map<string, Uint8Array[]>();
 
 const uploaded = (asset: DemoAsset, open: boolean) => {
@@ -356,8 +360,18 @@ const uploaded = (asset: DemoAsset, open: boolean) => {
   };
 };
 
+const hasRoom = (incoming: number) => {
+  let total = incoming;
+  for (const parts of uploading.values()) {
+    for (const part of parts) total += part.byteLength;
+  }
+  for (const asset of assets.slice(seedCount)) total += asset.bytes.byteLength;
+  return total <= maxStoredBytes;
+};
+const full = () => error(413, "upload/too-large", "Demo storage full. Restart the demo to clear uploads.");
+
 const finish = (asset: DemoAsset, parts: Uint8Array[]) => {
-  asset.bytes = Buffer.concat(parts);
+  asset.bytes = parts.length === 1 ? parts[0]! : Buffer.concat(parts);
   uploading.delete(asset.id);
   asset.decidedAt = Date.now() + CHECK_MS;
   assets.push(asset);
@@ -398,6 +412,7 @@ const startUpload = async (request: Request, uploader: string) => {
     altText: null,
   };
   const bytes = new Uint8Array(await file.arrayBuffer());
+  if (!hasRoom(bytes.length) || pending.size + assets.length - seedCount >= 100) return full();
   if (query.get("isFinal") === "false") {
     uploading.set(asset.id, [bytes]);
     pending.set(asset.id, asset);
@@ -426,7 +441,10 @@ const uploadPart = async (request: Request, id: string) => {
       { status: 409 },
     );
   }
-  parts.push(new Uint8Array(await request.arrayBuffer()));
+  const bytes = new Uint8Array(await request.arrayBuffer());
+  if (pending.get(id) !== asset || number !== parts.length + 1) return error(409, "upload/not-open", "Upload changed");
+  if (!hasRoom(bytes.length) || parts.length >= 100) return full();
+  parts.push(bytes);
   if (query.get("isFinal") === "true") {
     pending.delete(id);
     finish(asset, parts);
@@ -489,6 +507,7 @@ const tokens: Record<string, string> = {
 };
 
 const server = Bun.serve({
+  maxRequestBodySize: 26 * 1024 * 1024,
   port: PORT,
   hostname: "0.0.0.0",
   async fetch(request) {

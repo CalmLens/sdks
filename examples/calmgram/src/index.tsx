@@ -1,5 +1,6 @@
 import { CalmLensError } from "calmlens";
 import { type Context, Hono } from "hono";
+import { bodyLimit } from "hono/body-limit";
 import { raw } from "hono/html";
 import type { Child } from "hono/jsx";
 import { DailyLimitReached } from "./budget";
@@ -481,7 +482,8 @@ app.post("/api/uploads", async (c) => {
 
 // Creates a post. With JavaScript and an uploader, the browser has already uploaded the
 // photo to CalmLens and sends its asset ID (step 2); otherwise the photo itself is posted here.
-app.post("/posts", async (c) => {
+// Bound the fallback form before parsing, including fields and multipart framing.
+app.post("/posts", bodyLimit({ maxSize: MAX_IMAGE_BYTES + 64 * 1024 }), async (c) => {
   const sandbox = await currentSandbox(c);
   if (!sandbox) return c.redirect("/", 303);
   const form = await c.req.formData();

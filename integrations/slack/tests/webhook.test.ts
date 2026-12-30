@@ -33,6 +33,17 @@ describe("Slack events", () => {
 
   test("accepts only fresh requests Slack signed", async () => {
     expect(await receiveEvent(signed(event), SECRET, NOW)).toEqual(event as never);
+    // Text decoding strips a UTF-8 BOM. An unsigned prefix must still invalidate the signature.
+    const original = signed(event);
+    expect(
+      await statusOf(
+        new Request(original.url, {
+          method: "POST",
+          headers: original.headers,
+          body: `\uFEFF${JSON.stringify(event)}`,
+        }),
+      ),
+    ).toBe(401);
     expect(await statusOf(signed(event, { secret: "someone-else" }))).toBe(401);
     expect(await statusOf(signed(event, { at: NOW - 6 * 60_000 }))).toBe(401);
     expect(

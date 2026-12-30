@@ -1016,14 +1016,20 @@ func (a *app) streamDemo(w http.ResponseWriter, r *http.Request, id, contentType
 		return
 	}
 	w.Header().Set("Content-Type", contentType)
-	if res.StatusCode == http.StatusOK {
+	if res.StatusCode == http.StatusOK && r.Header.Get("Range") != "" {
 		// The CDN sent the whole clip: answer the Range request here so players can still seek.
-		data, err := io.ReadAll(res.Body)
+		file, err := os.CreateTemp("", "calmclips-*")
 		if err != nil {
 			http.Error(w, "Playback unavailable", 502)
 			return
 		}
-		http.ServeContent(w, r, "", time.Time{}, bytes.NewReader(data))
+		defer os.Remove(file.Name())
+		defer file.Close()
+		if n, err := io.Copy(file, io.LimitReader(res.Body, maxClipBytes+1)); err != nil || n > maxClipBytes {
+			http.Error(w, "Playback unavailable", 502)
+			return
+		}
+		http.ServeContent(w, r, "", time.Time{}, file)
 		return
 	}
 	for _, name := range []string{"Content-Length", "Content-Range", "Accept-Ranges"} {

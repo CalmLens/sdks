@@ -144,6 +144,30 @@ describe("getAssetInfo", () => {
     ).rejects.toMatchObject({ code: "signed-url/expired", status: 403 });
   });
 
+  test("stops reading oversized CDN metadata even without Content-Length", async () => {
+    let cancelled = false;
+    const chunk = new Uint8Array(1024 * 1024);
+    let count = 0;
+    const { fetch } = recording(
+      () =>
+        new Response(
+          new ReadableStream({
+            pull(controller) {
+              if (++count > 34) controller.close();
+              else controller.enqueue(chunk);
+            },
+            cancel() {
+              cancelled = true;
+            },
+          }),
+        ),
+    );
+    await expect(
+      getAssetInfo("https://cdn.test/v1/assets/project-1/asset-1", { fetch }),
+    ).rejects.toMatchObject({ code: "sdk/response-too-large" });
+    expect(cancelled).toBe(true);
+  });
+
   test("refuses a body that is not asset info", async () => {
     const { fetch } = recording(() => Response.json({ id: "asset-1" }));
     await expect(

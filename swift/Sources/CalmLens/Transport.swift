@@ -63,11 +63,33 @@ public struct URLSessionTransport: CalmLensTransport {
   #endif
 
   public func send(_ request: HTTPRequest) async throws -> HTTPResponse {
+    try await send(request, stream: nil, destination: nil)
+  }
+
+  package func send(_ request: HTTPRequest, stream: InputStream?, destination: URL?) async throws -> HTTPResponse {
     var urlRequest = URLRequest(url: request.url, timeoutInterval: request.timeout)
     urlRequest.httpMethod = request.method
     for (name, value) in request.headers { urlRequest.setValue(value, forHTTPHeaderField: name) }
     urlRequest.httpBody = request.body
-    let (data, response) = try await data(for: urlRequest, body: request.body, onUploadProgress: request.onUploadProgress)
+    if let stream { urlRequest.httpBodyStream = stream }
+    let data: Data
+    let response: URLResponse
+    if let destination {
+      #if canImport(FoundationNetworking)
+        let (temporary, downloaded) = try await session.download(for: urlRequest)
+      #else
+        let (temporary, downloaded) = try await session.download(for: urlRequest, delegate: NoRedirects.shared)
+      #endif
+      defer { try? FileManager.default.removeItem(at: temporary) }
+      try Task.checkCancellation()
+      if let http = downloaded as? HTTPURLResponse, (200...299).contains(http.statusCode) {
+        try FileManager.default.moveItem(at: temporary, to: destination)
+      }
+      response = downloaded
+      data = Data()
+    } else {
+      (data, response) = try await self.data(for: urlRequest, body: request.body, onUploadProgress: request.onUploadProgress)
+    }
     guard let http = response as? HTTPURLResponse else { throw URLError(.badServerResponse) }
     var headers: [String: String] = [:]
     for (name, value) in http.allHeaderFields { if let name = name as? String { headers[name] = "\(value)" } }

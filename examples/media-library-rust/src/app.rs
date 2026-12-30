@@ -993,7 +993,7 @@ pub(crate) struct UploadFields {
     campaign: String,
     demo_outcome: String,
     file_name: Option<String>,
-    file: Option<Bytes>,
+    file: Option<(tempfile::TempPath, usize, Vec<u8>)>,
 }
 
 /// The error is the response to send, so it is returned as-is.
@@ -1008,7 +1008,7 @@ async fn read_upload(mut multipart: Multipart) -> Result<UploadFields, Response>
     };
     let mut fields = UploadFields::default();
     let mut count = 0;
-    while let Some(field) = multipart.next_field().await.map_err(malformed)? {
+    while let Some(mut field) = multipart.next_field().await.map_err(malformed)? {
         count += 1;
         if count > MAX_UPLOAD_FIELDS {
             return Err(text(StatusCode::BAD_REQUEST, "Too many form fields"));
@@ -1016,7 +1016,24 @@ async fn read_upload(mut multipart: Multipart) -> Result<UploadFields, Response>
         let name = field.name().unwrap_or("").to_string();
         if name == "file" && field.file_name().is_some() {
             fields.file_name = field.file_name().map(str::to_string);
-            fields.file = Some(field.bytes().await.map_err(malformed)?);
+            // Later fields may include the CSRF token. Stage privately until validation finishes.
+            use tokio::io::AsyncWriteExt;
+            let storage_error = |_| text(StatusCode::INTERNAL_SERVER_ERROR, "Cannot stage image");
+            let (handle, path) = tempfile::NamedTempFile::new()
+                .map_err(storage_error)?
+                .into_parts();
+            let mut file = tokio::fs::File::from_std(handle);
+            let mut prefix = Vec::new();
+            let mut size = 0;
+            while let Some(chunk) = field.chunk().await.map_err(malformed)? {
+                size += chunk.len();
+                if size <= MAX_IMAGE_BYTES {
+                    prefix.extend(chunk.iter().take(32 - prefix.len()));
+                    file.write_all(&chunk).await.map_err(storage_error)?;
+                }
+            }
+            file.flush().await.map_err(storage_error)?;
+            fields.file = Some((path, size, prefix));
             continue;
         }
         let slot = match name.as_str() {
@@ -1080,20 +1097,23 @@ async fn upload(
 
 /// Validates an upload: a sniffed image type, a bounded name and details, a catalogue ID and,
 /// in demo mode, an explicitly selected outcome.
-fn prepare_upload(fields: UploadFields, demo: bool) -> Result<NewUpload, Failure> {
-    let Some(bytes) = fields.file.filter(|bytes| !bytes.is_empty()) else {
+fn prepare_upload(
+    fields: UploadFields,
+    demo: bool,
+) -> Result<NewUpload<tempfile::TempPath>, Failure> {
+    let Some((file, size, prefix)) = fields.file.filter(|(_, size, _)| *size != 0) else {
         return Err(rejected(
             StatusCode::BAD_REQUEST,
             "Choose an image to upload.",
         ));
     };
-    if bytes.len() > MAX_IMAGE_BYTES {
+    if size > MAX_IMAGE_BYTES {
         return Err(rejected(
             StatusCode::BAD_REQUEST,
             "The image must be at most 5MiB.",
         ));
     }
-    let Some(mime) = image_type(&bytes) else {
+    let Some(mime) = image_type(&prefix) else {
         return Err(rejected(
             StatusCode::BAD_REQUEST,
             "Use a JPEG, PNG, GIF, or WebP image.",
@@ -1129,7 +1149,7 @@ fn prepare_upload(fields: UploadFields, demo: bool) -> Result<NewUpload, Failure
     };
     Ok(NewUpload {
         name,
-        bytes,
+        file,
         mime,
         folder: optional_id(&fields.folder)?,
         external_id: format!("{EXTERNAL_ID_PREFIX}{catalogue}"),

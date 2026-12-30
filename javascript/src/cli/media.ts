@@ -5,7 +5,11 @@
 // with resume.
 
 import { createHash } from "node:crypto";
-import { readFile, rm, writeFile } from "node:fs/promises";
+import { createWriteStream, openAsBlob } from "node:fs";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { pipeline } from "node:stream/promises";
 import { CalmLensError } from "../client/CalmLensError";
 import type CalmLensServerClient from "../client/CalmLensServerClient";
 import { parseCsv } from "./comments";
@@ -750,9 +754,38 @@ export const clientTarget = (
           ? REMOTE_URL_LIMIT_BYTES.image
           : REMOTE_URL_LIMIT_BYTES.other;
         const sendDownloaded = async () => {
-          const response = await fetcher(item.url);
-          if (!response.ok) throw new Error(`${item.url} answered ${response.status}`);
-          await client.assets.create({ ...fields, content: await response.blob() });
+          // A seekable file keeps multipart retries available without retaining
+          // a whole remote original in memory.
+          const directory = await mkdtemp(join(tmpdir(), "calmlens-import-"));
+          const path = join(directory, "original");
+          const abort = new AbortController();
+          try {
+            const response = await fetcher(item.url, {
+              signal: AbortSignal.any([abort.signal, AbortSignal.timeout(30 * 60 * 1000)]),
+            });
+            if (!response.ok || !response.body)
+              throw new Error(`${item.url} answered ${response.status}`);
+            const type =
+              response.headers.get("content-type")?.split(";")[0]?.trim() ||
+              "application/octet-stream";
+            const max = type.startsWith("image/") ? 20 * 1024 * 1024 : 2 * 1024 ** 3;
+            let size = 0;
+            async function* bounded(source: ReadableStream<Uint8Array>) {
+              for await (const chunk of source) {
+                size += chunk.byteLength;
+                if (size > max) throw new Error("Original exceeds the upload limit");
+                yield chunk;
+              }
+            }
+            await pipeline(
+              bounded(response.body),
+              createWriteStream(path, { mode: 0o600, flags: "wx" }),
+            );
+            await client.assets.create({ ...fields, content: await openAsBlob(path, { type }) });
+          } finally {
+            abort.abort();
+            await rm(directory, { recursive: true, force: true });
+          }
         };
         try {
           if (item.bytes !== undefined && item.bytes > limit) {

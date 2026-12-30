@@ -1,21 +1,33 @@
 package calmmarket;
 
+import java.io.BufferedInputStream;
+import java.io.BufferedOutputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
 /** A small, bounded multipart/form-data parser for the listing form. */
-final class Multipart {
-  record Part(String name, String fileName, byte[] data) {
-    String text() { return new String(data, StandardCharsets.UTF_8); }
+final class Multipart implements AutoCloseable {
+  private final List<Path> files = new ArrayList<>();
+  record Part(String name, String fileName, Path file, long size, String text) {}
+
+  @Override public void close() {
+    for (Path file : files) {
+      try { Files.deleteIfExists(file); }
+      catch (IOException error) { System.err.println("Could not remove temporary upload"); }
+    }
   }
 
   static final class Invalid extends Exception {
     Invalid(String message) { super(message); }
   }
-
-  private Multipart() {}
 
   /** Returns the boundary from a multipart/form-data Content-Type, or null. */
   static String boundary(String contentType) {
@@ -33,28 +45,43 @@ final class Multipart {
     return null;
   }
 
-  static List<Part> parse(byte[] body, String boundary, int maxParts) throws Invalid {
-    byte[] delimiter = ("--" + boundary).getBytes(StandardCharsets.ISO_8859_1);
-    int position = indexOf(body, delimiter, 0);
-    if (position != 0) throw new Invalid("Malformed form");
+  List<Part> parse(InputStream body, String boundary, int maxParts) throws Invalid, IOException {
+    BufferedInputStream in = new BufferedInputStream(body);
+    byte[] first = ("--" + boundary).getBytes(StandardCharsets.ISO_8859_1);
+    byte[] delimiter = ("\r\n--" + boundary).getBytes(StandardCharsets.ISO_8859_1);
+    if (!java.util.Arrays.equals(first, in.readNBytes(first.length))) throw new Invalid("Malformed form");
     List<Part> parts = new ArrayList<>();
     while (true) {
-      position += delimiter.length;
-      if (startsWith(body, position, "--")) return parts;
-      if (!startsWith(body, position, "\r\n")) throw new Invalid("Malformed form");
-      position += 2;
-      int headersEnd = indexOf(body, "\r\n\r\n".getBytes(StandardCharsets.ISO_8859_1), position);
-      if (headersEnd < 0 || headersEnd - position > 4096) throw new Invalid("Malformed form");
-      String headers = new String(body, position, headersEnd - position, StandardCharsets.UTF_8);
-      int next = indexOf(body, ("\r\n--" + boundary).getBytes(StandardCharsets.ISO_8859_1), headersEnd + 4);
-      if (next < 0) throw new Invalid("Malformed form");
+      int a = in.read(), b = in.read();
+      if (a == '-' && b == '-') return parts;
+      if (a != '\r' || b != '\n') throw new Invalid("Malformed form");
       if (parts.size() == maxParts) throw new Invalid("Too many form fields");
-      parts.add(part(headers, java.util.Arrays.copyOfRange(body, headersEnd + 4, next)));
-      position = next + 2;
+      ByteArrayOutputStream headers = new ByteArrayOutputStream();
+      copyUntil(in, "\r\n\r\n".getBytes(StandardCharsets.US_ASCII), headers, 4096);
+      parts.add(part(headers.toString(StandardCharsets.UTF_8), in, delimiter));
     }
   }
 
-  private static Part part(String headers, byte[] data) throws Invalid {
+  // Look ahead only as far as one delimiter, including across buffer boundaries.
+  private static long copyUntil(BufferedInputStream in, byte[] end, OutputStream out, int limit)
+      throws IOException, Invalid {
+    int count = 0;
+    while (true) {
+      int value = in.read();
+      if (value == -1) throw new Invalid("Incomplete form");
+      if (value == end[0]) {
+        in.mark(end.length);
+        int i = 1;
+        while (i < end.length && in.read() == end[i]) i++;
+        if (i == end.length) return count;
+        in.reset();
+      }
+      if (++count > limit) throw new Invalid("Form field too large");
+      out.write(value);
+    }
+  }
+
+  private Part part(String headers, BufferedInputStream in, byte[] delimiter) throws Invalid, IOException {
     for (String line : headers.split("\r\n")) {
       int colon = line.indexOf(':');
       if (colon < 0 || !line.substring(0, colon).strip().equalsIgnoreCase("content-disposition")) continue;
@@ -68,23 +95,19 @@ final class Multipart {
         else if (pair[0].equalsIgnoreCase("filename")) fileName = value;
       }
       if (name == null || name.isEmpty()) break;
-      return new Part(name, fileName, data);
+      if (name.matches("photo[1-4]")) {
+        Path path = Files.createTempFile("listing-", ".upload");
+        files.add(path);
+        try (OutputStream out = new BufferedOutputStream(Files.newOutputStream(path))) {
+          long size = copyUntil(in, delimiter, out, Calmmarket.MAX_PHOTO_BYTES);
+          return new Part(name, fileName, path, size, "");
+        }
+      }
+      ByteArrayOutputStream out = new ByteArrayOutputStream();
+      long size = copyUntil(in, delimiter, out, 64 * 1024);
+      return new Part(name, fileName, null, size, out.toString(StandardCharsets.UTF_8));
     }
     throw new Invalid("Malformed form");
   }
 
-  private static boolean startsWith(byte[] body, int offset, String prefix) {
-    if (offset + prefix.length() > body.length) return false;
-    for (int i = 0; i < prefix.length(); i++) if (body[offset + i] != prefix.charAt(i)) return false;
-    return true;
-  }
-
-  private static int indexOf(byte[] body, byte[] needle, int from) {
-    outer:
-    for (int i = Math.max(0, from); i <= body.length - needle.length; i++) {
-      for (int j = 0; j < needle.length; j++) if (body[i + j] != needle[j]) continue outer;
-      return i;
-    }
-    return -1;
-  }
 }

@@ -152,9 +152,18 @@ final class Moderator
     private function checkImage(?int $postId, string $key, int $userId, Image $image): Part
     {
         $params = $this->uploadParams($postId, $key, $userId);
-        return self::part($this->once($params['externalId'] ?? null, fn () => $this->client->assets->classify(
-            ['name' => $image->name, 'content' => ['data' => ($image->read)(), 'type' => $image->type], ...$params],
-        )));
+        return self::part($this->once($params['externalId'] ?? null, function () use ($image, $params) {
+            $source = ($image->read)();
+            try {
+                return $this->client->assets->classify(
+                    ['name' => $image->name, 'content' => ['data' => $source, 'type' => $image->type], ...$params],
+                );
+            } finally {
+                if (is_resource($source)) {
+                    fclose($source);
+                }
+            }
+        }));
     }
 
     /** @return array{authorId: string, externalId?: string} */

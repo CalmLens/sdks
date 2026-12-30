@@ -1,4 +1,4 @@
-import { constantTimeEqual, hmacSha256Hex } from "@calmlens/chat-kit";
+import { constantTimeEqual, hmacSha256Hex, webhookBody } from "@calmlens/chat-kit";
 
 /** How old a signed request may be, as Slack advises: older ones may be replays. */
 const TOLERANCE_SECONDS = 5 * 60;
@@ -26,17 +26,18 @@ export const receiveEvent = async (
   signingSecret: string,
   now = Date.now(),
 ): Promise<EventEnvelope | Response> => {
-  const body = await request.text();
+  const raw = await webhookBody(request);
+  if (raw instanceof Response) return raw;
   const timestamp = request.headers.get("x-slack-request-timestamp") ?? "";
   const fresh =
     /^\d+$/.test(timestamp) && Math.abs(now / 1000 - Number(timestamp)) <= TOLERANCE_SECONDS;
-  const expected = `v0=${hmacSha256Hex(signingSecret, `v0:${timestamp}:${body}`)}`;
+  const expected = `v0=${hmacSha256Hex(signingSecret, Buffer.concat([Buffer.from(`v0:${timestamp}:`), raw]))}`;
   if (!fresh || !constantTimeEqual(request.headers.get("x-slack-signature") ?? "", expected)) {
     return json({ error: "invalid signature" }, 401);
   }
   let payload: { type?: string; challenge?: string };
   try {
-    payload = JSON.parse(body) as typeof payload;
+    payload = JSON.parse(new TextDecoder().decode(raw)) as typeof payload;
   } catch {
     return json({ error: "invalid JSON" }, 400);
   }

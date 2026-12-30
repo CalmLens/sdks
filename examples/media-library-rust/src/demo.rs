@@ -322,7 +322,7 @@ impl DemoStore {
             };
             let Ok(asset) = self.upload(NewUpload {
                 name: name.into(),
-                bytes,
+                file: bytes,
                 mime,
                 folder: folder.clone(),
                 external_id: format!("calmlibrary:{catalogue}"),
@@ -518,7 +518,7 @@ impl DemoStore {
     // ------------------------------------------------------------ assets
 
     /// Stores an upload. The asset starts pending, like a queued image upload.
-    pub fn upload(&mut self, upload: NewUpload) -> Result<Asset, Failure> {
+    pub fn upload(&mut self, upload: NewUpload<Bytes>) -> Result<Asset, Failure> {
         if self.assets.len() >= MAX_DEMO_ASSETS {
             return Err(rejected(
                 StatusCode::CONFLICT,
@@ -545,7 +545,7 @@ impl DemoStore {
         asset.project_id = DEMO_PROJECT_ID.into();
         asset.folder_id = upload.folder;
         asset.content.status = AssetContentStatus::Stored;
-        asset.content.size_in_bytes = Some(upload.bytes.len() as u64);
+        asset.content.size_in_bytes = Some(upload.file.len() as u64);
         asset.external_id = Some(upload.external_id);
         asset.metadata = upload.metadata;
         asset.tags = Vec::new();
@@ -558,7 +558,7 @@ impl DemoStore {
                 asset: asset.clone(),
                 outcome: upload.demo_outcome,
                 submitted_at: Instant::now(),
-                file: Some((upload.bytes, upload.mime)),
+                file: Some((upload.file, upload.mime)),
             },
         );
         Ok(asset)

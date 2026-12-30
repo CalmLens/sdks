@@ -505,7 +505,13 @@ describe("the CalmLens side", () => {
     const target = clientTarget(calmlens, {
       fetch: (async (input: RequestInfo | URL) => {
         fetched.push(String(input));
-        return new Response(bytes, { headers: { "content-type": "video/mp4" } });
+        const response = new Response(bytes, { headers: { "content-type": "video/mp4" } });
+        const refuse = async (): Promise<never> => {
+          throw new Error("Expected streaming download");
+        };
+        response.blob = refuse;
+        response.arrayBuffer = refuse;
+        return response;
       }) as typeof fetch,
     });
     const video = item("clips/intro", {

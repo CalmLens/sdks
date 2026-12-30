@@ -115,12 +115,17 @@ final class StreamBox: @unchecked Sendable {
 
   init(_ stream: InputStream) { self.stream = stream }
 
-  /// Every byte of the stream; a second read fails, as the stream is spent.
-  func readAll() throws -> Data {
+  func take() throws -> InputStream {
     guard let stream = lock.withLock({ () -> InputStream? in
       defer { self.stream = nil }
       return self.stream
     }) else { throw CalmLensError.argument("The upload's stream was already read", code: ErrorCodes.uploadPayloadInvalid) }
+    return stream
+  }
+
+  // Custom transports implementing the original Data-only protocol.
+  func readAll() throws -> Data {
+    let stream = try take()
     stream.open()
     defer { stream.close() }
     var data = Data()
@@ -168,7 +173,7 @@ struct UploadBytes: Sendable {
     case .text(let text): return memory(Data(text.utf8))
     case .bytes(let data): return memory(data)
     case .base64(let text): return memory(try decodeBase64(text, multipart: multipart))
-    case .stream(let box, _): return memory(try box.readAll())
+    case .stream: throw CalmLensError.argument("A one-shot stream cannot be read by range", code: ErrorCodes.uploadPayloadInvalid)
     case .file(let url):
       let size: Int
       do {
@@ -302,6 +307,14 @@ extension CalmLensServerClient.Assets {
     try await client.call("assets.uploadPart", requestOptions) { requestOptions in
       _ = try PathSegment.encode(assetId)
       try Self.checkMultipartOptions(part, first: false)
+      if case .stream(let box, let size) = part.source {
+        return try await sendPart(assetId, partNumber, isFinal, Data(), wait, requestOptions, sha256: part.sha256, source: .stream(Data(), box, Data()), size: size)
+      }
+      if case .file(let url) = part.source {
+        let size = try UploadBytes.of(part, multipart: true).size
+        return try await sendPart(assetId, partNumber, isFinal, Data(), wait, requestOptions,
+          sha256: part.sha256, source: .file(Data(), url, Data()), size: size)
+      }
       let bytes = try UploadBytes.of(part, multipart: true).all()
       return try await sendPart(assetId, partNumber, isFinal, bytes, wait, requestOptions, sha256: part.sha256)
     }
@@ -510,7 +523,7 @@ extension CalmLensServerClient.Assets {
       let (head, tail, formType) = Self.formFrame(fields, type)
       return try await expectAsset(
         client.request(
-          "POST", try projectAssets(), query: query, body: .stream({ head + (try box.readAll()) + tail }),
+          "POST", try projectAssets(), query: query, body: .stream(head, box, tail),
           headers: ["Content-Type": formType, "X-CalmLens-Upload": multipart ? "part" : "content"], requestOptions: requestOptions,
           idempotent: true, upload: true))
     }
@@ -536,6 +549,14 @@ extension CalmLensServerClient.Assets {
     var query = [("wait", String(wait)), ("contentType", content.type), ("sizeInBytes", String(bytes.size))]
     if let checksum = content.sha256 { query.append(("sha256", checksum)) }
     if let partQuery { query += partQuery }
+    if case .file(let url) = content.source {
+      let (head, tail, formType) = Self.formFrame(fields, content.type)
+      return try await expectAsset(
+        client.request(
+          "POST", try projectAssets(), query: query, body: .file(head, url, tail),
+          headers: ["Content-Type": formType, "X-CalmLens-Upload": multipart ? "part" : "content"], requestOptions: requestOptions,
+          idempotent: true, upload: true))
+    }
     return try await sendForm(query, fields, content.type, try bytes.all(), multipart: multipart, requestOptions: requestOptions)
   }
 
@@ -729,14 +750,15 @@ extension CalmLensServerClient.Assets {
   }
 
   private func sendPart(_ assetId: String, _ number: Int, _ final: Bool, _ data: Data, _ wait: Bool?, _ requestOptions: RequestOptions,
-    sha256: String? = nil) async throws -> Asset
+    sha256: String? = nil, source: RequestBody? = nil, size: Int? = nil) async throws -> Asset
   {
-    var query = [("partNumber", String(number)), ("isFinal", String(final)), ("sizeInBytes", String(data.count))]
+    var query = [("partNumber", String(number)), ("isFinal", String(final))]
+    if let length = source == nil ? data.count : size { query.append(("sizeInBytes", String(length))) }
     if let wait { query.append(("wait", String(wait))) }
     if let sha256 { query.append(("sha256", sha256)) }
     return try await expectAsset(
       client.request(
-        "POST", "/assets/\(try PathSegment.encode(assetId))/parts", query: query, body: .bytes(data),
+        "POST", "/assets/\(try PathSegment.encode(assetId))/parts", query: query, body: source ?? .bytes(data),
         headers: ["Content-Type": "application/octet-stream", "X-CalmLens-Upload": "part"], requestOptions: requestOptions, idempotent: true,
         upload: true))
   }

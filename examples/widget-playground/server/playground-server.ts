@@ -3,6 +3,7 @@
 // with the SDK's mock clients, keeping files in memory, so every component can be tried offline.
 import { readFile } from "node:fs/promises";
 import type { IncomingMessage, ServerResponse } from "node:http";
+import { pipeline } from "node:stream/promises";
 import { fileURLToPath } from "node:url";
 import { CalmLensError, CalmLensServerClient, type UploadedAsset } from "calmlens/server";
 import {
@@ -61,11 +62,15 @@ const MOCK_PRESET = {
   maxSizeInBytes: 25 * 1024 * 1024,
 };
 /** One mock app client per upload token, so each token can check only its own upload. */
+// Mock assets stay in memory for playback until the playground restarts.
+let remainingMockBytes = 256 * 1024 * 1024;
+class DemoFull extends Error {}
 const mockAppClients = new Map<string, MockCalmLensAppClient>();
 const appClientFor = (request: IncomingMessage) => {
   const token = request.headers.authorization?.replace(/^Bearer /, "") || undefined;
   const existing = token && mockAppClients.get(token);
   if (existing) return existing;
+  if (mockAppClients.size >= 512) throw new DemoFull();
   const client = new MockCalmLensAppClient({
     uploaderId: MOCK_PRESET_ID,
     token,
@@ -93,9 +98,14 @@ const readSlowly = async (request: IncomingMessage) => {
   const chunks: Buffer[] = [];
   const started = Date.now();
   let received = 0;
-  for await (const chunk of request) {
-    chunks.push(chunk as Buffer);
-    received += (chunk as Buffer).length;
+  for await (const chunk of request.iterator({ destroyOnReturn: false })) {
+    received += chunk.length;
+    if (received > MOCK_PRESET.maxSizeInBytes + 64 * 1024 || chunk.length > remainingMockBytes) {
+      request.resume();
+      throw new DemoFull();
+    }
+    remainingMockBytes -= chunk.length;
+    chunks.push(chunk);
     const due = started + (received / UPLOAD_BYTES_PER_SECOND) * 1000;
     if (due > Date.now()) await new Promise((resolve) => setTimeout(resolve, due - Date.now()));
   }
@@ -172,6 +182,7 @@ const mockApi = async (request: IncomingMessage, response: ServerResponse, url: 
     }
     return json(response, 405, { code: "method-not-allowed" });
   } catch (error) {
+    if (error instanceof DemoFull) return json(response, 413, { code: "upload/too-large" });
     if (!CalmLensError.isCalmLensError(error)) throw error;
     return json(response, error.status ?? 400, {
       code: error.code,
@@ -217,7 +228,8 @@ const mockCdn = async (response: ServerResponse, url: URL) => {
     "Content-Type": served.headers.get("content-type") ?? "application/octet-stream",
     "Cache-Control": "no-store",
   });
-  response.end(Buffer.from(await served.arrayBuffer()));
+  if (served.body) await pipeline(served.body, response);
+  else response.end();
 };
 
 const liveClient = () =>
