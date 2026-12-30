@@ -311,6 +311,8 @@ export const playgroundServer = (): Plugin => ({
           return await mockApi(request, response, url);
         if (!live && url.pathname.startsWith("/mock-cdn/")) return await mockCdn(response, url);
       } catch (error) {
+        // The browser cancelled a download part way, so the headers have already gone.
+        if (response.headersSent || response.destroyed) return response.destroy();
         server.config.logger.error(String(error));
         return json(response, 500, { code: "playground/error", message: String(error) });
       }
