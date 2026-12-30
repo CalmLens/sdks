@@ -17,8 +17,8 @@ export const COMPOSER_RULES = /* @__PURE__ */ inComponentLayer(`
   transition: border-color 150ms, background-color 150ms;
 }
 [data-cl-part="composer-box"][data-cl-dragging] {
-  border-color: var(--calmlens-accent);
-  background: linear-gradient(color-mix(in srgb, var(--calmlens-accent) 6%, transparent) 0 0), var(--calmlens-surface);
+  border-color: var(--calmlens-primary);
+  background: linear-gradient(color-mix(in srgb, var(--calmlens-primary) 6%, transparent) 0 0), var(--calmlens-surface);
 }
 [data-cl-part="composer-box"] > [data-cl-part="composer-input"] {
   display: block; border: 0; background: transparent;
@@ -51,7 +51,7 @@ export const COMPOSER_RULES = /* @__PURE__ */ inComponentLayer(`
   padding: 0; color: var(--calmlens-muted); border-radius: var(--calmlens-control-radius);
 }
 [data-cl-part="composer-attach"] svg { width: 20px; height: 20px; }
-[data-cl-button][data-cl-part="composer-attach"]:hover:not(:disabled) { color: var(--calmlens-accent); }
+[data-cl-button][data-cl-part="composer-attach"]:hover:not(:disabled) { color: var(--calmlens-primary); }
 [data-cl-part="composer-box"] > [data-cl-part="composer-attachment-list"] {
   padding: 0 12px 8px;
 }

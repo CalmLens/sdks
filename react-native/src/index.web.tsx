@@ -175,8 +175,15 @@ function toWebStyle(
   const flat = StyleSheet.flatten(style) as Record<string, unknown> | undefined;
   const out: Record<string, unknown> = flat ? { ...flat } : {};
   if (theme) {
-    if (theme.accent !== undefined) out["--calmlens-accent"] = theme.accent;
-    if (theme.accentText !== undefined) out["--calmlens-accent-text"] = theme.accentText;
+    // `calmlens` before 0.80 reads the `accent` names, and this package allows it.
+    if (theme.accent !== undefined) {
+      out["--calmlens-primary"] = theme.accent;
+      out["--calmlens-accent"] = theme.accent;
+    }
+    if (theme.accentText !== undefined) {
+      out["--calmlens-primary-text"] = theme.accentText;
+      out["--calmlens-accent-text"] = theme.accentText;
+    }
     if (theme.text !== undefined) out["--calmlens-site-text"] = theme.text;
     if (theme.muted !== undefined) out["--calmlens-muted"] = theme.muted;
     if (theme.border !== undefined) out["--calmlens-border"] = theme.border;

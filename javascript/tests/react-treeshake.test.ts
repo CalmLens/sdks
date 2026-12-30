@@ -177,7 +177,7 @@ describe("SDK tree-shaking", () => {
       expect(bundleText).not.toContain("CalmLensMediaPicker");
       expect(bundleText).not.toContain("litHtmlVersions");
       expect(bundleText).not.toContain("lit$");
-      expect(bundleText).not.toContain("--calmlens-accent");
+      expect(bundleText).not.toContain("--calmlens-primary");
       expect(bundleText).not.toContain("calmlens-spin");
       expect(bundleText).not.toContain("[data-cl-button]");
       expect(bundleText).not.toContain("@floating-ui");
@@ -185,7 +185,7 @@ describe("SDK tree-shaking", () => {
 
     expect(fullEntryMin.text).toContain("Comments by CalmLens");
     expect(fullEntryMin.text).toContain("viewer-sheet");
-    expect(fullEntryMin.text).toContain("--calmlens-accent");
+    expect(fullEntryMin.text).toContain("--calmlens-primary");
     expect(imageOnlyMin.size).toBeLessThan(fullEntryMin.size / 4);
   });
 

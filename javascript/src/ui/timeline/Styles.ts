@@ -53,15 +53,15 @@ ${TRACK}[data-cl-ranged] > [data-cl-art] {
 }
 [data-cl-part="timeline-clip"] {
   position: absolute; inset-block: 0; left: var(--calmlens-clip-start, 0%); right: calc(100% - var(--calmlens-clip-end, 100%));
-  border-block: 2px solid var(--calmlens-accent); pointer-events: none;
+  border-block: 2px solid var(--calmlens-primary); pointer-events: none;
 }
 [data-cl-part="timeline-handle"] {
-  position: absolute; inset-block: 0; width: 12px; background: var(--calmlens-accent); cursor: ew-resize;
+  position: absolute; inset-block: 0; width: 12px; background: var(--calmlens-primary); cursor: ew-resize;
 }
 [data-cl-part="timeline-handle"][data-cl-edge="start"] { left: calc(var(--calmlens-clip-start, 0%) - 12px); border-radius: 4px 0 0 4px; }
 [data-cl-part="timeline-handle"][data-cl-edge="end"] { left: var(--calmlens-clip-end, 100%); border-radius: 0 4px 4px 0; }
 [data-cl-part="timeline-handle"]::after {
-  content: ""; position: absolute; inset: 35% 5px; border-radius: 1px; background: var(--calmlens-accent-text);
+  content: ""; position: absolute; inset: 35% 5px; border-radius: 1px; background: var(--calmlens-primary-text);
 }
 /* The browser's own sliders, unseen: they take the keyboard and speak to assistive technology. */
 ${TRACK} input {

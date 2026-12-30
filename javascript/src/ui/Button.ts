@@ -37,7 +37,7 @@ export const BUTTON_STYLES = `
 [data-cl-button] {
   font: inherit; font-weight: 500; font-size: 0.875em; padding: 7px 14px; border-radius: var(--calmlens-control-radius); cursor: pointer;
   margin: 0; width: auto; text-transform: none; letter-spacing: normal;
-  border: 1px solid var(--calmlens-accent); background: var(--calmlens-accent); color: var(--calmlens-accent-text);
+  border: 1px solid var(--calmlens-primary); background: var(--calmlens-primary); color: var(--calmlens-primary-text);
   white-space: nowrap;
 }
 @media (prefers-reduced-motion: no-preference) {
@@ -58,7 +58,7 @@ export const BUTTON_STYLES = `
 [data-cl-button]:hover:not(:disabled) { filter: brightness(1.08); }
 [data-cl-button="light"]:hover:not(:disabled) { filter: brightness(0.92); }
 :is([data-cl-button="outline"], [data-cl-button="bare"], [data-cl-button="icon"]):hover:not(:disabled) {
-  filter: none; background: var(--calmlens-button-hover, color-mix(in srgb, var(--calmlens-accent) 8%, transparent));
+  filter: none; background: var(--calmlens-button-hover, color-mix(in srgb, var(--calmlens-primary) 8%, transparent));
 }
 [data-cl-button="outline"]:hover:not(:disabled) {
   border-color: var(--calmlens-hover-border);

@@ -103,8 +103,8 @@ String _property(String widget, String option) => switch (option) {
 
 /// The theme's settings as the components' stylesheet reads them.
 const _variables = {
-  'accent': '--calmlens-accent',
-  'accentText': '--calmlens-accent-text',
+  'accent': '--calmlens-primary',
+  'accentText': '--calmlens-primary-text',
   'text': '--calmlens-site-text',
   'muted': '--calmlens-muted',
   'border': '--calmlens-border',

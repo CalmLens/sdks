@@ -25,7 +25,7 @@ export const PAGE_STRIP_RULES = /* @__PURE__ */ inComponentLayer(`
   background: color-mix(in srgb, currentColor 7%, transparent);
 }
 [data-cl-part="pages-show"]:disabled { cursor: default; }
-[data-cl-part="pages-show"][aria-current] { border-color: var(--calmlens-accent); }
+[data-cl-part="pages-show"][aria-current] { border-color: var(--calmlens-primary); }
 [data-cl-part="pages-show"] canvas {
   display: block; max-inline-size: 100%; max-block-size: 144px; min-block-size: 0; background: #fff; border-radius: 2px;
   box-shadow: 0 0 0 1px rgb(0 0 0 / 0.12), 0 1px 3px rgb(0 0 0 / 0.16);
@@ -59,7 +59,7 @@ export const PAGE_STRIP_RULES = /* @__PURE__ */ inComponentLayer(`
 :is([data-cl-action="earlier"], [data-cl-action="later"]):dir(rtl) svg { scale: -1 1; }
 [data-cl-part="pages-marker"] {
   position: absolute; z-index: 2; inset-block-start: 8px; block-size: 160px; inline-size: 3px; border-radius: 2px;
-  background: var(--calmlens-accent); pointer-events: none;
+  background: var(--calmlens-primary); pointer-events: none;
 }
 [data-cl-part="pages-marker"][hidden] { display: none; }
 @media (pointer: coarse) {

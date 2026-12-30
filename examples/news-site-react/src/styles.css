@@ -176,8 +176,8 @@ main {
  * tokens, so it switches between light and dark with the page.
  */
 [data-cl-widget="comments"] {
-  --calmlens-accent: var(--accent);
-  --calmlens-accent-text: var(--accent-ink);
+  --calmlens-primary: var(--accent);
+  --calmlens-primary-text: var(--accent-ink);
   --calmlens-comments-text: var(--ink);
   --calmlens-surface: var(--card);
   --calmlens-border: var(--rule);

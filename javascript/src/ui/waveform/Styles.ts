@@ -14,7 +14,7 @@ export const WAVEFORM_RULES = /* @__PURE__ */ inComponentLayer(`
 [data-cl-part="waveform-shape"] path { vector-effect: non-scaling-stroke; }
 [data-cl-part="waveform-shape"]:not([data-cl-played]) { clip-path: inset(0 0 0 var(--calmlens-played, 0%)); }
 [data-cl-part="waveform-shape"][data-cl-played] { clip-path: inset(0 calc(100% - var(--calmlens-played, 0%)) 0 0); }
-[data-cl-part="waveform-shape"][data-cl-played] svg { stroke: var(--calmlens-accent); }
+[data-cl-part="waveform-shape"][data-cl-played] svg { stroke: var(--calmlens-primary); }
 [data-cl-part="waveform-shape"] [data-cl-size="28"] { display: block; }
 @container calmlens-timeline (min-width: 300px) {
   [data-cl-part="waveform-shape"] [data-cl-size="28"] { display: none; }

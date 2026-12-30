@@ -3,6 +3,7 @@ import { createElement, Fragment } from "react";
 import { renderToString } from "react-dom/server";
 import "../src/elements";
 import * as react from "../src/react";
+import { applySiteTheme } from "../src/ui";
 import { COMMENTS_STYLES } from "../src/ui/comments/Styles";
 import { COMPOSER_STYLES } from "../src/ui/composer/Styles";
 import { BINDINGS, type Mounted } from "./bindings";
@@ -60,7 +61,7 @@ describe("the components' stylesheet", () => {
       expect(pageStyles()).toHaveLength(0);
     });
 
-  it("lets a composer inside comments inherit custom properties while standalone composer keeps defaults", () => {
+  it("lets a composer inside comments inherit custom properties unless it has a theme of its own, while standalone composer keeps defaults", () => {
     const style = document.head.appendChild(document.createElement("style"));
     style.textContent = readable(`${COMMENTS_STYLES}\n${COMPOSER_STYLES}`);
 
@@ -70,24 +71,36 @@ describe("the components' stylesheet", () => {
     const inlineComposer = comments.appendChild(document.createElement("form"));
     inlineComposer.setAttribute("data-cl-part", "composer");
     const nestedComposer = comments.appendChild(document.createElement("calmlens-composer"));
+    const themedComposer = comments.appendChild(document.createElement("calmlens-composer"));
+    applySiteTheme(themedComposer, {
+      colorScheme: "light",
+      light: { primary: "#0b3428", surface: null },
+      dark: { primary: null, surface: null },
+      radius: null,
+      fontFamily: null,
+    });
 
     try {
       expect(standalone.getAttribute("data-cl-widget")).toBe("composer");
       expect(nestedComposer.getAttribute("data-cl-widget")).toBe("composer");
       expect(inlineComposer.hasAttribute("data-cl-widget")).toBe(false);
 
-      // The rule declaring --calmlens-accent / --calmlens-surface / --calmlens-radius scopes
-      // to top-level widgets only (:not([data-cl-widget] [data-cl-widget])), so neither
-      // [data-cl-part="composer"] nor a nested [data-cl-widget="composer"] resets them.
+      // The rule declaring --calmlens-primary / --calmlens-surface / --calmlens-radius is for
+      // top-level widgets and those with a theme, so neither [data-cl-part="composer"] nor a
+      // nested [data-cl-widget="composer"] without one resets them.
       const rules = [...(style.sheet?.cssRules ?? [])].flatMap((rule) => [
         ...(rule as CSSMediaRule).cssRules,
       ]);
-      const themeRules = rules.filter((rule) => rule.cssText.includes("--calmlens-accent:"));
+      const themeRules = rules.filter((rule) => rule.cssText.includes("--calmlens-primary:"));
       expect(themeRules).toHaveLength(2);
       for (const rule of themeRules) {
+        // happy-dom can't match the first selector, so only the second is tried on the elements
+        const themed = "[data-cl-widget][data-cl-scheme]";
         expect((rule as CSSStyleRule).selectorText).toBe(
-          ":where([data-cl-widget]:not([data-cl-widget] [data-cl-widget]))",
+          `:where([data-cl-widget]:not([data-cl-widget] [data-cl-widget]), ${themed})`,
         );
+        expect(themedComposer.matches(themed)).toBe(true);
+        expect(nestedComposer.matches(themed)).toBe(false);
       }
     } finally {
       standalone.remove();

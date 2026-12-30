@@ -10,10 +10,11 @@ export const WIDGET_STYLES = /* @__PURE__ */ inBaseLayer(`
   display: block;
 }
 /* Zero specificity, so a page's own --calmlens-* values win even on the same element. A site's
-   theme sets the --calmlens-site-* values, worked out for contrast, which come first. */
-:where([data-cl-widget]:not([data-cl-widget] [data-cl-widget])) {
-  --calmlens-accent: var(--calmlens-site-primary, ${CALMLENS_THEME.accent});
-  --calmlens-accent-text: var(--calmlens-site-primary-text, ${CALMLENS_THEME.accentText});
+   theme sets the --calmlens-site-* values, worked out for contrast, which come first. A widget
+   inside another inherits its values, unless it has a theme of its own (data-cl-scheme). */
+:where([data-cl-widget]:not([data-cl-widget] [data-cl-widget]), [data-cl-widget][data-cl-scheme]) {
+  --calmlens-primary: var(--calmlens-site-primary, ${CALMLENS_THEME.accent});
+  --calmlens-primary-text: var(--calmlens-site-primary-text, ${CALMLENS_THEME.accentText});
   --calmlens-radius: var(--calmlens-site-radius, ${CALMLENS_THEME.radius}px);
   /* Buttons and fields: two thirds of the radius, 8px with the default 12px. */
   --calmlens-control-radius: calc(var(--calmlens-radius) * 2 / 3);
@@ -28,8 +29,8 @@ export const WIDGET_STYLES = /* @__PURE__ */ inBaseLayer(`
   --calmlens-danger: var(--calmlens-site-danger, ${CALMLENS_THEME.danger});
   --calmlens-danger: var(--calmlens-site-danger, light-dark(${CALMLENS_THEME.danger}, #ff6369));
   --calmlens-danger-border: color-mix(in srgb, var(--calmlens-danger) 55%, var(--calmlens-border));
-  --calmlens-hover-border: color-mix(in srgb, var(--calmlens-accent) 50%, var(--calmlens-border));
-  --calmlens-focus-ring: var(--calmlens-site-focus, var(--calmlens-accent));
+  --calmlens-hover-border: color-mix(in srgb, var(--calmlens-primary) 50%, var(--calmlens-border));
+  --calmlens-focus-ring: var(--calmlens-site-focus-ring, var(--calmlens-primary));
   --calmlens-focus-width: 2px;
   --calmlens-focus-offset: 2px;
 }
@@ -86,7 +87,7 @@ export const WIDGET_STYLES = /* @__PURE__ */ inBaseLayer(`
 [data-cl-avatar] {
   display: inline-grid; place-items: center; inline-size: 32px; block-size: 32px; flex: none; border-radius: 50%;
   object-fit: cover; font-weight: 600; font-size: 0.875rem;
-  color: var(--calmlens-accent-text); background: var(--calmlens-accent);
+  color: var(--calmlens-primary-text); background: var(--calmlens-primary);
 }
 [data-cl-part="loading"] {
   display: inline-flex; align-items: center; justify-content: center; gap: 8px; color: var(--calmlens-muted);
@@ -141,10 +142,10 @@ ${BUTTON_STYLES}
   margin: 0; padding-inline-start: 12px; opacity: 0.85;
   border-inline-start: 2px solid var(--calmlens-border);
 }
-[data-cl-part="rich-link"] { color: var(--calmlens-accent); text-decoration: underline; }
+[data-cl-part="rich-link"] { color: var(--calmlens-primary); text-decoration: underline; }
 [data-cl-part="mention"] {
-  color: var(--calmlens-accent); font-weight: 500; text-decoration: none;
-  background: color-mix(in srgb, var(--calmlens-accent) 10%, transparent);
+  color: var(--calmlens-primary); font-weight: 500; text-decoration: none;
+  background: color-mix(in srgb, var(--calmlens-primary) 10%, transparent);
   padding: 0 0.25em; border-radius: 4px; border: 0; font: inherit; cursor: pointer;
 }
 span[data-cl-part="mention"] { cursor: default; }
@@ -161,6 +162,6 @@ span[data-cl-part="mention"] { cursor: default; }
   padding: 6px 10px; border-radius: calc(var(--calmlens-control-radius) * 0.75); cursor: pointer;
 }
 [data-cl-part="mention-option"][aria-selected="true"], [data-cl-part="mention-option"]:hover {
-  background: color-mix(in srgb, var(--calmlens-accent) 12%, transparent);
+  background: color-mix(in srgb, var(--calmlens-primary) 12%, transparent);
 }
 `);

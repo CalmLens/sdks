@@ -13,7 +13,7 @@ export const PHOTO_EDITOR_RULES = /* @__PURE__ */ inComponentLayer(`
 }
 [data-cl-part="photos-slot"]:first-child { grid-column: span 2; grid-row: span 2; }
 [data-cl-part="photos-slot"][draggable="true"] { cursor: grab; }
-[data-cl-part="photos-slot"][data-cl-dragging] { outline: 2px dashed var(--calmlens-accent); outline-offset: 2px; }
+[data-cl-part="photos-slot"][data-cl-dragging] { outline: 2px dashed var(--calmlens-primary); outline-offset: 2px; }
 [data-cl-part="photos-slot"][data-cl-empty] { border: 1.5px dashed var(--calmlens-control-border); background: none; }
 [data-cl-part="photos-slot"][data-cl-status="refused"] { border-color: var(--calmlens-danger); }
 [data-cl-part="photos-slot"] > img {
@@ -29,7 +29,7 @@ export const PHOTO_EDITOR_RULES = /* @__PURE__ */ inComponentLayer(`
   display: grid; place-content: center; justify-items: center; gap: 6px; inline-size: 100%; padding: 8px;
   font: inherit; font-size: 0.875em; font-weight: 500; color: inherit; background: none; border: 0; cursor: pointer;
 }
-[data-cl-part="photos-add"]:hover:not(:disabled) { background: color-mix(in srgb, var(--calmlens-accent) 8%, transparent); }
+[data-cl-part="photos-add"]:hover:not(:disabled) { background: color-mix(in srgb, var(--calmlens-primary) 8%, transparent); }
 [data-cl-part="photos-add"]:disabled { color: var(--calmlens-muted); cursor: not-allowed; }
 [data-cl-part="photos-main"] {
   position: absolute; inset-block-start: 8px; inset-inline-start: 8px; padding: 3px 9px; font-size: 0.8125em; font-weight: 600;

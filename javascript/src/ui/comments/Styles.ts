@@ -13,7 +13,7 @@ export const COMMENT_RULES = /* @__PURE__ */ inComponentLayer(`
   --calmlens-comments-background: transparent;
   --calmlens-comments-text: var(--calmlens-site-text, var(--calmlens-default-text, inherit));
   --calmlens-comments-font: var(--calmlens-site-font, inherit);
-  --calmlens-link: var(--calmlens-site-link, var(--calmlens-accent));
+  --calmlens-link: var(--calmlens-site-link, var(--calmlens-primary));
   --calmlens-comments-branding-color: var(--calmlens-muted);
   display: block;
   font-family: var(--calmlens-comments-font); color: var(--calmlens-comments-text);
@@ -67,7 +67,7 @@ export const COMMENT_RULES = /* @__PURE__ */ inComponentLayer(`
     border-radius: var(--calmlens-control-radius);
   }
   [data-cl-part="comments-select"] option:checked {
-    font-weight: 600; background: color-mix(in srgb, var(--calmlens-accent) 10%, transparent);
+    font-weight: 600; background: color-mix(in srgb, var(--calmlens-primary) 10%, transparent);
   }
   [data-cl-part="comments-select"] option::checkmark { display: none; }
   [data-cl-part="comments-select-check"] {
@@ -78,7 +78,7 @@ export const COMMENT_RULES = /* @__PURE__ */ inComponentLayer(`
     visibility: visible;
   }
   [data-cl-part="comments-select"] option:is(:hover, :focus-visible) {
-    background: color-mix(in srgb, var(--calmlens-accent) 18%, transparent);
+    background: color-mix(in srgb, var(--calmlens-primary) 18%, transparent);
     outline-offset: -2px;
   }
 }
@@ -109,7 +109,7 @@ export const COMMENT_RULES = /* @__PURE__ */ inComponentLayer(`
   border-inline-end: 1.5px solid currentColor; border-block-end: 1.5px solid currentColor; transform: rotate(45deg);
 }
 [data-cl-part="comments-account-toggle"][aria-expanded="true"]::after { margin-block-start: 0.2em; transform: rotate(225deg); }
-[data-cl-part="comments-account-toggle"]:hover { background: color-mix(in srgb, var(--calmlens-accent) 8%, var(--calmlens-surface)); }
+[data-cl-part="comments-account-toggle"]:hover { background: color-mix(in srgb, var(--calmlens-primary) 8%, var(--calmlens-surface)); }
 /* The panel drops down over the thread instead of pushing it down, so it needs an opaque ground:
    the widget's surface over the site theme's background, or the system's for its colour scheme. */
 [data-cl-part="comments-account-actions"] {
@@ -134,7 +134,7 @@ export const COMMENT_RULES = /* @__PURE__ */ inComponentLayer(`
   display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 8px;
   font-size: 0.875em; cursor: pointer; border-radius: var(--calmlens-control-radius);
 }
-[data-cl-part="comments-account-option"]:hover { background: color-mix(in srgb, var(--calmlens-accent) 8%, transparent); }
+[data-cl-part="comments-account-option"]:hover { background: color-mix(in srgb, var(--calmlens-primary) 8%, transparent); }
 [data-cl-part="comments-account-actions"] > [data-cl-part="comments-action"] { justify-content: flex-start; text-align: start; }
 [data-cl-part="comments-sign-in"], [data-cl-part="comments-composer"] { display: grid; gap: 8px; }
 [data-cl-part="comments-sign-in"] p { margin: 0; }
@@ -181,7 +181,7 @@ export const COMMENT_RULES = /* @__PURE__ */ inComponentLayer(`
 [data-cl-part="comment-time"], [data-cl-part="comment-edited"] { color: var(--calmlens-muted); }
 [data-cl-part="comment-badge"] {
   padding-block: 1px; padding-inline: 8px; border-radius: 999px; font-size: 0.8125em; font-weight: 500;
-  color: var(--calmlens-accent-text); background: var(--calmlens-accent);
+  color: var(--calmlens-primary-text); background: var(--calmlens-primary);
 }
 [data-cl-part="comment-badge"][data-cl-tone="warning"] {
   color: light-dark(color-mix(in srgb, var(--calmlens-warning) 85%, black), color-mix(in srgb, var(--calmlens-warning) 40%, #fef3c7));
@@ -259,7 +259,7 @@ export const COMMENT_RULES = /* @__PURE__ */ inComponentLayer(`
   display: inline-flex; align-items: center; gap: 6px; border-radius: 999px; font-weight: 600;
 }
 [data-cl-part="comment-actions"] [data-cl-part="comment-more-toggle"] { justify-content: center; padding-inline: 6px; }
-[data-cl-part="comment-more-toggle"][aria-expanded="true"] { background: color-mix(in srgb, var(--calmlens-accent) 10%, transparent); }
+[data-cl-part="comment-more-toggle"][aria-expanded="true"] { background: color-mix(in srgb, var(--calmlens-primary) 10%, transparent); }
 [data-cl-part="comment-actions"] > [data-cl-button][aria-pressed]:disabled { border-color: transparent; cursor: default; }
 [data-cl-part="comment-actions"] > [aria-pressed="true"] svg { fill: currentColor; }
 [data-cl-part="comments-more-replies"] { padding-inline-start: min(2.5rem, 10%); padding-block-end: 12px; }

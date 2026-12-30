@@ -78,12 +78,12 @@ ${FRAME}[data-cl-dragging] [data-cl-part="crop-size"] { opacity: 1; }
 }
 [data-cl-part="crop-tools"] { justify-content: space-between; gap: 8px 16px; }
 [data-cl-part="crop-shapes"] [aria-pressed="true"] {
-  border-color: var(--calmlens-accent); background: color-mix(in srgb, var(--calmlens-accent) 10%, transparent);
+  border-color: var(--calmlens-primary); background: color-mix(in srgb, var(--calmlens-primary) 10%, transparent);
 }
 [data-cl-part="crop-adjust"] { flex-wrap: nowrap; }
 [data-cl-part="crop-adjust"] [data-cl-button] { flex: none; width: 36px; height: 36px; }
 [data-cl-part="crop-adjust"] [data-cl-button]:disabled { border-color: transparent; }
-[data-cl-part="crop-zoom"] { inline-size: 120px; min-inline-size: 60px; margin: 0; accent-color: var(--calmlens-accent); cursor: pointer; }
+[data-cl-part="crop-zoom"] { inline-size: 120px; min-inline-size: 60px; margin: 0; accent-color: var(--calmlens-primary); cursor: pointer; }
 [data-cl-part="crop-actions"] { justify-content: flex-end; gap: 8px; }
 [data-cl-part="crop-actions"] [hidden] { display: none; }
 [data-cl-part="crop-actions"] [data-cl-button="bare"] { margin-inline-end: auto; }

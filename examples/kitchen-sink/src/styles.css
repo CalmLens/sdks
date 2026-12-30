@@ -7,7 +7,7 @@
   --border: light-dark(#dcdce2, #34343d);
   --primary: light-dark(#5b4bd6, #a99bff);
   --danger: light-dark(#b42318, #ff8a80);
-  --calmlens-accent: var(--primary);
+  --calmlens-primary: var(--primary);
   font-family: system-ui, sans-serif;
   background: var(--background);
   color: var(--text);

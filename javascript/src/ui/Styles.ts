@@ -43,18 +43,18 @@ export const UPLOADER_STYLES = /* @__PURE__ */ [
    theme's surface on a light page, say) instead of showing the page through. */
 [data-cl-part="dropzone"]:hover, [data-cl-part="dropzone"]:focus-within {
   border-color: var(--calmlens-hover-border);
-  background: linear-gradient(color-mix(in srgb, var(--calmlens-accent) 4%, transparent) 0 0), var(--calmlens-surface);
+  background: linear-gradient(color-mix(in srgb, var(--calmlens-primary) 4%, transparent) 0 0), var(--calmlens-surface);
 }
 [data-cl-part="dropzone"][data-cl-dragging] {
-  border-color: var(--calmlens-accent);
-  background: linear-gradient(color-mix(in srgb, var(--calmlens-accent) 9%, transparent) 0 0), var(--calmlens-surface);
+  border-color: var(--calmlens-primary);
+  background: linear-gradient(color-mix(in srgb, var(--calmlens-primary) 9%, transparent) 0 0), var(--calmlens-surface);
 }
 [data-cl-part="dropzone"][data-cl-disabled] {
   cursor: not-allowed; border-color: var(--calmlens-border); background: none; color: var(--calmlens-muted);
 }
 [data-cl-part="dropzone-icon"] {
   display: grid; place-items: center; width: 48px; height: 48px; border-radius: 50%;
-  color: var(--calmlens-accent); background: color-mix(in srgb, var(--calmlens-accent) 10%, transparent);
+  color: var(--calmlens-primary); background: color-mix(in srgb, var(--calmlens-primary) 10%, transparent);
   transition: transform 200ms;
 }
 [data-cl-part="dropzone"][data-cl-disabled] [data-cl-part="dropzone-icon"] { color: inherit; background: var(--calmlens-surface); }
@@ -111,10 +111,10 @@ ${uploadPart("upload")}[data-cl-outcome="rejected"] ${uploadPart("upload-thumb")
 }
 [data-cl-part="upload-progress"]::-webkit-progress-bar { background: transparent; }
 [data-cl-part="upload-progress"]::-webkit-progress-value {
-  background: var(--calmlens-accent); border-radius: 2px; animation: var(--calmlens-progress-animation, none);
+  background: var(--calmlens-primary); border-radius: 2px; animation: var(--calmlens-progress-animation, none);
 }
 [data-cl-part="upload-progress"]::-moz-progress-bar {
-  background: var(--calmlens-accent); border-radius: 2px; animation: var(--calmlens-progress-animation, none);
+  background: var(--calmlens-primary); border-radius: 2px; animation: var(--calmlens-progress-animation, none);
 }
 [data-cl-part="upload-progress"]:indeterminate {
   --calmlens-progress-animation: calmlens-indeterminate 1.1s ease-in-out infinite;

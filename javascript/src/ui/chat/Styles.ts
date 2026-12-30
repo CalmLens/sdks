@@ -39,7 +39,7 @@ export const CHAT_RULES = /* @__PURE__ */ inComponentLayer(`
 [data-cl-part="chat-bubble"] a { color: inherit; }
 [data-cl-part="chat-bubble"] > [data-cl-button] { justify-self: start; }
 [data-cl-mine] [data-cl-part="chat-bubble"] {
-  color: var(--calmlens-accent-text); background: var(--calmlens-accent); border-color: var(--calmlens-accent);
+  color: var(--calmlens-primary-text); background: var(--calmlens-primary); border-color: var(--calmlens-primary);
 }
 /* A message that hasn't been delivered is an outline, so it doesn't look sent. */
 :is([data-cl-status="sending"], [data-cl-status="held"]) [data-cl-part="chat-bubble"],
@@ -64,7 +64,7 @@ export const CHAT_RULES = /* @__PURE__ */ inComponentLayer(`
 [data-cl-part="chat-reaction-choices"][popover]:not(:popover-open) { display: none; }
 [data-cl-part="chat-reaction-choices"] [data-cl-button] { font-size: 1.25em; }
 [data-cl-part="chat-reaction-choices"] [aria-pressed="true"],
-[data-cl-part="chat-reactions"] > [data-cl-mine-reaction] { border-color: var(--calmlens-accent); }
+[data-cl-part="chat-reactions"] > [data-cl-mine-reaction] { border-color: var(--calmlens-primary); }
 [data-cl-part="chat-reactions"] > li {
   padding: 1px 8px; font-size: 0.875em; border: 1px solid var(--calmlens-border); border-radius: 999px; background: var(--calmlens-surface);
 }
