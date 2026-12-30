@@ -1,5 +1,11 @@
 # @calmlens/sdk-swift
 
+## 0.80.3
+
+### Patch Changes
+
+- 80f2ddc: Brings the changes in 0.80.1 to every language. 0.80.1 and 0.80.2 were published only for Go and the CLI.
+
 ## 0.80.2
 
 ### Patch Changes
