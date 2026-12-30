@@ -73,6 +73,8 @@ func invoke(c *sdk.ServerClient, cmd command) (any, error) {
 			o.WaitTimeout *= time.Second
 			return c.Assets.Retrieve(ctx, o)
 		})
+	case "assets.update":
+		return decode(cmd.Options, func(o sdk.UpdateAssetOptions) (any, error) { return c.Assets.Update(ctx, o) })
 	case "assets.search":
 		return decode(cmd.Options, func(o sdk.SearchAssetsOptions) (any, error) { return c.Assets.Search(ctx, o) })
 	case "assets.list":
