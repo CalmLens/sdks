@@ -20,6 +20,9 @@ import ViewInspector
   /// failing case; CI's iOS simulators are far slower than a Mac, and the first case waits for the
   /// simulator's start and for the suites that share the main actor.
   nonisolated static let timeout: TimeInterval = 300
+  /// How often a step looks before it gives up. Every suite shares the main actor, which can keep the
+  /// view waiting for longer than `timeout`: time spent waiting for a turn isn't time the view had.
+  nonisolated static let minimumLooks = 500
 
   nonisolated static func load(_ name: String) -> JSONValue {
     guard let url = Bundle.module.url(forResource: name, withExtension: nil, subdirectory: "Resources"),
@@ -216,7 +219,9 @@ import ViewInspector
   {
     { id in
       let deadline = Date().addingTimeInterval(Self.timeout)
-      while Date() < deadline {
+      var looks = 0
+      while Date() < deadline || looks < Self.minimumLooks {
+        looks += 1
         if let mismatch = script.mismatch { throw Failure(description: mismatch) }
         let found = self.find(view, id)
         if condition(found), let found { return found }
@@ -229,7 +234,9 @@ import ViewInspector
   /// Polls until `condition` holds, letting the views' tasks run.
   private func waitUntil(_ what: String, _ script: Script, _ condition: () -> Bool) async throws {
     let deadline = Date().addingTimeInterval(Self.timeout)
-    while Date() < deadline {
+    var looks = 0
+    while Date() < deadline || looks < Self.minimumLooks {
+      looks += 1
       if let mismatch = script.mismatch { throw Failure(description: mismatch) }
       if condition() { return }
       try await Task.sleep(nanoseconds: 10_000_000)
@@ -276,7 +283,9 @@ import ViewInspector
     let exists = want["exists"]?.bool
     var last = "missing"
     let deadline = Date().addingTimeInterval(Self.timeout)
-    while Date() < deadline {
+    var looks = 0
+    while Date() < deadline || looks < Self.minimumLooks {
+      looks += 1
       if let mismatch = script.mismatch { throw Failure(description: mismatch) }
       if let found = find(view, id) {
         let state = State(found)
