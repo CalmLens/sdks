@@ -17,8 +17,9 @@ import ViewInspector
   nonisolated static let messages = load("ui-messages.json")
   nonisolated static let cases = fixture["cases"]?.array ?? []
   /// How long a step may take. Waits end as soon as their condition holds, so this only bounds a
-  /// failing case; CI's iOS simulators are far slower than a Mac.
-  nonisolated static let timeout: TimeInterval = 90
+  /// failing case; CI's iOS simulators are far slower than a Mac, and the first case waits for the
+  /// simulator's start and for the suites that share the main actor.
+  nonisolated static let timeout: TimeInterval = 300
 
   nonisolated static func load(_ name: String) -> JSONValue {
     guard let url = Bundle.module.url(forResource: name, withExtension: nil, subdirectory: "Resources"),
