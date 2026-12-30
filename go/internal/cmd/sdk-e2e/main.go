@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net/http"
 	"os"
 	"time"
 
@@ -15,6 +16,7 @@ import (
 )
 
 type command struct {
+	UploadURL  string
 	Operation  string
 	Options    json.RawMessage
 	APIKey     string
@@ -46,6 +48,21 @@ func invoke(c *sdk.ServerClient, cmd command) (any, error) {
 				return nil, err
 			}
 			options.Content, options.Part = content.Content, content.Part
+			if cmd.UploadURL != "" {
+				req, err := http.NewRequestWithContext(ctx, http.MethodGet, cmd.UploadURL, nil)
+				if err != nil {
+					return nil, err
+				}
+				res, err := http.DefaultClient.Do(req)
+				if err != nil {
+					return nil, err
+				}
+				defer res.Body.Close()
+				if res.StatusCode != http.StatusOK {
+					return nil, fmt.Errorf("upload relay: %s", res.Status)
+				}
+				options.Content.Data = res.Body
+			}
 			if cmd.Operation == "assets.create" {
 				return c.Assets.Create(ctx, options)
 			}

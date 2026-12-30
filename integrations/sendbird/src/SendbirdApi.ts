@@ -1,3 +1,5 @@
+import { imageDownload } from "@calmlens/chat-kit";
+
 /** Sendbird's two kinds of channel, as its Platform API paths name them. */
 export type ChannelType = "group_channels" | "open_channels";
 
@@ -43,7 +45,7 @@ export class SendbirdApi {
    * Reads a file Sendbird stores. The API token is sent only to Sendbird's own hosts, which may
    * require it when secure file access is on; other hosts, such as a storage bucket, get none.
    */
-  async readFile(url: string, signal: AbortSignal): Promise<{ data: Uint8Array; type: string }> {
+  async readFile(url: string, signal: AbortSignal) {
     const host = new URL(url).hostname;
     const response = await (this.options.fetch ?? fetch)(url, {
       signal,
@@ -52,11 +54,14 @@ export class SendbirdApi {
           ? { "Api-Token": this.options.apiToken }
           : {},
     });
-    if (!response.ok) throw new SendbirdApiError(response.status, await response.text());
-    return {
-      data: new Uint8Array(await response.arrayBuffer()),
-      type: response.headers.get("content-type") ?? "application/octet-stream",
-    };
+    if (!response.ok || !response.body) {
+      await response.body?.cancel();
+      throw new SendbirdApiError(response.status, "file download failed");
+    }
+    return imageDownload(
+      response,
+      response.headers.get("content-type") ?? "application/octet-stream",
+    );
   }
 
   async #send(method: string, path: string, body?: unknown): Promise<unknown> {

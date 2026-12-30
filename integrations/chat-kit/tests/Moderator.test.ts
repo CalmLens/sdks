@@ -265,13 +265,20 @@ describe("Moderator", () => {
     );
     expect(first).toMatchObject({ action: "deliver", decision: "allowed" });
 
+    let cancelled = false;
+    const data = new ReadableStream<Uint8Array>({
+      cancel() {
+        cancelled = true;
+      },
+    });
     const duplicate = await chat.moderate(
       message({
         id: "m-edit",
         text: "hello",
-        images: [{ id: "a1", name: "cat.png", url: "https://cdn.example/cat.png" }],
+        images: [{ id: "a1", name: "cat.png", load: async () => ({ data, type: "image/png" }) }],
       }),
     );
+    expect(cancelled).toBe(true);
     expect(duplicate.assetIds).toEqual(first.assetIds);
     expect(client.callsTo("assets.retrieveByExternalId")).toHaveLength(1);
     expect(client.callsTo("assets.completeBundle")).toHaveLength(1);
@@ -288,13 +295,20 @@ describe("Moderator", () => {
     expect(edited.assetIds).not.toEqual(first.assetIds);
   });
 
-  test("does not open a bundle when loading an image fails", async () => {
+  test("cancels a private download if a second attachment fails before bundle creation", async () => {
+    let cancelled = false;
+    const data = new ReadableStream<Uint8Array>({
+      cancel() {
+        cancelled = true;
+      },
+    });
     const client = mockClient();
     const verdict = await moderator(client, { failureMode: "closed" }).moderate(
       message({
         id: "bad-load",
         text: "hi",
         images: [
+          { id: "a0", name: "first.png", load: async () => ({ data, type: "image/png" }) },
           {
             id: "a1",
             name: "broken.png",
@@ -308,6 +322,54 @@ describe("Moderator", () => {
 
     expect(verdict).toMatchObject({ action: "remove", reason: "failure" });
     expect(client.callsTo("assets.create")).toHaveLength(0);
+    expect(cancelled).toBe(true);
+  });
+
+  test("never completes a bundle when a private download breaks mid-stream", async () => {
+    const client = mockClient();
+    const data = new ReadableStream<Uint8Array>({
+      start(controller) {
+        controller.enqueue(new Uint8Array([42]));
+      },
+      pull(controller) {
+        controller.error(new Error("connection lost"));
+      },
+    });
+    const verdict = await moderator(client, { failureMode: "closed" }).moderate(
+      message({
+        images: [{ id: "a", name: "broken.png", load: async () => ({ data, type: "image/png" }) }],
+      }),
+    );
+    expect(verdict).toMatchObject({ action: "remove", reason: "failure" });
+    expect(client.callsTo("assets.completeBundle")).toHaveLength(0);
+  });
+
+  test("streams large private images across part boundaries", async () => {
+    const client = mockClient();
+    const chunk = new Uint8Array(10 * 1024 * 1024 - 2);
+    const tail = new TextEncoder().encode(BLOCKED_WORD);
+    const sizeInBytes = chunk.length + tail.length;
+    const data = new ReadableStream<Uint8Array>({
+      start(controller) {
+        controller.enqueue(chunk);
+        controller.enqueue(tail);
+        controller.close();
+      },
+    });
+    const verdict = await moderator(client).moderate(
+      message({
+        text: "",
+        images: [
+          {
+            id: "a",
+            name: "large.png",
+            load: async () => ({ data, sizeInBytes, type: "image/png" }),
+          },
+        ],
+      }),
+    );
+    expect(client.callsTo("assets.uploadPart")).toHaveLength(1);
+    expect(verdict).toMatchObject({ action: "remove", decision: "blocked" });
   });
 
   test("skips images when image moderation is off", async () => {

@@ -22,6 +22,7 @@ export interface SendbirdEvent {
     url?: string;
     filename?: string;
     content_type?: string;
+    size?: number;
   };
 }
 
@@ -81,6 +82,7 @@ export const createHandler = ({
             {
               id: "file",
               name: payload.filename || "image",
+              sizeInBytes: payload.size,
               load: (signal) => sendbird.readFile(fileUrl, signal),
             },
           ]

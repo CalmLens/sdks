@@ -1,3 +1,5 @@
+import { imageDownload } from "@calmlens/chat-kit";
+
 /** A Bot API call that failed, with Telegram's code and description. */
 export class TelegramApiError extends Error {
   constructor(
@@ -63,11 +65,7 @@ export class TelegramApi {
   }
 
   /** Downloads a file by its ID: `getFile`, then the file itself. */
-  async readFile(
-    fileId: string,
-    type: string,
-    signal: AbortSignal,
-  ): Promise<{ data: Uint8Array; type: string }> {
+  async readFile(fileId: string, type: string, signal: AbortSignal) {
     const file = await this.call<{ file_path?: string }>(
       "getFile",
       { file_id: fileId },
@@ -78,7 +76,10 @@ export class TelegramApi {
       `${this.#base}/file/bot${this.options.token}/${file.file_path}`,
       { signal },
     );
-    if (!response.ok) throw new TelegramApiError(response.status, "file download failed");
-    return { data: new Uint8Array(await response.arrayBuffer()), type };
+    if (!response.ok || !response.body) {
+      await response.body?.cancel();
+      throw new TelegramApiError(response.status, "file download failed");
+    }
+    return imageDownload(response, type);
   }
 }

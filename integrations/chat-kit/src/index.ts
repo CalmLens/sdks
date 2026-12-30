@@ -1,5 +1,6 @@
 export { Background } from "./Background.ts";
 export { ConversationMemory } from "./ConversationMemory.ts";
+export { imageDownload } from "./ImageDownload.ts";
 export {
   type ChatImage,
   type ChatMessage,

@@ -1,3 +1,5 @@
+import { imageDownload } from "@calmlens/chat-kit";
+
 const API = "https://slack.com/api";
 
 /** A Slack Web API call that failed, with Slack's error code, such as `cant_delete_message`. */
@@ -19,6 +21,7 @@ export interface SlackFile {
   name?: string | null;
   mimetype?: string;
   url_private?: string;
+  size?: number;
   /** A file kept outside Slack: its URL isn't Slack's and must never get a token. */
   is_external?: boolean;
   /** `check_file_info`: the event leaves the file's details out (Slack Connect channels). */
@@ -108,7 +111,7 @@ export class SlackApi {
   }
 
   /** Reads a file's content with the bot's token, which is only ever sent to Slack. */
-  async readFile(url: string, signal: AbortSignal): Promise<{ data: Uint8Array; type: string }> {
+  async readFile(url: string, signal: AbortSignal) {
     const { protocol, hostname, origin } = new URL(url);
     const isSlack =
       (protocol === "https:" && (hostname === "slack.com" || hostname.endsWith(".slack.com"))) ||
@@ -120,11 +123,11 @@ export class SlackApi {
     });
     const type = response.headers.get("content-type")?.split(";")[0]?.trim() ?? "";
     // Without access Slack answers with its sign-in page rather than an error.
-    if (!response.ok || type === "text/html") {
+    if (!response.ok || !response.body || type === "text/html") {
       await response.body?.cancel();
       throw new Error(`Slack answered ${response.status} (${type}) for a file`);
     }
-    return { data: new Uint8Array(await response.arrayBuffer()), type };
+    return imageDownload(response, type);
   }
 
   #fetch(url: string, init: RequestInit) {

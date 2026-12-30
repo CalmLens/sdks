@@ -207,6 +207,7 @@ export const createMessageHandler = ({
         {
           id: file.id,
           name: file.name || "image",
+          sizeInBytes: file.size,
           load: (signal: AbortSignal) => slack.readFile(url, signal),
         },
       ];

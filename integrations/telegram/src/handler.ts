@@ -62,6 +62,7 @@ const images = (message: TelegramMessage, telegram: Pick<TelegramApi, "readFile"
           {
             id: "photo",
             name: "photo.jpg",
+            sizeInBytes: photo.file_size,
             load: (signal: AbortSignal) => telegram.readFile(photo.file_id, "image/jpeg", signal),
           },
         ]
@@ -71,6 +72,7 @@ const images = (message: TelegramMessage, telegram: Pick<TelegramApi, "readFile"
           {
             id: "document",
             name: imageDocument.file_name || "image",
+            sizeInBytes: imageDocument.file_size,
             load: (signal: AbortSignal) =>
               telegram.readFile(
                 imageDocument.file_id,
