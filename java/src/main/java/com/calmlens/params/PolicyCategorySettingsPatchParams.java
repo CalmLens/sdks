@@ -12,6 +12,7 @@ public final class PolicyCategorySettingsPatchParams extends ApiParams {
   private final @Nullable List<PolicyRuleParams> allowances;
   private final @Nullable List<PolicyRuleParams> restrictions;
   private final @Nullable Boolean mask;
+  private final @Nullable Boolean review;
 
   private PolicyCategorySettingsPatchParams(Builder builder) {
     super(builder);
@@ -19,6 +20,7 @@ public final class PolicyCategorySettingsPatchParams extends ApiParams {
     this.allowances = builder.allowances;
     this.restrictions = builder.restrictions;
     this.mask = builder.mask;
+    this.review = builder.review;
   }
 
   /** @return a builder with nothing set */
@@ -36,12 +38,16 @@ public final class PolicyCategorySettingsPatchParams extends ApiParams {
   /** @return profanity only: whether to hide strong swear words in text from the people it is shown to; empty when unset */
   public java.util.Optional<Boolean> getMask() { return java.util.Optional.ofNullable(mask); }
 
+  /** @return whether content also joins the human review queue when the category's own action applies, whatever the action does with it meanwhile; empty when unset */
+  public java.util.Optional<Boolean> getReview() { return java.util.Optional.ofNullable(review); }
+
   /** Builds {@link PolicyCategorySettingsPatchParams}. */
   public static final class Builder extends ApiParams.Builder<Builder> {
     private @Nullable PolicyAction action;
     private @Nullable List<PolicyRuleParams> allowances;
     private @Nullable List<PolicyRuleParams> restrictions;
     private @Nullable Boolean mask;
+    private @Nullable Boolean review;
 
     private Builder() {}
 
@@ -68,6 +74,12 @@ public final class PolicyCategorySettingsPatchParams extends ApiParams {
      * @return this builder
      */
     public Builder setMask(@Nullable Boolean value) { this.mask = value; return this; }
+
+    /**
+     * @param value whether content also joins the human review queue when the category's own action applies, whatever the action does with it meanwhile; null unsets it
+     * @return this builder
+     */
+    public Builder setReview(@Nullable Boolean value) { this.review = value; return this; }
 
     /**
      * @return the params

@@ -7267,7 +7267,8 @@
               "sampled",
               "uncertain",
               "reported",
-              "held"
+              "held",
+              "policy"
             ]
           },
           "status": {
@@ -11759,7 +11760,8 @@
                                   "sampled",
                                   "uncertain",
                                   "reported",
-                                  "held"
+                                  "held",
+                                  "policy"
                                 ]
                               },
                               "url": {
@@ -21588,6 +21590,12 @@
                                     }
                                   ]
                                 },
+                                "review": {
+                                  "type": [
+                                    "boolean",
+                                    "null"
+                                  ]
+                                },
                                 "mask": {
                                   "type": [
                                     "boolean",
@@ -25255,7 +25263,8 @@
             "sampled",
             "uncertain",
             "reported",
-            "held"
+            "held",
+            "policy"
           ]
         },
         "uncertainCategories": {
@@ -25843,6 +25852,9 @@
             "block",
             "purge"
           ]
+        },
+        "review": {
+          "type": "boolean"
         }
       },
       "required": [
@@ -25875,6 +25887,9 @@
           "items": {
             "$ref": "#/definitions/shared.18"
           }
+        },
+        "review": {
+          "type": "boolean"
         }
       },
       "required": [
@@ -25947,6 +25962,10 @@
             "block",
             "purge"
           ]
+        },
+        "review": {
+          "type": "boolean",
+          "const": true
         },
         "settings": {
           "$ref": "#/definitions/shared.17"
@@ -26212,7 +26231,8 @@
             "sampled",
             "uncertain",
             "reported",
-            "held"
+            "held",
+            "policy"
           ]
         },
         "uncertainCategories": {
@@ -29603,6 +29623,9 @@
             "block",
             "purge"
           ]
+        },
+        "review": {
+          "type": "boolean"
         }
       },
       "required": [
@@ -29636,6 +29659,9 @@
             "block",
             "purge"
           ]
+        },
+        "review": {
+          "type": "boolean"
         },
         "mask": {
           "type": "boolean"
@@ -29841,6 +29867,12 @@
             {
               "type": "null"
             }
+          ]
+        },
+        "review": {
+          "type": [
+            "boolean",
+            "null"
           ]
         }
       },

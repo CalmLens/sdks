@@ -417,6 +417,20 @@ class ConfigurationTest {
     assertEquals(initial.getRawJsonObject(), cleared.getRawJsonObject());
   }
 
+  /** A policy keeps {@code review} on a category's action and on its rules. */
+  @Test void aPolicyKeepsReview() {
+    MockCalmLensServerClient mock = mock();
+    Policy policy = mock.client().policies().create(PolicyCreateParams.builder().setName("Chat").setPresetId(PolicyPresetId.GENERAL_COMMUNITY).build());
+    Map<String, PolicyCategorySettings> after = mock.client().policies().update(policy.getId(), PolicyUpdateParams.builder().setRevision(policy.getRevision())
+        .setSettings(PolicySettingsPatchParams.builder().setCategorySettings(Map.of("spam",
+            PolicyCategorySettingsPatchParams.builder().setReview(true).setRestrictions(List.of(com.calmlens.params.PolicyRuleParams.builder()
+                .setWhen(List.of("spam-promotion")).setAction(PolicyAction.BLOCK).setReview(true).build())).build())).build()).build())
+        .getSettings().getCategorySettings();
+    assertEquals(java.util.Optional.of(true), after.get("spam").getReview());
+    assertEquals(java.util.Optional.of(true), after.get("spam").getRestrictions().get(0).getReview());
+    assertEquals(java.util.Optional.empty(), after.get("violence").getReview());
+  }
+
   /** {@code policies().update} merges its settings: a category it names changes only the fields given, and spam is the ninth category. */
   @Test void updatingAPolicyMergesItsSettings() {
     MockCalmLensServerClient mock = mock();

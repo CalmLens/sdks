@@ -1823,6 +1823,36 @@ func TestMockPolicyUpdateMergesSettings(t *testing.T) {
 	}
 }
 
+// A policy keeps Review on a category's action and on its rules.
+func TestMockPolicyKeepsReview(t *testing.T) {
+	c, err := NewServerClient(Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := context.Background()
+	policy, err := c.Policies.Create(ctx, calmlens.CreatePolicyOptions{PresetID: calmlens.PolicyPresetKids})
+	if err != nil {
+		t.Fatal(err)
+	}
+	review := true
+	updated, err := c.Policies.Update(ctx, calmlens.UpdatePolicyOptions{PolicyID: policy.ID, Revision: policy.Revision, Settings: &calmlens.PolicySettingsPatch{
+		CategorySettings: calmlens.Set(map[calmlens.Category]*calmlens.CategoryPolicySettingsPatch{calmlens.CategorySpam: {
+			Review:       calmlens.Set(true),
+			Restrictions: calmlens.Set([]calmlens.PolicyRule{{When: []calmlens.Qualifier{"spam-promotion"}, Action: calmlens.ModerationActionBlock, Review: &review}}),
+		}}),
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	spam := updated.Settings.CategorySettings[calmlens.CategorySpam]
+	if spam.Review == nil || !*spam.Review || len(spam.Restrictions) != 1 || spam.Restrictions[0].Review == nil || !*spam.Restrictions[0].Review {
+		t.Fatalf("%+v", spam)
+	}
+	if updated.Settings.CategorySettings[calmlens.CategoryViolence].Review != nil {
+		t.Fatal("review set on a category that didn't ask for it")
+	}
+}
+
 // Since reads events from a past time at once, the iterator continues with the cursor alone, and
 // Since with a Cursor is refused.
 func TestMockEventsSince(t *testing.T) {

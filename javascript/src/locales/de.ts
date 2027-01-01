@@ -420,6 +420,7 @@ export const de: CalmLensLocale = {
     uncertain: "Knappe Entscheidung",
     reported: "Gemeldet",
     held: "Zur Prüfung zurückgehalten",
+    policy: "Prüfung laut Richtlinie",
     reportNote: "Meldungstext",
     categories: "Erkannte Kategorien",
     current: "Aktuelle Entscheidung",

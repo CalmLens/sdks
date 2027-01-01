@@ -1462,6 +1462,19 @@ final class MockServerClientTest extends TestCase
         self::assertSame($expected, $updated);
     }
 
+    public function testAPolicyKeepsReviewOnACategorysActionAndOnItsRules(): void
+    {
+        $client = (new MockServerClient())->client();
+        $policy = $client->policies->create(['name' => 'Chat', 'presetId' => 'general-community']);
+        $settings = $client->policies->update(['policyId' => $policy->id, 'revision' => $policy->revision,
+            'settings' => ['categorySettings' => ['spam' => ['review' => true,
+                'restrictions' => [['when' => ['spam-promotion'], 'action' => 'block', 'review' => true]]]]]])
+            ->settings->toArray()['categorySettings'];
+        self::assertTrue($settings['spam']['review']);
+        self::assertTrue($settings['spam']['restrictions'][0]['review']);
+        self::assertArrayNotHasKey('review', $settings['violence']);
+    }
+
     public function testReportsAndDecisionsAreRecordedInTheAssetsHistory(): void
     {
         $mock = new MockServerClient();

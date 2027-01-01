@@ -14,6 +14,7 @@ public final class PolicyRuleSnapshot extends CalmLensObject {
   @Required private List<String> when;
   @Required private PolicyAction action;
   private List<String> unless;
+  private Boolean review;
 
   private PolicyRuleSnapshot() {}
 
@@ -28,4 +29,7 @@ public final class PolicyRuleSnapshot extends CalmLensObject {
 
   /** @return unless; empty when the API sends none */
   public Optional<List<String>> getUnless() { return Optional.ofNullable(unless); }
+
+  /** @return whether matching content also joins the human review queue, whatever the action does with it meanwhile; empty when unset */
+  public Optional<Boolean> getReview() { return Optional.ofNullable(review); }
 }

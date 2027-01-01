@@ -150,7 +150,8 @@ const HUMAN_REVIEW_REASON_SCHEMA = /* @__PURE__ */ lazySchema(() => zod.enum([
 	"sampled",
 	"uncertain",
 	"reported",
-	"held"
+	"held",
+	"policy"
 ]));
 const HUMAN_REVIEW_UNCERTAIN_CATEGORIES_SCHEMA = /* @__PURE__ */ lazySchema(() => zod.array(zod.enum(CLASSIFICATION_CATEGORIES)));
 // packages/shared/src/ApiKey.ts
@@ -1086,12 +1087,13 @@ const ASSET_REVIEW_REQUESTED = defineEventType({
 		}),
 		reviewReason: field(() => HUMAN_REVIEW_REASON_SCHEMA, {
 			label: msg("Reason"),
-			description: "Why the asset was queued: `sampled` by the project's random sample, `uncertain` because a category's policy score was close to the threshold or evidence could not be assessed, or `reported` by the project's app. An asset the sample draws is `sampled` even when it is also uncertain.",
+			description: "Why the asset was queued: `sampled` by the project's random sample, `uncertain` because a category's policy score was close to the threshold or evidence could not be assessed, `policy` because the policy sends such content for review, or `reported` by the project's app. An asset the sample draws is `sampled` even when it is also uncertain.",
 			display: "enum",
 			valueLabels: {
 				sampled: msg("Sampled"),
 				uncertain: msg("Uncertain"),
-				reported: msg("Reported")
+				reported: msg("Reported"),
+				policy: msg("Policy")
 			}
 		}),
 		uncertainCategories: field(() => HUMAN_REVIEW_UNCERTAIN_CATEGORIES_SCHEMA, {

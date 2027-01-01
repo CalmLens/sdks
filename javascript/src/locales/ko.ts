@@ -418,6 +418,7 @@ export const ko: CalmLensLocale = {
     uncertain: "모호한 판정",
     reported: "신고됨",
     held: "검토 보류",
+    policy: "정책에 따른 확인",
     reportNote: "신고 내용",
     categories: "감지 항목",
     current: "현재 판정",

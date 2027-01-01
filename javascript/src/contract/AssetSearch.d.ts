@@ -1,4 +1,4 @@
-import { f as AssetModerationStatus } from "./Asset-CdcAfftz.js";
+import { f as AssetModerationStatus } from "./Asset-CgrPDnmk.js";
 import * as zod from "zod";
 declare const ASSET_SEARCH_MATCH_FIELD_SCHEMA: zod.ZodEnum<{
   altText: "altText";
@@ -209,6 +209,7 @@ declare const ASSET_SEARCH_RESULT_SCHEMA: zod.ZodObject<{
           reviewId: zod.ZodString;
           reason: zod.ZodEnum<{
             held: "held";
+            policy: "policy";
             reported: "reported";
             sampled: "sampled";
             uncertain: "uncertain";
@@ -377,6 +378,7 @@ declare const ASSET_SEARCH_RESULT_SCHEMA: zod.ZodObject<{
               limit: "limit";
               purge: "purge";
             }>;
+            review: zod.ZodOptional<zod.ZodLiteral<true>>;
             settings: zod.ZodOptional<zod.ZodObject<{
               action: zod.ZodEnum<{
                 "age-restrict": "age-restrict";
@@ -692,6 +694,7 @@ declare const ASSET_SEARCH_RESULT_SCHEMA: zod.ZodObject<{
                   limit: "limit";
                   purge: "purge";
                 }>;
+                review: zod.ZodOptional<zod.ZodBoolean>;
               }, zod.core.$strict>>;
               restrictions: zod.ZodArray<zod.ZodObject<{
                 name: zod.ZodOptional<zod.ZodString>;
@@ -1000,7 +1003,9 @@ declare const ASSET_SEARCH_RESULT_SCHEMA: zod.ZodObject<{
                   limit: "limit";
                   purge: "purge";
                 }>;
+                review: zod.ZodOptional<zod.ZodBoolean>;
               }, zod.core.$strict>>;
+              review: zod.ZodOptional<zod.ZodBoolean>;
             }, zod.core.$strict>>;
             source: zod.ZodOptional<zod.ZodDiscriminatedUnion<[zod.ZodObject<{
               kind: zod.ZodLiteral<"default">;
@@ -1076,6 +1081,7 @@ declare const ASSET_SEARCH_RESULT_SCHEMA: zod.ZodObject<{
           requestedAt: zod.ZodNumber;
           reason: zod.ZodEnum<{
             held: "held";
+            policy: "policy";
             reported: "reported";
             sampled: "sampled";
             uncertain: "uncertain";

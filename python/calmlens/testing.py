@@ -679,7 +679,7 @@ def _check_policy_settings(settings: Any) -> None:
             rules = value.get(key, _ABSENT)
             if not isinstance(rules, list):
                 raise _invalid_field("validation/invalid-type", f"{path}.{key}", rules)
-        unknown = next((key for key in value if key not in ("action", "allowances", "restrictions")), None)
+        unknown = next((key for key in value if key not in ("action", "allowances", "restrictions", "review")), None)
         if unknown is not None:
             raise _invalid_field("validation/unknown-field", path, value, unknown)
     unknown = next((key for key in categories if key not in CATEGORIES), None)

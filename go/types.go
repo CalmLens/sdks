@@ -402,9 +402,9 @@ type AssetHistoryEntry struct {
 	ReporterID *string `json:"reporterId,omitempty"`
 }
 
-// AssetHistoryReason is why an asset joined the review queue (sampled, uncertain, reported or
-// held when it arrived), why its content was removed (policy or requested) or why a reviewer
-// restricted it.
+// AssetHistoryReason is why an asset joined the review queue (sampled, uncertain, reported, held
+// when it arrived, or policy when the policy sends content like it for review), why its content
+// was removed (policy for a purge, or requested) or why a reviewer restricted it.
 type AssetHistoryReason string
 
 const (
@@ -550,7 +550,7 @@ type AssetPendingReview struct {
 	// RequestedAt is when the asset joined the queue, in Unix milliseconds.
 	RequestedAt int64 `json:"requestedAt"`
 	// Reason is why the asset joined the queue: a PendingReviewReason constant,
-	// PendingReviewReasonSampled, PendingReviewReasonUncertain or PendingReviewReasonReported.
+	// such as PendingReviewReasonSampled, PendingReviewReasonUncertain or PendingReviewReasonPolicy.
 	Reason PendingReviewReason `json:"reason"`
 	// UncertainCategories are the categories that made the decision uncertain.
 	UncertainCategories []Category `json:"uncertainCategories"`
@@ -1025,6 +1025,9 @@ type CategoryPolicyScore struct {
 	Action   ModerationAction                `json:"action"`
 	Source   *CategoryPolicySource           `json:"source,omitempty"`
 	Settings *CategoryPolicySettingsSnapshot `json:"settings,omitempty"`
+	// Review is set when the category's action or a rule that applied sends the content for human
+	// review.
+	Review bool `json:"review,omitempty"`
 }
 
 // CategoryPolicySource identifies the deciding rules, or that the policy score stayed below 50%.
@@ -1049,6 +1052,9 @@ type PolicyRuleSnapshot struct {
 	When   []Qualifier      `json:"when"`
 	Unless []Qualifier      `json:"unless,omitempty"`
 	Action ModerationAction `json:"action"`
+	// Review is whether matching content also joins the human review queue, whatever the action
+	// does with it meanwhile. Nil is the default, off.
+	Review *bool `json:"review,omitempty"`
 }
 
 // CategoryPolicySettingsSnapshot preserves settings independently of later policy edits.
@@ -1058,6 +1064,9 @@ type CategoryPolicySettingsSnapshot struct {
 	Action       ModerationAction     `json:"action"`
 	Allowances   []PolicyRuleSnapshot `json:"allowances"`
 	Restrictions []PolicyRuleSnapshot `json:"restrictions"`
+	// Review is whether content also joined the human review queue when the category's own action
+	// applied.
+	Review *bool `json:"review,omitempty"`
 }
 
 // DecisionSource is what decided an asset's moderation status.
@@ -2806,6 +2815,8 @@ const (
 	// PendingReviewReasonHeld is an upload held for review when it arrived, such as one from a
 	// watched author.
 	PendingReviewReasonHeld PendingReviewReason = "held"
+	// PendingReviewReasonPolicy is content the policy sends for review.
+	PendingReviewReasonPolicy PendingReviewReason = "policy"
 )
 
 // CategoryPolicySourceKind is what set a category's policy action.

@@ -755,6 +755,9 @@ class PolicyRuleSnapshot(CalmLensObject):
     action: ModerationAction
     name: Optional[str]
     unless: Optional[List[ModerationQualifier]]
+    #: Whether matching content also joins the human review queue, whatever the action does with it
+    #: meanwhile.
+    review: Optional[bool]
 
 
 class _PolicyRuleSnapshotParamsRequired(TypedDict):
@@ -765,6 +768,9 @@ class _PolicyRuleSnapshotParamsRequired(TypedDict):
 class PolicyRuleSnapshotParams(_PolicyRuleSnapshotParamsRequired, total=False):
     name: str
     unless: List[ModerationQualifier]
+    #: Whether matching content also joins the human review queue, whatever the action does with it
+    #: meanwhile.
+    review: bool
 
 
 class CategoryPolicySettingsSnapshot(CalmLensObject):
@@ -772,6 +778,8 @@ class CategoryPolicySettingsSnapshot(CalmLensObject):
     action: ModerationAction
     allowances: List[PolicyRuleSnapshot]
     restrictions: List[PolicyRuleSnapshot]
+    #: Whether content also joined the human review queue when the category's own action applied.
+    review: Optional[bool]
 
 
 class CategoryPolicyDefaultSource(CalmLensObject):
@@ -811,6 +819,8 @@ class CategoryPolicyScore(CalmLensObject):
     action: ModerationAction
     source: Optional[CategoryPolicySource]
     settings: Optional[CategoryPolicySettingsSnapshot]
+    #: Set when the category's action or a rule that applied sends the content for human review.
+    review: Optional[Literal[True]]
 
 
 # ---- Assets -----------------------------------------------------------------------------------
@@ -972,8 +982,9 @@ ActorType = Union[Literal["user", "api-key", "automated", "system"], str]
 
 #: Why an asset joined the human review queue: ``sampled`` (a share of decisions picked for
 #: review), ``uncertain`` (a decision the policy wasn't sure of), ``reported``
-#: (:meth:`~calmlens.client.Assets.request_review`) or ``held`` (an upload from a watched author).
-HumanReviewReason = Literal["sampled", "uncertain", "reported", "held"]
+#: (:meth:`~calmlens.client.Assets.request_review`), ``held`` (an upload from a watched author) or
+#: ``policy`` (the policy sends content like it for review).
+HumanReviewReason = Literal["sampled", "uncertain", "reported", "held", "policy"]
 
 
 class AssetHistoryActor(CalmLensObject):
@@ -1517,6 +1528,9 @@ class CategoryPolicySettings(CalmLensObject):
     action: ModerationAction
     allowances: List[PolicyRuleSnapshot]
     restrictions: List[PolicyRuleSnapshot]
+    #: Whether content also joins the human review queue when the category's own action applies,
+    #: whatever the action does with it meanwhile.
+    review: Optional[bool]
 
 
 class ProfanityPolicySettings(CategoryPolicySettings):
@@ -1525,13 +1539,19 @@ class ProfanityPolicySettings(CategoryPolicySettings):
     mask: Optional[bool]
 
 
-class CategoryPolicySettingsParams(TypedDict):
-    """What a policy does with one category: ``action`` when its policy score reaches 0.5,
-    ``allowances`` that let covered content through or act on it more softly, and
-    ``restrictions``, which outweigh allowances."""
+class _CategoryPolicySettingsParamsRequired(TypedDict):
     action: ModerationAction
     allowances: List[PolicyRuleSnapshotParams]
     restrictions: List[PolicyRuleSnapshotParams]
+
+
+class CategoryPolicySettingsParams(_CategoryPolicySettingsParamsRequired, total=False):
+    """What a policy does with one category: ``action`` when its policy score reaches 0.5,
+    ``allowances`` that let covered content through or act on it more softly, and
+    ``restrictions``, which outweigh allowances."""
+    #: Whether content also joins the human review queue when the category's own action applies,
+    #: whatever the action does with it meanwhile.
+    review: bool
 
 
 class ProfanityPolicySettingsParams(CategoryPolicySettingsParams, total=False):
@@ -1591,6 +1611,9 @@ class CategoryPolicySettingsPatch(TypedDict, total=False):
     action: Optional[ModerationAction]
     allowances: Optional[List[PolicyRuleSnapshotParams]]
     restrictions: Optional[List[PolicyRuleSnapshotParams]]
+    #: Whether content also joins the human review queue when the category's own action applies,
+    #: whatever the action does with it meanwhile.
+    review: Optional[bool]
 
 
 class ProfanityPolicySettingsPatch(CategoryPolicySettingsPatch, total=False):

@@ -418,6 +418,7 @@ export const nl: CalmLensLocale = {
     uncertain: "Krappe beslissing",
     reported: "Gerapporteerd",
     held: "Vastgehouden voor review",
+    policy: "Controle vereist door beleid",
     reportNote: "Meldingstekst",
     categories: "Gevonden",
     current: "Huidige beslissing",

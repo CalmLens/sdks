@@ -11,6 +11,7 @@ public final class CategoryPolicyScore extends CalmLensObject {
   @Required private PolicyAction action;
   private CategoryPolicySource source;
   private CategoryPolicySettingsSnapshot settings;
+  private Boolean review;
 
   private CategoryPolicyScore() {}
 
@@ -25,4 +26,7 @@ public final class CategoryPolicyScore extends CalmLensObject {
 
   /** @return settings; empty when the API sends none */
   public Optional<CategoryPolicySettingsSnapshot> getSettings() { return Optional.ofNullable(settings); }
+
+  /** @return true when the category's action or a rule that applied sends the content for human review; empty otherwise */
+  public Optional<Boolean> getReview() { return Optional.ofNullable(review); }
 }

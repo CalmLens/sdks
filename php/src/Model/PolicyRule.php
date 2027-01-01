@@ -11,6 +11,7 @@ use CalmLens\CalmLensObject;
  * @property-read list<Qualifier::*> $when
  * @property-read null|list<Qualifier::*> $unless
  * @property-read self::ACTION_* $action
+ * @property-read null|bool $review whether matching content also joins the human review queue, whatever the action does with it meanwhile
  */
 final class PolicyRule extends CalmLensObject
 {

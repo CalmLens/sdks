@@ -62,6 +62,7 @@ export const DEFAULT_REVIEW_QUEUE_MESSAGES: ReviewQueueMessages = {
   uncertain: "The decision was close",
   reported: "Someone reported it",
   held: "Held for review",
+  policy: "Your policy asks for a check",
   reportNote: "What they said",
   categories: "Found in it",
   current: "Decision now",

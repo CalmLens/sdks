@@ -46,6 +46,19 @@ class MockTests(unittest.TestCase):
     def setUp(self):
         self.client = MockCalmLensServerClient(mock_options={"now": lambda: 123})
 
+    def test_a_policy_keeps_review_on_a_categorys_action_and_on_its_rules(self):
+        policy = self.client.policies.create(preset_id="general-community")
+        categories = policy.settings.to_dict()["categorySettings"]
+        categories["spam"].update(
+            review=True, restrictions=[{"when": ["spam-promotion"], "action": "block", "review": True}])
+        categories["profanity"]["review"] = True
+        created = self.client.policies.create(name="Reviewed", settings={"category_settings": categories})
+        spam = created.settings.category_settings.spam
+        self.assertIs(spam.review, True)
+        self.assertIs(spam.restrictions[0].review, True)
+        self.assertIs(created.settings.category_settings.profanity.review, True)
+        self.assertIsNone(created.settings.category_settings.violence.review)
+
     def test_a_pending_review_is_requested_when_the_decision_is_applied(self):
         clock = [1000]
         c = MockCalmLensServerClient(mock_options={"now": lambda: clock[0], "moderate": lambda m: "pending"})

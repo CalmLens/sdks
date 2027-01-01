@@ -11,6 +11,8 @@ public enum PendingReviewReason implements ApiEnum {
   REPORTED("reported"),
   /** The author's status is {@code watched}, so their uploads wait for review. */
   HELD("held"),
+  /** The policy sends content like it for review. */
+  POLICY("policy"),
   /** A value this SDK version doesn't know. It can't be sent. */
   UNKNOWN(null);
 

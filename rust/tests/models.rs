@@ -594,6 +594,20 @@ fn newer_event_types_decode_to_their_own_variants() {
 }
 
 #[test]
+fn policy_review_decodes_and_encodes() {
+    let score: calmlens::models::CategoryPolicyScore = serde_json::from_str(r#"{"score":0.9,"action":"block","review":true,"settings":{"action":"block","allowances":[],"restrictions":[{"when":["spam-promotion"],"action":"block","review":true}],"review":false}}"#).unwrap();
+    assert_eq!(score.review, Some(true));
+    let settings = score.settings.unwrap();
+    assert_eq!(settings.review, Some(false));
+    assert_eq!(settings.restrictions[0].review, Some(true));
+    let patch = calmlens::models::CategoryPolicySettingsPatch::new().review(true);
+    assert_eq!(
+        serde_json::to_value(patch).unwrap(),
+        serde_json::json!({ "review": true })
+    );
+}
+
+#[test]
 fn report_policy_snapshot_decodes_into_typed_models() {
     let policy: AssetAutomatedModeration = serde_json::from_str(r#"{"categories":{"violence":{"score":0.9,"action":"block","source":{"kind":"allowance","indexes":[0,1]},"settings":{"action":"block","allowances":[],"restrictions":[{"name":"snapshot-rule","when":["violence-graphic","violence-injury"],"unless":["violence-documentary"],"action":"block"}]}}},"explanationComplete":true,"source":"hash-list","flaggedCategories":["violence"],"decision":"purged"}"#).unwrap();
     let category = &policy.categories.as_ref().unwrap()[&ClassificationCategory::Violence];

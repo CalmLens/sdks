@@ -418,6 +418,7 @@ export const pt: CalmLensLocale = {
     uncertain: "Decisão próxima",
     reported: "Denunciado",
     held: "Retido para revisão",
+    policy: "Verificação pedida pela política",
     reportNote: "O que disseram",
     categories: "Encontrado",
     current: "Decisão atual",

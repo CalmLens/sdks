@@ -5014,7 +5014,7 @@ string_enum! {
 
 string_enum! {
     /// Why an [`AssetHistoryEntry`] happened: for `review-requested`, why the asset joined the
-    /// queue (`sampled`, `uncertain`, `reported` or `held`); for `content-removed`, why the
+    /// queue (`sampled`, `uncertain`, `reported`, `held` or `policy`); for `content-removed`, why the
     /// content was deleted (`policy` for a purge, `requested` on request); for `decided`, why the
     /// reviewer restricted it, one of [`DecisionReason`]'s values.
     AssetHistoryReason {
@@ -5026,7 +5026,7 @@ string_enum! {
         Reported = "reported",
         /// Held because the asset's author is watched.
         Held = "held",
-        /// Purged by a reviewer.
+        /// Purged, or sent for review because the policy sends content like it for review.
         Policy = "policy",
         /// Removed on request.
         Requested = "requested",
@@ -5336,6 +5336,8 @@ string_enum! {
         Reported = "reported",
         /// The asset's author is watched, so their uploads are held for review.
         Held = "held",
+        /// The policy sends content like it for review.
+        Policy = "policy",
     }
 }
 
@@ -5578,6 +5580,10 @@ pub struct CategoryPolicyScore {
     /// Settings at decision time, independent of subsequent policy edits.
     #[serde(default)]
     pub settings: Option<CategoryPolicySettingsSnapshot>,
+    /// `Some(true)` when the category's action or a rule that applied sends the content for human
+    /// review.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub review: Option<bool>,
 }
 
 string_enum! {
@@ -5637,6 +5643,10 @@ pub struct PolicyRuleSnapshot {
     pub unless: Option<Vec<ModerationQualifier>>,
     /// Saved action.
     pub action: FlaggedContentAction,
+    /// Whether matching content also joined the human review queue, whatever the action did with
+    /// it meanwhile.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub review: Option<bool>,
 }
 
 /// The category settings recorded with the decision.
@@ -5656,6 +5666,9 @@ pub struct CategoryPolicySettingsSnapshot {
     /// Saved restrictions.
     #[serde(default)]
     pub restrictions: Vec<PolicyRuleSnapshot>,
+    /// Whether content also joined the human review queue when the category's own action applied.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub review: Option<bool>,
 }
 
 string_enum! {
@@ -14339,6 +14352,10 @@ pub struct CategoryPolicySettingsPatch {
     /// Profanity only: whether to hide strong swear words in text from the people it is shown to.
     #[serde(default, skip_serializing_if = "Patch::is_missing")]
     pub mask: Patch<bool>,
+    /// Whether content also joins the human review queue when the category's own action applies,
+    /// whatever the action does with it meanwhile.
+    #[serde(default, skip_serializing_if = "Patch::is_missing")]
+    pub review: Patch<bool>,
 }
 impl CategoryPolicySettingsPatch {
     /// A patch that changes nothing yet; set its members with the methods below.
@@ -14365,6 +14382,12 @@ impl CategoryPolicySettingsPatch {
         self.mask = Patch::Value(value);
         self
     }
+    /// Whether content also joins the human review queue when the category's own action applies,
+    /// whatever the action does with it meanwhile.
+    pub fn review(mut self, value: bool) -> Self {
+        self.review = Patch::Value(value);
+        self
+    }
 }
 impl From<CategoryPolicySettings> for CategoryPolicySettingsPatch {
     /// A patch that sets the category's action, allowances and restrictions.
@@ -14374,6 +14397,7 @@ impl From<CategoryPolicySettings> for CategoryPolicySettingsPatch {
             allowances: Patch::Value(settings.allowances),
             restrictions: Patch::Value(settings.restrictions),
             mask: settings.mask.map_or(Patch::Missing, Patch::Value),
+            review: settings.review.map_or(Patch::Missing, Patch::Value),
         }
     }
 }
@@ -14407,6 +14431,10 @@ pub struct CategoryPolicySettings {
     /// to.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub mask: Option<bool>,
+    /// Whether content also joins the human review queue when the category's own action applies,
+    /// whatever the action does with it meanwhile.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub review: Option<bool>,
     /// Fields this SDK version does not know.
     #[serde(
         flatten,
@@ -14445,6 +14473,10 @@ pub struct PolicyRule {
     pub unless: Option<Vec<ModerationQualifier>>,
     /// What happens to matching content.
     pub action: FlaggedContentAction,
+    /// Whether matching content also joins the human review queue, whatever the action does with
+    /// it meanwhile.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub review: Option<bool>,
     /// Fields this SDK version does not know.
     #[serde(flatten, deserialize_with = "extra_fields::<PolicyRule, _>")]
     pub extra: HashMap<String, Value>,

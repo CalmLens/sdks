@@ -434,6 +434,7 @@ export const es: CalmLensLocale = {
     uncertain: "La decisión estuvo ajustada",
     reported: "Alguien lo reportó",
     held: "Retenido para revisión",
+    policy: "Tu política pide revisarlo",
     reportNote: "Lo que dijeron",
     categories: "Encontrado",
     current: "Decisión actual",

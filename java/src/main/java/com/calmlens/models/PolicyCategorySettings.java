@@ -12,6 +12,7 @@ public final class PolicyCategorySettings extends CalmLensObject {
   @Required private List<PolicyRuleSnapshot> allowances;
   @Required private List<PolicyRuleSnapshot> restrictions;
   private Boolean mask;
+  private Boolean review;
 
   private PolicyCategorySettings() {}
 
@@ -26,4 +27,7 @@ public final class PolicyCategorySettings extends CalmLensObject {
 
   /** @return profanity only: whether strong swear words in text are hidden from the people it is shown to; empty for other categories and when unset */
   public Optional<Boolean> getMask() { return Optional.ofNullable(mask); }
+
+  /** @return whether content also joins the human review queue when the category's own action applies, whatever the action does with it meanwhile; empty when unset */
+  public Optional<Boolean> getReview() { return Optional.ofNullable(review); }
 }

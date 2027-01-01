@@ -1358,6 +1358,7 @@ public struct AuthorsUpdateProfileOptions: CalmLensModel {
 public struct CategoryPolicyScore: CalmLensResult {
   public var score: Double
   public var action: CategoryPolicyScore.Action
+  public var review: Bool?
   public var settings: CategoryPolicySettings?
   public var source: CategoryPolicyScore.Source?
   /// Fields this version of the SDK doesn't know, and fields the API sent as null, as the API sent them.
@@ -1365,19 +1366,21 @@ public struct CategoryPolicyScore: CalmLensResult {
   /// What the API answered to the request that returned this value; it takes no part in comparisons.
   @ResponseMetadata public var lastResponse: LastResponse?
 
-  public init(score: Double, action: CategoryPolicyScore.Action, settings: CategoryPolicySettings? = nil, source: CategoryPolicyScore.Source? = nil) {
+  public init(score: Double, action: CategoryPolicyScore.Action, review: Bool? = nil, settings: CategoryPolicySettings? = nil, source: CategoryPolicyScore.Source? = nil) {
     self.score = score
     self.action = action
+    self.review = review
     self.settings = settings
     self.source = source
   }
 
-  public static let knownKeys: Set<String> = ["score", "action", "settings", "source"]
+  public static let knownKeys: Set<String> = ["score", "action", "review", "settings", "source"]
 
   public init(from decoder: any Decoder) throws {
     let container = try decoder.container(keyedBy: JSONKey.self)
     self.score = try container.decode(Double.self, forKey: "score")
     self.action = try container.decode(CategoryPolicyScore.Action.self, forKey: "action")
+    self.review = try container.decodeIfPresent(Bool.self, forKey: "review")
     self.settings = try container.decodeIfPresent(CategoryPolicySettings.self, forKey: "settings")
     self.source = try container.decodeIfPresent(CategoryPolicyScore.Source.self, forKey: "source")
     self.additionalFields = try container.unknownFields(known: Self.knownKeys)
@@ -1387,6 +1390,7 @@ public struct CategoryPolicyScore: CalmLensResult {
     var container = encoder.container(keyedBy: JSONKey.self)
     try container.encode(self.score, forKey: "score")
     try container.encode(self.action, forKey: "action")
+    try container.encodeIfPresent(self.review, forKey: "review", sentNull: additionalFields["review"] == .null)
     try container.encodeIfPresent(self.settings, forKey: "settings", sentNull: additionalFields["settings"] == .null)
     try container.encodeIfPresent(self.source, forKey: "source", sentNull: additionalFields["source"] == .null)
     try container.encodeUnknownFields(additionalFields, known: Self.knownKeys)
@@ -1397,24 +1401,27 @@ public struct CategoryPolicySettings: CalmLensResult {
   public var action: CategoryPolicyScore.Action
   public var allowances: [PolicyRule]
   public var restrictions: [PolicyRule]
+  public var review: Bool?
   /// Fields this version of the SDK doesn't know, and fields the API sent as null, as the API sent them.
   public var additionalFields: [String: JSONValue] = [:]
   /// What the API answered to the request that returned this value; it takes no part in comparisons.
   @ResponseMetadata public var lastResponse: LastResponse?
 
-  public init(action: CategoryPolicyScore.Action, allowances: [PolicyRule], restrictions: [PolicyRule]) {
+  public init(action: CategoryPolicyScore.Action, allowances: [PolicyRule], restrictions: [PolicyRule], review: Bool? = nil) {
     self.action = action
     self.allowances = allowances
     self.restrictions = restrictions
+    self.review = review
   }
 
-  public static let knownKeys: Set<String> = ["action", "allowances", "restrictions"]
+  public static let knownKeys: Set<String> = ["action", "allowances", "restrictions", "review"]
 
   public init(from decoder: any Decoder) throws {
     let container = try decoder.container(keyedBy: JSONKey.self)
     self.action = try container.decode(CategoryPolicyScore.Action.self, forKey: "action")
     self.allowances = try container.decode([PolicyRule].self, forKey: "allowances")
     self.restrictions = try container.decode([PolicyRule].self, forKey: "restrictions")
+    self.review = try container.decodeIfPresent(Bool.self, forKey: "review")
     self.additionalFields = try container.unknownFields(known: Self.knownKeys)
   }
 
@@ -1423,6 +1430,7 @@ public struct CategoryPolicySettings: CalmLensResult {
     try container.encode(self.action, forKey: "action")
     try container.encode(self.allowances, forKey: "allowances")
     try container.encode(self.restrictions, forKey: "restrictions")
+    try container.encodeIfPresent(self.review, forKey: "review", sentNull: additionalFields["review"] == .null)
     try container.encodeUnknownFields(additionalFields, known: Self.knownKeys)
   }
 }
@@ -4213,19 +4221,21 @@ public struct PolicyRule: CalmLensResult {
   public var when: [ModerationQualifier]
   public var unless: [ModerationQualifier]?
   public var action: CategoryPolicyScore.Action
+  public var review: Bool?
   /// Fields this version of the SDK doesn't know, and fields the API sent as null, as the API sent them.
   public var additionalFields: [String: JSONValue] = [:]
   /// What the API answered to the request that returned this value; it takes no part in comparisons.
   @ResponseMetadata public var lastResponse: LastResponse?
 
-  public init(name: String? = nil, when: [ModerationQualifier], unless: [ModerationQualifier]? = nil, action: CategoryPolicyScore.Action) {
+  public init(name: String? = nil, when: [ModerationQualifier], unless: [ModerationQualifier]? = nil, action: CategoryPolicyScore.Action, review: Bool? = nil) {
     self.name = name
     self.when = when
     self.unless = unless
     self.action = action
+    self.review = review
   }
 
-  public static let knownKeys: Set<String> = ["name", "when", "unless", "action"]
+  public static let knownKeys: Set<String> = ["name", "when", "unless", "action", "review"]
 
   public init(from decoder: any Decoder) throws {
     let container = try decoder.container(keyedBy: JSONKey.self)
@@ -4233,6 +4243,7 @@ public struct PolicyRule: CalmLensResult {
     self.when = try container.decode([ModerationQualifier].self, forKey: "when")
     self.unless = try container.decodeIfPresent([ModerationQualifier].self, forKey: "unless")
     self.action = try container.decode(CategoryPolicyScore.Action.self, forKey: "action")
+    self.review = try container.decodeIfPresent(Bool.self, forKey: "review")
     self.additionalFields = try container.unknownFields(known: Self.knownKeys)
   }
 
@@ -4242,6 +4253,7 @@ public struct PolicyRule: CalmLensResult {
     try container.encode(self.when, forKey: "when")
     try container.encodeIfPresent(self.unless, forKey: "unless", sentNull: additionalFields["unless"] == .null)
     try container.encode(self.action, forKey: "action")
+    try container.encodeIfPresent(self.review, forKey: "review", sentNull: additionalFields["review"] == .null)
     try container.encodeUnknownFields(additionalFields, known: Self.knownKeys)
   }
 }
@@ -6467,26 +6479,29 @@ extension CategorySettings {
     public var allowances: [PolicyRule]
     public var restrictions: [PolicyRule]
     public var action: CategoryPolicyScore.Action
+    public var review: Bool?
     public var mask: Bool?
     /// Fields this version of the SDK doesn't know, and fields the API sent as null, as the API sent them.
     public var additionalFields: [String: JSONValue] = [:]
     /// What the API answered to the request that returned this value; it takes no part in comparisons.
     @ResponseMetadata public var lastResponse: LastResponse?
 
-    public init(allowances: [PolicyRule], restrictions: [PolicyRule], action: CategoryPolicyScore.Action, mask: Bool? = nil) {
+    public init(allowances: [PolicyRule], restrictions: [PolicyRule], action: CategoryPolicyScore.Action, review: Bool? = nil, mask: Bool? = nil) {
       self.allowances = allowances
       self.restrictions = restrictions
       self.action = action
+      self.review = review
       self.mask = mask
     }
 
-    public static let knownKeys: Set<String> = ["allowances", "restrictions", "action", "mask"]
+    public static let knownKeys: Set<String> = ["allowances", "restrictions", "action", "review", "mask"]
 
     public init(from decoder: any Decoder) throws {
       let container = try decoder.container(keyedBy: JSONKey.self)
       self.allowances = try container.decode([PolicyRule].self, forKey: "allowances")
       self.restrictions = try container.decode([PolicyRule].self, forKey: "restrictions")
       self.action = try container.decode(CategoryPolicyScore.Action.self, forKey: "action")
+      self.review = try container.decodeIfPresent(Bool.self, forKey: "review")
       self.mask = try container.decodeIfPresent(Bool.self, forKey: "mask")
       self.additionalFields = try container.unknownFields(known: Self.knownKeys)
     }
@@ -6496,6 +6511,7 @@ extension CategorySettings {
       try container.encode(self.allowances, forKey: "allowances")
       try container.encode(self.restrictions, forKey: "restrictions")
       try container.encode(self.action, forKey: "action")
+      try container.encodeIfPresent(self.review, forKey: "review", sentNull: additionalFields["review"] == .null)
       try container.encodeIfPresent(self.mask, forKey: "mask", sentNull: additionalFields["mask"] == .null)
       try container.encodeUnknownFields(additionalFields, known: Self.knownKeys)
     }
@@ -9530,16 +9546,16 @@ extension Moderation.History {
     public static let uncertain: Self = "uncertain"
     public static let reported: Self = "reported"
     public static let held: Self = "held"
+    public static let policy: Self = "policy"
     public static let fake: Self = "fake"
     public static let offTopic: Self = "off-topic"
     public static let duplicate: Self = "duplicate"
     public static let misleading: Self = "misleading"
     public static let legal: Self = "legal"
     public static let other: Self = "other"
-    public static let policy: Self = "policy"
     public static let requested: Self = "requested"
     /// Every value the API documents.
-    public static let allCases: [Self] = [.sampled, .uncertain, .reported, .held, .fake, .offTopic, .duplicate, .misleading, .legal, .other, .policy, .requested]
+    public static let allCases: [Self] = [.sampled, .uncertain, .reported, .held, .policy, .fake, .offTopic, .duplicate, .misleading, .legal, .other, .requested]
   }
 
   /// One of the values below, or a value this version of the SDK doesn't know.
@@ -9564,8 +9580,9 @@ extension Moderation.PendingReview {
     public static let uncertain: Self = "uncertain"
     public static let reported: Self = "reported"
     public static let held: Self = "held"
+    public static let policy: Self = "policy"
     /// Every value the API documents.
-    public static let allCases: [Self] = [.sampled, .uncertain, .reported, .held]
+    public static let allCases: [Self] = [.sampled, .uncertain, .reported, .held, .policy]
   }
 }
 
@@ -11055,24 +11072,27 @@ extension PoliciesCreateOptions.Settings.CategorySettings {
     public var allowances: [PoliciesCreateOptions.Settings.CategorySettings.Sexual.Allowance]
     public var restrictions: [PoliciesCreateOptions.Settings.CategorySettings.Sexual.Allowance]
     public var action: CategoryPolicyScore.Action
+    public var review: Bool?
     public var mask: Bool?
     /// Fields this version of the SDK doesn't know, and fields the API sent as null, as the API sent them.
     public var additionalFields: [String: JSONValue] = [:]
 
-    public init(allowances: [PoliciesCreateOptions.Settings.CategorySettings.Sexual.Allowance], restrictions: [PoliciesCreateOptions.Settings.CategorySettings.Sexual.Allowance], action: CategoryPolicyScore.Action, mask: Bool? = nil) {
+    public init(allowances: [PoliciesCreateOptions.Settings.CategorySettings.Sexual.Allowance], restrictions: [PoliciesCreateOptions.Settings.CategorySettings.Sexual.Allowance], action: CategoryPolicyScore.Action, review: Bool? = nil, mask: Bool? = nil) {
       self.allowances = allowances
       self.restrictions = restrictions
       self.action = action
+      self.review = review
       self.mask = mask
     }
 
-    public static let knownKeys: Set<String> = ["allowances", "restrictions", "action", "mask"]
+    public static let knownKeys: Set<String> = ["allowances", "restrictions", "action", "review", "mask"]
 
     public init(from decoder: any Decoder) throws {
       let container = try decoder.container(keyedBy: JSONKey.self)
       self.allowances = try container.decode([PoliciesCreateOptions.Settings.CategorySettings.Sexual.Allowance].self, forKey: "allowances")
       self.restrictions = try container.decode([PoliciesCreateOptions.Settings.CategorySettings.Sexual.Allowance].self, forKey: "restrictions")
       self.action = try container.decode(CategoryPolicyScore.Action.self, forKey: "action")
+      self.review = try container.decodeIfPresent(Bool.self, forKey: "review")
       self.mask = try container.decodeIfPresent(Bool.self, forKey: "mask")
       self.additionalFields = try container.unknownFields(known: Self.knownKeys)
     }
@@ -11082,6 +11102,7 @@ extension PoliciesCreateOptions.Settings.CategorySettings {
       try container.encode(self.allowances, forKey: "allowances")
       try container.encode(self.restrictions, forKey: "restrictions")
       try container.encode(self.action, forKey: "action")
+      try container.encodeIfPresent(self.review, forKey: "review")
       try container.encodeIfPresent(self.mask, forKey: "mask")
       try container.encodeUnknownFields(additionalFields, known: Self.knownKeys)
     }
@@ -11091,22 +11112,25 @@ extension PoliciesCreateOptions.Settings.CategorySettings {
     public var allowances: [PoliciesCreateOptions.Settings.CategorySettings.Sexual.Allowance]
     public var restrictions: [PoliciesCreateOptions.Settings.CategorySettings.Sexual.Allowance]
     public var action: CategoryPolicyScore.Action
+    public var review: Bool?
     /// Fields this version of the SDK doesn't know, and fields the API sent as null, as the API sent them.
     public var additionalFields: [String: JSONValue] = [:]
 
-    public init(allowances: [PoliciesCreateOptions.Settings.CategorySettings.Sexual.Allowance], restrictions: [PoliciesCreateOptions.Settings.CategorySettings.Sexual.Allowance], action: CategoryPolicyScore.Action) {
+    public init(allowances: [PoliciesCreateOptions.Settings.CategorySettings.Sexual.Allowance], restrictions: [PoliciesCreateOptions.Settings.CategorySettings.Sexual.Allowance], action: CategoryPolicyScore.Action, review: Bool? = nil) {
       self.allowances = allowances
       self.restrictions = restrictions
       self.action = action
+      self.review = review
     }
 
-    public static let knownKeys: Set<String> = ["allowances", "restrictions", "action"]
+    public static let knownKeys: Set<String> = ["allowances", "restrictions", "action", "review"]
 
     public init(from decoder: any Decoder) throws {
       let container = try decoder.container(keyedBy: JSONKey.self)
       self.allowances = try container.decode([PoliciesCreateOptions.Settings.CategorySettings.Sexual.Allowance].self, forKey: "allowances")
       self.restrictions = try container.decode([PoliciesCreateOptions.Settings.CategorySettings.Sexual.Allowance].self, forKey: "restrictions")
       self.action = try container.decode(CategoryPolicyScore.Action.self, forKey: "action")
+      self.review = try container.decodeIfPresent(Bool.self, forKey: "review")
       self.additionalFields = try container.unknownFields(known: Self.knownKeys)
     }
 
@@ -11115,6 +11139,7 @@ extension PoliciesCreateOptions.Settings.CategorySettings {
       try container.encode(self.allowances, forKey: "allowances")
       try container.encode(self.restrictions, forKey: "restrictions")
       try container.encode(self.action, forKey: "action")
+      try container.encodeIfPresent(self.review, forKey: "review")
       try container.encodeUnknownFields(additionalFields, known: Self.knownKeys)
     }
   }
@@ -11125,24 +11150,27 @@ extension PoliciesUpdateOptions.Settings.CategorySettings {
     public var allowances: Nullable<[PoliciesCreateOptions.Settings.CategorySettings.Sexual.Allowance]>?
     public var restrictions: Nullable<[PoliciesCreateOptions.Settings.CategorySettings.Sexual.Allowance]>?
     public var action: Nullable<CategoryPolicyScore.Action>?
+    public var review: Nullable<Bool>?
     public var mask: Nullable<Bool>?
     /// Fields this version of the SDK doesn't know, and fields the API sent as null, as the API sent them.
     public var additionalFields: [String: JSONValue] = [:]
 
-    public init(allowances: Nullable<[PoliciesCreateOptions.Settings.CategorySettings.Sexual.Allowance]>? = nil, restrictions: Nullable<[PoliciesCreateOptions.Settings.CategorySettings.Sexual.Allowance]>? = nil, action: Nullable<CategoryPolicyScore.Action>? = nil, mask: Nullable<Bool>? = nil) {
+    public init(allowances: Nullable<[PoliciesCreateOptions.Settings.CategorySettings.Sexual.Allowance]>? = nil, restrictions: Nullable<[PoliciesCreateOptions.Settings.CategorySettings.Sexual.Allowance]>? = nil, action: Nullable<CategoryPolicyScore.Action>? = nil, review: Nullable<Bool>? = nil, mask: Nullable<Bool>? = nil) {
       self.allowances = allowances
       self.restrictions = restrictions
       self.action = action
+      self.review = review
       self.mask = mask
     }
 
-    public static let knownKeys: Set<String> = ["allowances", "restrictions", "action", "mask"]
+    public static let knownKeys: Set<String> = ["allowances", "restrictions", "action", "review", "mask"]
 
     public init(from decoder: any Decoder) throws {
       let container = try decoder.container(keyedBy: JSONKey.self)
       self.allowances = try container.decodeNullable([PoliciesCreateOptions.Settings.CategorySettings.Sexual.Allowance].self, forKey: "allowances")
       self.restrictions = try container.decodeNullable([PoliciesCreateOptions.Settings.CategorySettings.Sexual.Allowance].self, forKey: "restrictions")
       self.action = try container.decodeNullable(CategoryPolicyScore.Action.self, forKey: "action")
+      self.review = try container.decodeNullable(Bool.self, forKey: "review")
       self.mask = try container.decodeNullable(Bool.self, forKey: "mask")
       self.additionalFields = try container.unknownFields(known: Self.knownKeys)
     }
@@ -11152,6 +11180,7 @@ extension PoliciesUpdateOptions.Settings.CategorySettings {
       try container.encodeNullable(self.allowances, forKey: "allowances")
       try container.encodeNullable(self.restrictions, forKey: "restrictions")
       try container.encodeNullable(self.action, forKey: "action")
+      try container.encodeNullable(self.review, forKey: "review")
       try container.encodeNullable(self.mask, forKey: "mask")
       try container.encodeUnknownFields(additionalFields, known: Self.knownKeys)
     }
@@ -11161,22 +11190,25 @@ extension PoliciesUpdateOptions.Settings.CategorySettings {
     public var allowances: Nullable<[PoliciesCreateOptions.Settings.CategorySettings.Sexual.Allowance]>?
     public var restrictions: Nullable<[PoliciesCreateOptions.Settings.CategorySettings.Sexual.Allowance]>?
     public var action: Nullable<CategoryPolicyScore.Action>?
+    public var review: Nullable<Bool>?
     /// Fields this version of the SDK doesn't know, and fields the API sent as null, as the API sent them.
     public var additionalFields: [String: JSONValue] = [:]
 
-    public init(allowances: Nullable<[PoliciesCreateOptions.Settings.CategorySettings.Sexual.Allowance]>? = nil, restrictions: Nullable<[PoliciesCreateOptions.Settings.CategorySettings.Sexual.Allowance]>? = nil, action: Nullable<CategoryPolicyScore.Action>? = nil) {
+    public init(allowances: Nullable<[PoliciesCreateOptions.Settings.CategorySettings.Sexual.Allowance]>? = nil, restrictions: Nullable<[PoliciesCreateOptions.Settings.CategorySettings.Sexual.Allowance]>? = nil, action: Nullable<CategoryPolicyScore.Action>? = nil, review: Nullable<Bool>? = nil) {
       self.allowances = allowances
       self.restrictions = restrictions
       self.action = action
+      self.review = review
     }
 
-    public static let knownKeys: Set<String> = ["allowances", "restrictions", "action"]
+    public static let knownKeys: Set<String> = ["allowances", "restrictions", "action", "review"]
 
     public init(from decoder: any Decoder) throws {
       let container = try decoder.container(keyedBy: JSONKey.self)
       self.allowances = try container.decodeNullable([PoliciesCreateOptions.Settings.CategorySettings.Sexual.Allowance].self, forKey: "allowances")
       self.restrictions = try container.decodeNullable([PoliciesCreateOptions.Settings.CategorySettings.Sexual.Allowance].self, forKey: "restrictions")
       self.action = try container.decodeNullable(CategoryPolicyScore.Action.self, forKey: "action")
+      self.review = try container.decodeNullable(Bool.self, forKey: "review")
       self.additionalFields = try container.unknownFields(known: Self.knownKeys)
     }
 
@@ -11185,6 +11217,7 @@ extension PoliciesUpdateOptions.Settings.CategorySettings {
       try container.encodeNullable(self.allowances, forKey: "allowances")
       try container.encodeNullable(self.restrictions, forKey: "restrictions")
       try container.encodeNullable(self.action, forKey: "action")
+      try container.encodeNullable(self.review, forKey: "review")
       try container.encodeUnknownFields(additionalFields, known: Self.knownKeys)
     }
   }
@@ -11877,17 +11910,19 @@ extension PoliciesCreateOptions.Settings.CategorySettings.Sexual {
     public var when: [ModerationQualifier]
     public var unless: [ModerationQualifier]?
     public var action: CategoryPolicyScore.Action
+    public var review: Bool?
     /// Fields this version of the SDK doesn't know, and fields the API sent as null, as the API sent them.
     public var additionalFields: [String: JSONValue] = [:]
 
-    public init(name: String? = nil, when: [ModerationQualifier], unless: [ModerationQualifier]? = nil, action: CategoryPolicyScore.Action) {
+    public init(name: String? = nil, when: [ModerationQualifier], unless: [ModerationQualifier]? = nil, action: CategoryPolicyScore.Action, review: Bool? = nil) {
       self.name = name
       self.when = when
       self.unless = unless
       self.action = action
+      self.review = review
     }
 
-    public static let knownKeys: Set<String> = ["name", "when", "unless", "action"]
+    public static let knownKeys: Set<String> = ["name", "when", "unless", "action", "review"]
 
     public init(from decoder: any Decoder) throws {
       let container = try decoder.container(keyedBy: JSONKey.self)
@@ -11895,6 +11930,7 @@ extension PoliciesCreateOptions.Settings.CategorySettings.Sexual {
       self.when = try container.decode([ModerationQualifier].self, forKey: "when")
       self.unless = try container.decodeIfPresent([ModerationQualifier].self, forKey: "unless")
       self.action = try container.decode(CategoryPolicyScore.Action.self, forKey: "action")
+      self.review = try container.decodeIfPresent(Bool.self, forKey: "review")
       self.additionalFields = try container.unknownFields(known: Self.knownKeys)
     }
 
@@ -11904,6 +11940,7 @@ extension PoliciesCreateOptions.Settings.CategorySettings.Sexual {
       try container.encode(self.when, forKey: "when")
       try container.encodeIfPresent(self.unless, forKey: "unless")
       try container.encode(self.action, forKey: "action")
+      try container.encodeIfPresent(self.review, forKey: "review")
       try container.encodeUnknownFields(additionalFields, known: Self.knownKeys)
     }
   }

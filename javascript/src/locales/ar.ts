@@ -418,6 +418,7 @@ export const ar: CalmLensLocale = {
     uncertain: "قرار غير حاسم",
     reported: "تم الإبلاغ عنه",
     held: "محتجز للمراجعة",
+    policy: "مراجعة تطلبها السياسة",
     reportNote: "ملاحظة الإبلاغ",
     categories: "الفئات المكتشفة",
     current: "القرار الحالي",

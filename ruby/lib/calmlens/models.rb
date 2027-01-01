@@ -264,6 +264,7 @@ module CalmLens
   CategoryPolicyScore.declare(
     score: ["score", nil],
     action: ["action", nil],
+    review: ["review", nil],
     settings: ["settings", [:model, "CalmLens::CategoryPolicySettings"]],
     source: ["source", [:model, "CalmLens::CategoryPolicyScore::Source"]]
   )
@@ -271,7 +272,8 @@ module CalmLens
   CategoryPolicySettings.declare(
     action: ["action", nil],
     allowances: ["allowances", [:array, [:model, "CalmLens::PolicyRule"]]],
-    restrictions: ["restrictions", [:array, [:model, "CalmLens::PolicyRule"]]]
+    restrictions: ["restrictions", [:array, [:model, "CalmLens::PolicyRule"]]],
+    review: ["review", nil]
   )
 
   CategoryReport.declare(
@@ -563,7 +565,8 @@ module CalmLens
     name: ["name", nil],
     when: ["when", [:array, nil]],
     unless: ["unless", [:array, nil]],
-    action: ["action", nil]
+    action: ["action", nil],
+    review: ["review", nil]
   )
 
   PolicySettings.declare(
@@ -764,6 +767,7 @@ module CalmLens
     allowances: ["allowances", [:array, [:model, "CalmLens::PolicyRule"]]],
     restrictions: ["restrictions", [:array, [:model, "CalmLens::PolicyRule"]]],
     action: ["action", nil],
+    review: ["review", nil],
     mask: ["mask", nil]
   )
 

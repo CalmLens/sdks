@@ -279,7 +279,7 @@ type T_shared_8 = {
   at: number;
   actor: T_shared_7;
   reviewId: string;
-  reason: "sampled" | "uncertain" | "reported" | "held";
+  reason: "sampled" | "uncertain" | "reported" | "held" | "policy";
   uncertainCategories: (
     | "sexual"
     | "violence"
@@ -642,17 +642,20 @@ type T_shared_18 = {
     | "criminal-activity-support-prevention"
   )[];
   action: "allow" | "limit" | "age-restrict" | "block" | "purge";
+  review?: boolean;
 };
 type T_shared_17 = {
   action: "allow" | "limit" | "age-restrict" | "block" | "purge";
   allowances: T_shared_18[];
   restrictions: T_shared_18[];
+  review?: boolean;
 };
 type T_shared_19 = { kind: "allowance"; indexes: number[]; conditionScore: number };
 type T_shared_20 = { kind: "restriction"; indexes: number[]; conditionScore: number };
 type T_shared_16 = {
   score: number;
   action: "allow" | "limit" | "age-restrict" | "block" | "purge";
+  review?: true;
   settings?: T_shared_17;
   source?: { kind: "default" } | { kind: "below-threshold" } | T_shared_19 | T_shared_20;
 };
@@ -712,7 +715,7 @@ type T_shared_21 = {
 };
 type T_shared_22 = {
   requestedAt: number;
-  reason: "sampled" | "uncertain" | "reported" | "held";
+  reason: "sampled" | "uncertain" | "reported" | "held" | "policy";
   uncertainCategories: (
     | "sexual"
     | "violence"
@@ -1379,11 +1382,13 @@ type T_shared_82 = {
   allowances: T_shared_18[];
   restrictions: T_shared_18[];
   action: "allow" | "limit" | "age-restrict" | "block" | "purge";
+  review?: boolean;
 };
 type T_shared_83 = {
   allowances: T_shared_18[];
   restrictions: T_shared_18[];
   action: "allow" | "limit" | "age-restrict" | "block" | "purge";
+  review?: boolean;
   mask?: boolean;
 };
 type T_shared_81 = {
@@ -1425,6 +1430,7 @@ type T_shared_85 = {
   allowances?: T_shared_18[] | null;
   restrictions?: T_shared_18[] | null;
   action?: ("allow" | "limit" | "age-restrict" | "block" | "purge") | null;
+  review?: boolean | null;
 };
 type T_shared_89 = {
   enabled: boolean;
@@ -2891,7 +2897,7 @@ export function checkTypes(): void {
       {
         id: string;
         assetId: string;
-        reason: "sampled" | "uncertain" | "reported" | "held";
+        reason: "sampled" | "uncertain" | "reported" | "held" | "policy";
         status: "pending" | "completed";
         note: string | null;
         createdAt: number;
@@ -3544,7 +3550,7 @@ export function checkTypes(): void {
                   }
                 | {
                     key: "review-reason";
-                    value: "sampled" | "uncertain" | "reported" | "held";
+                    value: "sampled" | "uncertain" | "reported" | "held" | "policy";
                     url?: string;
                   }
                 | {
@@ -5027,6 +5033,7 @@ export function checkTypes(): void {
               allowances?: T_shared_18[] | null;
               restrictions?: T_shared_18[] | null;
               action?: ("allow" | "limit" | "age-restrict" | "block" | "purge") | null;
+              review?: boolean | null;
               mask?: boolean | null;
             } | null;
             spam?: T_shared_85 | null;

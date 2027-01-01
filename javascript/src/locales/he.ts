@@ -418,6 +418,7 @@ export const he: CalmLensLocale = {
     uncertain: "החלטה גבולית",
     reported: "דווח",
     held: "מוחזק לבדיקה",
+    policy: "נדרשת בדיקה לפי המדיניות",
     reportNote: "הערת מדווח",
     categories: "קטגוריות שזוהו",
     current: "החלטה נוכחית",

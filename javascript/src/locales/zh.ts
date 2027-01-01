@@ -418,6 +418,7 @@ export const zh: CalmLensLocale = {
     uncertain: "判定存疑",
     reported: "被举报",
     held: "暂扣审核",
+    policy: "策略要求审核",
     reportNote: "举报说明",
     categories: "检测类别",
     current: "当前判定",

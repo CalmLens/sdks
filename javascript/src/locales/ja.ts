@@ -418,6 +418,7 @@ export const ja: CalmLensLocale = {
     uncertain: "判定が際どい項目",
     reported: "報告あり",
     held: "審査待ち",
+    policy: "ポリシーによる確認",
     reportNote: "報告内容",
     categories: "検出カテゴリ",
     current: "現在の判定",

@@ -12,6 +12,7 @@ namespace CalmLens;
  * @phpstan-type AssetContextParams array{description?: string|null, items?: list<array{assetId: string}>}
  * @phpstan-type PolicyRuleParams array{
  *     name?: string, when: list<QualifierKey>, unless?: list<QualifierKey>, action: PolicyAction,
+ *     review?: bool,
  * }
  * @phpstan-type PolicySettingsParams array{categorySettings: PolicyCategorySettingsParams}
  * @phpstan-type PolicyCategorySettingsParams array{
@@ -33,16 +34,19 @@ namespace CalmLens;
  * }|null}
  * @phpstan-type PolicyCategorySettingPatchParams array{
  *     allowances?: list<PolicyRuleParams>|null, restrictions?: list<PolicyRuleParams>|null, action?: PolicyAction|null,
+ *     review?: bool|null,
  * }
  * @phpstan-type PolicyProfanitySettingPatchParams array{
  *     allowances?: list<PolicyRuleParams>|null, restrictions?: list<PolicyRuleParams>|null, action?: PolicyAction|null,
- *     mask?: bool|null,
+ *     review?: bool|null, mask?: bool|null,
  * }
  * @phpstan-type PolicyCategorySettingParams array{
  *     allowances: list<PolicyRuleParams>, restrictions: list<PolicyRuleParams>, action: PolicyAction,
+ *     review?: bool,
  * }
  * @phpstan-type PolicyProfanitySettingParams array{
- *     allowances: list<PolicyRuleParams>, restrictions: list<PolicyRuleParams>, action: PolicyAction, mask?: bool,
+ *     allowances: list<PolicyRuleParams>, restrictions: list<PolicyRuleParams>, action: PolicyAction,
+ *     review?: bool, mask?: bool,
  * }
  * @phpstan-type ProcessingOptionsParams array{
  *     retainContent?: ?bool, storeSensitiveMetadata?: ?bool, detectRepeats?: ?bool,

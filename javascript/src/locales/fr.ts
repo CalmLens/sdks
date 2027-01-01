@@ -429,6 +429,7 @@ export const fr: CalmLensLocale = {
     uncertain: "Décision incertaine",
     reported: "Signalé par un utilisateur",
     held: "Retenu pour modération",
+    policy: "Vérification demandée par la politique",
     reportNote: "Commentaire du signalement",
     categories: "Catégories détectées",
     current: "Décision actuelle",

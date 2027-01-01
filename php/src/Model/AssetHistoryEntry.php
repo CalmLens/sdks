@@ -13,8 +13,8 @@ use CalmLens\CalmLensObject;
  * its own fields; the others read as null.
  *
  * - `moderated`: `decision`, `source` and the `categories` that decided it.
- * - `review-requested`: `reviewId`, `reason` (`sampled`, `uncertain` or `reported`) and
- *   `uncertainCategories`.
+ * - `review-requested`: `reviewId`, `reason` (`sampled`, `uncertain`, `reported`, `held`, or
+ *   `policy` when the policy sends content like it for review) and `uncertainCategories`.
  * - `reported`: `reviewId`, `note` and your `reporterId`.
  * - `decided`: `decision`, `previousDecision`, whether it was `applied`, `note`, the reviewer's
  *   `categories` and `reason` (when they gave one), `reviewId` and `appealId`.

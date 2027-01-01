@@ -1343,7 +1343,7 @@ const ASSET_UPDATE_KEYS: readonly string[] = [
 const AUTHOR_REASON_MAX_LENGTH = 500;
 
 /** The fields a category's policy settings hold (MODERATION_POLICY_SETTINGS_SCHEMA). */
-const CATEGORY_SETTING_KEYS: readonly string[] = ["action", "allowances", "restrictions"];
+const CATEGORY_SETTING_KEYS: readonly string[] = ["action", "allowances", "restrictions", "review"];
 
 /**
  * The operation whose request schema the API validates a request with, for its messages:

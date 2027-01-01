@@ -31,6 +31,18 @@ class ProjectConfigurationTest < Minitest::Test
     assert_equal [first['id'], 2, nil, 'token'], replaced.to_h.values_at('id', 'revision', 'allowedContentTypes', 'access')
   end
 
+  # A policy keeps `review` on a category's action and on its rules.
+  def test_a_policy_keeps_review_on_a_categorys_action_and_on_its_rules
+    mock = CalmLens::MockServerClient.new
+    categories = mock.policies.create(preset_id: 'general-community').settings.to_h['categorySettings']
+    rule = { when: ['spam-promotion'], action: 'block', review: true }
+    spam = { action: 'block', allowances: [], restrictions: [rule], review: true }
+    settings = mock.policies.create(name: 'Reviewed', settings: { category_settings: categories.merge('spam' => spam) })
+                   .settings.category_settings
+    assert_equal [true, true], [settings.spam.review, settings.spam.restrictions[0].review]
+    assert_nil settings.violence.review
+  end
+
   # Like the API, a patch merges the author rules and signals member by member onto the current
   # settings, defaults included, and nil returns them to their defaults.
   def test_author_rules_and_signals_patch_member_by_member_onto_their_defaults

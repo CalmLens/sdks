@@ -9,6 +9,7 @@ use CalmLens\CalmLensObject;
 /**
  * @property-read int|float $score
  * @property-read self::ACTION_* $action
+ * @property-read null|true $review set when the category's action or a rule that applied sends the content for human review
  * @property-read null|AppliedCategorySettings $settings
  * @property-read null|DecisionSource $source
  */

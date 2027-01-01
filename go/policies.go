@@ -112,6 +112,9 @@ type CategoryPolicySettings struct {
 	// Mask, for CategoryProfanity only, is whether strong swear words in text are hidden from the
 	// people it is shown to. Nil is the policy's default, off.
 	Mask *bool `json:"mask,omitempty"`
+	// Review is whether content also joins the human review queue when the category's own action
+	// applies, whatever the action does with it meanwhile. Nil is the default, off.
+	Review *bool `json:"review,omitempty"`
 }
 
 // MarshalJSON encodes nil Allowances and Restrictions as empty lists.
@@ -205,6 +208,9 @@ type CategoryPolicySettingsPatch struct {
 	// Mask, for CategoryProfanity only, hides strong swear words in text from the people it is
 	// shown to.
 	Mask Patch[bool]
+	// Review sends content to the human review queue too when the category's own action applies,
+	// whatever the action does with it meanwhile.
+	Review Patch[bool]
 }
 
 // MarshalJSON encodes only the fields that are set; null removes a field.
@@ -214,6 +220,7 @@ func (p CategoryPolicySettingsPatch) MarshalJSON() ([]byte, error) {
 	p.Allowances.put(body, "allowances")
 	p.Restrictions.put(body, "restrictions")
 	p.Mask.put(body, "mask")
+	p.Review.put(body, "review")
 	return json.Marshal(body)
 }
 

@@ -648,18 +648,22 @@ module CalmLens
   }
 
   # Policy settings as options: snake_case Symbol keys, or a policy's `settings` as the API returned it.
-  type policy_rule_input = { when: Array[moderation_qualifier], action: flagged_content_action, ?name: String, ?unless: Array[moderation_qualifier] }
-  # Every category needs its `action`, `allowances` and `restrictions`.
+  # A rule's `review` is whether matching content also joins the human review queue, whatever the action does with it meanwhile.
+  type policy_rule_input = { when: Array[moderation_qualifier], action: flagged_content_action, ?name: String, ?unless: Array[moderation_qualifier], ?review: bool }
+  # Every category needs its `action`, `allowances` and `restrictions`. Its `review` is whether content also joins the
+  # human review queue when the category's own action applies, whatever the action does with it meanwhile.
   type category_policy_settings_input = {
     action: flagged_content_action,
     allowances: Array[policy_rule_input],
-    restrictions: Array[policy_rule_input]
+    restrictions: Array[policy_rule_input],
+    ?review: bool
   }
   # Profanity's settings: `mask` hides strong swear words in text from the people it is shown to.
   type profanity_policy_settings_input = {
     action: flagged_content_action,
     allowances: Array[policy_rule_input],
     restrictions: Array[policy_rule_input],
+    ?review: bool,
     ?mask: bool
   }
   type policy_settings_input = PolicySettings | {
@@ -681,12 +685,14 @@ module CalmLens
   type category_policy_settings_patch = {
     ?action: flagged_content_action?,
     ?allowances: Array[policy_rule_input]?,
-    ?restrictions: Array[policy_rule_input]?
+    ?restrictions: Array[policy_rule_input]?,
+    ?review: bool?
   }
   type profanity_policy_settings_patch = {
     ?action: flagged_content_action?,
     ?allowances: Array[policy_rule_input]?,
     ?restrictions: Array[policy_rule_input]?,
+    ?review: bool?,
     ?mask: bool?
   }
   type policy_settings_patch = {

@@ -2255,6 +2255,7 @@ declare const EVENT_TYPE_INFO: {
       }>>;
       reviewReason: EventFieldDefinition<zod.ZodEnum<{
         held: "held";
+        policy: "policy";
         reported: "reported";
         sampled: "sampled";
         uncertain: "uncertain";
@@ -2279,7 +2280,7 @@ declare const EVENT_TYPE_INFO: {
       parentAsset?: string | undefined;
       reviewId: string;
       automatedStatus: "age-restricted" | "allowed" | "blocked" | "limited";
-      reviewReason: "held" | "reported" | "sampled" | "uncertain";
+      reviewReason: "held" | "policy" | "reported" | "sampled" | "uncertain";
       uncertainCategories: ("ai-safety" | "criminal-activity" | "harassment" | "hate" | "personal-information" | "profanity" | "self-harm" | "sexual" | "spam" | "violence")[];
     }>;
     factInfo: {
@@ -2325,6 +2326,7 @@ declare const EVENT_TYPE_INFO: {
       }>;
       reviewReason: zod.ZodEnum<{
         held: "held";
+        policy: "policy";
         reported: "reported";
         sampled: "sampled";
         uncertain: "uncertain";

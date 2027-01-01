@@ -10,6 +10,7 @@ use CalmLens\CalmLensObject;
  * @property-read list<PolicyRule> $allowances
  * @property-read list<PolicyRule> $restrictions
  * @property-read self::ACTION_* $action
+ * @property-read null|bool $review whether content also joins the human review queue when the category's own action applies, whatever the action does with it meanwhile
  */
 class PolicyCategorySetting extends CalmLensObject
 {

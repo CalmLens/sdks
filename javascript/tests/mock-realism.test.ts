@@ -714,6 +714,30 @@ describe("MockCalmLensServerClient policy settings patch", () => {
       policy.settings.categorySettings.violence,
     );
   });
+
+  it("keeps review on a category's action and on its rules", async () => {
+    const client = createClient();
+    const { items } = await client.policies.list();
+    const { categorySettings } = items[0]!.settings;
+    const spam = {
+      action: "limit" as const,
+      allowances: [],
+      restrictions: [{ when: ["spam-promotion" as const], action: "block" as const, review: true }],
+      review: true,
+    };
+    const created = await client.policies.create({
+      name: "Reviewed",
+      settings: { categorySettings: { ...categorySettings, spam } },
+    });
+    expect(created.settings.categorySettings.spam).toEqual(spam);
+    const updated = await client.policies.update({
+      policyId: created.id,
+      revision: created.revision,
+      settings: { categorySettings: { spam: { review: false }, profanity: { review: true } } },
+    });
+    expect(updated.settings.categorySettings.spam).toEqual({ ...spam, review: false });
+    expect(updated.settings.categorySettings.profanity.review).toBe(true);
+  });
 });
 
 describe("AssetFilter", () => {
