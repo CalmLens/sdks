@@ -76,6 +76,14 @@ export {
   isUploadItemBusy,
   resolveMessages,
 } from "./Messages";
+export { type FirstPressOptions, startOnFirstPress } from "./music/FirstPress";
+export { MUSIC_STYLES } from "./music/Styles";
+export {
+  createMusicPlayer,
+  type MusicPlayer,
+  type MusicPlayerOptions,
+  renderMusicPlayer,
+} from "./music/Widget";
 export { createProgressFetch, type ProgressFetchOptions } from "./ProgressFetch";
 export type {
   AssetDisplayOptions,

@@ -172,7 +172,7 @@ const output = (dir, format) => ({
       {
         name: "styles",
         test: codeChunk(
-          /\/src\/ui\/(?:Styles|(?:chat|comments|composer|photos|queue|report|reviews|waveform|filmstrip|timeline|cropper|pages|picker)\/Styles|viewers\/ViewerStyles)\.ts$/,
+          /\/src\/ui\/(?:Styles|(?:chat|comments|composer|photos|queue|report|reviews|waveform|filmstrip|timeline|cropper|pages|picker|music)\/Styles|viewers\/ViewerStyles)\.ts$/,
         ),
         priority: 15,
       },
@@ -229,6 +229,7 @@ const output = (dir, format) => ({
       { name: "filmstrip", test: codeChunk(/\/src\/ui\/filmstrip\//), priority: 10 },
       { name: "cropper", test: codeChunk(/\/src\/ui\/cropper\//), priority: 10 },
       { name: "pages", test: codeChunk(/\/src\/ui\/pages\//), priority: 10 },
+      { name: "music", test: codeChunk(/\/src\/(?:ui\/)?music\//), priority: 10 },
       {
         name: "viewers",
         test: codeChunk(/\/src\/ui\/viewers\/(?!ViewerAsset\.ts$)/),

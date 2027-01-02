@@ -4,6 +4,7 @@ import { COMPOSER_RULES } from "./composer/Styles";
 import { CROP_RULES } from "./cropper/Styles";
 import { FILMSTRIP_RULES } from "./filmstrip/Styles";
 import { AUDIO_STYLES, MEDIA_STYLES } from "./MediaStyles";
+import { MUSIC_STYLES } from "./music/Styles";
 import { PAGE_STRIP_RULES } from "./pages/Styles";
 import { PHOTO_EDITOR_RULES } from "./photos/Styles";
 import { PICKER_STYLES } from "./picker/Styles";
@@ -252,6 +253,7 @@ export const CALMLENS_STYLES = /* @__PURE__ */ [
   UPLOADER_STYLES,
   ASSET_STYLES,
   AUDIO_STYLES,
+  MUSIC_STYLES,
   TIMELINE_RULES,
   WAVEFORM_RULES,
   FILMSTRIP_RULES,

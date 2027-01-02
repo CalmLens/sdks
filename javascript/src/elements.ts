@@ -11,6 +11,7 @@ import { type CalmLensComposerElement, defineCalmLensComposerElement } from "./c
 import { CalmLensCropperElement } from "./cropper/Elements";
 import { CalmLensFilmstripElement } from "./filmstrip/Elements";
 import { CalmLensAudioElement, CalmLensImageElement, CalmLensVideoElement } from "./media/Elements";
+import { CalmLensMusicElement } from "./music/Elements";
 import { CalmLensPageStripElement } from "./pages/Elements";
 import { CalmLensPhotoEditorElement } from "./photos/Elements";
 import { CalmLensMediaPickerElement } from "./picker/Elements";
@@ -89,6 +90,7 @@ export const defineCalmLensMediaElements = (): void => {
     "calmlens-image": CalmLensImageElement,
     "calmlens-video": CalmLensVideoElement,
     "calmlens-audio": CalmLensAudioElement,
+    "calmlens-music": CalmLensMusicElement,
     "calmlens-waveform": CalmLensWaveformElement,
     "calmlens-filmstrip": CalmLensFilmstripElement,
     "calmlens-cropper": CalmLensCropperElement,
@@ -196,6 +198,7 @@ declare global {
     "calmlens-image": CalmLensImageElement;
     "calmlens-video": CalmLensVideoElement;
     "calmlens-audio": CalmLensAudioElement;
+    "calmlens-music": CalmLensMusicElement;
     "calmlens-media-picker": CalmLensMediaPickerElement;
   }
   namespace JSX {
@@ -257,6 +260,12 @@ declare global {
         label?: string;
         "viewer-claims"?: string;
         viewerClaims?: ViewerClaims;
+      }>;
+      "calmlens-music": CustomElementAttributes<{
+        src: string;
+        "title-text"?: string;
+        loop?: boolean | string;
+        "start-on-first-press"?: boolean | string;
       }>;
       "calmlens-media-picker": CustomElementAttributes<{
         name?: string;
