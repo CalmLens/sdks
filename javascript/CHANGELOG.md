@@ -1,3 +1,12 @@
+## 0.81.0
+
+### Minor Changes
+
+- 2f3af50: Export `renderHumanCheck` and `humanCheckRequired` from `calmlens/ui`, so a comment form of your own can run the project's human check.
+- de5eb04: Add `<calmlens-music>`, a small player for a page's music, and `startOnFirstPress`, which starts any audio when a visitor first presses something, with a stop button that stays on the screen.
+- a513217: Comments work on pages whose addresses your project doesn't list, such as your customers' own domains: sign a page pass with `clientTokens.sign({ thread: { key, origin } })` and give it to the comments widget as `pagePass`.
+- ea6538c: Policy rules and category actions take `review`, which also sends matching content to the human review queue, whatever the action does with it meanwhile. A category's result has `review` when it did, and such a review's reason is `policy`.
+
 ## 0.80.3
 
 ### Patch Changes

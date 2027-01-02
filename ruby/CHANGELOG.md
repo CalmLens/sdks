@@ -1,5 +1,11 @@
 # @calmlens/sdk-ruby
 
+## 0.81.0
+
+### Minor Changes
+
+- ea6538c: Policy rules and category actions take `review`, which also sends matching content to the human review queue, whatever the action does with it meanwhile. A category's result has `review` when it did, and such a review's reason is `policy`.
+
 ## 0.80.3
 
 No changes in this release.
