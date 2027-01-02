@@ -880,6 +880,15 @@ export interface SignClientTokenAuthorOptions {
   ageConfirmed?: boolean;
 }
 
+export interface SignClientTokenThreadOptions {
+  /** The thread's key. */
+  key: string;
+  /** The thread's namespace, `default` when left out. */
+  namespace?: string;
+  /** The page's origin: its scheme, host and optional port, such as `https://example.com`. */
+  origin: string;
+}
+
 export interface SignClientTokenOptions {
   /** Grant read/browse access on `/folders`, `/assets`, and `/assets/search`. */
   read?: boolean | SignClientTokenReadOptions;
@@ -891,6 +900,12 @@ export interface SignClientTokenOptions {
   delete?: boolean;
   /** Attach your signed-in user's identity for Discussions SSO and upload `authorId` attribution. */
   author?: SignClientTokenAuthorOptions;
+  /**
+   * Makes the token a page pass: it opens this discussion thread, and no other, to a page whose
+   * origin isn't one of the project's. The API key needs `discussions:write`. Pass the token to the
+   * comments widget as `pagePass`.
+   */
+  thread?: SignClientTokenThreadOptions;
   /** How long the token lasts, in seconds (1 to 3600). Defaults to 600 (10 minutes). */
   expiresIn?: number;
   /**

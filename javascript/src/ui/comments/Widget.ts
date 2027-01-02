@@ -57,6 +57,7 @@ import {
   type DiscussionLiveMessage,
   type DiscussionSort,
   humanCheckRequired,
+  type PagePassSource,
   reportWidgetLoadError,
   type WidgetAuthor,
   type WidgetPost,
@@ -113,6 +114,12 @@ export interface CommentsWidgetOptions {
    * for single sign-on when `token` and `getToken` aren't given.
    */
   tokenUrl?: string;
+  /**
+   * Opens the thread to this page though its origin isn't one of the project's, such as on your
+   * customer's own domain: a client token your server signed with `thread`, or a function that gets
+   * one. Pass a function for a page that stays open, as it is called again when the pass runs out.
+   */
+  pagePass?: PagePassSource;
   /** The order the thread opens in, instead of the project's. */
   sort?: DiscussionSort;
   /** Heading level (`1`–`6`) for the thread title; defaults to `2` (`<h2>`). */
@@ -826,6 +833,7 @@ class CommentsWidgetView implements CommentsWidget {
     }
 
     const key = threadKey(options);
+    if (previous && options.pagePass !== previous.pagePass) this.#api.setPagePass(options.pagePass);
     const tokenChanged = options.token !== previous?.token;
     const getTokenChanged = options.getToken !== previous?.getToken;
     const tokenUrlChanged = options.tokenUrl !== previous?.tokenUrl;
@@ -853,6 +861,7 @@ class CommentsWidgetView implements CommentsWidget {
           namespace: options.namespace,
           baseUrl: options.baseUrl,
           origin: options.origin,
+          pagePass: options.pagePass,
           fetch: options.fetch,
         });
         this.#session = readAuthorSession(options.projectId);
@@ -1213,7 +1222,10 @@ class CommentsWidgetView implements CommentsWidget {
       this.#api.liveUrl(this.#options.thread),
       Socket,
       (message) => this.#receive(message),
-      { onReconnect: () => void this.#reconcile() },
+      {
+        onReconnect: () => void this.#reconcile(),
+        protocols: this.#api.livePassProtocols,
+      },
     );
   }
 

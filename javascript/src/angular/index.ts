@@ -224,6 +224,7 @@ export class CalmLensComments extends CalmLensWidget<CommentsOptions, CommentsHa
   readonly token = input<CommentsOptions["token"]>();
   readonly getToken = input<CommentsOptions["getToken"]>();
   readonly tokenUrl = input<CommentsOptions["tokenUrl"]>();
+  readonly pagePass = input<CommentsOptions["pagePass"]>();
   readonly sort = input<CommentsOptions["sort"]>();
   readonly baseUrl = input<CommentsOptions["baseUrl"]>();
   readonly cdnBaseUrl = input<CommentsOptions["cdnBaseUrl"]>();

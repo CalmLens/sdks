@@ -1,6 +1,13 @@
 import { j as WidgetPost, k as RatingSummary } from "./Discussions-BJ7xv1I2.js";
 /** The header the email sign-in's Turnstile token travels in. */
 export declare const DISCUSSION_WIDGET_TURNSTILE_HEADER = "x-turnstile-token";
+/**
+ * The header a page pass travels in: a client token your server signed for one thread on one page, so
+ * the page needn't be on one of the project's origins. Sent with every request the widget makes.
+ */
+export declare const DISCUSSION_PAGE_PASS_HEADER = "x-calmlens-page-pass";
+/** The subprotocol a browser offers a page pass after, as it can't set a header on a WebSocket. */
+export declare const DISCUSSION_PAGE_PASS_PROTOCOL = "calmlens-page-pass";
 export declare const discussionWidgetPaths: (projectId: string) => {
   /**
    * GET `?thread=<key>&sort=<newest|oldest|top>&cursor=` → `WidgetPostPage`: the thread's

@@ -7,6 +7,7 @@ import type {
   CommentsApiError,
   CommentsFetch,
   DiscussionSort,
+  PagePassSource,
   WidgetAuthor,
   WidgetPost,
 } from "../ui/comments/Api";
@@ -41,6 +42,7 @@ const COMMENTS_PROPERTIES = [
   "pageTitle",
   "token",
   "tokenUrl",
+  "pagePass",
   "sort",
   "headingLevel",
   "baseUrl",
@@ -90,6 +92,7 @@ export class CalmLensCommentsElement extends BaseElement {
     "page-title",
     "token",
     "token-url",
+    "page-pass",
     "sort",
     "heading-level",
     "base-url",
@@ -104,6 +107,7 @@ export class CalmLensCommentsElement extends BaseElement {
   #upgrading = false;
   #connected = false;
   #getToken?: ClientTokenSource;
+  #pagePass?: () => string | Promise<string>;
   #icons?: WidgetIcons;
   #classNames?: WidgetClassNames;
   #locale?: LocaleInput;
@@ -164,6 +168,16 @@ export class CalmLensCommentsElement extends BaseElement {
   }
   set tokenUrl(value: string | undefined) {
     setStringAttr(this, "token-url", value);
+  }
+
+  /** The `page-pass` attribute, or a function that gets a new pass, set from script. */
+  get pagePass(): PagePassSource | undefined {
+    return this.#pagePass ?? (this.getAttribute("page-pass") || undefined);
+  }
+  set pagePass(value: PagePassSource | undefined) {
+    this.#pagePass = typeof value === "function" ? value : undefined;
+    setStringAttr(this, "page-pass", typeof value === "string" ? value : undefined);
+    this.#render();
   }
 
   get sort(): DiscussionSort | undefined {
@@ -336,6 +350,7 @@ export class CalmLensCommentsElement extends BaseElement {
       token: this.token,
       getToken: this.#getToken,
       tokenUrl: attribute("token-url"),
+      pagePass: this.pagePass,
       sort: attribute("sort") as CommentsWidgetOptions["sort"],
       headingLevel: this.headingLevel,
       baseUrl: attribute("base-url"),

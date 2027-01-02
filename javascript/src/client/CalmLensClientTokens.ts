@@ -9,6 +9,7 @@ import {
 import { invalidArgument } from "./CalmLensError";
 import type {
   SignClientTokenOptions,
+  SignClientTokenThreadOptions,
   SignClientTokenUploadOptions,
   SignedClientToken,
 } from "./CalmLensTypes";
@@ -28,6 +29,22 @@ const isEmailAddress = (value: string): boolean =>
 
 const isText = (value: unknown, maxLength: number): value is string =>
   typeof value === "string" && value.trim() !== "" && value.length <= maxLength;
+
+/** The claims of a page pass, checked as the API checks them. */
+const signedThreadClaims = (
+  thread: SignClientTokenThreadOptions,
+): NonNullable<ClientTokenClaims["t"]> => {
+  if (!isPlainObject(thread)) throw invalidArgument("thread must be an options object");
+  const { key, namespace, origin } = thread;
+  if (!isText(key, 256)) throw invalidArgument("thread.key must be 1 to 256 characters");
+  if (namespace !== undefined && !isText(namespace, 64))
+    throw invalidArgument("thread.namespace must be 1 to 64 characters");
+  if (typeof origin !== "string" || !URL.canParse(origin) || new URL(origin).origin !== origin)
+    throw invalidArgument(
+      "thread.origin must be an origin such as https://example.com, with no path",
+    );
+  return { k: key, ...(namespace === undefined ? {} : { n: namespace }), o: origin };
+};
 
 /** The claims for what an upload token fixes for its asset, checked as the API checks them. */
 const fixedUploadClaims = (upload: SignClientTokenUploadOptions) => {
@@ -90,7 +107,14 @@ export const signClientTokenWithApiKey = async (
   { now = Date.now(), nonce = crypto.randomUUID() }: { now?: number; nonce?: string } = {},
 ): Promise<SignedClientToken> => {
   if (!options || typeof options !== "object") throw invalidArgument("Options are required");
-  const { projectId, read, upload, author, expiresIn = CLIENT_TOKEN_DEFAULT_TTL_SECONDS } = options;
+  const {
+    projectId,
+    read,
+    upload,
+    author,
+    thread,
+    expiresIn = CLIENT_TOKEN_DEFAULT_TTL_SECONDS,
+  } = options;
   const { update, delete: canDelete, skipHumanCheck } = options;
   if (typeof projectId !== "string" || !projectId) throw invalidArgument("projectId is required");
   if (!Number.isInteger(expiresIn) || expiresIn < 1 || expiresIn > CLIENT_TOKEN_MAX_TTL_SECONDS) {
@@ -215,8 +239,10 @@ export const signClientTokenWithApiKey = async (
     };
   }
 
-  if (!readClaims && !uploadClaims && !authorClaims) {
-    throw invalidArgument("Pass at least one capability: read, upload, or author");
+  const threadClaims = thread === undefined ? undefined : signedThreadClaims(thread);
+
+  if (!readClaims && !uploadClaims && !authorClaims && !threadClaims) {
+    throw invalidArgument("Pass at least one capability: read, upload, author, or thread");
   }
 
   const expiresAt = now + expiresIn * 1000;
@@ -229,6 +255,7 @@ export const signClientTokenWithApiKey = async (
       ...(readClaims !== undefined ? { r: readClaims } : {}),
       ...(uploadClaims !== undefined ? { u: uploadClaims } : {}),
       ...(authorClaims !== undefined ? { a: authorClaims } : {}),
+      ...(threadClaims !== undefined ? { t: threadClaims } : {}),
       ...(skipHumanCheck ? { h: true } : {}),
       ...(update ? { w: true } : {}),
       ...(canDelete ? { d: true } : {}),

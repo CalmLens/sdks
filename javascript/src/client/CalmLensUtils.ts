@@ -189,6 +189,7 @@ const LOCAL_OPTION_KEYS: Readonly<Record<string, readonly string[]>> = {
     "projectId",
     "read",
     "skipHumanCheck",
+    "thread",
     "update",
     "upload",
   ],

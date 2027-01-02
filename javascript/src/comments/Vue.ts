@@ -7,6 +7,7 @@ import type {
   CommentsApiError,
   CommentsFetch,
   DiscussionSort,
+  PagePassSource,
   WidgetAuthor,
   WidgetPost,
 } from "../ui/comments/Api";
@@ -73,6 +74,7 @@ export const CalmLensComments = /* @__PURE__ */ defineComponent({
     token: { type: null as unknown as PropType<string | null>, default: undefined },
     getToken: /* @__PURE__ */ optional(Function as PropType<ClientTokenSource>),
     tokenUrl: /* @__PURE__ */ optional(String),
+    pagePass: /* @__PURE__ */ optional([String, Function] as PropType<PagePassSource>),
     sort: /* @__PURE__ */ optional(String as PropType<DiscussionSort>),
     headingLevel: /* @__PURE__ */ optional(Number as PropType<1 | 2 | 3 | 4 | 5 | 6>),
     baseUrl: /* @__PURE__ */ optional(String),

@@ -12,6 +12,8 @@ import type {
   WidgetPostPage,
 } from "../../contract/Discussions";
 import {
+  DISCUSSION_PAGE_PASS_HEADER,
+  DISCUSSION_PAGE_PASS_PROTOCOL,
   DISCUSSION_WIDGET_TURNSTILE_HEADER,
   type DiscussionLiveMessage,
   discussionWidgetPaths,
@@ -94,6 +96,12 @@ export const humanCheckRequired = (error: unknown): HumanCheckRequiredDetails | 
   return details?.mode && details.action ? (details as HumanCheckRequiredDetails) : undefined;
 };
 
+/** A page pass (`clct_…`), or a function that gets a new one from your server when the last runs out. */
+export type PagePassSource = string | (() => string | Promise<string>);
+
+/** Less than the shortest time a pass usually lasts, so a live connection isn't opened with an old one. */
+const PAGE_PASS_FRESH_MS = 5 * 60_000;
+
 /** The part of `fetch` the widget calls. */
 export type CommentsFetch = (url: string, init: RequestInit) => Promise<Response>;
 
@@ -107,6 +115,11 @@ export interface CommentsApiOptions {
    * avoiding manual `fetch` wrappers.
    */
   origin?: string;
+  /**
+   * Opens the thread to this page though its origin isn't one of the project's: a client token your
+   * server signed with `thread`.
+   */
+  pagePass?: PagePassSource;
   /** The `fetch` to call, such as a test's. Defaults to the global one. */
   fetch?: CommentsFetch;
   /**
@@ -161,6 +174,8 @@ export class CommentsApi {
   readonly #fetch: CommentsFetch;
   readonly #timeoutMs: number;
   readonly #originHeader: string | undefined;
+  #pagePassSource: PagePassSource | undefined;
+  #pagePass: { token: Promise<string>; at: number } | undefined;
 
   constructor(options: CommentsApiOptions) {
     this.projectId = options.projectId;
@@ -170,11 +185,41 @@ export class CommentsApi {
     this.#fetch = options.fetch ?? ((url, init) => globalThis.fetch(url, init));
     this.#timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
     this.#originHeader = options.origin;
+    this.#pagePassSource = options.pagePass;
+  }
+
+  /** Takes the page's newest pass, or where to get one. */
+  setPagePass(source: PagePassSource | undefined): void {
+    this.#pagePassSource = source;
+  }
+
+  /** The page's pass: the one it has, or a new one once that is older than `maxAgeMs`. */
+  async #readPagePass(maxAgeMs = Number.POSITIVE_INFINITY): Promise<string | undefined> {
+    const source = this.#pagePassSource;
+    if (typeof source !== "function") return source;
+    if (!this.#pagePass || Date.now() - this.#pagePass.at > maxAgeMs) {
+      const held = { token: Promise.resolve().then(source), at: Date.now() };
+      this.#pagePass = held;
+      held.token.catch(() => {
+        if (this.#pagePass === held) this.#pagePass = undefined;
+      });
+    }
+    return this.#pagePass.token;
+  }
+
+  /** What a live connection offers so the page's pass is checked, if it has one. */
+  get livePassProtocols(): (() => Promise<string[]>) | undefined {
+    if (!this.#pagePassSource) return undefined;
+    return async () => [
+      DISCUSSION_PAGE_PASS_PROTOCOL,
+      (await this.#readPagePass(PAGE_PASS_FRESH_MS)) ?? "",
+    ];
   }
 
   /** Sends a request; a read that fails for a reason that may pass is tried again. */
   async #request<T>(method: string, path: string, options: RequestOptions = {}): Promise<T> {
     const delays = method === "GET" ? READ_RETRY_DELAYS_MS : [];
+    let passRenewed = false;
     for (let attempt = 0; ; attempt++) {
       if (options.signal?.aborted) {
         throw new CommentsApiError("sdk/cancelled", "The request was cancelled");
@@ -184,6 +229,18 @@ export class CommentsApi {
       } catch (error) {
         if (options.signal?.aborted) {
           throw new CommentsApiError("sdk/cancelled", "The request was cancelled");
+        }
+        // Refused before anything was done, so any request can be sent again with a new pass.
+        if (
+          !passRenewed &&
+          typeof this.#pagePassSource === "function" &&
+          error instanceof CommentsApiError &&
+          error.code === "client-token/expired"
+        ) {
+          passRenewed = true;
+          this.#pagePass = undefined;
+          attempt--;
+          continue;
         }
         const transient =
           error instanceof CommentsApiError &&
@@ -209,6 +266,8 @@ export class CommentsApi {
     }
     if (options.body !== undefined) headers["content-type"] = "application/json";
     if (options.session && this.session) headers.authorization = `Bearer ${this.session}`;
+    const pagePass = await this.#readPagePass();
+    if (pagePass) headers[DISCUSSION_PAGE_PASS_HEADER] = pagePass;
     const controller = new AbortController();
     if (options.signal?.aborted) {
       throw new CommentsApiError("sdk/cancelled", "The request was cancelled");

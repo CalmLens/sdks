@@ -56,6 +56,15 @@ interface ClientTokenAuthorClaims {
   /** Whether your server confirmed the author is an adult. */
   g?: boolean;
 }
+/** One discussion thread, opened to a page whose origin the project doesn't list. */
+interface ClientTokenThreadClaims {
+  /** Thread key. */
+  k: string;
+  /** Thread namespace, when it isn't the default one. */
+  n?: string;
+  /** Origin of the page the thread is on, such as `https://example.com`. */
+  o: string;
+}
 /** Claims encoded in a `clct_…` client token. */
 interface ClientTokenClaims {
   /** Format version. */
@@ -72,6 +81,8 @@ interface ClientTokenClaims {
   u?: ClientTokenUploadClaims;
   /** Author identity grant. */
   a?: ClientTokenAuthorClaims;
+  /** Thread grant: the token is a page pass. */
+  t?: ClientTokenThreadClaims;
   /** Set when the holder may rename and describe the files its read grant lists. */
   w?: true;
   /** Set when the holder may delete the files its read grant lists. */

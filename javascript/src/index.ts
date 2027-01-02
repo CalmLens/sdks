@@ -220,6 +220,7 @@ export type {
   SignClientTokenAuthorOptions,
   SignClientTokenOptions,
   SignClientTokenReadOptions,
+  SignClientTokenThreadOptions,
   SignClientTokenUploadOptions,
   SignedAssetUrl,
   SignedClientToken,

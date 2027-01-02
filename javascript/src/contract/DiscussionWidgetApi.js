@@ -2,6 +2,13 @@
 const DISCUSSION_WIDGET_API_BASE = "/v1/discussions";
 /** The header the email sign-in's Turnstile token travels in. */
 const DISCUSSION_WIDGET_TURNSTILE_HEADER = "x-turnstile-token";
+/**
+* The header a page pass travels in: a client token your server signed for one thread on one page, so
+* the page needn't be on one of the project's origins. Sent with every request the widget makes.
+*/
+const DISCUSSION_PAGE_PASS_HEADER = "x-calmlens-page-pass";
+/** The subprotocol a browser offers a page pass after, as it can't set a header on a WebSocket. */
+const DISCUSSION_PAGE_PASS_PROTOCOL = "calmlens-page-pass";
 const discussionWidgetPaths = (projectId) => {
 	const base = `${DISCUSSION_WIDGET_API_BASE}/${encodeURIComponent(projectId)}`;
 	return {
@@ -91,4 +98,4 @@ const discussionWidgetPaths = (projectId) => {
 		avatarUploadToken: `${base}/me/avatar/token`
 	};
 };
-export { DISCUSSION_WIDGET_TURNSTILE_HEADER, discussionWidgetPaths };
+export { DISCUSSION_PAGE_PASS_HEADER, DISCUSSION_PAGE_PASS_PROTOCOL, DISCUSSION_WIDGET_TURNSTILE_HEADER, discussionWidgetPaths };

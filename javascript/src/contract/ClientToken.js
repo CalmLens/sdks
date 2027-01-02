@@ -50,7 +50,7 @@ const decodeClientToken = (token) => {
 	try {
 		const claims = JSON.parse(fromBase64Url(body));
 		if (!isPlainObject(claims) || claims.v !== 1 || typeof claims.p !== "string" || !claims.p || typeof claims.k !== "string" || !claims.k || typeof claims.e !== "number" || !Number.isFinite(claims.e)) return;
-		if (claims.r === void 0 && claims.u === void 0 && claims.a === void 0) return;
+		if (claims.r === void 0 && claims.u === void 0 && claims.a === void 0 && claims.t === void 0) return;
 		if (claims.h !== void 0 && claims.h !== true) return void 0;
 		for (const grant of [claims.w, claims.d]) if (grant !== void 0 && (grant !== true || claims.r === void 0)) return void 0;
 		if (claims.r !== void 0) {
@@ -61,6 +61,9 @@ const decodeClientToken = (token) => {
 		}
 		if (claims.a !== void 0) {
 			if (!isPlainObject(claims.a) || typeof claims.a.u !== "string" || !claims.a.u || claims.a.u.length > 256 || !isOptionalString(claims.a.n) || !isOptionalString(claims.a.a) || !isOptionalString(claims.a.m) || claims.a.g !== void 0 && typeof claims.a.g !== "boolean" || claims.a.v !== void 0 && typeof claims.a.v !== "boolean" && (!Array.isArray(claims.a.v) || claims.a.v.length < 1 || claims.a.v.length > 50 || !claims.a.v.every((key) => typeof key === "string" && key.length >= 1 && key.length <= 256))) return;
+		}
+		if (claims.t !== void 0) {
+			if (!isPlainObject(claims.t) || typeof claims.t.k !== "string" || !claims.t.k || claims.t.k.length > 256 || !isOptionalString(claims.t.n) || typeof claims.t.o !== "string" || !claims.t.o) return;
 		}
 		return {
 			claims,

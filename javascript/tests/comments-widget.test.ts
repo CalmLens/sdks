@@ -28,6 +28,67 @@ describe("CommentsApiError.toJSON", () => {
   });
 });
 
+describe("CommentsApi with a page pass", () => {
+  const page = { thread: {}, posts: [] };
+
+  it("gets a new pass and sends the request again when the last one ran out", async () => {
+    const sent: (string | undefined)[] = [];
+    let signed = 0;
+    const api = new CommentsApi({
+      projectId: "proj_1",
+      pagePass: async () => `clct_${++signed}`,
+      fetch: async (_url, init) => {
+        const pass = (init.headers as Record<string, string>)["x-calmlens-page-pass"];
+        sent.push(pass);
+        return pass === "clct_1" && sent.length > 1
+          ? Response.json({ code: "client-token/expired", message: "" }, { status: 401 })
+          : Response.json(page);
+      },
+    });
+    await api.listComments({ thread: "wall" });
+    await api.postComment({ thread: { key: "wall" }, body: "Hello" });
+    expect(sent).toEqual(["clct_1", "clct_1", "clct_2"]);
+  });
+
+  it("gives up after one new pass", async () => {
+    let requests = 0;
+    const api = new CommentsApi({
+      projectId: "proj_1",
+      pagePass: () => "clct_old",
+      fetch: async () => {
+        requests++;
+        return Response.json({ code: "client-token/expired", message: "" }, { status: 401 });
+      },
+    });
+    await expect(api.listComments({ thread: "wall" })).rejects.toMatchObject({
+      code: "client-token/expired",
+    });
+    expect(requests).toBe(2);
+  });
+
+  it("offers the pass on the live connection", async () => {
+    const offered: unknown[] = [];
+    class OfferedSocket extends EventTarget {
+      readyState = 0;
+      constructor(_url: string, protocols?: string[]) {
+        super();
+        offered.push(protocols);
+      }
+      close() {}
+    }
+    const api = new CommentsApi({ projectId: "proj_1", pagePass: async () => "clct_live" });
+    const unsubscribe = subscribeToComments(
+      api.liveUrl("wall"),
+      OfferedSocket as unknown as typeof WebSocket,
+      () => {},
+      { protocols: api.livePassProtocols },
+    );
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    unsubscribe();
+    expect(offered).toEqual([["calmlens-page-pass", "clct_live"]]);
+  });
+});
+
 describe("subscribeToComments", () => {
   class MockSocket extends EventTarget {
     static latest: MockSocket | undefined;

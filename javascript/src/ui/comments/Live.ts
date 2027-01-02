@@ -28,7 +28,7 @@ export interface SubscribeToCommentsOptions {
   /** Interval for lightweight heartbeat checks, in milliseconds. Defaults to 30s. */
   pingIntervalMs?: number;
   /** The subprotocols each connection offers, such as a private thread's reader's session. */
-  protocols?: () => string[];
+  protocols?: () => string[] | Promise<string[]>;
   /**
    * Called when the subscription ends by itself: the server closed it for good, such as for a reader
    * it no longer allows, or it couldn't connect several times in a row.
@@ -48,6 +48,8 @@ export function subscribeToComments(
   let heartbeat: ReturnType<typeof setInterval> | undefined;
   let unsubscribed = false;
   let hasConnected = false;
+  /** Getting what to offer, before there is a socket */
+  let preparing = false;
   let consecutiveFailures = 0;
   let delay = 1000;
   const pingMs = options.pingIntervalMs ?? 30_000;
@@ -106,19 +108,37 @@ export function subscribeToComments(
   };
 
   const connect = () => {
-    if (unsubscribed) return;
+    if (unsubscribed || preparing) return;
     if (!canConnect()) {
       waitToResume();
       return;
     }
-    let active: WebSocket;
-    try {
-      active = options.protocols ? new Socket(url, options.protocols()) : new Socket(url);
-    } catch {
+    const failed = () => {
       consecutiveFailures++;
       scheduleReconnect();
-      return;
+    };
+    try {
+      const protocols = options.protocols?.();
+      if (!protocols || Array.isArray(protocols)) {
+        open(protocols);
+        return;
+      }
+      preparing = true;
+      protocols
+        .then((offered) => {
+          if (!unsubscribed) open(offered);
+        })
+        .catch(failed)
+        .finally(() => {
+          preparing = false;
+        });
+    } catch {
+      failed();
     }
+  };
+
+  const open = (protocols: string[] | undefined) => {
+    const active = protocols ? new Socket(url, protocols) : new Socket(url);
     socket = active;
     let openedThisAttempt = false;
     let cancelled = false;

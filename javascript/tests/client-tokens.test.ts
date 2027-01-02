@@ -49,6 +49,27 @@ describe("clientTokens.sign", () => {
     ).toBe(false);
   });
 
+  it("signs a page pass for one thread, and refuses a page that isn't an origin", async () => {
+    const client = new CalmLensServerClient({ apiKey: API_KEY, projectId: "project-1" });
+    const { token } = await client.clientTokens.sign({
+      thread: { key: "wall", origin: "https://customer.example" },
+    });
+    expect(decodeClientToken(token)?.claims.t).toEqual({
+      k: "wall",
+      o: "https://customer.example",
+    });
+    for (const thread of [
+      { key: "", origin: "https://customer.example" },
+      { key: "wall", origin: "https://customer.example/party" },
+      { key: "wall", origin: "customer.example" },
+      { key: "wall" },
+    ]) {
+      await expect(
+        (async () => client.clientTokens.sign({ thread } as never))(),
+      ).rejects.toMatchObject({ code: "sdk/invalid-argument" });
+    }
+  });
+
   it("refuses to let a token change files it can't read", async () => {
     const client = new CalmLensServerClient({ apiKey: API_KEY, projectId: "project-1" });
     const refused = expect.objectContaining({ code: "sdk/invalid-argument" });
