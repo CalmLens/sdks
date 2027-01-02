@@ -33,8 +33,10 @@ export {
   DEFAULT_COMMENTS_BASE_URL,
   getCommentCounts,
   getReviewSummaries,
+  humanCheckRequired,
 } from "./Api";
 export { COMMENT_COUNT_ATTRIBUTE, fillCommentCounts } from "./Counts";
+export { type HumanCheck, HumanCheckError, renderHumanCheck } from "./HumanCheck";
 export type { CommentsMessages } from "./Messages";
 export {
   DEFAULT_COMMENTS_MESSAGES,
